@@ -362,8 +362,10 @@ const tag = (trial) => '<i class="co-tag ' + (trial ? 'trial' : 'real') + '">' +
 const SHUT = { full: '満員', out: '出撃中', version: '版が違う' };
 function roomsHTML(v) {
   if (!v.rooms.length) return v.line === 'wait' ? '' : '<p class="co-none">' + ph('いまは開いている部屋がない') + '</p>';
+  // Whoever has been invited stays on the version that was shared until the owner moves that on: loading the page anew does not bring him the next one
+  const old = v.rooms.some((r) => r.state === 'version') ? '<p class="co-none">' + tx('版が違う部屋には入れない。開き直しても同じなら、このゲームの持ち主が、共有の画面で新しい版に切り替える。') + '</p>' : '';
   return v.rooms.map((r) => '<button type="button" class="co-entry' + (r.state === 'open' ? '' : ' off') + '" data-act="enter" data-v="' + r.code + '"' + (r.state === 'open' && v.state === 'list' ? '' : ' disabled') + '><span><b><bdi>' + esc(r.name || NAMELESS) + '</bdi> <span class="nb">の部屋</span></b><small>' +
-    (r.state === 'version' ? ph('どちらもページを|開き直す') : tag(r.trial) + ph(mapName(r.map)) + '<i class="num">' + r.code + '</i>') + '</small></span>' + (SHUT[r.state] ? '<em>' + SHUT[r.state] + '</em>' : '<em><b class="num">' + r.people + '</b>/' + MOST + '人</em>' + svg('chevron')) + '</button>').join('');
+    (r.state === 'version' ? ph('どちらもページを|開き直す') : tag(r.trial) + ph(mapName(r.map)) + '<i class="num">' + r.code + '</i>') + '</small></span>' + (SHUT[r.state] ? '<em>' + SHUT[r.state] + '</em>' : '<em><b class="num">' + r.people + '</b>/' + MOST + '人</em>' + svg('chevron')) + '</button>').join('') + old;
 }
 function listFoot(v) {
   if (v.state !== 'list') return button('stop', 'やめる', 'ghost') + button('make', '部屋を作る', '', true);      // where it was: making a room takes a second, and who taps once more in it wants the room

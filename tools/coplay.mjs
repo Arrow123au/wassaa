@@ -212,6 +212,8 @@ function checks(w, say) {
         const [c, d] = [g, h].map(({ raid: { signal: s } }) => ({ is: s?.stage ?? 'nowhere', has: s ? s.elapsed / s.need : 0 })); same(' signal', () => c.is !== d.is || Math.abs(c.has - d.has) > 0.2, 6, () => 'the receiver is ' + [c, d].map((x) => x.is + ' ' + (100 * x.has).toFixed(0) + ' %').join(', and where the host is, '));
       }
       if (tie) g.co.world.things.forEach((t, k) => { const o = h.co.world.things[k]; same(' thing' + k, () => t.is() !== o.is() && h.raid.state === 'play', 8, () => t.type + ' ' + t.n + ' is ' + (t.is() ? 'open' : 'closed') + ' here only'); });
+      // (whoever has slept, or had no line, looks at the others anew: how long somebody had been gone before that he cannot know, js/net/coraid.js listen)
+      if (!plays(g)) for (const k of [...since.keys()]) if (new RegExp('^' + g.me + ' (life|hp|mate)').test(k)) since.delete(k);
       if (plays(g)) for (const q of w.pages) if (q !== g && q.raid) {
         const a = g.raid.party[q.me], life = lifeOf(q), here = a.dead ? 'dead' : a.left ? 'left' : a.down ? 'down' : 'up', fine = q.closed || q.hung ? w.now() > q.shaky && a.left | a.dead : there(q);
         lasts(g.me + ' life' + q.me, (q.closed ? !q.co.alone : there(q)) && life !== here, q.closed || q.hung ? 60 : 8, () => who(q) + ' is ' + here + ', but ' + life, g);
@@ -259,9 +261,9 @@ function reckon(w, say) {
   for (const p of on_) {
     const { raid, me } = p, there = [...raid.playerGrids(true), ...raid.containers.map((c) => c.grid), ...raid.ground.map((g) => g.grid), ...raid.enemies.filter((a) => a?.loot).map((a) => a.loot)], seen = new Set();
     for (const it of allItems(there)) { if (seen.has(it.u)) say('there are two of the same ' + it.id, p); seen.add(it.u); if (whose.has(it.u)) say('has a thing of P' + (whose.get(it.u) + 1) + ': ' + it.id, p); whose.set(it.u, p.me); }
-    // Whoever pays the toll of an exit has less; only if one who sits lower has paid at the same moment does he have it back (js/net/coworld.js).
-    const back = p.tolls.filter((x) => tolls.some((y) => y.id === x.id && y.me < me && Math.abs(y.at - x.at) < 2)), paid = sum(p.tolls.map((x) => x.cost)), spent = p.credits - raid.profile.credits;
-    if (spent !== paid - (back.length && hears(me, back[0].at) ? sum(back.map((x) => x.cost)) : 0) && !(back.length && spent === paid - sum(back.map((x) => x.cost)))) say('has ' + -spent + ' CR more than before, and has paid ' + paid, p);
+    // Whoever pays the toll of an exit has less; only if one who sits lower has paid for the same does he have it back, as soon as he hears of that (js/net/coworld.js): at once, or when the line is there again.
+    const cost = (l) => sum(l.map((x) => x.cost)), twice = (s) => p.tolls.filter((x) => tolls.some((y) => y.id === x.id && y.me < me && Math.abs(y.at - x.at) < s)), paid = cost(p.tolls), spent = p.credits - raid.profile.credits;
+    if (spent < paid - cost(twice(Infinity)) || spent > paid - cost(twice(2).filter((x) => hears(me, x.at)))) say('has ' + -spent + ' CR more than before, and has paid ' + paid, p);
     const { refused, broken, missed, dropped } = p.co.link.stats, { max } = p.room.stats;
     if (refused || broken || max > 4096 || (calm && (missed || dropped))) say('the line: ' + JSON.stringify({ refused, broken, missed, dropped, max }), p);
     if (raid.stats.downs > 2) say('was down ' + raid.stats.downs + ' times', p);

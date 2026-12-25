@@ -629,6 +629,7 @@ async function looks(check) {
   await lobby('w1', { n: '霧の中の案内人八', c: 'K7QM', m: 'port', t: 0, s: 1, o: 1 }); await lobby('w2', { n: 'WWWWWWWW', c: 'M4WW', m: 'refinery', t: 1, s: 4, o: 1 });
   await lobby('w3', { n: '', c: 'B2CD', m: 'shipyard', t: 0, s: 3, o: 0 }); await lobby('w4', { n: '古い人', c: 'C3DE', m: 'cape', s: 2, o: 1, h: 'other' }); await a.waitForFunction(() => document.querySelectorAll('.co-entry').length === 4);
   check(await a.evaluate(() => ['K7QM', 'M4WW', 'B2CD', 'C3DE'].map((c) => document.querySelector('[data-v="' + c + '"] .co-tag')?.textContent || '').join()) === '本番,試し歩き,本番,', 'the list says of every room that one could enter whether it is for real');
+  check(/開き直しても同じなら、このゲームの持ち主が、共有の画面で新しい版に切り替える/.test(await a.locator('.co-rooms .co-none').innerText()), 'and where one of them plays another version, what helps if loading the page anew does not');
   await a.fill('#co-code', 'zz9z'); await a.click(act('code')); await every(a, 'looking for a room', ['.co-top p', act('stop')], '.coop', SIZES.slice(0, 3));
   await a.waitForFunction(() => /見つからない/.test(document.querySelector('.co-top').textContent)); await every(a, 'the list with four rooms and a note', [...DOORS, '.co-top p']);
   // a room of his own
