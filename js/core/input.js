@@ -1051,9 +1051,13 @@ function padCalls(s) {
   if (!leanOn) {
     leanOn = padShut = true;
     if (callBy !== 'pad') wasRest = padRest;
-    // a thumb quicker than the ring has pushed it since the button went down, or across if he was aiming: that was meant for a word, and he aims again where he did
-    if (callBy === 'pad' && moved >= (Math.hypot(leanX, leanY) > PAD_AIM ? 1 : RING_MOVED)) { leanX = NaN; padDirX = wasX; padDirY = wasY; padRest = 0; }
-    else { leanX = s.rx; leanY = s.ry; }
+    // a thumb quicker than the ring has pushed it since the button went down, or across if he was aiming: that was meant for a word. Where it has turned the gun as well, that goes back
+    // to where he aimed, or, if he did not, to where he walks
+    if (callBy === 'pad' && moved >= (Math.hypot(leanX, leanY) > PAD_AIM ? 1 : RING_MOVED)) {
+      leanX = NaN;
+      const walks = wasRest >= AIM_LINGER && !padFire && !padAim && s.lm > 0.05;
+      if (!padRest) { padDirX = walks ? s.lx / s.lm : wasX; padDirY = walks ? s.ly / s.lm : wasY; }
+    } else { leanX = s.rx; leanY = s.ry; }
   } else if (moved >= RING_MOVED) leanX = NaN;       // it has moved: from now on it chooses
   if (leanX !== leanX) caller.lean(s.rx, s.ry);
 }

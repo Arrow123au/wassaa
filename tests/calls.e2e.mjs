@@ -178,6 +178,24 @@ await ready(b); await lean(0, 0.7, 0); await key(CREATE, true); await opened(b, 
 check(R2.choice === 'ありがとう' && thanks.kind === 7 && !B.open && !B.map && R2.x > R.x && Math.abs(R2.aim - R.aim) < 0.05 && Math.abs(B.aim - R.aim) < 0.6, 'held, the right stick chooses, the left one walks on; stick and button let go together say it', [R2.choice, thanks, R2.x - R.x, R.aim, R2.aim, B.aim, R.open, R2.open, R2.line, await b.evaluate(() => [window.__fog.Input.state, window.__fog.Pad.state, window.__pad.axes, document.visibilityState])]);
 await ready(b); await lean(2, 0, 0.9); await rest(200); await lean(2, 0, 0); await rest(450); const aimed = (await now(b)).aim; await b.evaluate((i) => { window.__key(i, true); requestAnimationFrame(() => requestAnimationFrame(() => window.__stick(2, -0.9, -0.3))); }, CREATE); await opened(b, 'ring'); await chosen(b, '行こう'); const R3 = await now(b), looks = await wait(b, (v) => Math.abs(Math.atan2(Math.sin(window.__fog.G.raid.player.aim - v), Math.cos(window.__fog.G.raid.player.aim - v))) < 0.05, aimed); await lean(2, 0, 0); await key(CREATE, false); const [quicker] = await said(1);
 check(R3.choice === '行こう' && quicker.kind === 3 && looks && R3.open === 'ring', 'a stick that is quicker than the ring has chosen all the same, and he looks again where he looked', [R3.choice, quicker.kind, aimed, R3.aim]);
+/** He has looked down, and begins to walk to the right in the moment in which the button goes down. The right stick follows so many frames later, 0: in the one in which the ring opens. → how far off his way the gun is from then on. */
+const walking = async (after) => {
+  await ready(b); await lean(2, 0, 0.9); await rest(200); await lean(2, 0, 0); await rest(450);
+  const off = await b.evaluate(([i, after]) => new Promise((r) => {
+    const F = window.__fog, ring = () => F.HUD._dbg().calls.open === 'ring', push = () => window.__stick(2, -0.4, 0.9); let n = 0, since = 0, most = 0, down = 0;
+    window.__stick(0, 0.7, 0); window.__key(i, true);
+    const f = () => {
+      if (++n === after) push();
+      if (ring() && !since++ && !after) push();
+      if (since > 2) most = Math.max(most, Math.abs(F.G.raid.player.aim)); else if (n > 1) down = Math.max(down, Math.abs(F.G.raid.player.aim));
+      if (since < 24) requestAnimationFrame(f); else r([most, down, F.HUD._dbg().calls.choice]);
+    };
+    requestAnimationFrame(f);
+  }), [CREATE, after]);
+  await lean(2, 0, 0); await key(CREATE, false); const [c] = await said(1); await lean(0, 0, 0); return [...off, c.kind];
+};
+const ways = [await walking(0), await walking(3)];
+check(ways.every(([most, , word, kind]) => most < 0.05 && word === 'ありがとう' && kind === 7) && ways[1][1] > 1, 'whoever walks and does not aim looks where he goes while he chooses, whether the stick comes with the ring or before it', ways);
 
 // ------------------------------------------------------------------ what stands at his name, and for how long
 await b.evaluate((T) => { const { player: p, party } = window.__fog.G.raid, m = party.find((q) => q.remote); Object.assign(p, { x: m.x + 6 * T, y: m.y, vx: 0, vy: 0 }); }, T);      // well within his sight, however far he has walked meanwhile
