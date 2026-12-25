@@ -1347,7 +1347,8 @@ function followLead(raid, S, a, b, L, dt) {
     const st = navTo(raid, S, a, b, b.goalX, b.goalY, d2 > 100 * T * T && !b.tired ? b.P.fast : 'walk', dt, 14);
     scanMove(raid, S, a, b, dt);
     if (st === NAV_FAIL && raid.t >= b.navCool) navReset(b);
-    if (st !== NAV_DONE) return;
+    if (pastEntry(raid, a, b)) { b.hasGoal = false; b.folT = raid.t + 2; }      // the straight line to him was free, the way found is not: he waits here
+    else if (st !== NAV_DONE) return;
   }
   hold(raid, a, b, dt);
   lookAround(raid, a, b, dt, b.kind === 'warden' ? b.folA + Math.PI : b.baseA, 75 * DEG);

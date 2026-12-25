@@ -319,7 +319,7 @@ const SHORE = {
     for (let j=0; j<=h/T; j++) {
       const x=(p.spine[j] ?? 0)*T+T/2, y=j*T;
       // The cap curves across each stepped block towards the common focus.
-      const t = p.foot ? j && Math.min(1,(j+1)*T/h) : 1-j*T/h;      // the lower half steps aside one row earlier
+      const t = p.foot ? j && Math.min(1,(j+.5)*T/h) : 1-j*T/h;      // the lower half steps aside half a row earlier
       ridge.push(T/2+(w-T)*(1-t*t),y);
       if (j===h/T) break;
       const nx=(p.spine[j+1] ?? 0)*T+T/2;
