@@ -240,7 +240,7 @@ test('each guard has his own chief. All four guns take their actual rounds, with
     for (const s of r.stations) {
       const w = WATCH[s.id], a = s.chief, gun = a.inv.primary;
       assert.equal(a.name, s.boss); assert.equal(a.brain.zone.id, s.id);
-      assert.equal(a.hp, Math.round(w.hp * (1 + .96 * (party - 1))));
+      assert.equal(a.hp, Math.round(w.hp * (1 + 1.2 * (party - 1))));
       assert.equal(gun.id, w.gun); assert.equal(gun.ld.a, w.ammo);
       assert.equal(def(gun).caliber, def(w.ammo).caliber); assert.equal(gun.ld.n, magOf(gun));
       assert.equal(a.brain.guards.length, w.guards + Math.floor(party / 2));

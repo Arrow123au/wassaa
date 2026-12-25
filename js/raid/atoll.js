@@ -27,6 +27,10 @@ export const WATCH = {
   well: { gun: 'lmg_nauman', ammo: 'a762_ap', hp: 1750, guards: 2, skill: '逆流', hint: '輪の間へ', delay: 2.6, holds: true },
 };
 
+// Count the original party, even if an ally falls or disconnects. 8,050 is the largest health bar.
+export const CHIEF_GROWTH = 1.2;
+export const chiefHP = (site, team) => Math.round(WATCH[site].hp * (1 + CHIEF_GROWTH * (team - 1)));
+
 export function armChief(lo, post) {
   const { gun, ammo } = WATCH[post.id];
   lo.primary = newItem(gun, { ld: { a: ammo, n: def(gun).mag } });
@@ -42,7 +46,7 @@ export function standWatch(raid, people) {
   const team = Math.max(1, Math.min(4, people));
   return raid.map.def.sectors.map((site, i) => {
     const w = WATCH[site.id], x = (site.x + .5) * T, y = (site.y + .5) * T;
-    const hp = Math.round(w.hp * (1 + .96 * (team - 1)));
+    const hp = chiefHP(site.id, team);
     const chief = raid.spawnAI('boss', x, y, { role: 'boss', zone: site.id, post: site, hp });
     const n = w.guards + Math.floor(team / 2);
     for (let j = 0; j < n; j++) {

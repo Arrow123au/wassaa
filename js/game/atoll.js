@@ -6,7 +6,7 @@ export const ATOLL = 'atoll';
 export const PASS_HINT = '遠凪のカードキーは、ほかの4地区の箱にごくまれに入っている。鍵のかかった箱なら少し見つけやすい。';
 export const PASS_RATE = 1 / 1000, LOCKED_RATE = 1 / 250;
 export const RELIC_RATE = 1 / 8;
-export const WARD = 3;   // % per active piece against the weapons of the atoll's defenders
+export const WARD = 4;   // % per active piece against the weapons of the atoll's defenders
 
 const usable = it => it.id === PASS && !it.issued && (it.q ?? 1) > 0;
 function bags(p) {
