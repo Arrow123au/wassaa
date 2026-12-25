@@ -321,6 +321,12 @@ parts.G = async () => {
   // the owner: what is no answer for a guest is a fault for him, as ever
   const own = await open(await person('owner', { prof: PROG, w: world(docOf(PROG)), takes: false })); await play(own); await until(own, () => window.__fog.G.cloud.status === 'error'); await wait(300); const e = await look(own);
   check(e.chip === LOST && !e.row && await line(own) === 'クラウド同期に失敗。この端末には保存済み', 'the owner: a refused write is a fault, and he reads it', [e, await said(own)]); await own.pg.context().close();
+  // … and it is over as soon as the cloud holds what this page has, also when another tab has brought it there
+  const cut = () => { const c = window.__cloud; window.__cloud = (...a) => (window.__off ? Promise.reject(new Error('offline')) : c(...a)); }, off = (f, v) => f.evaluate((v) => { window.__off = v; }, v), is = (f, s) => until(f, (s) => window.__fog.G.cloud.status === s, s, 6000);
+  const two = await person('owner', { prof: PROG, w: world(docOf(PROG)), init: cut }), front = await open(two), back = await open(two);
+  await off(front, true); await off(back, true); await play(front); const lost = await is(front, 'error') && await is(back, 'error');
+  await off(front, false); await play(front); const again = await is(front, 'ok'); await wait(1500); await off(back, false); await back.evaluate(() => window.__push());
+  check(lost && again && await is(back, 'ok') && (await now(back))[0] === 10 && !(await back.evaluate(() => window.__asked)), 'two tabs, offline for a while: when one has saved in the cloud the other is no longer at fault', [lost, again, await look(back), await now(back)]); await two.close();
 };
 
 /** With a controller: the ring leads through the sheets, and starts where nothing is lost. */

@@ -292,7 +292,7 @@ function reconcile(cur) {
   if (raw && raw !== held) { pending = cur; pendingKind = 'wait'; return; } // first this device: another tab has gone on (resolvePending)
   if (!cur) { if (hooks.hasProgress(p)) schedule(); return; }               // empty cloud: upload real progress
   const V = ver(p);
-  if (same(cur.ver, V)) { if (!same(cloudBase, V)) setBase(cur.ver); return; }
+  if (same(cur.ver, V)) { if (!same(cloudBase, V)) setBase(cur.ver); status('ok'); return; }      // whoever has brought it there: a write of this page that failed before is no fault any more
   if (cur.ver.wid === SID || same(cur.ver, cloudBase)) { if (!same(V, cloudBase)) schedule(); return; } // ours / unchanged
   if (holds(past, cur.ver, cur.ver.past) || (cloudBase && holds(cloudBase.past, cur.ver, cur.ver.past))) { onFrom(cur); return; }    // another tab of this device put it there: this profile goes on from it
   // The cloud holds a version this profile does not descend from.
