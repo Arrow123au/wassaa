@@ -9,15 +9,15 @@ import { emit } from './events.js';
 export const KEY_MAP = Object.freeze({
   up: 'KeyW', left: 'KeyA', down: 'KeyS', right: 'KeyD', sprint: 'ShiftLeft', sneak: 'KeyC', interact: 'KeyF', reload: 'KeyR',
   weapon1: 'Digit1', weapon2: 'Digit2', swap: 'KeyQ', heal: 'Digit3', eat: 'Digit4', throw: 'KeyG', throwNext: 'Digit5',
-  inventory: 'Tab', body: 'KeyB', map: 'KeyM', guide: 'KeyN',
+  inventory: 'Tab', body: 'KeyB', map: 'KeyM', guide: 'KeyN', call: 'KeyV',
 });
-/** What these keys do as well, as long as nothing else has been put on them. KeyV is kept free for what is to come. */
+/** What these keys do as well, as long as nothing else has been put on them. */
 const ALSO = Object.freeze({
   ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', ShiftRight: 'sprint', KeyX: 'sneak', KeyE: 'interact', Space: 'interact',
   KeyH: 'heal', KeyT: 'throwNext', KeyI: 'inventory', KeyP: 'pause',
 });
 /** Given to an action that has lost its key and cannot have the one that is free. */
-const SPARE = ['KeyZ', 'KeyL', 'KeyO', 'KeyU', 'KeyK', 'KeyJ', 'KeyY', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0', 'Minus', 'Comma', 'Period', 'Slash', 'Enter', 'Backspace', 'KeyV'];
+const SPARE = ['KeyZ', 'KeyL', 'KeyO', 'KeyU', 'KeyK', 'KeyJ', 'KeyY', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0', 'Minus', 'Comma', 'Period', 'Slash', 'Enter', 'Backspace'];
 // Not here: Esc, F1 to F12 and Ctrl, Alt, Cmd (the browser's and the system's), 半角/全角 (Backquote) and the other keys of an IME
 const USABLE = /^(Key[A-Z]|Digit\d|Numpad(\d|Add|Subtract|Multiply|Divide|Decimal|Enter)|Arrow(Up|Down|Left|Right)|Space|Tab|Enter|Backspace|Delete|Insert|Home|End|PageUp|PageDown|Minus|Equal|BracketLeft|BracketRight|Backslash|Semicolon|Quote|Comma|Period|Slash|IntlRo|IntlYen|IntlBackslash)$/;
 const SHIFT = /^Shift(Left|Right)$/;

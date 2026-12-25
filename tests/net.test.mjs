@@ -772,9 +772,9 @@ test('what cannot be is left out: places off the map, seats that nobody has, mor
   assert.deepEqual([c.link.mates[0].x, c.link.foes[0].x], [x0, 100]);
   c.out.length = 0;
   say((o) => { o.events = { first: 0, list: [
-    { type: 'call', kind: 1, x: 4001, y: 1 }, { type: 'toss', foe: null, x: 1, y: 1, tx: 1, ty: 3001 }, { type: 'help', who: 0 }, { type: 'help', who: 3 }, { type: 'died', foe: 0, by: 2, x: 1, y: 1 }, { type: 'help', who: 1 },
+    { type: 'died', foe: 0, by: null, x: 4001, y: 1 }, { type: 'call', kind: 1, x: 4001, y: 1 }, { type: 'toss', foe: null, x: 1, y: 1, tx: 1, ty: 3001 }, { type: 'help', who: 0 }, { type: 'help', who: 3 }, { type: 'died', foe: 0, by: 2, x: 1, y: 1 }, { type: 'help', who: 1 },
   ].map((e) => ({ ...e, at: o.me.at })) }; }, 0.5);
-  assert.deepEqual(c.out.map((e) => [e.type, e.who]), [['help', 1]], 'and nobody helps himself up');
+  assert.deepEqual(c.out.map((e) => [e.type, e.who]), [['call', undefined], ['help', 1]], 'and nobody helps himself up. (A call off the map is nothing but a place on a picture: coraid.js moves it in)');
 
   for (const [type, most] of [['hit', OFTEN.hit], ['toss', 2], ['call', 1], ['noise', 6]]) {
     const d = court(2), h = liar({ room: d.rooms[0], me: 0 }), list = []; h(lead); d.run(0.1);
