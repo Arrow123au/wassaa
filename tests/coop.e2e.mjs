@@ -327,6 +327,10 @@ async function hands(check, ctx, hit, size, name) {
   await a.waitForSelector('.news-dlg'); await a.waitForTimeout(760); await press(check, a, do_, '.news-dlg [data-close]'); await do_('up'); await press(check, a, do_, '.dp-go'); await a.waitForTimeout(60);
   check((await shut())[2] === 2, 'but whoever has moved the ring there himself is not kept waiting', await shut());
   await a.waitForSelector('.dp-go:not(:disabled)'); await a.evaluate(() => { window.__fog.App.startRaid = window.__own; });
+  await a.evaluate(async () => {
+    const { newItem } = await import('./js/game/itemutil.js'), { autoPlace } = await import('./js/game/inventory.js');
+    if (!autoPlace(window.__fog.G.profile.stash, newItem('key_atoll'))) throw Error('expected room for the pass');
+  });
   await press(check, a, do_, '.dp-coop'); await a.waitForSelector(act('make')); await settled(a);
   await a.waitForFunction(() => window.__fog.PadNav.cur?.dataset.act === 'make'); check(true, 'the ring starts at 「部屋を作る」');
   await lost('the list'); await do_('cross'); await do_('cross'); check(await a.waitForSelector('.co-places', { timeout: 6000 }).then(() => true, () => false), '「部屋を作る」 pressed twice: there is a room, 「やめる」 has not been pressed');
@@ -334,7 +338,17 @@ async function hands(check, ctx, hit, size, name) {
   await a.waitForTimeout(300); await do_('circle'); check(await says(a, /部屋を閉じますか？/), 'one step back, alone: asked as well, for a slip closes no room'); check(await a.waitForFunction(() => window.__fog.PadNav.cur?.dataset.act === 'stay', null, { timeout: 2000 }).then(() => true, () => false), 'and the ring is on 「戻る」, not on the red one'); await do_('circle'); await a.waitForSelector(act('copy') + '.primary');
   await lost('the room');
   await b.tap('.dp-coop'); await b.waitForSelector('.co-entry'); await settled(b); await b.tap('.co-entry'); await people(a, 2);
+  await press(check, a, do_, '.co-crossing'); check(await says(b, /実戦・遠凪環礁/), 'the ring reaches the live crossing');
+  await b.tap(act('ready')); await b.getByText('実戦の準備よし', { exact: true }).click();
+  await a.waitForSelector(act('go') + ':enabled');
+  await press(check, a, do_, act('go')); await a.waitForSelector('.dlg-msg'); await a.waitForTimeout(550);
+  await lost('paid crossing confirmation');
+  check(await a.evaluate(() => window.__fog.PadNav.cur?.textContent === 'やめる'), 'paying for a crossing needs a deliberate choice');
+  await do_('circle'); await a.waitForSelector('.co-crossing'); await a.waitForTimeout(780);
+  check(await a.evaluate(async () => (await import('./js/game/atoll.js')).passCount(window.__fog.G.profile) === 1 && !window.__walks.length),
+    'one step back keeps the card and the room');
   await press(check, a, do_, '.co-map[data-map="cape"]'); check(await says(b, /鴎崎検疫岬/), 'he chooses where to go');
+  await a.waitForSelector(act('go') + ':disabled');
   await b.tap(act('ready')); await a.waitForSelector(act('go') + ':not(:disabled)'); await a.waitForTimeout(60);
   check(await a.evaluate(() => window.__fog.PadNav.cur?.dataset.map) === 'cape', 'the ring stays where it was while the others come and go');
   await do_('circle'); check(await says(a, /部屋を出ますか？/), 'back: asked first'); await do_('circle'); await a.waitForSelector(act('go'));

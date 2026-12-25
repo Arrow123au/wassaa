@@ -1,6 +1,6 @@
 # FOGLINE — spec (shared contract for all contributors)
 
-> 遠凪環礁 is a fifth destination that requires a consumable pass. See §20 and SYSTEMS §22.
+> 遠凪環礁 is a fifth destination that requires one consumable pass per solo or cooperative departure. See §20 and SYSTEMS §22.
 >
 > BETA 1.4 広がる三つの岸 widens the other three maps: refinery 184×152, shipyard 200×160, cape 208×160 tiles, 7 exits and 15 minutes each (§3.7).
 >
@@ -1314,3 +1314,20 @@ a hand-in, reloading and the chapter filters. The full gallery uses a separate f
 - `node --test tests/atoll.test.mjs` checks the contracts. `node tests/atoll.e2e.mjs --shots` follows a locker
   find, a paid departure, the chart and ground warning, a staged four-chief clear, loot, extraction and reload.
   See SYSTEMS §22 for the separate full combat benchmark.
+
+### 20.1 Cooperative crossings
+
+- Ordinary districts still use `trial: true`. The room's sole live destination is `atoll` with `trial: false`.
+  The maker occupies seat 0 for the launch, even on a phone. Guests confirm the risk to their own kit. Only
+  the maker spends a pass. Changing between a trial and a paid crossing clears readiness. Two seats with
+  the same save tag cannot launch. The world agreement uses a preview copy and never consumes anything.
+- `crossingRaid(profile, go, quiet)` stages the personal departure. Only a successful room and raid
+  construction may publish that copy and acquire the normal raid lock. Guests wait for the maker's matching
+  active raid. Combat, losses, personal loot and extraction are real. A return goes to the result screen.
+- Protocol 2 uses 14-bit world coordinates where needed. The atoll uses 13-bit enemy HP fractions for host
+  changes. `Squad` validates guest shots against the host's world. `round` reports contact with an enemy,
+  `wound` confirms the hit to its shooter and `wave` announces a stationary footprint shared by the party.
+  The guest never sends an inventory, a kill award or a command to unlock the exit.
+- All seats share the four objectives. Each player still searches bodies, takes items, survives the countdown
+  and saves a result separately. The original four maps retain trial rules. See SYSTEMS §18, §22.4 and
+  `tests/squad.test.mjs`, `tests/squad.e2e.mjs` and `tools/squadplay.mjs` for the simulated-room checks.
