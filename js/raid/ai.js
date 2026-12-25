@@ -1262,13 +1262,13 @@ function stReturn(raid, S, a, b, dt) {
   if (b.goalX < 0) { setState(raid, a, b, 'patrol'); return; }
   const st = navTo(raid, S, a, b, b.goalX, b.goalY, 'walk', dt, 24);
   scanMove(raid, S, a, b, dt);
-  if (st === NAV_DONE || st === NAV_FAIL || raid.t - b.stT > 60) {
+  if (st === NAV_DONE || st === NAV_FAIL || raid.t - b.stT > 60 || pastEntry(raid, a, b)) {
     if (b.base) { b.home = b.base; b.base = null; }       // called away by radio, home again
     setState(raid, a, b, 'patrol');
   }
 }
 
-/** Where 'return' heads: back into the patrol area / route (goalX < 0 → resume patrol right here). */
+/** Where 'return' heads: back into the patrol area / route (goalX < 0 → resume patrol right here, as when the way back would lead past the entry point at first). */
 function returnGoal(raid, S, a, b) {
   b.goalX = -1;
   if (b.kind === 'rival' || b.kind === 'guard') return;
@@ -1277,13 +1277,14 @@ function returnGoal(raid, S, a, b) {
     let bi = 0, bd = 1e18;
     for (let i = 0; i < b.pts.length; i++) { const d = dist2(a.x, a.y, b.pts[i][0], b.pts[i][1]); if (d < bd) { bd = d; bi = i; } }
     b.ptI = bi; b.goalX = b.pts[bi][0]; b.goalY = b.pts[bi][1];
+    if (pastEntry(raid, a, b, b.goalX, b.goalY)) b.goalX = -1;
     return;
   }
   const r = b.rect;
   const tx = Math.floor(a.x / T), ty = Math.floor(a.y / T);
   if (r && tx >= r[0] && ty >= r[1] && tx < r[0] + r[2] && ty < r[1] + r[3]) return;   // already inside the zone
-  if (pickPoint(raid, S, a, b, r[0], r[1], r[2], r[3], 0)) return;
-  b.goalX = b.home[0]; b.goalY = b.home[1];
+  if (!pickPoint(raid, S, a, b, r[0], r[1], r[2], r[3], 0)) { b.goalX = b.home[0]; b.goalY = b.home[1]; }
+  if (pastEntry(raid, a, b, b.goalX, b.goalY)) b.goalX = -1;
 }
 
 // ───────────────────────────────────────────────────── patrol ────────────────────────────────────────────────────

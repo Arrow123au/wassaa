@@ -709,7 +709,7 @@ for (const MAP of Object.values(MAPS)) {
       raid.update(DT, null);
       for (const a of raid.actors) {
         const b = a.brain;
-        if (!b || a.dead || b.state !== 'patrol' || !b.hasGoal || (b.kind !== 'stray' && b.kind !== 'rival')) continue;
+        if (!b || a.dead || (b.state !== 'patrol' && b.state !== 'return') || !b.hasGoal || b.goalX < 0 || (b.kind !== 'stray' && b.kind !== 'rival')) continue;   // 'return': whoever has looked for a noise goes back to his district
         const key = b.goalX + ',' + b.goalY;
         if (had.get(a) === key) continue;
         had.set(a, key); goals++;
