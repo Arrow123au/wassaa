@@ -127,6 +127,8 @@ const ax = spot(A.hints.aim); await P.down(1, stick); await P.move(1, [stick[0] 
 check(three.choice === '助けて' && [F, three, A].every((s) => s.walks > 0.7 && s.aiming) && help.kind === 4 && Math.abs(A.aim + Math.PI / 2) < 0.3 && B.marks.some((m) => m.kind === 4), 'with both thumbs on their sticks and a third finger: neither of them is taken away', [three.choice, A.walks, A.aiming, help]);
 await P.tap(2, spot(A.button)); await opened(a, 'field'); F = await now(a); await P.tap(2, F.words['待て']); await rest(100); const early = await now(a); await shots('too-early'); await ready(a); await P.tap(2, F.words['待て']); const [, then] = await said(0); A = await now(a);
 check(!early.button.enabled && early.open === 'field' && early.calls.filter((c) => c.seat === 0).length === 3 && then.kind === 2 && !A.open, 'within a second and a half the button is pale and nothing is said; the words stay, and a moment later they do it', [early.button.enabled, early.open, then.kind]);
+await ready(a); await P.down(2, spot(A.button)); await opened(a, 'field'); F = await now(a); await P.tap(3, F.words['行こう']); await said(0); await ready(a); await P.move(2, F.words['了解']); await P.up(2); await rest(150); A = await now(a);
+check(!A.open && !A.choice && (await kinds(a, 0)) === '16423', 'what a second finger has said closes the words under the first one, and this one says nothing any more', [A.open, A.choice, await kinds(a, 0)]);
 
 // ------------------------------------------------------------------ the keyboard: a tap says what fits, held the words stand round the middle
 const mid = [640, 400], mouse = (dx, dy) => b.mouse.move(mid[0] + dx, mid[1] + dy, { steps: 4 }), V = (on) => b.keyboard[on ? 'down' : 'up']('KeyV');

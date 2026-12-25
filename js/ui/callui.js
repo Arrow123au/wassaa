@@ -223,6 +223,7 @@ Object.assign(hands, {
   },
   at: (x, y) => wordAt(x, y) >= 0,
   slide(x, y) {
+    if (!hands.field) return;                    // closed under this finger: another one has said it, or the line is cut
     const b = button();
     openT = 0;
     if (!over && !again && Math.hypot(x - b.x, y - b.y) <= b.r + 4) return;       // still on the button, even where a word lies over it
@@ -232,6 +233,7 @@ Object.assign(hands, {
     choose(i);
   },
   drop(x, y) {
+    if (!hands.field) return;
     if (over) { hands.slide(x, y); if (choice >= 0 ? say(ROUND[choice]) : true) shut(); } else if (again) shut();
     openT = OPEN; over = true; choose(-1);       // (whoever comes now comes down on a word; one that came too early may be tried again)
   },
