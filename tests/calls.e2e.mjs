@@ -134,7 +134,7 @@ await mouse(-160, 0); await wait(b, () => Math.abs(Math.abs(window.__fog.G.raid.
 check(at.kind === 0 && same(at, own) && Math.hypot(cross[0] + 160, cross[1]) < 14 && !B.open, 'V, tapped, with nothing in sight: ここへ, where the cross of the mouse stands', [at, cross]);
 await mouse(-200, 0); const foe = await a.evaluate(() => { const r = window.__fog.G.raid, q = r.party.find((o) => o.remote), f = r.spawnAI('stray', q.x - 190, q.y + 40, { role: 'patrol' }); Object.assign(f, { x: q.x - 190, y: q.y + 40 }); return f.id; });
 await wait(b, () => window.__fog.G.raid.actors.some((q) => q.kind !== 'player' && q.seenByPlayer)); await ready(b); await b.keyboard.press('KeyV'); const [seen, seenB] = await said(1); await rest(150); A = await now(a); B = await now(b); await shots('named');
-check(seen.kind === 1 && seenB.foes.some((d) => d < 2) && same(seen, seenB) && A.lines.includes('2ナギサ：敵だ') && A.marks.some((m) => m.no === 2 && m.kind === 1), 'with an enemy near the line of his gun, whom he sees: 敵だ, and it is the place of that enemy, on the other page as well', [seen, seenB]);
+check(seen.kind === 1 && seenB.foes.some((d) => d < 2) && same(seen, seenB) && A.lines.filter((l) => l[0] === '2').join() === '2ナギサ：敵だ' && A.marks.some((m) => m.no === 2 && m.kind === 1), 'with an enemy near the line of his gun, whom he sees: 敵だ, and it is the place of that enemy, on the other page as well; of each of them there is one line, what he said last', [seen, seenB]);
 await a.evaluate((id) => { const r = window.__fog.G.raid; r.actors = r.actors.filter((q) => q.id !== id); }, foe); await wait(b, () => window.__fog.G.raid.actors.every((q) => q.kind === 'player'));
 await ready(b); await mouse(-160, 0); await rest(150); await b.keyboard.down('KeyD'); await V(true); await opened(b, 'ring'); B = await now(b); const aim0 = B.aim, x0 = B.x; await mouse(-160 + 30, -60); await chosen(b, '敵だ'); let R = await now(b); await shots('ring'); await b.mouse.down(); await rest(120); await b.mouse.up(); const click = await now(b); await V(false); const [held] = await said(1); await rest(150); B = await now(b); await b.keyboard.up('KeyD');
 check(R.choice === '敵だ' && held.kind === 1 && !B.open && R.focus === 'BODY', 'V, held: eight words round the middle, the mouse chooses by its direction, and letting go says it', [R.choice, held]);
@@ -160,17 +160,20 @@ await b.evaluate(() => {
 });
 const frames = (n = 2) => b.evaluate((n) => new Promise((r) => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : r()); f(); }), n), lean = (i, x, y) => b.evaluate(([i, x, y]) => window.__stick(i, x, y), [i, x, y]), key = async (i, on) => { await b.evaluate(([i, on]) => window.__key(i, on), [i, on]); await frames(); };
 const CREATE = 8;
+/** As short as it can be, whatever the machine is busy with: the game sees it down in one frame and up in the next. */
+const brief = () => b.evaluate((i) => new Promise((r) => { window.__key(i, true); requestAnimationFrame(() => { window.__key(i, false); requestAnimationFrame(r); }); }), CREATE);
 await b.evaluate(([x, y]) => Object.assign(window.__fog.G.raid.player, { x, y }), [A.x + 5 * T, A.y]); await lean(0, 0.6, 0); await wait(b, () => window.__fog.Input.state.pad); await lean(0, 0, 0); await lean(2, 0, 0.9); await rest(250); await lean(2, 0, 0); await ready(b);
-await key(CREATE, true); await key(CREATE, false); const [quick] = await said(1); B = await now(b);
+await brief(); const [quick] = await said(1); B = await now(b);
 check(quick.kind === 0 && !B.map && !B.open, 'create, tapped: what fits, and the map stays shut', [quick, B.map]);
 await ready(b); await lean(0, 0.7, 0); await key(CREATE, true); await opened(b, 'ring'); R = await now(b); await lean(2, -0.4, 0.9); await chosen(b, 'ありがとう'); const R2 = await now(b); await shots('ring-pad'); await lean(2, 0, 0); await key(CREATE, false); const [thanks] = await said(1); await rest(150); B = await now(b); await lean(0, 0, 0);
 check(R2.choice === 'ありがとう' && thanks.kind === 7 && !B.open && !B.map && R2.x > R.x && Math.abs(R2.aim - R.aim) < 0.05 && Math.abs(B.aim - R.aim) < 0.6, 'held, the right stick chooses, the left one walks on; stick and button let go together say it', [R2.choice, thanks, R2.x - R.x, R.aim, R2.aim, B.aim, R.open, R2.open, R2.line, await b.evaluate(() => [window.__fog.Input.state, window.__fog.Pad.state, window.__pad.axes, document.visibilityState])]);
 
 // ------------------------------------------------------------------ what stands at his name, and for how long
+await b.evaluate((T) => { const { player: p, party } = window.__fog.G.raid, m = party.find((q) => q.remote); Object.assign(p, { x: m.x + 6 * T, y: m.y, vx: 0, vy: 0 }); }, T);      // well within his sight, however far he has walked meanwhile
 await lean(2, -0.9, 0); await wait(b, () => window.__fog.G.raid.party.find((q) => q.remote).seenByPlayer); await ready(a); await P.tap(2, spot(A.button)); await opened(a, 'field'); F = await now(a); await P.tap(2, F.words['行こう']); await said(0); await wait(b, () => document.querySelector('.mt-tag.says q')); B = await now(b); const t0 = Date.now(); await shots('at-his-name'); await wait(b, () => !document.querySelector('.mt-tag.says q')); const stood = Date.now() - t0; await lean(2, 0, 0);
 check(B.says.join() === '行こう' && stood > 1200 && stood < 5000, 'as long as he can be seen the word stands at his name, for two and a half seconds', [B.says, stood]);
 await a.evaluate(async () => { const { Calls } = await import('/js/ui/callui.js'), { chart } = Calls; Calls.chart = function (...q) { window.__chart = q; return chart.apply(this, q); }; window.__fog.HUD.toggleMap(window.__fog.G.raid); });
-await ready(b); await key(CREATE, true); await key(CREATE, false); await said(1); await wait(a, () => document.querySelector('.ca-dot')); await rest(700); await shots('chart');
+await ready(b); await brief(); await said(1); await wait(a, () => document.querySelector('.ca-dot')); await rest(700); await shots('chart');
 const chart = await a.evaluate(() => {
   const H = window.__fog.HUD, [k, ox, oy, bw] = window.__chart, m = H._dbg().calls.marks.filter((q) => q.pin !== undefined && q.kind !== 4).reverse(), v = document.querySelector('.hm-view').getBoundingClientRect(), near = (n, x, y) => Math.abs(n.at[0] - x) < n.w / 2 + 11 && Math.abs(n.at[1] - y) < n.h / 2 + 11;
   return { marks: m.length, off: [...document.querySelectorAll('.ca-dot')].map((e, i) => { const q = e.firstElementChild.getBoundingClientRect(); return Math.round(Math.hypot(q.x + 12 - v.x - Math.max(13, Math.min(bw - 13, ox + m[i].x * k)), Math.abs(q.y + 12 - v.y - oy - m[i].y * k) - 18)); }), names: H._chart().names.filter((n) => n.at).length, under: H._chart().names.filter((n) => n.at && m.some((q) => near(n, q.x * k, q.y * k - 18))).map((n) => n.text) };
@@ -205,6 +208,23 @@ const [, ground] = await said(0);
 check(helped && lies && ground.kind === 7 && rose === 0, 'on the phone the button stays in reach beside the card, and the finger says what it wants; he was helped up meanwhile, and his mark went', [helped, lies, ground, rose]);
 
 
+// ------------------------------------------------------------------ a picture so low that the words lie over the button itself: 568×320
+{
+  const ctx = await browser.newContext({ viewport: { width: 568, height: 320 }, hasTouch: true, isMobile: true }), p = await ctx.newPage(), s = await ctx.newCDPSession(p); listen(p, 'low');
+  await intoRaid(p, ORIGIN + '/index.html?dev=1&seed=73&god&party=2'); await p.evaluate(async () => { const { on } = await import('/js/core/events.js'); window.__kinds = []; on('call', (e) => window.__kinds.push(e.kind)); });
+  const tap = async (x, y) => { await s.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await s.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); }, state = () => p.evaluate(() => [window.__kinds.join(), window.__fog.HUD._dbg().calls.open].join('/'));
+  const both = () => p.evaluate(() => {      // a point of the button that a word covers
+    const q = window.__fog.Input.getLayout().buttons.call, C = window.__fog.HUD._dbg().calls;
+    for (let r = 0; r < q.r - 2; r += 3) for (let k = 0; k < 12; k++) { const x = q.x + r * Math.cos(k * Math.PI / 6), y = q.y + r * Math.sin(k * Math.PI / 6), w = C.words.find((c) => x > c.x + 2 && x < c.x + c.w - 2 && y > c.y + 2 && y < c.y + c.h - 2); if (w) return { x, y, word: w.word, no: C.words.indexOf(w) }; }
+    return null;
+  });
+  const q = await p.evaluate(() => { const { x, y } = window.__fog.Input.getLayout().buttons.call; return [x, y]; });
+  await tap(...q); await opened(p, 'field'); const at = await both(), s0 = await state(); await tap(at?.x ?? 0, at?.y ?? 0); const s1 = await state(); await rest(1700);
+  await tap(at?.x ?? 0, at?.y ?? 0); await opened(p, 'field'); const s2 = await state();
+  check(!!at && s0 === '/field' && s1 === [1, 4, 0, 5, 7, 6, 3, 2][at.no] + '/' && s2 === s1 + 'field', 'where the picture is so low that a word lies over the button: let go on it, the words stay; a tap on that word says it; and shut, it is the button again', [at, s0, s1, s2]);
+  await ctx.close();
+}
+
 // ------------------------------------------------------------------ who plays alone has nothing of it
 const solo = await browser.newPage({ viewport: { width: 1280, height: 800 } }); listen(solo, 'alone');
 await intoRaid(solo, ORIGIN + '/index.html?dev=1&seed=73&god');
@@ -236,8 +256,8 @@ async function pictures(width, height, fog) {
   });
   await p.waitForTimeout(500);
   if (touch) {
-    const s = await ctx.newCDPSession(p), c = await p.evaluate(() => { const { x, y } = window.__fog.Input.getLayout().buttons.call; return { x, y }; });
-    await s.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [c] }); await s.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await take('field'); await p.waitForFunction(() => !window.__fog.HUD._dbg().calls.open);
+    const s = await ctx.newCDPSession(p), c = await p.evaluate(async () => { const { x, y } = window.__fog.Input.getLayout().buttons.call, { onScreen } = await import('/js/core/scale.js'); return { x: onScreen(x), y: onScreen(y) }; });      // (on a tablet the page is larger)
+    await s.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [c] }); await s.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); if (!(await opened(p, 'field'))) check(false, 'pictures ' + width + 'x' + height + ': the field opens'); await take('field'); await p.waitForFunction(() => !window.__fog.HUD._dbg().calls.open);
   }
   await p.keyboard.down('KeyV'); await p.waitForFunction(() => window.__fog.HUD._dbg().calls.open === 'ring'); await take('ring'); await p.keyboard.press('Escape'); await p.keyboard.up('KeyV');
   await p.evaluate(async () => {

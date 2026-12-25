@@ -2876,6 +2876,12 @@ const LENT = {
   toast: (text, kind) => HUD.toast(text, kind),
   /** A line about one of them; hard: under the clock, where the eye goes first. key: what makes it the same line as another. */
   line: (hard, key, cls, pic, html) => (hard ? addLine(toasts, E.toasts, TOAST_MAX, key, cls, 4, pic, html) : addLine(feeds, E.feed, FEED_MAX, key, cls, FEED_LIFE, pic, html)),
+  /** What he has called, his seat: one line for each of them, a new one takes the place of the last. */
+  said(seat, cls, pic, html) {
+    const key = 'call' + seat, i = feeds.findIndex((o) => o.msg === key);
+    if (i >= 0) feeds.splice(i, 1)[0].el.remove();
+    this.line(false, key, cls, pic, html);
+  },
 };
 
 /** … and downui.js. fell: he lies there, or he is up again; what belongs to the fight goes, and comes back. */

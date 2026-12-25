@@ -33,7 +33,7 @@
 .ring > .ca-hub { display: block; }
 .ca-hub > i { position: absolute; left: 50%; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: var(--bone); box-shadow: 0 0 0 1.5px rgba(4, 8, 8, .8); }
 #hud.calling :is(.hud-tap, .hd-out) { pointer-events: none; }                 /* a tap beside the words closes them and does nothing else */
-#hud.calling:not(.alarm) .hud-col { opacity: .3; }                            /* one thing to read at a time */
+#hud.calling:not(.alarm) .hud-col, #hud.calling .hud-msg.on { opacity: .3; }     /* one thing to read at a time */
 
 /* ------------------------------------------------------------------ the sign in its ring: the colour of the seat says who, as everywhere */
 .ca-r {

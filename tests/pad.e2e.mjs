@@ -4,7 +4,8 @@
 //   shop   several of a thing bought, the settings: another button for an action, the signs, ○ and × changed over
 //   keep   what the hand relies on: the ring stays where it was, no press goes to what has only just come up, the settings arrive
 //   reach  on every screen of the hub each thing that can be pressed is reached by the ring from where it starts
-// node tests/pad.e2e.mjs [--port=8799] [--size=844x390,…] [--part=play,shop,keep,reach] [--shots]    (PASS/FAIL per check; exit 1 on a failure)
+//   call   合図: alone create opens the map; with a mate it calls, held the right stick chooses, and the map is on the d-pad only (the rest: calls.e2e.mjs)
+// node tests/pad.e2e.mjs [--port=8799] [--size=844x390,…] [--part=play,shop,keep,reach,call] [--shots]    (PASS/FAIL per check; exit 1 on a failure)
 import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
@@ -15,7 +16,7 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const root = fileURLToPath(new URL('../', import.meta.url));
 const opt = (k, d) => process.argv.find((v) => v.startsWith('--' + k + '='))?.slice(k.length + 3) ?? d;
 const port = Number(opt('port', 8799)), base = 'http://localhost:' + port + '/index.html?dev=1&seed=74&fog=light';
-const sizes = opt('size', '844x390,390x844,568x320,320x568,1280x800,820x1180,1920x1080').split(',').map((s) => s.split('x').map(Number)), parts = opt('part', 'play,shop,keep,reach').split(',');
+const sizes = opt('size', '844x390,390x844,568x320,320x568,1280x800,820x1180,1920x1080').split(',').map((s) => s.split('x').map(Number)), parts = opt('part', 'play,shop,keep,reach,call').split(',');
 const shots = process.argv.includes('--shots'), dir = root + '.shots/pad/';
 if (shots) mkdirSync(dir, { recursive: true });
 
@@ -584,6 +585,36 @@ async function reach(P) {
   check('出撃: ○ closes the large map and the ring is on the picture again', /戻る/.test(said) && home.join() === 'true,deploy' && on?.data.act === 'bigmap', { said, home, on });
 }
 
+// ------------------------------------------------------------------ call
+async function call(P) {
+  const { check, hit, set, stick, wait, until, ev, shot } = P;
+  await enter(P);
+  await ev(async () => { const F = window.__fog; F.reset(); F.G.profile.flags.tutorial = false; Object.assign(F.G.profile.settings, { vol: 0, tips: false }); window.__calls = []; (await import('/js/core/events.js')).on('call', (e) => window.__calls.push(e.kind)); });
+  /** Into a raid of so many, without anybody else on the map, and out of it again. */
+  const raid = async (party) => {
+    await ev((n) => { const F = window.__fog; F.G.params.party = n; F.Screens.show('hub', {}); F.App.startRaid({ skipChecks: true }); }, party);
+    await until(() => window.__fog.G.raid?.state === 'play' && window.__fog.G.screen === 'raid', null, 9000);
+    await ev(() => { const r = window.__fog.G.raid; r.actors = r.actors.filter((a) => a.kind === 'player'); r.spawnAI = () => null; r.quiet = 1e9; r.player.god = true; }); await wait(400);
+  }, home = async () => { await ev(() => window.__fog.extract()); await until(() => window.__fog.G.screen === 'result', null, 9000); await P.quiet(); };
+  const q = () => ev(() => { const F = window.__fog, C = F.HUD._dbg().calls; return { map: F.HUD.mapOpen(), open: C ? C.open : null, choice: C ? C.choice : '', words: document.querySelectorAll('.ca-box').length, said: window.__calls.splice(0).join(), aim: F.G.raid.player.aim }; }), again = () => until(() => window.__fog.HUD._dbg().calls.wait <= 0);
+  /** As short as it can be, whatever the machine is busy with: the game sees it down in one frame and up in the next. */
+  const tap = async (b, after) => { await ev((i) => new Promise((r) => { const q = window.__pad.buttons[i]; q.pressed = true; q.value = 1; requestAnimationFrame(() => { q.pressed = false; q.value = 0; requestAnimationFrame(r); }); }), IX[b]); await wait(after); };
+  await raid(1); await hit('create', 300); const a0 = await q(); await hit('circle', 350); const a1 = await q();
+  check('alone create opens the map, and of the calls there is nothing', a0.map && a0.open === null && !a0.words && !a1.map && !a1.said, { a0, a1 });
+  await home(); await raid(2);
+  await tap('create', 200); const b0 = await q(); await hit('up', 300); const b1 = await q(); await hit('circle', 350); const b2 = await q(); await again();
+  check('with a mate create says what fits and opens no map; that is on the d-pad as before', b0.said === '0' && !b0.map && b1.map && !b1.said && !b2.map, { b0, b1, b2 });
+  await set('create', 1); await until(() => window.__fog.HUD._dbg().calls.open === 'ring'); const c0 = await q(); await stick(null, [-0.4, -0.85]); await wait(120); const c1 = await q(); await shot('call'); await stick(null, [0, 0]); await set('create', 0); await P.frames(3); const c2 = await q(); await again();
+  check('held it brings the words round the middle, the right stick chooses and does not turn him, letting go says it', c0.open === 'ring' && !c0.choice && c1.choice === '待て' && Math.abs(c1.aim - c0.aim) < 0.05 && c2.said === '2' && !c2.open && !c2.map, { c0, c1, c2 });
+  await set('create', 1); await until(() => window.__fog.HUD._dbg().calls.open === 'ring'); await hit('circle', 80); const d0 = await q(), low = await ev(() => window.__fog.Input.state.sneak); await set('create', 0); await P.frames(3); const d1 = await q();
+  check('○ calls it off, says nothing and does nothing else', !d0.open && !low && !d1.said && !d1.open && !d1.map, { d0, low, d1 });
+  // in the settings it stands with its picture; whoever has put something else on that button has no call on the controller, and it says nothing of one
+  const table = () => ev(() => { const F = window.__fog; F.Screens.show('hub', { tab: 'settings' }); return [...document.querySelectorAll('.st-how [data-hand="pad"][data-pg="do:call"]')].map((e) => e.getAttribute('aria-label')).join(); });
+  const give = (map) => ev((map) => { const F = window.__fog; F.G.profile.settings.padMap = map && { ...F.Pad.map, ...map }; F.App.applySettings(); }, map);
+  await home(); const t0 = await table(); await give({ reload: 'create' }); const t1 = await table(); await raid(2); await ev(() => { window.__fog.G.raid.player.activeWeapon().ld.n = 1; }); await hit('create', 200); const e0 = await q(), loads = await ev(() => !!window.__fog.G.raid.player.reload); await give(null);
+  check('the settings show its button; given to something else it does that, and no call is left on the controller', !!t0 && !t1 && loads && !e0.said && !e0.open && !e0.map, { t0, t1, loads, e0 });
+}
+
 const jobs = sizes.flatMap(([w, h]) => parts.map((part) => [w, h, part]));
 const one = async () => {
   for (let j; (j = jobs.shift());) {
@@ -591,7 +622,7 @@ const one = async () => {
     let P = null;
     try {
       P = await open(w, h, part);
-      await { play, shop, keep, reach }[part](P);
+      await { play, shop, keep, reach, call }[part](P);
     } catch (e) { failed++; console.log('FAIL ' + part + ' ' + w + 'x' + h + ': stopped  [' + String(e.message || e).split('\n')[0] + ']'); if (P) await P.page.screenshot({ path: root + '.shots/pad-stopped.png' }).catch(() => {}); }
     if (P) {
       const cut = await P.ev(() => [...new Set(window.__cut)]).catch(() => ['gone']);

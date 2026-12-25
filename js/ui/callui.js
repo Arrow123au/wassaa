@@ -343,7 +343,7 @@ function drawn(cam, live) {
 function heard({ a, kind, x, y }) {
   const c = CALLS[kind], me = a === raid.player;
   if (!c || !raid.party.includes(a)) return;
-  env.line(false, seatNo(a) + 'call' + kind, 'mt-ln ca-ln', badge(a), '<span style="--seat:' + seatCol(a) + '"><bdi class="nb">' + (me ? '自分' : esc(callName(a))) + '</bdi>：' + nameHTML(c.word) + '</span>');
+  env.said(seatNo(a), 'mt-ln ca-ln', badge(a), '<span style="--seat:' + seatCol(a) + '"><bdi class="nb">' + (me ? '自分' : esc(callName(a))) + '</bdi>：' + nameHTML(c.word) + '</span>');
   if (!me) Mates.say(a, c.word);
   if (c.at) leave(a, kind, x, y);
 }
@@ -372,7 +372,7 @@ function rows() {
 export const Calls = {
   /**
    * A raid with others in it begins, after Mates. e: what the HUD lends, as there, and { modal (the element of the dialogs), solid(x, y, hw, hh): how much is there that the field must not cover,
-   * aside(x, y, hw, hh): … and what it rather should not: how many of these }.
+   * aside(x, y, hw, hh): … and what it rather should not: how many of these, said(seat, cls, picture, html): the line of what he said last }.
    */
   begin(r, e) {
     this.end();
