@@ -41,6 +41,7 @@
 .cloud[data-st="wait"] .ic { color: var(--mist); animation: sc-blink 1.3s ease-in-out infinite; }
 .cloud[data-st="err"] .ic { color: var(--red); }
 .cloud[data-st="err"] { color: #ffb3a8; }
+.cloud[data-st="warn"], .cloud[data-st="warn"] .ic { color: var(--warn); }
 
 /* Minato portrait */
 .tr-emb { flex: none; width: 72px; height: 72px; }
@@ -204,7 +205,7 @@
 .hub-cr b { color: var(--bone); font-size: 24px; font-weight: 800; line-height: 1; }
 .hub-cr small { color: var(--mist); font: 700 13px/1 var(--f-num); }
 .hub-cloud .cloud-tx { color: var(--mist-2); }
-.hub-head .hub-cloud.lost .cloud-tx { display: inline; color: #ffb3a8; }   /* nothing is kept: said in words, however small the window is */
+.hub-head .hub-cloud.lost .cloud-tx { display: inline; color: inherit; }   /* nothing is kept, or not for long: said in words, however small the window is */
 
 .hub-tabs {
   grid-area: tabs; display: flex; flex-direction: column; gap: 0; overflow-y: auto; overflow-x: hidden;

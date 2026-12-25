@@ -28,7 +28,7 @@ const TABS = [['deploy', '出撃'], ['stash', '倉庫'], ['hideout', '隠れ家'
 const TAB_IDS = TABS.map((t) => t[0]);
 const TAB_TITLE = { deploy: '出撃準備', stash: '倉庫と装備', hideout: '隠れ家', trade: '取引', tasks: '依頼', records: '記録', settings: '設定' };
 const TAB_KEY = 'fogline.hubTab';
-const CLOUD = { off: ['この端末に保存', 'off'], connecting: ['クラウド接続中', 'wait'], ok: ['クラウド同期済み', 'ok'], error: ['同期エラー', 'err'], none: ['保存できない', 'err'] };
+const CLOUD = { off: ['この端末に保存', 'off'], connecting: ['クラウド接続中', 'wait'], ok: ['クラウド同期済み', 'ok'], error: ['同期エラー', 'err'], none: ['保存できない', 'err'], brief: ['一時保存', 'warn'] };
 
 const R = { title: null, hub: null, result: null };
 let hub = null;                 // cached hub elements
@@ -55,7 +55,7 @@ function updateCloud() {
   const [label, cls] = CLOUD[st] || CLOUD.off;
   document.querySelectorAll('[data-cloud]').forEach((el) => {
     el.dataset.st = cls;
-    el.classList.toggle('lost', st === 'none');
+    el.classList.toggle('lost', st === 'none' || st === 'brief');
     el.title = label;
     const tx = el.querySelector('.cloud-tx');
     if (tx) setText(tx, label);

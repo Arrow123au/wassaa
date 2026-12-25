@@ -183,7 +183,8 @@ on('pad', () => {
   for (const el of document.querySelectorAll('[data-fullnote]')) el.innerHTML = signed(fullNote(), ph);
 });
 
-const CLOUD_TEXT = { off: 'この端末に保存（クラウド保存は使えない）', connecting: 'クラウドに接続中…', ok: 'クラウドに同期済み', error: 'クラウド同期に失敗。この端末には保存済み', none: 'このブラウザには保存できない。ページを閉じると進行は消える' };
+const CLOUD_TEXT = { off: 'この端末に保存（クラウド保存は使えない）', connecting: 'クラウドに接続中…', ok: 'クラウドに同期済み', error: 'クラウド同期に失敗。この端末には保存済み', none: 'このブラウザには保存できない。ページを閉じると進行は消える',
+  brief: 'この端末に一時保存。ブラウザを終了すると進行が消える。下の引き継ぎコードで残せる' };
 
 /** Settings form markup. opts.inRaid hides save management. */
 export function settingsHTML(opts = {}) {
