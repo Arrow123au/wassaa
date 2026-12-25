@@ -328,10 +328,11 @@ function step(d) {
   }
   const el = ahead(from, d);
   if (el) { go(el, d); return; }
-  // the end of what is drawn, but not of the list: scroll on and look again
-  const x = d === 'left' || d === 'right', sc = scrollerOf(cur, x);
+  // The end of what is drawn, but not of the list: scroll on and look again. Only so far that the thing itself stays in sight, for there may be nothing but empty places behind it.
+  const x = d === 'left' || d === 'right', back = d === 'left' || d === 'up', sc = scrollerOf(cur, x);
   if (!sc) return;
-  const at = x ? sc.scrollLeft : sc.scrollTop, by = (x ? sc.clientWidth : sc.clientHeight) * 0.5 * (d === 'left' || d === 'up' ? -1 : 1);
+  const at = x ? sc.scrollLeft : sc.scrollTop, c = boxOf(cur), q = boxOf(sc), room = !here ? Infinity : x ? (back ? q.r - c.r : c.l - q.l) : back ? q.b - c.b : c.t - q.t;
+  const by = Math.min((x ? sc.clientWidth : sc.clientHeight) * 0.5, Math.max(0, room)) * (back ? -1 : 1);
   if (x) sc.scrollLeft += by; else sc.scrollTop += by;
   if ((x ? sc.scrollLeft : sc.scrollTop) !== at) hunt = { d, n: 4 };
 }

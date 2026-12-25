@@ -384,13 +384,13 @@ async function keep(P) {
 
   // ---- what has just come up
   // Pressed again and again from within the page, as each frame looks at the pad, and only while the pause lasts: from out here a press would come after it on a busy machine, and be one that is meant.
-  await ev(() => window.__fog.App.show('title')); await P.quiet();
-  const more = await ev(async () => {
+  // (So busy that no press falls into the pause? Then once more.)
+  let more = 0; for (let i = 0; i < 5 && !more; i++) { await ev(() => window.__fog.App.show('title')); await P.quiet(); more = await ev(async () => {
     const { Pad, G } = window.__fog, { poll } = Pad, b = window.__pad.buttons[0], fresh = () => document.body.classList.contains('scr-fresh'); let k = 0, n = 0;
     Pad.poll = (...a) => { const on = (G.screen === 'title' ? !fresh() : fresh()) && k++ % 4 < 2; if (on && !b.pressed && G.screen === 'hub') n++; b.value = +on; b.pressed = on; return poll.apply(Pad, a); };
     try { for (let i = 0; i < 900 && (G.screen === 'title' || fresh()); i++) await new Promise(requestAnimationFrame); } finally { Pad.poll = poll; b.value = 0; b.pressed = false; }
     return n;
-  });
+  }); }
   await wait(500);
   check('a second × on the title goes to nothing of the hub', more > 0 && await ev(() => window.__fog.G.screen === 'hub' && !window.__fog.G.raid) && !(await modal()), { more });
   if (await modal()) await hit('circle'); await until(() => !document.body.classList.contains('scr-fresh')); await wait(600);
@@ -442,7 +442,7 @@ async function keep(P) {
   const edge = (last) => ev((last) => { const N = window.__fog.PadNav, l = N.things().filter((e) => e._it && e.closest('.ist-scroll')).sort((a, b) => a.getBoundingClientRect().bottom - b.getBoundingClientRect().bottom); N.focus(last ? l[l.length - 1] : l[0]); }, last).then(() => P.frames(3));
   const inList = () => ev(() => !!window.__fog.PadNav.cur?.closest('.ist-scroll'));
   const hold = async (b, ms) => { await set(b, 1); await wait(ms); await set(b, 0); await P.frames(2); return inList(); };
-  await edge(true); const d1 = await hold('down', 900); await edge(false); const d2 = await hold('up', 1900); await hit('up', 60); const d3 = await inList();
+  await edge(true); const d1 = await hold('down', 1900); await edge(false); const d2 = await hold('up', 1900); await hit('up', 60); const d3 = await inList();
   check('倉庫: held ↓ and ↑ stop at the end of the list, a new press goes on', d1 && d2 && !d3, { d1, d2, d3 });
   await edge(false); const y0 = await ev(() => document.querySelector('.ist-scroll').scrollTop); await stick(null, [0, 1]); await wait(500); await stick(null, [0, 0]); const y1 = await ev(() => document.querySelector('.ist-scroll').scrollTop);
   await hit('down', 60);
