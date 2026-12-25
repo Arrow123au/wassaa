@@ -54,11 +54,12 @@ const rec = (fields) => (v) => {
   for (const k of Object.keys(v)) { const x = Object.hasOwn(fields, k) ? fields[k](v[k]) : undefined; if (x !== undefined) o[k] = x; }
   return o;
 };
-/** An object with keys that `ok` knows, all of one kind. */
-const dict = (ok, f) => (v) => {
+/** An object with keys that `ok` knows, `most` of them at most, all of one kind. */
+const dict = (ok, f, most = 5000) => (v) => {
   if (!isObj(v)) return undefined;
   const o = {};
-  for (const k of Object.keys(v)) { const x = ok(k) && !(k in {}) ? f(v[k], k) : undefined; if (x !== undefined) o[k] = x; }
+  let n = 0;
+  for (const k of Object.keys(v)) { const x = n < most && ok(k) && !(k in {}) ? f(v[k], k) : undefined; if (x !== undefined) { o[k] = x; n++; } }
   return o;
 };
 
@@ -76,7 +77,7 @@ const SETTINGS = {
 const FLAGS = {
   ...all(yes, 'tutorial', 'trackSignal', 'ins', 'insTold'), ...all(N, 'demand', 'outs'), freeKitAt: int(-1, 1e9), shop: int(0, 0x7fffffff), map: one(...Object.keys(MAPS)),
   recordings: each(RECORDINGS.map((r) => r.id), 100), callsign: (v) => (typeof v === 'string' ? cleanName(v) : undefined), news: text(/^[\w.-]{1,16}$/),
-  tips: dict((k) => /^\w{1,16}$/.test(k), (v) => (v ? 1 : undefined)), dive: rec({ id: orNull(one(...Object.keys(DIVE_BY_ID))), pages: dict((k) => has(DIVE_BY_ID, k), int(0, 99)) }),
+  tips: dict((k) => /^\w{1,16}$/.test(k), (v) => (v ? 1 : undefined), 200), dive: rec({ id: orNull(one(...Object.keys(DIVE_BY_ID))), pages: dict((k) => has(DIVE_BY_ID, k), int(0, 99)) }),
 };
 const STATS = {
   ...all(N, 'raids', 'survived', 'kia', 'mia', 'streak', 'bestStreak', 'unlocked', 'heads'), ...all(num(0, 1e9), 'far', 'time'), ...all(int(0, 1e12), 'bestHaul', 'totalEarned'),
@@ -88,7 +89,7 @@ const PLAIN = {
   stats: rec(STATS), settings: rec(SETTINGS), flags: rec(FLAGS),
   tasks: dict((k) => has(TASK_BY_ID, k), rec({ state: one('locked', 'active', 'done', 'claimed'), progress: num(0, 1e9) })),
   trust: dict((k) => has(TRADERS, k), int(0, 1e12)),
-  shop: rec({ round: N, sold: dict(sellable, N), lv: dict((k) => has(TRADERS, k), (v) => (Array.isArray(v) && v.length === 2 ? [int(1, TRUST.length)(v[0]) ?? 1, int(1, 99)(v[1]) ?? 1] : undefined)) }),
+  shop: rec({ round: N, sold: dict(sellable, N, 2000), lv: dict((k) => has(TRADERS, k), (v) => (Array.isArray(v) && v.length === 2 ? [int(1, TRUST.length)(v[0]) ?? 1, int(1, 99)(v[1]) ?? 1] : undefined)) }),
   body: orNull(rec({ hp: rec(all(SHARE, ...PARTS)), frac: each(PARTS, 20), w: PERCENT, e: PERCENT, fr: num(0, 1e6), at: past })),
   dex: text(/^[\w!~-]{0,40000}$/),
   sets: dict((k) => has(setItems, k), (v, k) => (v === true ? true : each(setItems[k], 99)(v))),
@@ -156,7 +157,7 @@ export function clean(raw) {
   const pouch = MODULES.safe.levels.at(-1).pouch, goods = some(item, 1000);
   const p = rec({
     ...PLAIN,
-    stash: (v) => grid(v, GRIDS.stash[0], 400),
+    stash: (v) => grid(isObj(v) ? { ...v, w: GRIDS.stash[0] } : v, GRIDS.stash[0], 400),      // it grows downwards only
     loadout: rec({ ...Object.fromEntries(SLOTS.map((k) => [k, slot(k)])), pockets: (v) => grid(v, ...GRIDS.pockets), pouch: (v) => grid(v, ...pouch) }),
     hideout: rec({ ...Object.fromEntries(Object.entries(MODULES).map(([k, m]) => [k, int(0, m.levels.length)])), tray: goods }),
     returns: some(rec({ round: N, items: goods }), 1000),
