@@ -195,7 +195,7 @@ export class CoRaid {
     const { others, payer } = this, there = (o) => inRaid(o) && o.n > 1 && ['up', 'down'].includes(o.m.last?.life) && this.known(o.a) && !this.elsewhere(o);
     if (this.paid || others.some((o) => (payer === this.me ? there(o) : o.m.last?.paid))) return true;
     const lead = others.find((o) => o.a.seat === payer);
-    return this.alone || !others.some(inRaid) || lead?.a.left || this.listened > GONE + (lead && there(lead) ? GRACE : 0) ? false : null;
+    return this.alone || !others.some(inRaid) || (lead && !inRaid(lead)) || this.listened > GONE + (lead && there(lead) ? GRACE : 0) ? false : null;
   }
   /** Am I the only one left, whether the others are gone or my line is? */
   get solitary() { return this.alone || this.empty; }

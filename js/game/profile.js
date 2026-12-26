@@ -608,7 +608,8 @@ export function claimTask(p, taskId) {
 // ------------------------------------------------------------------ raids
 /**
  * Prepare the loadout for a raid; keeps a backup in case the page dies mid-raid. flags.outs counts the raids handed out: unlike
- * stats.raids it is never taken back, so that the next one is always a new one (nextRaidSeed in intel.js). Old saves begin at 0.
+ * stats.raids it is not taken back when a raid is broken off, so that the next one is a new one (nextRaidSeed in intel.js); only a
+ * crossing that has never begun is handed out once more (recoverInterruptedRaid again). Old saves begin at 0.
  */
 export function beginRaid(p) {
   p.fresh = false;
@@ -653,6 +654,7 @@ export function recoverInterruptedRaid(p, o = {}) {
   if (typeof p.inRaid.credits === 'number') p.credits = p.inRaid.credits;
   if (p.inRaid.fee > 0 && p.trust) p.trust.minato = Math.max(0, (p.trust.minato || 0) - p.inRaid.fee);   // the fee came back as well
   p.stats.raids = Math.max(0, p.stats.raids - 1);
+  if (o.again) p.flags.outs = Math.max(0, (p.flags.outs | 0) - 1);      // the same one next time: or he could turn back at no cost until weather and landing suit him
   cardBack(p);
   p.inRaid = null;
   migrate(p);

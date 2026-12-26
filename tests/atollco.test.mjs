@@ -89,6 +89,11 @@ test('it is called off when he who pays is not there: then it has cost nobody an
   crossing(2, restless((w) => { w.pages[1].on = false; })).all(false, 9, 47, [0]); crossing(2, restless((w) => bye(w, 1))).all(false, 9, 47, [0]); crossing(2, restless()).all(true, 0, 1);
 });
 
+test('he who pays dies before he has paid: the others are told so at once, and not after 45 s', () => {
+  const dies = (w) => { let gone = false; w.each = (t) => { const p = w.pages[0]; if (t > 5 && !gone && p.raid) { gone = true; p.co.crossing = () => null; as(w, 0, (raid) => { raid.player.down = false; raid.stats.downs = 9; raid.kill(raid.player, null); }); } }; };
+  crossing(3, (w) => { dies(w); w.pages[0].on = false; const { each } = w; w.each = (t) => { if (t > 5) { w.pages[0].co.crossing = () => null; w.pages[0].on = true; } each(t); }; }).all(false, 5, 8, [1, 2]);
+});
+
 test('he who pays has slept: what is told him all at once of somebody who has gone home, or whose page is closed, is no company', () => {
   // his page begins after 6 s, and is told in one go all that the others have said until then; what the room has of them now comes last
   const slept = (gone) => (w) => {

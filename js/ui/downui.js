@@ -78,11 +78,12 @@ function rise() {
 async function askOut() {
   const r = raid, l = r?.lying;
   if (!down || !l || !outOn || askT > 0 || modalOpen()) return;
-  const lost = G.profile?.flags?.tutorial ? '拾った物は失われます（セーフポーチの中身を除く）。初回の保護で、持ち込んだ装備は戻ります。' : '持ち込んだ装備と拾った物はすべて失われます（セーフポーチの中身を除く）。';
+  const early = r.landing, lost = early ? 'まだ渡りきっていません。装備もカードキーも元のまま戻ります。' : G.profile?.flags?.tutorial ? '拾った物は失われます（セーフポーチの中身を除く）。初回の保護で、持ち込んだ装備は戻ります。' : '持ち込んだ装備と拾った物はすべて失われます（セーフポーチの中身を除く）。';
   const answer = confirmDialog('あきらめますか？\n' + lost, 'あきらめる', '待つ', true);
   const mine = dlg = document.querySelector('#modal > .dlg');
   const yes = await answer;
   if (dlg === mine) { dlg = null; askT = AGAIN; }
+  if (yes && early && !r.landing) { askT = 0; return askOut(); }        // the crossing has come to stand while he was reading: now it would cost him his kit
   if (yes && raid === r && r.lying === l) giveUp(r);
 }
 /** The question is out of date: he stands again, or it is over. Only if it is still ours: another dialog may have taken its place. */

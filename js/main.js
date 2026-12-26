@@ -259,7 +259,7 @@ function enterRaid(raid) {
   G.raid = raid;
   paused = false;
   ending = false;
-  landing = !!raid.stations && !raid.trial;
+  landing = raid.landing = !!raid.stations && !raid.trial;
   pictures = 0; patience = performance.now() + 3000;
   markT = 0; markPouch = null;
   writeMark(raid, true);
@@ -289,9 +289,10 @@ function crossed(raid) {
     if (party && patience && performance.now() > patience && !safe(() => HUD.introOpen())) { patience = 0; safe(() => HUD.toast((pays ? '仲間' : 'まとめ役') + 'を待っている。来なければ、装備もカードキーもそのままで戻る', 'info'), 'hud.toast'); }
     return true;
   }
-  landing = false;
+  landing = raid.landing = false;
   if (!stands) { turnBack(raid); return false; }
   if (spendPass(G.profile)) { save(); flush(); }
+  if (party && !patience) safe(() => HUD.toast('渡りきった。ここからは、倒れると装備を失う', 'info'), 'hud.toast');      // he had been told that nothing is at stake
   if (party) party.co.paid = true;
   return true;
 }
@@ -300,10 +301,10 @@ function turnBack(raid, own = false) {
   const back = party ? { room: true } : 'deploy';
   ending = true;             // (onRaidEnd)
   raid.end('mia');
-  if (party) seeThemHome(raid);         // the others hear that he is not coming
+  if (party) { party.ashore = own ? '' : 'shore'; seeThemHome(raid); }         // the others hear that he is not coming; his room says why he is back, where it covers the line below
   hushRaid();
   clearRaid();
-  recoverInterruptedRaid(G.profile);
+  recoverInterruptedRaid(G.profile, { again: true });
   clearMark();
   save();
   freeRaid();
@@ -438,7 +439,7 @@ function seeThemHome({ timeLeft }, last) {
     }
     if (party.co || !gone) return;
     clearInterval(iv);
-    partyOver({ how: 'raid', back: party.back });
+    partyOver({ how: 'raid', back: party.back, note: party.ashore });
   }, iv = setInterval(step, 100);
   step();
 }

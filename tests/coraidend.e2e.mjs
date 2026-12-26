@@ -320,6 +320,8 @@ async cross() {
 
   // he is shot while he waits for the others: then he has never got there
   was = await all(); g = await go(16); await start(a, g, 0); await a.waitForFunction(() => window.__fog.G.raid?.t > 1);
+  await a.evaluate(() => { const { raid: r } = window.__fog.G; r.kill(r.player, null); }); await a.waitForSelector('.hd-out.on'); await a.locator('.hd-out').tap(); await a.waitForFunction(() => /あきらめますか/.test(document.querySelector('#modal.on')?.innerText || '')); await settled(a);
+  const lying = await text(a, '#modal'); check(/まだ渡りきっていません。装備もカードキーも元のまま戻ります。/.test(lying) && !/失われ/.test(lying), 'whoever lies there before it stands is not told that he would lose something by giving up', lying); await a.locator('#modal .btn', { hasText: '待つ' }).click();
   await a.evaluate(async () => { const { raid: r } = window.__fog.G; while (r.state === 'play') { r.kill(r.player, null); await new Promise((f) => setTimeout(f, 300)); } }); await hub(a); now = await all();      // (first he goes down: the other might still come)
   check(!kept(was[0], now[0], ['stash']).length && await held(a) === 1 && !now[0].inRaid && await hears(a, /渡れなかった。装備もカードキーも元のまま/), 'whoever dies before it stands has his kit and his card, and nothing is booked', [kept(was[0], now[0], ['stash']), await toasts(a)]);
 
@@ -328,7 +330,8 @@ async cross() {
   check(await held(a) === 1 && !now[0].inRaid && !kept(was[0], now[0], ['stash', 'stats']).length && await hears(a, /カードキーも戻った/), 'loaded anew on the way: kit and card are back', await toasts(a));
   await a.waitForFunction(() => window.__room.peers().length === 2); await b.waitForFunction(() => window.__room.peers().length === 2); seats[0] = await a.evaluate(() => window.__room.peers()[0].peer);
   await a.evaluate(() => { let n = 0; const step = () => { const { co, G } = window.__fog; if (G.raid && co) { if (co.paid) { window.__seen = n; return; } n++; } requestAnimationFrame(step); }; step(); });
-  g = await go(14); await Promise.all([start(a, g, 0), start(b, g, 1)]); await Promise.all(both.map((p) => p.waitForFunction(() => window.__fog.co?.paid))); await a.waitForFunction((k) => !!JSON.parse(localStorage.getItem(k)).inRaid?.spent, KEY);
+  g = await go(14); await start(b, g, 1); await b.waitForFunction(() => /まとめ役を待っている/.test(document.querySelector('.hud-toasts').innerText.replace(/\s/g, ''))); await start(a, g, 0);
+  check(await b.waitForFunction(() => /渡りきった。ここからは、倒れると装備を失う/.test(document.querySelector('.hud-toasts').innerText.replace(/\s/g, ''))).then(() => true, () => false), 'he had been told that nothing is at stake: when it stands after all, he is told that too'); await shot(b, '37-b-stands'); await Promise.all(both.map((p) => p.waitForFunction(() => window.__fog.co?.paid))); await a.waitForFunction((k) => !!JSON.parse(localStorage.getItem(k)).inRaid?.spent, KEY);
   const seen = await a.evaluate(() => window.__seen); check(seen >= 18, 'the leader has seen some pictures of it before his card is used up', seen);
   await load(a); check(await held(a) === 0 && !(await disk(a)).inRaid && await hears(a, /使ったカードキーは戻らない/), 'loaded anew after it: the card is used up, and he is told', await toasts(a));
   await b.waitForTimeout(12000); check(await b.evaluate(() => window.__fog.G.raid?.state === 'play' && window.__fog.co.alone !== undefined), 'the guest is across, and goes on without him'); await b.evaluate(() => { window.__fog.god(true); window.__fog.die(); }); await page(b); await b.locator('.rs-base').tap(); await b.waitForFunction((n) => window.__over.length === n, await overs(b) + 0); await shot(b, '37-b');

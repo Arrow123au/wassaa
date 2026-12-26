@@ -200,6 +200,12 @@ test('until it stands every end of the raid gives the card back, after that only
   assert.deepEqual([passCount(p), p.stash.h - rows], [1, 1]);
 });
 
+test('a crossing that has never begun is handed out once more, or he could turn back at no cost until weather and landing suit him', () => {
+  const p = expedition(), next = nextRaid(p, ATOLL).seed, go = (o) => { const { seed } = depart(p, { map: ATOLL }); recoverInterruptedRaid(p, o); return seed; };
+  assert.deepEqual([go({ again: true }), go({ again: true }), go()], [next, next, next]); assert.notEqual(go(), next, 'one that was broken off otherwise is not');
+  assert.equal(recoverInterruptedRaid(p, { again: true }), '', 'and where no raid was running nothing is taken back'); assert.equal(p.flags.outs, 2);
+});
+
 test('of several only the one who leads pays; where the room goes counts, not the hub', () => {
   const card = () => { const p = newProfile(); p.flags.tutorial = false; assert.ok(autoPlace(p.stash, newItem(PASS))); return p; };
   const guest = card(); assert.equal(depart(guest, { map: ATOLL, pays: false }).mapDef, ATOLL);

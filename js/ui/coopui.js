@@ -145,7 +145,7 @@ function beat() {
 function depart(go, over) {
   leaving = false; walked = go.map;
   aside();
-  return App.startParty(go, (end) => { const raid = end.how === 'raid'; put = raid && !end.back; landed = clock(); over(raid ? null : end); beat(); }) === true;
+  return App.startParty(go, (end) => { const raid = end.how === 'raid'; put = raid && !end.back; landed = clock(); over(raid ? null : end); if (end.note) lobby.note = { what: end.note }; beat(); }) === true;
 }
 
 // ------------------------------------------------------------------ what a raid for real needs of his own page
@@ -263,7 +263,7 @@ const NOTE = {
   turn: (n, lead, code, v) => (n.trial !== v.trial ? MODE[+v.trial][0] + 'に|変わった。|' : n.map !== v.map ? '行き先が|変わった。|' : 'まとめ役が|選び直した。|') + 'もう一度|準備よしを押す',
   save: (n, lead) => (hasTurn() ? 'セーブが|変わった。|もう一度|' : '別のタブで|準備した。|ここで遊ぶなら、|もう一度|') + (lead ? '出撃する' : '準備よしを押す'),
   code: () => 'コードは4文字。|0・1・I・L・O は|使わない', none: () => '部屋が見つからない。|コードを確かめる。|相手もこの画面を|開いておく', full: (n, lead, code) => '部屋 ' + code + ' は|満員', out: (n, lead, code) => '部屋 ' + code + ' は|もう出撃した。|戻るまで待つ',
-  version: () => '版が違う。|どちらもページを|開き直す', line: () => 'つながらない。|少し待って、|もう一度試す', busy: (n, lead, code, v) => (n.who && n.who.length ? folk(n.who) + 'の端末は、|いま出撃できない。|別のタブで遊んでいないか|確かめてもらう' : 'いまは出撃できない。|' + (v.map === ATOLL ? 'カードキーがあるか、|' : '') + '別のタブで遊んでいないか|確かめる'), role: (n) => 'まとめ役は|' + folk(n.who) + 'に|替わった', off: () => '出撃は取り消された',
+  version: () => '版が違う。|どちらもページを|開き直す', line: () => 'つながらない。|少し待って、|もう一度試す', busy: (n, lead, code, v) => (n.who && n.who.length ? folk(n.who) + 'の端末は、|いま出撃できない。|別のタブで遊んでいないか|確かめてもらう' : 'いまは出撃できない。|' + (v.map === ATOLL ? 'カードキーがあるか、|' : '') + '別のタブで遊んでいないか|確かめる'), role: (n) => 'まとめ役は|' + folk(n.who) + 'に|替わった', off: () => '出撃は取り消された', shore: () => '環礁へは|渡れなかった。|装備もカードキーも|元のまま',
   deaf: (n, lead) => (n.mine ? 'この端末の|返事が|届かなかった。|' : folk(n.who) + 'と|つながらない。|') + (lead ? 'もう一度出撃する' : '次の合図を待つ'), world: (n) => whom(n) + 'の|地図が|合わない。|全員がページを|開き直す',
 };
 const whom = (n) => (n.mine ? 'この端末' : folk(n.who));

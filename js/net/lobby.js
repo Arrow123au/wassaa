@@ -374,7 +374,7 @@ export class Lobby {
       if (lead.g && !lead.raid && lead.g.p.length === MOST && !lead.g.p.includes(me.id)) { this.leave('full'); return; }
       if (lead.m && !lead.raid) { this.trial = !!lead.t; if (this.opens(me, lead.m)) this.map = lead.m; }          // should I become the maker, it stays with his map and his mode
       if (me.mk && this.mine && !lead.raid && !lead.g && !this.ask && !this.ans && t - this.regained > REGAIN) { this.regained = this.led = t; me.mk = this.top = Math.min(this.top + 1, TOP); lead = this.maker(crew); }
-      if (lead !== me) { if (me.mk && t - this.led > ROLE) { this.note = { what: 'role', mine: false, who: [this.called(lead, crew)] }; this.heir = lead.id; this.led = t; } me.mk = 0; }
+      if (lead !== me) { if (me.mk && t - this.led > ROLE) { if (this.note?.what !== 'shore') this.note = { what: 'role', mine: false, who: [this.called(lead, crew)] }; this.heir = lead.id; this.led = t; } me.mk = 0; }
     }
     if (lead || !this.room.connected() || crew.some((p) => p.mk === null)) this.orphan = null;
     else {

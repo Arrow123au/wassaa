@@ -316,6 +316,12 @@ both('if the next in line is asleep the one behind him takes over', async (o) =>
   assert.deepEqual(lead([b, c, d]), Array(3).fill('Np2'), 'he wakes up and sees that he is late');
 });
 
+both('why he is back from a crossing that was called off is worth more than who has the say now', async (o) => {
+  const t = await together(3, o), [a, b] = t.pages;
+  cut(t, a, true); await t.run(4000); b.lobby.note = { what: 'shore' }; cut(t, a, false); await t.run(3000);
+  assert.deepEqual([lead([b])[0], b.view().note], ['Np0', { what: 'shore' }]);
+});
+
 both('a maker whose line was cut comes back: he has made the room, and the role is his again; whoever had it meanwhile is told', async (o) => {
   const t = await together(3, o), [a, b, c] = t.pages;
   cut(t, a, true);
