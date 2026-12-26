@@ -6,6 +6,8 @@
 <title>FOGLINE map preview</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
+  @font-face { font-family: "Zen Kaku Gothic New"; font-weight: 400; src: url("../assets/fonts/ZenKakuGothicNew-Regular.woff2") format("woff2"); }
+  @font-face { font-family: "Zen Kaku Gothic New"; font-weight: 600 700; src: url("../assets/fonts/ZenKakuGothicNew-Bold.woff2") format("woff2"); }
   html, body { margin: 0; background: #0e1514; color: #e8e4d8; font: 12px/1.35 "Zen Kaku Gothic New", "IPAGothic", "WenQuanYi Zen Hei", sans-serif; }
   #view { display: inline-flex; gap: 14px; padding: 12px; align-items: flex-start; }
   canvas { display: block; image-rendering: pixelated; }
@@ -51,6 +53,7 @@ const FCOL = { stray: '#a07a4a', warden: '#e8e4d8', rival: '#6f8fb8' };
 
 try {
   const mod = await import(`../js/data/map_${name}.js?t=${Date.now()}`);
+  await Promise.allSettled(['400 12px', '600 11px'].map((f) => document.fonts.load(f + ' "Zen Kaku Gothic New"', '霧')));      // the picture is painted once: with the letters of the game, on every machine
   draw(mod.default);
 } catch (e) {
   document.getElementById('title').textContent = 'load error';
