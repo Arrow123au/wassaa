@@ -91,21 +91,35 @@ const HIRA = (c) => String.fromCharCode(c.charCodeAt(0) - 0x60);
 const cache = new Map();
 /** The text as a list of steps: a string (kana and signs) or a list of readings. */
 function steps(text) {
-  let l = cache.get(text);
-  if (l) return l;
-  l = [];
+  const entry = cache.get(text);
+  if (entry) return entry;
+  const l = [];
   const t = readings(), s = text.normalize('NFKC').toLowerCase().replace(/[ァ-ヶ]/g, HIRA);
   let run = '';
   const flush = () => { for (const c of plain(run)) l.push(c); run = ''; };
   for (const c of s) { const r = t.get(c); if (r && r.length) { flush(); l.push(r); } else if (c === '々') { flush(); l.push(l[l.length - 1] || c); } else run += c; }
   flush();
-  cache.set(text, l);
-  return l;
+  // A match can only begin at a character boundary or the start of a reading.
+  let initials = '';
+  for (const step of l) {
+    if (typeof step === 'string') initials += step;
+    else for (const reading of step) initials += reading[0];
+  }
+  const value = { list: l, initials };
+  cache.set(text, value);
+  return value;
 }
+// A single keystroke compares the same query with every item. Keep just that query.
+let lastQuery = '', queryKana = '';
 /** Can some place of the text (kanji, kana, signs) be read as the query? The query may stop in the middle of a reading. */
 export function reads(text, query) {
-  const q = plain(String(query).normalize('NFKC').replace(/[ァ-ヶ]/g, HIRA)), l = steps(text);
-  if (!q) return false;
+  const key = String(query);
+  if (key !== lastQuery) {
+    queryKana = plain(key.normalize('NFKC').replace(/[ァ-ヶ]/g, HIRA));
+    lastQuery = key;
+  }
+  const q = queryKana, { list: l, initials } = steps(text);
+  if (!q || !initials.includes(q[0])) return false;
   const go = (i, k) => {
     if (k >= q.length) return true;
     if (i >= l.length) return false;

@@ -65,7 +65,20 @@ test('draws cover each use, do not consume the raid stream, and a full crate ret
 test('charts mark only applicable, unsearched sites. No key is spent and marks are distinct from locks', () => {
   for (const m of shores) {
     const r = build(m), charts = COAST.filter(d => d.points && d.map === m);
-    assert.equal(charts.length, 5);
+    const original = COAST.slice(0, 3279).filter(d => d.points && d.map === m);
+    assert.equal(original.length, 5);
+    const winter = charts.slice(original.length);
+    assert.equal(charts.length, { port: 7, refinery: 7, shipyard: 6, cape: 6 }[m]);
+    assert.deepEqual(charts.slice(0, 5), original);
+    for (const d of winter) {
+      const marks = surveyMarks(r, [newItem(d.id)]);
+      const expected = r.locks.filter(q => d.points.includes(q.lock.id));
+      assert.equal(expected.length, d.points.length);
+      assert.equal(marks.length, expected.length);
+      for (const c of expected) {
+        assert.ok(!c.lock.open && marks.some(q => q.x === c.x && q.y === c.y && q.source === d.short), d.id);
+      }
+    }
     const first = newItem(charts[0].id);
     const a = surveyMarks(r, [first]);
     assert.equal(a.length, 9);
@@ -76,6 +89,9 @@ test('charts mark only applicable, unsearched sites. No key is spent and marks a
     assert.equal(surveyMarks(r, [first]).length, 8);
     assert.ok(!c.lock.open);
     assert.deepEqual(surveyMarks(r, [newItem(COAST.find(d => d.points && d.map !== m).id)]), []);
+    const base = surveyMarks(r, original.map(d => newItem(d.id)));
+    assert.equal(base.length, 10); assert.equal(base.map(q => q.n).join(''), 'アイウエオカキクケコ');
+    for (let i = 1; i < base.length; i++) assert.ok(base[i - 1].dist <= base[i].dist);
     const all = surveyMarks(r, charts.map(d => newItem(d.id)));
     assert.equal(all.length, 10); assert.deepEqual(all.map(q => q.n).join(''), 'アイウエオカキクケコ');
     for (let i = 1; i < all.length; i++) assert.ok(all[i - 1].dist <= all[i].dist);
@@ -201,13 +217,13 @@ test('42 casters including throw numbers above 127, identical times and arcs on 
   assert.equal(high, 16);
 });
 
-test('a guest without a gun strikes once. A host and a spectator see the movement, the damage and the recovery', () => {
+function checkGuestStrike(id) {
   const w = pages(3, { calm: true, net: { latency: 35, jitter: 5 }, kit: (profile, seat) => {
     if (seat !== 1) return;
     const inv = profile.loadout;
     inv.primary = inv.secondary = null;
     inv.backpack.g.items = [];
-    assert.ok(autoPlace(inv.backpack.g, newItem(tool.id)));
+    assert.ok(autoPlace(inv.backpack.g, newItem(id)));
   } });
   const [home, guest, third] = w.pages;
   const [x, y] = lane(home.raid.map), k = home.raid.enemies.findIndex(a => a.faction === 'stray');
@@ -245,4 +261,12 @@ test('a guest without a gun strikes once. A host and a spectator see the movemen
     assert.ok(foe.hp < 150);
     assert.ok(!(page.raid.party[1].swing > 0));
   }
+}
+
+test('a guest without a gun strikes once. A host and a spectator see the movement, the damage and the recovery', () => {
+  checkGuestStrike(tool.id);
 });
+
+for (const id of ['cs_blade_02e', 'cs_blade_02h']) {
+  test('winter blade damage reaches the host and spectator ' + id, () => checkGuestStrike(id));
+}
