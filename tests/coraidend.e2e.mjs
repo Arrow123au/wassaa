@@ -8,6 +8,8 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import path from 'node:path';
+import { COOP } from '../js/config.js';
+import { WATCH } from '../js/raid/atoll.js';
 import { inBrowser } from './fakeroom.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -255,7 +257,7 @@ async cross() {
   await settled(a); await a.locator('#modal .btn', { hasText: '1枚使って出撃' }).tap();
   await Promise.all(both.map((p) => p.waitForFunction(() => window.__fog.G.raid?.state === 'play' && window.__fog.G.raid.map.id === 'atoll' && window.__fog.co?.paid)));
   const world = () => Promise.all(both.map((p) => p.evaluate(() => { const { raid: r } = window.__fog.G; return JSON.stringify([r.seed, r.enemies.map((e) => [e.home?.x | 0, e.maxHp]), r.stations.map((s) => [s.id, s.chief.maxHp]), r.containers.length, r.start.map((v) => v | 0)]); }))), [wa, wb] = await world(), one = JSON.parse(wa);
-  check(wa === wb && one[0] === forecast.seed && one[1].length === 68 && one[2].map((s) => s[1]).join() === '2640,2320,2480,2800', 'both are on the atoll of the forecast: the same landing, 68 enemies for two, and chiefs who stand more', [one[0], one[1].length, one[2]]);
+  check(wa === wb && one[0] === forecast.seed && one[1].length === 44 + 4 * COOP.watch[2] + 16 * COOP.posts[2] && one[2].every(([id, hp]) => hp === Math.round(WATCH[id].hp * COOP.chief[2])), 'both are on the atoll of the forecast: the same landing, more enemies for two, and chiefs who stand more', [one[0], one[1].length, one[2]]);
   const at = await Promise.all(both.map(disk));
   check(at[0].inRaid.spent?.id === 'key_atoll' && !at[0].inRaid.card && !at[1].inRaid.spent && !at[1].inRaid.card && await held(a) === 1 && await held(b) === 1, 'the crossing stands: one card of the leader is used up, and the guest has his', [await held(a), await held(b)]);
   await a.waitForTimeout(600); await shot(a, '31-a-landing'); await shot(b, '31-b-landing');
@@ -270,10 +272,11 @@ async cross() {
 
   // each of them kills two of the chiefs, the guest with rounds of his own (what he hits the other page books, and it says who is dead): the submarine opens for both
   await a.evaluate(() => { const { raid: r } = window.__fog.G; for (const s of r.stations.slice(2)) s.chief.hp = 8; for (const s of r.stations.slice(0, 2)) r.kill(s.chief, r.player); }); await b.waitForTimeout(500);
-  for (const n of [2, 3]) await b.evaluate((n) => new Promise((done) => {
-    const { raid: r } = window.__fog.G, me = r.player, c = r.stations[n].chief, beat = setInterval(() => {
+  for (const n of [2, 3]) await b.evaluate((n) => new Promise((done, fail) => {
+    const { raid: r } = window.__fog.G, me = r.player, c = r.stations[n].chief, end = performance.now() + 60000, beat = setInterval(() => {
+      if (performance.now() > end) { clearInterval(beat); fail(new Error('he does not get this chief down: ' + JSON.stringify([n, c.hp, c.maxHp, me.activeWeapon().ld]))); return; }
       if (c.dead || r.state !== 'play') { clearInterval(beat); done(); return; }
-      const q = r.map.moveCircle(c.x, c.y, me.r, 60, 0); me.x = q.x; me.y = q.y; me.aim = me.face = Math.atan2(c.y - me.y, c.x - me.x); me.fireCd = 0; me.tryFire(r);
+      const q = r.map.moveCircle(c.x, c.y, me.r, 60, 0); me.x = q.x; me.y = q.y; me.aim = me.face = Math.atan2(c.y - me.y, c.x - me.x); me.fireCd = 0; me.activeWeapon().ld.n = 9; me.tryFire(r);      // (the other page may need a while to say it: his magazine must not run out before)
     }, 150);
   }), n);
   await Promise.all(both.map((p) => p.waitForFunction(() => window.__fog.G.raid.stations.every((s) => s.chief.dead) && window.__fog.G.raid.extracts.some((e) => e.kind === 'seals' && window.__fog.G.raid.usable(e)))));
@@ -299,6 +302,15 @@ async cross() {
   await shot(b, '36-b-back'); await b.waitForFunction(() => window.__over.length === 1); check(await b.evaluate(() => !window.__fog.G.raid && window.__over[0].screen === 'hub'), 'and his page is free for the next one', await b.evaluate(() => window.__over));
   await a.waitForFunction(() => window.__room.peers().length === 2); seats[0] = await a.evaluate(() => window.__room.peers()[0].peer);
 
+  // he does not wait so long: he is told what for, the menu says that nothing is at stake yet, and so it is. And the leader, who is there only now, does not pay for an empty shore
+  was = await all(); g = await go(15); await start(b, g, 1);
+  await b.waitForFunction(() => /まとめ役を待っている。来なければ、装備もカードキーもそのままで戻る/.test(document.querySelector('.hud-toasts').innerText.replace(/\s/g, ''))); await shot(b, '36-b-told');
+  await b.keyboard.press('Escape'); await b.waitForSelector('#modal.on .dlg-title'); await settled(b); await b.locator('#modal .btn', { hasText: 'レイドを抜ける' }).click(); await b.waitForFunction(() => /引き返しますか/.test(document.querySelector('#modal').innerText)); await settled(b);
+  const early = await text(b, '#modal'); await shot(b, '36-b-early'); await b.locator('#modal .btn', { hasText: '引き返す' }).click(); await hub(b); await start(a, g, 0); now = await all();
+  check(/まだ渡りきっていません。装備もカードキーも元のまま戻ります。/.test(early) && !/失われ/.test(early) && !kept(was[1], now[1]).length && !now[1].inRaid && await held(b) === 1 && await hears(b, /引き返した。装備もカードキーも元のまま/), 'whoever turns back before it stands has all that he had', [early, kept(was[1], now[1]), await toasts(b)]);
+  await hub(a); now = await all(); check(!kept(was[0], now[0], ['stash']).length && await held(a) === 1 && !now[0].inRaid && await hears(a, /渡れなかった。装備もカードキーも元のまま/), 'and the leader, who comes when he has gone, has his card', [kept(was[0], now[0], ['stash']), await toasts(a)]);
+  await b.waitForFunction(() => window.__over.length === 2);
+
   // nobody comes along: the leader is not left alone on a shore that he has to fight free with others
   was = await all(); g = await go(12); await start(a, g, 0); await a.waitForTimeout(1500);
   check((await disk(a)).inRaid.card?.id === 'key_atoll' && await held(a) === 0, 'the leader is on his way: his card is laid aside'); await load(b); await hub(a); now = await all();
@@ -310,7 +322,9 @@ async cross() {
   was = await all(); g = await go(13); await start(a, g, 0); await a.waitForTimeout(700); await load(a); now = await all();
   check(await held(a) === 1 && !now[0].inRaid && !kept(was[0], now[0], ['stash', 'stats']).length && await hears(a, /カードキーも戻った/), 'loaded anew on the way: kit and card are back', await toasts(a));
   await a.waitForFunction(() => window.__room.peers().length === 2); await b.waitForFunction(() => window.__room.peers().length === 2); seats[0] = await a.evaluate(() => window.__room.peers()[0].peer);
+  await a.evaluate(() => { let n = 0; const step = () => { const { co, G } = window.__fog; if (G.raid && co) { if (co.paid) { window.__seen = n; return; } n++; } requestAnimationFrame(step); }; step(); });
   g = await go(14); await Promise.all([start(a, g, 0), start(b, g, 1)]); await Promise.all(both.map((p) => p.waitForFunction(() => window.__fog.co?.paid))); await a.waitForFunction((k) => !!JSON.parse(localStorage.getItem(k)).inRaid?.spent, KEY);
+  const seen = await a.evaluate(() => window.__seen); check(seen >= 18, 'the leader has seen some pictures of it before his card is used up', seen);
   await load(a); check(await held(a) === 0 && !(await disk(a)).inRaid && await hears(a, /使ったカードキーは戻らない/), 'loaded anew after it: the card is used up, and he is told', await toasts(a));
   await b.waitForTimeout(12000); check(await b.evaluate(() => window.__fog.G.raid?.state === 'play' && window.__fog.co.alone !== undefined), 'the guest is across, and goes on without him'); await b.evaluate(() => { window.__fog.god(true); window.__fog.die(); }); await page(b); await b.locator('.rs-base').tap(); await b.waitForFunction((n) => window.__over.length === n, await overs(b) + 0); await shot(b, '37-b');
 },

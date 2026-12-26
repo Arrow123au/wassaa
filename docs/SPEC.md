@@ -1,6 +1,7 @@
 # FOGLINE — spec (shared contract for all contributors)
 
-> 遠凪環礁 is a fifth destination that requires a consumable pass. See §20 and SYSTEMS §23.
+> BETA 1.6 遠凪環礁へ: the atoll, a fifth destination that a card key opens for one crossing. Four chiefs whose attacks are announced on the ground, one way out behind
+> them, and equipment of a seventh rarity. Alone, or two to four people with one card (§20, `docs/SYSTEMS.md` §23). The four ordinary maps are the same but for the cards in their boxes.
 >
 > BETA 1.5 仲間と戦う: two to four people fight side by side in one real raid, each with his own kit: more enemies for more people, help for
 > whoever has fallen, everybody's own loot and way out, eight calls instead of a chat (§3.6, `docs/SYSTEMS.md` §18). A raid alone is the same.
@@ -852,7 +853,7 @@ Full list: `docs/QA-alpha02.md` ([1]–[29]); every finding is fixed (see the "Q
 - Save sync (`js/core/save.js`): every `save()` stamps a version `{rev, wid}` (wid = page session). The cloud doc is
   overwritten only while it still holds the version the profile descends from (`profile.sync.cloud`); the cloud
   listener stays alive. A copy from another device is adopted when this side has nothing unsaved, waits while a raid
-  runs (also a raid still running elsewhere, < 25 min on ordinary maps or < 30 min at the atoll), and otherwise the player picks a copy in a dialog
+  runs (also a raid still running elsewhere, < 25 min on ordinary maps or < 35 min at the atoll), and otherwise the player picks a copy in a dialog
   (「セーブデータが2つあります」). Starter profiles (no raids/XP/credit change, no deliberate reset) are never uploaded and
   never beat progress. A cloud copy that another tab of this device put there is no other progress: the list of versions this one goes on from
   (`sync.past`, SYSTEMS §11.1) tells. Tabs: `flush()` only rewrites a version this page made itself; `storage` events keep idle tabs in sync; two tabs that both went on, and
@@ -1314,11 +1315,15 @@ a hand-in, reloading and the chapter filters. The full gallery uses a separate f
   `copy.js` accepts that choice in `flags.map`, keeps empty cards empty, and limits rumors to `MAPS`.
   No transfer code can be made during a crossing.
 - `js/game/atoll.js` finds one usable `key_atoll` in a carried grid (including the pouch) or in storage, including
-  nested bags. `depart(profile)` returns `null` for an unfunded or repeated crossing. Remove the ticket before
-  `beginRaid` copies the loadout. Save the staged raid only after successful construction. The optional marker
-  `inRaid.map = 'atoll'` keeps a 25-minute raid live for the other device for 30 minutes. All four ordinary maps keep the 25-minute window of BETA 1.4.
+  nested bags. `depart(profile, { map, pays })` returns `null` for an unfunded or repeated crossing. It takes the ticket
+  out before `beginRaid` copies the loadout, and lays it aside as `inRaid.card`. The crossing stands after three seconds of
+  the raid, or with others as soon as their pages have heard of one another (`CoRaid.crossing`). Only then `spendPass` uses the
+  ticket up (`inRaid.spent`). Whatever ends the raid before that gives kit and ticket back. Whatever ends it later does not,
+  except an update of the game (`recoverInterruptedRaid(p, { card: true })`). The optional marker `inRaid.map = 'atoll'` keeps a
+  25-minute raid live for the other device for 35 minutes. All four ordinary maps keep the 25-minute window of BETA 1.4.
 - `tools/mapgen_atoll.mjs` writes `js/data/map_atoll.js` deterministically. The four stations are connected by
-  two crossings on each side of the perimeter and by the central berth. Spawn at one of eight inlets.
+  two crossings on each side of the perimeter and by the central berth. Spawn at one of eight inlets, each as
+  likely as any other.
   `tools/mapcheck.mjs` checks the whole floor and paths from each entry to each station and the bell.
 - `Raid.stations` is null off the atoll. On it each entry knows its chart point, chief, rage state and any
   outstanding warning. A warning stays where the target was. Its marks are used for the world drawing, HUD,
@@ -1333,6 +1338,10 @@ a hand-in, reloading and the chapter filters. The full gallery uses a separate f
   access to its body. To keep a relic, take it and extract. It cannot be insured or put in the safe pouch.
 - In the stash, `GridView.moreRows` distinguishes off-screen items from empty rows. A held vertical direction
   stops on the last item. A new press may move the ring out of the list. The right stick still scrolls freely.
-- `node --test tests/atoll.test.mjs` checks the contracts. `node tests/atoll.e2e.mjs --shots` follows a locker
+- With two to four people one ticket, that of whoever gives the signal, is enough for all. The marks travel as event `pulse`: the place is the
+  same for everybody, the time runs on each page from the moment it shows the mark, and each page decides only whether its own player is hit.
+  Chiefs and guards are as strong as the people who are still in the raid make them (`weigh`, `COOP.chief`, `COOP.guard`), and there are more
+  guards (`COOP.watch`, `COOP.posts`). No trial walk. See SYSTEMS §23.4.
+- `node --test tests/atoll.test.mjs tests/atollco.test.mjs` checks the contracts. `node tests/atoll.e2e.mjs --shots` follows a locker
   find, a paid departure, the chart and ground warning, a staged four-chief clear, loot, extraction and reload.
   See SYSTEMS §23 for the separate full combat benchmark.

@@ -130,7 +130,8 @@ export const COOP = {
   // So many wardens come with every wave, to where the people are: by how many of them are still in the raid, and by map. Alone the port is easier than the yard, and that is how it stays
   patrol: { port: [0, 0, 1, 2, 4], refinery: [0, 0, 2, 3, 4], shipyard: [0, 0, 4, 7, 8], cape: [0, 0, 3, 4, 6] },
   boss: [1, 1, 1.6, 2.2, 2.8], guard: [1, 1, 1.25, 1.5, 1.75], // x their hit points
-  watch: [0, 0, 2, 3, 4], posts: [0, 0, 1, 1, 2],              // so many men more beside every chief of the atoll, and at every other post there
+  chief: [1, 1, 2, 4, 6],                                      // ... but the chiefs of the atoll have more than the whole of it for everybody, or that crossing gets easy with friends (SYSTEMS §23.4)
+  watch: [0, 0, 2, 3, 4], posts: [0, 0, 1, 1, 2],              // so many men more beside every chief there, and at every other post
   // Down instead of dead as long as somebody else is up (raid/down.js): s until it is over, how often in a raid, px/s of whoever crawls, s of help, and how much of head and chest is back then;
   // alone: how much if there is nobody left to help because of the line
   down: { s: 45, times: 2, speed: 30, help: 5, up: 0.35, alone: 0.2 },

@@ -35,9 +35,9 @@ function laden(p, map, { shop = 77, raids = 12 } = {}) {
   return migrate(p);                                             // (as it comes from the storage)
 }
 const setOut = (p, map, party, seat = 0, more = {}) => {        // as startParty() does it, for whom the room has said so
-  const { seed, near } = nextRaid(p, map), hash = worldHash(partyRaid(p, { map, seed, near, party, seat }));
+  const { seed, near } = nextRaid(p, map), hash = worldHash(partyRaid(p, { map, seed, near, party, seat, payer: seat }));      // (it is his raid, whatever his seat)
   beginRaid(p);
-  return { seed, near, hash, raid: partyRaid(p, { map, seed, near, party, seat }, more, true) };
+  return { seed, near, hash, raid: partyRaid(p, { map, seed, near, party, seat, payer: seat }, more, true) };
 };
 
 /**

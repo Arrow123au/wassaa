@@ -260,6 +260,7 @@ function enterRaid(raid) {
   paused = false;
   ending = false;
   landing = !!raid.stations && !raid.trial;
+  pictures = 0; patience = performance.now() + 3000;
   markT = 0; markPouch = null;
   writeMark(raid, true);
   safe(() => FX.reset(), 'fx.reset');
@@ -275,33 +276,40 @@ function enterRaid(raid) {
   return true;
 }
 
-let landing = false;       // he crosses to the atoll, and it is not certain yet that he gets there
+let landing = false;       // he crosses to the atoll, and it is not certain yet that he gets there: whatever ends his raid now costs him nothing (onRaidEnd, writeMark)
+let pictures = 0, patience = 0;      // since he who pays for a party could do so, and when somebody who has to wait is told what for
 /**
  * Asked in every frame as long as that is open. As soon as the crossing stands its card is used up. Alone it does after three seconds: a phone that gives up over the first picture of the largest
- * map has not been there. With others it stands when they have heard of one another (CoRaid.crossing), or never does. false: he is back in the hub, and it has cost nothing.
+ * map has not been there. With others it stands when they have heard of one another (CoRaid.crossing) and he who pays has seen some pictures of it, or never does. false: he is back in the hub,
+ * and it has cost nothing.
  */
 function crossed(raid) {
-  const stands = party ? party.co.crossing() : raid.t > 3 || null;
-  if (stands === null) return true;
+  const pays = !!party && party.co.payer === party.co.me, stands = party ? party.co.crossing() : raid.t > 3 || null;
+  if (stands === null || (stands && pays && ++pictures < 20)) {
+    if (party && patience && performance.now() > patience && !safe(() => HUD.introOpen())) { patience = 0; safe(() => HUD.toast((pays ? '仲間' : 'まとめ役') + 'を待っている。来なければ、装備もカードキーもそのままで戻る', 'info'), 'hud.toast'); }
+    return true;
+  }
   landing = false;
   if (!stands) { turnBack(raid); return false; }
   if (spendPass(G.profile)) { save(); flush(); }
   if (party) party.co.paid = true;
   return true;
 }
-function turnBack(raid) {
-  ending = true;             // nothing is booked (onRaidEnd)
+/** The crossing has not come to stand: he is in the hub again as he was, and nothing is booked. own: he has turned back himself. */
+function turnBack(raid, own = false) {
+  const back = party ? { room: true } : 'deploy';
+  ending = true;             // (onRaidEnd)
   raid.end('mia');
-  seeThemHome(raid);         // the others hear that he is not coming
+  if (party) seeThemHome(raid);         // the others hear that he is not coming
   hushRaid();
   clearRaid();
   recoverInterruptedRaid(G.profile);
   clearMark();
   save();
   freeRaid();
-  show('hub', { room: true });
+  show('hub', back);
   clearToasts();
-  toast('渡れなかった。装備もカードキーも元のまま', 'warn', 6000);
+  toast((own ? '引き返した' : '渡れなかった') + '。装備もカードキーも元のまま', 'warn', 6000);
 }
 
 // A raid with others in it. js/net/coraid.js plays it; here is how it begins and ends. For real (本番) the save goes the way that it goes alone: what
@@ -441,13 +449,15 @@ const firstRaid = () => !!G.profile?.flags?.tutorial;
 async function abandonRaid() {
   const raid = G.raid;
   if (!raid || raid.state !== 'play') { if (paused) closePause(); return; }
-  const own = raid.trial ? '試し歩きをやめて、部屋に戻りますか？\n装備は減りません。' : '';
+  const own = raid.trial ? '試し歩きをやめて、部屋に戻りますか？\n装備は減りません。' : '', early = landing;
   const lost = firstRaid() ? '拾った物は失われます（セーフポーチの中身を除く）。初回の保護で、持ち込んだ装備は戻ります。'
     : '持ち込んだ装備と拾った物はすべて失われます（セーフポーチの中身を除く）。' + (G.profile?.inRaid?.ins?.length ? '保険をかけた装備は、戻ることがあります。' : '');
-  const ask = (party ? 'レイドを抜けますか？\n' : 'レイドを放棄しますか？\n') + lost + '腕前も伸びません。' + (party && !party.co.solitary ? '\n仲間のレイドは続きます。' : '');
-  const ok = await confirmDialog(own || ask, party ? '抜ける' : '放棄する', '続ける', !own);
+  const ask = early ? '引き返しますか？\nまだ渡りきっていません。装備もカードキーも元のまま戻ります。'
+    : (party ? 'レイドを抜けますか？\n' : 'レイドを放棄しますか？\n') + lost + '腕前も伸びません。' + (party && !party.co.solitary ? '\n仲間のレイドは続きます。' : '');
+  const ok = await confirmDialog(own || ask, early ? '引き返す' : party ? '抜ける' : '放棄する', '続ける', !own && !early);
   if (G.raid !== raid || raid.state !== 'play') { if (paused) closePause(); return; }
   if (!ok) { if (paused) openPause(); return; }
+  if (early && !landing) return abandonRaid();        // the crossing has come to stand while he was reading: now it would cost him his kit
   closePause(true);
   if (party) party.quit = true;
   raid.end('mia');
@@ -457,6 +467,7 @@ function onRaidEnd({ state, result }) {
   if (ending) return;
   ending = true;
   const { raid } = G;
+  if (landing) { landing = false; setTimeout(() => turnBack(raid, state === 'mia'), 0); return; }      // he has never got there, however it has ended
   if (!raid.trial) bringHome(result);
   safe(() => {
     if (state === 'extracted') { Audio.play('extract_done'); Audio.play('survive', { delay: 1.1 }); } else if (state === 'dead') Audio.play('kia');
@@ -521,7 +532,7 @@ function openPause(why = '') {
     (why ? '<p class="dlg-note dlg-why" data-pausewhy>' + esc(why) + '</p>' : '') +
     '<p class="dlg-note">使える脱出地点：' + open + ' か所。' + (stops ? '止まっている間は時間も敵も止まります。' : '') + '</p>' +
     (stops ? '' : '<p class="dlg-note">' + tx(party && party.co.solitary ? '仲間と始めたレイドは、一人になっても止まりません。' : '仲間と出撃中は止まりません。') + '<br>' + tx('開いている間も時間と敵は動きます。') + '</p>') +
-    (!raid.trial && safe(() => raid.inDanger(), 'raid.danger') ? '<p class="dlg-note dlg-danger">戦闘中です。いまアプリを閉じたり再読み込みしたりすると MIA（' + (firstRaid() ? '拾った物' : '装備') + 'を失う）になります。</p>' : '') +
+    (!raid.trial && !landing && safe(() => raid.inDanger(), 'raid.danger') ? '<p class="dlg-note dlg-danger">戦闘中です。いまアプリを閉じたり再読み込みしたりすると MIA（' + (firstRaid() ? '拾った物' : '装備') + 'を失う）になります。</p>' : '') +
     (stops ? '' : '<div data-mates></div>');                  // (what can be set for each of the others: js/ui/callui.js)
   modal(html, [
     { label: '設定', value: 'settings' },
@@ -654,7 +665,7 @@ function writeMark(raid, force) {
   if (!raid || raid !== G.raid || raid.state !== 'play' || ending || !p || !p.inRaid) return;
   const pouch = JSON.stringify(p.loadout.pouch);           // it stays the player's, whatever happens: so it is kept as soon as it changes
   if (pouch !== markPouch) { if (markPouch !== null) flush(); markPouch = pouch; }
-  const u = performance.now() - handedOver <= 3000, d = !u && !!safe(() => raid.inDanger(), 'raid.danger');   // an update costs nothing, whichever tab settles the raid
+  const u = performance.now() - handedOver <= 3000, d = !u && !landing && !!safe(() => raid.inDanger(), 'raid.danger');   // an update costs nothing, whichever tab settles the raid
   if (!force && d === markDanger && u === markNew) return;
   markDanger = d; markNew = u;
   try { localStorage.setItem(MARK, JSON.stringify({ at: p.inRaid.at, d: d ? 1 : 0, t: Date.now(), ...(u && { u: 1 }) })); } catch (e) { /* storage blocked */ }

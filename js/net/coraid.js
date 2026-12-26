@@ -63,7 +63,7 @@ export const canBegin = ({ room, seats, me, raid, map, seed } = {}) => !!room &&
  * settings are the live ones, for the raid asks them how to aim. Nobody has to limp through a trial, and no job counts there. more: what else Raid takes.
  * live: he has set out for it (beginRaid). Then it plays on the save itself, as alone; a rumour and a dive change only the boxes of his own page.
  */
-export function partyRaid(profile, { map, seed, near = false, party, seat = 0, trial = false }, more = {}, live = false) {
+export function partyRaid(profile, { map, seed, near = false, party, seat = 0, payer = 0, trial = false }, more = {}, live = false) {
   if (!realPlace(map, seed) || !(party > 1 && party <= SEATS) || (trial && DESTINATIONS[map].sectors)) return null;
   let p = profile;
   if (trial || !live) {
@@ -71,7 +71,8 @@ export function partyRaid(profile, { map, seed, near = false, party, seat = 0, t
     p.inRaid = p.rumor = null; delete p.flags.dive; p.settings = profile.settings;
     if (trial) { p.body = null; p.tasks = {}; } else settleBody(p);
   }
-  return new Raid({ ...more, mapDef: DESTINATIONS[map], seed, near: !!near, inv: p.loadout, profile: p, party, seat, trial: !!trial });
+  // Everybody has a draw of his own for a card, as with the pieces of the chiefs; whose raid it is (he who pays, whatever his seat) has the one that he would have had alone
+  return new Raid({ ...more, mapDef: DESTINATIONS[map], seed, cardSeed: seat === payer ? seed : seed + (seat + 1) * 7919, near: !!near, inv: p.loadout, profile: p, party, seat, trial: !!trial });
 }
 
 // ------------------------------------------------------------------ what goes out
@@ -185,10 +186,11 @@ export class CoRaid {
     return t > due || (seat.state === 'follow' && due - t < APART && link.now - link.mates[seat.host].heard < STALE) ? t : due;
   }
 
-  /** One card for all. It is spent as soon as he who pays has heard anybody (js/main.js), and he says so (paid); whoever hears that says it on. true: that is so, the crossing stands. null: not yet.
-   *  false: it is not going to happen any more. Then the crossing has never begun, and has cost nothing. */
+  /** One card for all. It is spent as soon as he who pays has heard from anybody who is there (js/main.js): not from somebody who has gone home again, nor only once, for the room keeps the last words
+   *  of a page that has died. Then he says so (paid); whoever hears that says it on. true: that is so, the crossing stands. null: not yet. false: it is not going to happen any more. Then the crossing has never begun, and has cost nothing. */
   crossing() {
-    if (this.paid || this.others.some((o) => (this.payer === this.me ? o.n > 0 : o.m.last?.paid))) return true;
+    const there = ({ n, m: { last: s } }) => n > 0 && (s?.life === 'up' || s?.life === 'down');
+    if (this.paid || this.others.some((o) => (this.payer === this.me ? there(o) : o.m.last?.paid))) return true;
     return this.alone || this.others.every((o) => o.a.left) || this.others.some((o) => o.a.left && o.a.seat === this.payer) || this.link.now - this.awake > GONE ? false : null;
   }
   /** Am I the only one left, whether the others are gone or my line is? */

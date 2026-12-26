@@ -395,6 +395,9 @@ async function gate(check) {
   await cards(a, 0); check(await says(a, /カードキーがない。行き先を変える/) && await a.waitForFunction((s) => document.querySelector(s).disabled, act('go'), { timeout: 4000 }).then(() => true, () => false), 'the card is gone: he is told, and nobody sets off', await step(a));
   await every(a, 'the leader has no card any more', FOOT, '.coop', sizes); await a.setViewportSize({ width: 390, height: 844 });
   await cards(a, 1); await a.waitForSelector(goes); check(await small() === 'カードキー 1枚', 'and with one again it goes on');
+  await a.evaluate(() => { window.__may = () => new Promise((r) => { window.__say = r; }); }); await calm(a); await a.tap(act('go')); await a.waitForFunction(() => window.__say); await a.evaluate(() => window.__say(false));
+  check(await says(a, /いまは出撃できない。カードキーがあるか、別のタブで遊んでいないか確かめる/), 'his page cannot begin: it may be for the card', await text(a)); await every(a, 'he cannot begin, for whatever reason', FOOT, '.coop', sizes); await a.setViewportSize({ width: 390, height: 844 });
+  await a.evaluate(() => { window.__may = async () => true; }); await asks(a); await calm(a); await a.waitForSelector(goes);
   await a.tap(act('go')); const one = await both(check, a, b, 1, 'the crossing', true), said = [await asks(a), await asks(b)];
   check(one.map === 'atoll' && one.payer === 0 && /^may atoll with a card,/.test(said[0]) && /seed atoll/.test(said[0]) && !/may/.test(said[1]), 'the leader is asked about his card at the last moment, and both know who pays', [one, said]);
   // back, and the leader goes away: whoever leads now has to have a card himself

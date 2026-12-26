@@ -239,7 +239,7 @@ function checks(w, say) {
       }
     }
     for (const p of w.pages) if (p.raid?.stations && !p.closed && !p.asleep && p.raid.state === 'play' && w.now() > p.from + 5) {
-      const want = COOP.boss[Math.max(1, stillIn(p.raid).length)];
+      const want = COOP.chief[Math.max(1, stillIn(p.raid).filter((a) => !a.away).length)];
       lasts(p.me + ' weight', p.raid.stations.some((s) => s.chief.brain && !s.chief.dead && Math.abs(s.chief.maxHp - WATCH[s.id].hp * want) > 3), 1, () => 'the chiefs have ' + p.raid.stations.map((s) => s.chief.maxHp).join('/') + ' HP, and it should be ×' + want, p);
       const relics = p.raid.enemies.filter((a) => a?.loot).map((a) => allItems([a.loot]).filter((it) => it.id.startsWith('relic_')).length);
       lasts(p.me + ' relic', relics.some((n) => n > 1), 1, () => 'two relics on one body', p);

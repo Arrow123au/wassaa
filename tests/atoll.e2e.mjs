@@ -227,12 +227,22 @@ async function cross(width, height) {
     await page.reload(); await ready();
     await has(() => /カードキーも戻った/.test(document.querySelector('#toasts')?.textContent || document.body.textContent));
     assert.deepEqual([await own('key_atoll'), await stored()], [1, null]);
+    stage = 'turned back before it stands';
+    const kit = () => ev(() => { const { loadout: l, stats } = JSON.parse(localStorage.getItem('fogline.profile.v1')); return [l.primary.id, l.armor.id, l.backpack.g.items.length, stats.raids, stats.mia | 0]; }), had = await kit();
+    await choose(); await press(page.getByText('1枚使って出撃', { exact: true }));
+    await has(() => { const f = window.__fog; if (f.G.raid?.stations?.length !== 4) return false; f.pause(); return true; });
+    await settled(); await press(page.getByText('レイドを放棄', { exact: true }));
+    await has(() => /引き返しますか？まだ渡りきっていません。装備もカードキーも元のまま戻ります。/.test(document.querySelector('#modal').textContent.replace(/\s/g, ''))); await shot('early');
+    await settled(); await press(page.getByText('引き返す', { exact: true }));
+    await has(() => window.__fog.G.screen === 'hub' && !window.__fog.G.raid && /引き返した。装備もカードキーも元のまま/.test(document.querySelector('#toasts').textContent));
+    assert.deepEqual([await own('key_atoll'), await stored(), await kit()], [1, null, had]);
     stage = 'confirmed crossing';
     await choose(); await press(page.getByText('1枚使って出撃', { exact: true }));
     await has(() => window.__fog.G.raid?.stations?.length === 4);
     await has(() => window.__fog.G.profile.inRaid?.spent);
     assert.deepEqual([await own('key_atoll'), await stored()], [0, ['atoll', undefined, 'key_atoll']]);
     stage = 'sealed extraction and guidance';
+    assert.match(await page.locator('.hud-intro .hi-sec.goal').innerText(), /^頭目を4人倒し、中央潜水艇へ$/, 'the landing sheet says what it is about, on small screens as well');
     await shot('landing');
     await ev(() => {
       const f = window.__fog, r = f.G.raid;
@@ -247,7 +257,13 @@ async function cross(width, height) {
     await ev(() => window.__fog.HUD.toggleMap(window.__fog.G.raid));
     await page.waitForSelector('.hm-row.st-post'); await shot('chart');
     assert.equal(await page.locator('.hm-row.st-post').count(), 4);
-    assert.ok(await ev(() => [...document.querySelectorAll('.hm-row.st-post .ml-n')].every(e => e.clientWidth + 1 >= e.scrollWidth)));
+    const whole = () => ev(() => [...document.querySelectorAll('.hud-map .ml-n')].filter(e => e.clientWidth).every(e => e.clientWidth + 1 >= e.scrollWidth));
+    assert.ok(await whole());
+    if (width === 844) {
+      await page.setViewportSize({ width: 568, height: 320 }); await page.waitForTimeout(400);
+      assert.ok(await whole(), 'and the narrowest list has the whole name of the submarine'); await shot('chart-narrow');
+      await page.setViewportSize({ width, height }); await page.waitForTimeout(400);
+    }
     assert.doesNotMatch(await page.locator('.hm-scroll').innerText(), /鍵のかかった箱/);
     const read = () => ev(() => window.__fog.HUD._chart());
     const first = await read();
@@ -272,6 +288,13 @@ async function cross(width, height) {
     });
     await page.waitForSelector('.ht-guide.st-danger');
     assert.match(await page.locator('.ht-lbl').textContent(), /斜めへ/); await shot('wire');
+    // the bag and the chart are opened when the mark lies there already: they lie over that line, and say it too
+    await ev(() => { const { stations: [,, s] } = window.__fog.G.raid; s.pulse.left = 60; window.__fog.InvUI.openRaid(window.__fog.G.raid); });
+    await has(() => /交差放電・斜めへ/.test(document.querySelector('.inv-hit.on')?.textContent)); await shot('wire-bag');
+    await ev(() => { window.__fog.InvUI.close(); window.__fog.HUD.toggleMap(window.__fog.G.raid); });
+    await has(() => /交差放電・斜めへ/.test([...document.querySelectorAll('.hm-say')].find(e => e.offsetWidth)?.innerText.replace(/\s/g, ''))); await shot('wire-chart');
+    assert.ok(await ev(() => { const a = document.querySelector('.hm-say').getBoundingClientRect(); return [...document.querySelectorAll('.hm-zoom button')].every(e => { const b = e.getBoundingClientRect(); return a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom; }); }), 'and no button lies on it');
+    await ev(() => { const { raid } = window.__fog.G; window.__fog.HUD.toggleMap(raid); raid.stations[2].pulse = null; });
     stage = 'four fights and a prize';
     await ev(() => {
       const f = window.__fog, r = f.G.raid, a = r.stations[0].chief;
@@ -281,6 +304,7 @@ async function cross(width, height) {
       if (r.interactTarget?.obj !== a) throw Error('cannot search 錨打');
       r.interact();
     });
+    assert.equal(await ev(() => [...document.querySelectorAll('.hud-feed > *, .hud-toasts > *, #toasts > *')].filter(e => /鳴線/.test(e.textContent)).length), 0, 'four at once: one line for all of them');
     await collect('relic_chain');
     await page.waitForSelector('.ht-guide.st-open');
     await back(); await page.waitForSelector('.rs-rare.r7');

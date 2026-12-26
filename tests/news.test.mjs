@@ -42,7 +42,7 @@ test('the numbers on the card are those of the game', () => {
   const { sectors, timeLimit } = DESTINATIONS[ATOLL], places = Object.keys(DESTINATIONS).length, old = Object.keys(MAPS).length;
   assert.ok(NEWS.lead.includes(places + 'つ目の出撃先') && NEWS.lead.includes(old + 'つの地区') && text.includes(old + 'つの地区の箱'), places + ' places');
   assert.ok(text.includes(sectors.length + '人の頭目をすべて倒すと使える') && text.includes('制限時間は' + timeLimit / 60 + '分'), sectors.length + ' chiefs, ' + timeLimit + ' s');
-  assert.ok([text, NEWS.web[1]].every((s) => s.includes('2人から' + MOST + '人でも渡れる')), MOST + ' people'); assert.ok(COOP.boss.every((n, i, l) => i < 2 || n > l[i - 1]), 'more people, stronger chiefs');
+  assert.ok([text, NEWS.web[1]].every((s) => s.includes('2人から' + MOST + '人でも渡れる')), MOST + ' people'); assert.ok(COOP.chief.every((n, i, l) => i < 2 || n > l[i - 1]), 'more people, stronger chiefs');
   // one card for one crossing: it is used up once he is over there, and not before
   const p = newProfile(); p.flags.map = ATOLL; for (let i = 0; i < 2; i++) assert.ok(autoPlace(p.stash, newItem(PASS)));
   assert.ok(text.includes('1枚で1回渡れる') && depart(p, { map: ATOLL }) && p.inRaid.card && passCount(p) === 1); spendPass(p); assert.ok(!p.inRaid.card && p.inRaid.spent);

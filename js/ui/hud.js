@@ -238,7 +238,7 @@ let vitality = 1;             // 0..1 how near death: the whole body, or head or
 let badFx = 0;                // after-effects at work, to say when one sets in
 let trail = 1, trailHold = 0;
 let dSecs = -1, dWarn = null, dTide = null, dDps = -1;
-let gEx = null, gNone = null, gStatus = '', gLabel = null, gDist = -1, gInside = null, gRot = -1, gIdx = -1, gN = -1, gSel = -1, gManual = false;
+let gEx = null, gNone = null, gStatus = '', gLabel = null, gDist = -1, gInside = null, gRot = -1, gIdx = -1, gN = -1, gSel = -1, gManual = false, gTold = '';
 const gRound = [];                               // the ways out shown since the first of this round, each once
 let gReceived = -1;
 let wW = undefined, wG = null, wId = null, wMag = -1, wMagMax = 0, wLow = null, wRes = -2, wAmmoId = undefined, wAct = -1, wProg = -1, wSlots = -1, wCond = -2;
@@ -1308,7 +1308,12 @@ function updateGuide(raid, p) {
     if (alert) {
       if (gStatus !== 'danger') {
         E.guide.className = 'ht-guide hud-tap st-danger';
-        gStatus = 'danger'; gDist = gIdx = -1; gEx = gLabel = null;
+        gStatus = 'danger'; gDist = gIdx = -1; gEx = gLabel = null; gTold = '';
+      }
+      // the chart and the bag lie over this line, so they say it themselves: once for each attack, also if they are opened when the mark is there already
+      const over = mapOn ? 'chart' : InvUI.isOpen() ? 'bag' : '';
+      if (over && gTold !== over + alert.skill) {
+        gTold = over + alert.skill;
         if (mapOn) onChart('bad', '<span>' + textHTML(alert.skill + '・' + alert.hint) + '</span>', alert.left); else InvUI.alarm(alert.skill + '・' + alert.hint, alert.left);
       }
       setText(E.gName, alert.skill); setText(E.gLbl, alert.hint); setText(E.gDist, alert.clock);
@@ -1747,7 +1752,7 @@ function showIntro(raid) {
     '<div class="hi-meta"><span>制限時間 <b class="num">' + esc(fmtTime(raid.timeLimit)) + '</b></span>' +
     '<span>天候 <b>' + esc(raid.cond.label || '') + '</b></span>' +
     '<span>視界 <b class="num">' + Math.round(((raid.view && raid.view.R) || raid.cond.visRange || 0) / TILE) + '</b>m</span></div>' +
-    '<div class="hi-sec">' + (posts ? '頭目を4人倒し、中央潜水艇へ' : '脱出地点') + '</div><ul class="hi-list">' + rows + '</ul><div class="hi-more" hidden></div>' +
+    (posts ? '<div class="hi-sec goal">頭目を4人倒し、中央潜水艇へ' : '<div class="hi-sec">脱出地点') + '</div><ul class="hi-list">' + rows + '</ul><div class="hi-more" hidden></div>' +
     '<div class="hi-foot">' + introFoot() + '</div><i class="hi-bar"></i>';
   E.intro.className = 'hud-intro';
   show(E.intro, true);
@@ -2790,7 +2795,7 @@ function updateMapList(raid) {
   for (const e of [...exInfo || []].sort((a, b) => a.dist - b.dist)) {
     // the short form of a ride on its way: the column is narrow, and the name of the exit must stay whole
     // (always open: that is worth saying; of a ride that has come and a toll that is paid, that they are open now)
-    const label = e.status === 'open' && e.kind === 'always' ? e.ex.kindLabel || '' : e.status === 'pending' ? e.label.replace(/^(到着|動く)まで /, 'あと') : e.label;
+    const label = e.status === 'open' && e.kind === 'always' ? e.ex.kindLabel || '' : e.status === 'pending' ? e.label.replace(/^(到着|動く)まで /, 'あと') : e.label.replace(/^頭目(?=あと)/, '');
     const sw = e.status === 'locked' && raid.switches?.length > 1 && raid.switches.find((q) => q.id === e.ex.switchId);   // several panels: which one calls it
     h += '<li class="st-' + esc(e.status) + (e.ex === gEx ? ' sel' : '') + '"><i></i><span class="ml-n">' + esc(e.name) + '</span>' +
       '<span class="ml-l">' + esc(label) + '</span>' +
@@ -3150,6 +3155,9 @@ export const HUD = {
 
   /** @returns {boolean} whether the tip card of the first raid is up or still has something to say; whoever lies on the ground has no use for hints either */
   tipsOpen() { return (!!tips && !tipOff) || (downs && Down.on); },
+
+  /** @returns {boolean} whether the card of the beginning is still up: it lies over the messages */
+  introOpen() { return introOn; },
 
   /** @returns {boolean} whether the map overlay is open */
   mapOpen() { return mapOn; },

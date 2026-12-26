@@ -65,8 +65,8 @@ test('what does not add up is noticed', () => {
 });
 
 test('over to the atoll, over a bad line, and with pages that sleep, are closed and break off: the same chiefs, marks and exit for everybody', () => {
-  for (const [n, how] of [[3, { line: BAD }], [4, { line: { rtt: 60, jitter: 10, loss: 0 }, trouble: 1 }]]) {
-    const x = together('atoll', 27, { n, fps: 30, ...how }); adds(x); const home = x.pages.filter((p) => p.state === 'extracted');
+  for (const [n, seed, how] of [[3, 26, { line: BAD }], [4, 31, { line: { rtt: 60, jitter: 10, loss: 0 }, trouble: 1 }]]) {      // (raids from which somebody comes home: about one in three)
+    const x = together('atoll', seed, { n, fps: 30, ...how }); adds(x); const home = x.pages.filter((p) => p.state === 'extracted');
     assert.ok(home.length && home.every((p) => p.chiefs.length === 4), 'nobody comes home before all four are dead'); assert.ok(x.pages.some((p) => p.marks > 3 && p.struck < p.marks));
     if (n === 4) assert.ok(x.pages.some((p) => p.how), 'something has happened');
   }
@@ -79,7 +79,7 @@ test('and there as well it is noticed if something does not add up', () => {
   const cases = {
     'has never seen the mark of': (w) => { const { world } = w.pages[1].co, { hear } = world; world.hear = function (e) { return e.type === 'pulse' || hear.call(this, e); }; draw(w); },
     'hit by the mark of': (w) => { const { raid } = w.pages[1], { player: p, stations: [s] } = raid; p.takeHit(raid, { dmg: 5, pen: 64, armorDmg: 0, from: s.chief, x: p.x, y: p.y, ang: 0, part: 'belly', cls: 'throw' }); },
-    'HP, and it should be ×': (w) => { w.pages[1].raid.more.boss = 1; },
+    'HP, and it should be ×': (w) => { w.pages[1].raid.more.chief = 1; },
     'two relics on one body': (w) => { const { raid } = w.pages[1], a = raid.enemies.find((e) => !e.dead && e.faction === 'warden'); raid.kill(a, null); a.loot.h += 9; for (const id of ['relic_wire', 'relic_wire']) assert.ok(autoPlace(a.loot, newItem(id))); },
   };
   for (const [says, does] of [...Object.entries(cases), ['', draw]]) {

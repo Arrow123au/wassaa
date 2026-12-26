@@ -55,7 +55,7 @@ export class Raid {
     this.pace = 1;             // a guest's clock runs a little faster or slower than time does, until it goes with the host's (js/net/coraid.js)
     this.trial = !!o.trial;    // 試し歩き: nothing is at stake. Nobody attacks the people, they hurt nobody, nothing hurts them, and the end of the time is the end
     this.co = !this.trial && o.party > 1;      // several people, and it is for real. Whatever hangs on it does not exist in the raid of one
-    this.more = Object.fromEntries(['strays', 'rivals', 'wave', 'boss', 'guard', 'watch', 'posts'].map((k) => [k, COOP[k][this.co ? o.party : 1]]));
+    this.more = Object.fromEntries(['strays', 'rivals', 'wave', 'boss', 'chief', 'guard', 'watch', 'posts'].map((k) => [k, COOP[k][this.co ? o.party : 1]]));
     this.timeLimit = o.timeLimit || this.map.def.timeLimit || RAID.timeLimit;
     this.timeLeft = this.timeLimit;
     this.paused = false;
@@ -352,7 +352,7 @@ export class Raid {
     a.infiniteAmmo = true;
     this.actors.push(a);
     try { aiInit(this, a, { ...info, home: [p[0], p[1]] }); } catch (e) { console.error(e); }
-    if (this.co) a.hp = a.maxHp = Math.round(a.maxHp * (faction === 'boss' ? this.more.boss : info.role === 'guard' ? this.more.guard : 1));
+    if (this.co) a.hp = a.maxHp = Math.round(a.maxHp * (faction === 'boss' ? this.more[info.post ? 'chief' : 'boss'] : info.role === 'guard' ? this.more.guard : 1));
     return a;
   }
 

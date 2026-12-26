@@ -658,9 +658,10 @@ export function recoverInterruptedRaid(p, o = {}) {
   migrate(p);
   return 'restored';
 }
-/** The card of a crossing that has never begun is his again. Not lost for want of room: then the stash gets a row for it. */
+/** The card of a crossing that has never begun is his again: in the stash, or if that is full in what he wears, the pouch first, for there it came from. Not lost for want of room: then the stash gets a row for it. */
 function cardBack(p, it = p.inRaid?.card) {
-  if (mendItem(it)?.id !== PASS || autoPlace(p.stash, it) || autoPlace(p.loadout.pockets, it)) return;
+  const { pouch, pockets, rig, backpack } = p.loadout;
+  if (mendItem(it)?.id !== PASS || [p.stash, pouch, pockets, rig?.g, backpack?.g].some((g) => g && autoPlace(g, it))) return;
   p.stash.h++;
   autoPlace(p.stash, it);
 }

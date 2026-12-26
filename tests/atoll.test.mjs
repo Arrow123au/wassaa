@@ -167,11 +167,11 @@ test('until it stands every end of the raid gives the card back, after that only
   const cards = p => (JSON.stringify(p).match(/"id":"key_atoll"/g) || []).length;
   const reload = p => migrate(JSON.parse(JSON.stringify(p)));
   let looks = 0;
-  for (const where of ['stash', 'pockets']) for (const full of [false, true]) for (const hub of ['port', ATOLL]) for (const spent of [false, true]) {
+  for (const where of ['stash', 'pockets', 'pouch']) for (const full of [false, true]) for (const hub of ['port', ATOLL]) for (const spent of [false, true]) {
     for (const end of ['build', 'reload', 'danger', 'dead', 'mia', 'extracted', 'update', 'update, in danger']) {
       let p = newProfile(); const tag = [where, full && 'full', hub, spent && 'spent', end].join(' ');
       p.flags.tutorial = false; p.flags.map = hub; p.level = 12; p.stats.raids = 9;
-      const g = where === 'stash' ? p.stash : p.loadout.pockets;
+      const g = p[where] || p.loadout[where];
       if (g !== p.stash) g.items.length = 0;
       assert.ok(autoPlace(g, newItem(PASS)));
       if (full) while (autoPlace(p.stash, newItem('bandage', { n: 1 })));
@@ -188,10 +188,16 @@ test('until it stands every end of the raid gives the card back, after that only
       else applyRaidResult(p, { map: ATOLL, state: end, kills: {}, xp: 0, switches: [], body: null });
       const want = !spent || end.startsWith('update') ? 1 : 0;
       for (const q of [p, reload(p)]) { assert.deepEqual([passCount(q), cards(q), q.inRaid], [want, want, null], tag); looks++; }
-      assert.ok(p.stash.h - rows <= (want && full ? 1 : 0), tag + ': no more than the row that it needs');
+      assert.equal(p.stash.h, rows, tag + ': there is room where it came from');
     }
   }
-  assert.equal(looks, 256);
+  assert.equal(looks, 384);
+  // out of a bag in a stash without a free cell, and he carries as much as he can: only then does the stash get a row for it
+  const p = newProfile(), bag = newItem('bp_sling'); p.flags.tutorial = false; p.level = 12;
+  assert.ok(autoPlace(p.stash, bag) && autoPlace(bag.g, newItem(PASS)));
+  for (const g of [p.stash, p.loadout.pouch, p.loadout.pockets, p.loadout.rig?.g, p.loadout.backpack?.g]) while (g && autoPlace(g, newItem('bandage', { n: 1 })));
+  assert.equal(depart(p, { map: ATOLL }).mapDef, ATOLL); const rows = p.stash.h; recoverInterruptedRaid(p);
+  assert.deepEqual([passCount(p), p.stash.h - rows], [1, 1]);
 });
 
 test('of several only the one who leads pays; where the room goes counts, not the hub', () => {
@@ -332,7 +338,7 @@ test('each guard has his own chief. All four guns take their actual rounds, with
     for (const s of r.stations) {
       const w = WATCH[s.id], a = s.chief, gun = a.inv.primary;
       assert.equal(a.name, s.boss); assert.equal(a.brain.zone.id, s.id);
-      assert.equal(a.hp, Math.round(w.hp * COOP.boss[party]));
+      assert.equal(a.hp, Math.round(w.hp * COOP.chief[party]));
       assert.equal(gun.id, w.gun); assert.equal(gun.ld.a, w.ammo);
       assert.equal(def(gun).caliber, def(w.ammo).caliber); assert.equal(gun.ld.n, magOf(gun));
       assert.equal(a.brain.guards.length, w.guards + COOP.watch[party]);

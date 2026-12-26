@@ -122,7 +122,8 @@ export function initPresent() {
     if (isPlayer(killer) && !isPlayer(a)) hud(() => HUD.hitMarker('kill'));
   };
   on('fall', ({ a, killer }) => falls(a, killer));       // in a raid of several people one sees him fall a moment before it is said that he is dead
-  const mine = ({ a, killer }) => { if (isPlayer(killer) && !isPlayer(a)) hud(() => HUD.feed((a.name || '敵') + 'を倒した', 'good')); };
+  // (a chief of the atoll: raid/atoll.js tells it to everybody, and how many are left)
+  const mine = ({ a, killer }) => { if (isPlayer(killer) && !isPlayer(a) && !G.raid.stations?.some((s) => s.chief === a)) hud(() => HUD.feed((a.name || '敵') + 'を倒した', 'good')); };
   on('death', (e) => { if (!e.fell) falls(e.a, e.killer); mine(e); });
   on('kill', mine);
 

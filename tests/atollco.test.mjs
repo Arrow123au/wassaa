@@ -14,7 +14,7 @@ import { partyRaid } from '../js/net/coraid.js';
 import { FOES } from '../js/net/codec.js';
 import { pages } from './copages.mjs';
 
-const start = (seed, party, seat = 0) => { const p = newProfile(); p.level = 20; p.flags.tutorial = false; return new Raid({ mapDef: 'atoll', seed, inv: p.loadout, profile: p, party, seat }); };
+const start = (seed, party, seat = 0, mapDef = 'atoll') => { const p = newProfile(); p.level = 20; p.flags.tutorial = false; return new Raid({ mapDef, seed, inv: p.loadout, profile: p, party, seat }); };
 const as = (w, i, f) => { const p = w.pages[i]; w.page = p; const v = f(p.raid, p); w.page = null; return v; };
 /** The page is gone for good, and the room has noticed it. */
 const bye = (w, i) => { w.pages[i].on = false; w.pages[i].room.cut(true, true); w.bus.post({ room: '', peer: 'peer' + i, guest: false, kind: 'viewer', k: 'bye' }); };
@@ -30,11 +30,22 @@ test('more people meet more guards, in the very world that is there for one', ()
       assert.equal(more.length, 4 * COOP.watch[n] + posts * COOP.posts[n]);
       assert.deepEqual([more.filter((a) => a.faction === 'warden' && a.info.role === 'guard').length, r.settled, r.spawned], [4 * COOP.watch[n], r.enemies.length, r.enemies.length]);
       assert.ok(r.enemies.length <= FOES);
-      for (const a of r.enemies) { const k = a.faction === 'boss' ? COOP.boss[n] : a.info.role === 'guard' ? COOP.guard[n] : 1, o = one.enemies[a.n - 1]; assert.ok(a.hp === a.maxHp && (!o || a.maxHp === Math.round(o.maxHp * k)), `${n}: ${a.faction} ${a.maxHp}`); }
+      for (const a of r.enemies) { const k = a.faction === 'boss' ? COOP.chief[n] : a.info.role === 'guard' ? COOP.guard[n] : 1, o = one.enemies[a.n - 1]; assert.ok(a.hp === a.maxHp && (!o || a.maxHp === Math.round(o.maxHp * k)), `${n}: ${a.faction} ${a.maxHp}`); }
       for (const a of more) assert.ok(r.map.walkable(Math.floor(a.x / T), Math.floor(a.y / T)) && Math.hypot(a.x - r.start[0], a.y - r.start[1]) > 20 * T, 'nobody waits at the landing');
     }
   }
   assert.equal(partyRaid(newProfile(), { map: 'atoll', seed: 5, party: 2, trial: true }), null, 'nobody walks there for a trial');
+});
+
+test('on the ordinary maps everybody has a draw of his own for a card, and whose raid it is, whatever his seat, the one that he has alone', () => {
+  const cards = (r) => r.containers.flatMap((c, i) => (c.grid.items.some((e) => e.it.id === 'key_atoll') ? [i] : [])).join();
+  let found = 0, alike = 0;
+  for (let seed = 1; seed <= 12; seed++) {
+    const payer = seed % 4, raids = [0, 1, 2, 3].map((seat) => partyRaid(newProfile(), { map: 'port', seed, party: 4, seat, payer })), at = raids.map(cards), his = at[payer];
+    assert.equal(new Set(raids.map(worldHash)).size, 1, 'everything else is the same on every page'); assert.equal(his, cards(start(seed, 1, 0, 'port')));
+    found += at.filter(Boolean).length; alike += at.filter((x, i) => i !== payer && x && x === his).length;
+  }
+  assert.ok(found >= 6 && !alike, found + ' of 48 pages have a card, ' + alike + ' of them where the leader has his');
 });
 
 // ------------------------------------------------------------------ the crossing
@@ -65,6 +76,11 @@ test('it is called off when he who pays is not there: then it has cost nobody an
   crossing(2, (w) => bye(w, 1)).all(false, 9, 12, [0]);                                                                        // nobody has come with him
   crossing(4, (w) => w.pages[0].room.cut(true, false)).all(false, 7, 12);                                                      // no line of his own from the start on
   const r = crossing(4, (w) => w.pages[2].room.cut(true, false)); r.all(true, 0, 1, [0, 1, 3]); r.all(false, 7, 10, [2]);       // no line of a guest: the others go
+  // his page is slow, and they have gone home again before it is there: their last words are heard for a while, but nobody pays for an empty shore
+  const home = (...who) => (w) => { w.pages[0].on = false; w.each = (t) => { if (t > 5) for (const i of who) as(w, i, (raid) => raid.end('mia')); if (t > 6) w.pages[0].on = true; }; };
+  crossing(2, home(1)).all(false, 6, 8, [0]); crossing(3, home(1, 2)).all(false, 6, 8, [0]);
+  crossing(3, home(1)).all(true, 6, 8, [0, 2]);                                                                                 // one has stayed
+  crossing(2, (w) => { w.pages[0].on = false; w.each = (t) => { if (t > 5) w.pages[1].on = false; if (t > 6) w.pages[0].on = true; }; }).all(false, 9, 60, [0]);      // his page has died: what the room still has of it is no company
 });
 
 // ------------------------------------------------------------------ the marks
@@ -115,8 +131,12 @@ test('a line that hangs: a mark that comes late leaves the whole time, and one t
 
 // ------------------------------------------------------------------ the chiefs and the bell
 test('the chiefs are as strong as those who are still here make them, and what has been done to them stays done', () => {
-  const w = scene(4), hp = (i) => w.pages[i].raid.stations.map((s) => Math.round(s.chief.maxHp)), want = (n) => Object.values(WATCH).map((x) => Math.round(x.hp * COOP.boss[n])), same = (i, n) => hp(i).forEach((v, k) => assert.ok(Math.abs(v - want(n)[k]) <= 2, `P${i + 1} ${v}, ${want(n)[k]}`));
+  const w = scene(4), hp = (i) => w.pages[i].raid.stations.map((s) => Math.round(s.chief.maxHp)), want = (n) => Object.values(WATCH).map((x) => Math.round(x.hp * COOP.chief[n])), same = (i, n) => hp(i).forEach((v, k) => assert.ok(Math.abs(v - want(n)[k]) <= 2, `P${i + 1} ${v}, ${want(n)[k]}`));
   for (const i of [0, 1, 2, 3]) same(i, 4);
+  // somebody puts his page away: the others do not fight for him, and when he is back nobody has been healed by it
+  const p = w.pages[3], share = (i) => { const { hp: h, maxHp } = w.pages[i].raid.stations[2].chief; return h / maxHp; }; w.pages[0].raid.stations[2].chief.hp *= 0.7; w.run(1);
+  as(w, 3, () => p.co.hide(true)); p.on = false; w.run(2); for (const i of [0, 1, 2]) { same(i, 3); assert.ok(near(share(i), 0.7, 0.04), 'away: ' + share(i)); }
+  p.on = true; as(w, 3, () => p.co.hide(false)); w.run(3); for (const i of [0, 1, 2, 3]) { same(i, 4); assert.ok(near(share(i), 0.7, 0.04), 'back: ' + share(i)); }
   w.pages[0].raid.stations[1].chief.hp *= 0.5; w.run(1); bye(w, 3); w.run(14);
   for (const i of [0, 1, 2]) { same(i, 3); const { hp: h, maxHp } = w.pages[i].raid.stations[1].chief; assert.ok(near(h / maxHp, 0.5, 0.04), 'half of him is gone on every page: ' + h / maxHp); }
   w.pages[1].room.cut(true, false); w.run(14); same(1, 1); same(0, 3); assert.ok(w.pages[1].co.alone);

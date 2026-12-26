@@ -110,8 +110,10 @@ function ring(c, x, y, r, n, color) {
 }
 
 function drawChart(c, m, s, L) {
+  const named = new Set(L.names.filter((n) => n.of === 'zone').map((n) => n.text));
   for (const z of m.zones || []) {
     const [x, y, w, h] = z.rect.map((v) => v * s), risky = (z.tier || 1) > 2;
+    if (risky && w < 30 && !named.has(z.name)) continue;       // a small red square without a name is a riddle: both come together, nearer by
     c.lineWidth = risky ? 2 : 1; c.strokeStyle = risky ? 'rgba(255,77,58,0.8)' : 'rgba(159,179,171,0.2)';
     c.setLineDash(risky ? [8, 6] : []);
     c.strokeRect(x + 1, y + 1, w - 2, h - 2);

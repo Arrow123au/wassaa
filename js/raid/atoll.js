@@ -22,10 +22,10 @@ export function leaveCards(raid, seed) {
 
 // Each weapon uses a real magazine and its own rounds. A single marksman, machine gun or rifle calls for different cover.
 export const WATCH = {
-  chain: { gun: 'lmg_triton', ammo: 'a762_ap', hp: 1650, guards: 2, skill: '巻き鎖', hint: '上下へ', delay: 2.2 },
-  glass: { gun: 'dmr_kurotsu', ammo: 'a762_ap', hp: 1450, guards: 2, skill: '集光', hint: '円の外へ', delay: 2.8, holds: true },
-  wire: { gun: 'ar_akashobin', ammo: 'a68_ap', hp: 1550, guards: 2, skill: '交差放電', hint: '斜めへ', delay: 2.3 },
-  well: { gun: 'lmg_nauman', ammo: 'a762_ap', hp: 1750, guards: 2, skill: '逆流', hint: '輪の間へ', delay: 2.6, holds: true },
+  chain: { gun: 'lmg_triton', ammo: 'a762_ap', hp: 1570, guards: 2, skill: '巻き鎖', hint: '上下へ', delay: 2.2 },
+  glass: { gun: 'dmr_kurotsu', ammo: 'a762_ap', hp: 1380, guards: 2, skill: '集光', hint: '円の外へ', delay: 2.8, holds: true },
+  wire: { gun: 'ar_akashobin', ammo: 'a68_ap', hp: 1470, guards: 2, skill: '交差放電', hint: '斜めへ', delay: 2.3 },
+  well: { gun: 'lmg_nauman', ammo: 'a762_ap', hp: 1660, guards: 2, skill: '逆流', hint: '輪の間へ', delay: 2.6, holds: true },
 };
 
 export function armChief(lo, post) {
@@ -61,15 +61,16 @@ export const moreWatch = (raid, rng) => {
 };
 
 /**
- * The only way out leads through the chiefs. So they and their guards are as strong as the people who are still here make them (COOP.boss, COOP.guard), whatever has become of the others: whoever is left,
- * or has been left alone by the line, does not have to fight for those who are gone (as Raid.updateReinforcements). What has been done to them stays done, by its share. Asked in every step, so no page can miss it.
+ * The only way out leads through the chiefs. So they and their guards are as strong as the people who are still here make them (COOP.chief, COOP.guard), whatever has become of the others: whoever is left,
+ * or has been left alone by the line, does not have to fight for those who are gone (as Raid.updateReinforcements), nor for somebody who has put his page away, which on a computer may last as long as the raid.
+ * What has been done to them stays done, by its share: going away and coming back heals nobody. Asked in every step, so no page can miss it.
  */
 function weigh(raid) {
-  const n = Math.max(1, stillIn(raid).length), { more } = raid, boss = COOP.boss[n] / more.boss, guard = COOP.guard[n] / more.guard;
-  if (boss === 1) return;
-  more.boss = COOP.boss[n]; more.guard = COOP.guard[n];
+  const n = Math.max(1, stillIn(raid).filter((a) => !a.away).length), { more } = raid, chief = COOP.chief[n] / more.chief, guard = COOP.guard[n] / more.guard;
+  if (chief === 1 && guard === 1) return;
+  more.chief = COOP.chief[n]; more.guard = COOP.guard[n];
   for (const a of raid.enemies) {
-    const k = !a?.brain || (a.dead && !a.fallen) ? 0 : a.faction === 'boss' ? boss : a.info.role === 'guard' ? guard : 0;
+    const k = !a?.brain || (a.dead && !a.fallen) ? 0 : a.faction === 'boss' ? chief : a.info.role === 'guard' ? guard : 0;
     if (k) { a.hp *= k; a.maxHp = Math.round(a.maxHp * k); a.dealt = a.dealt.map((d) => d * k); }
   }
 }
