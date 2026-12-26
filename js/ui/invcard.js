@@ -58,6 +58,7 @@ export function actionsOf(s, it, loc) {
   if (!raid && owner === 'self' && !slot && !goods) add('quick', '倉庫へ');
   if (d.type === 'weapon' && it.ld && it.ld.n > 0 && it.ld.a) add('unload', '弾を抜く');
   if (d.stack && (it.n || 1) > 1) add('split', '分割');
+  if (!slot && d.w !== d.h) add('rotate', '回転');
   if (raid && !loot) add('drop', '捨てる');
   if (!raid) {
     add('sell', '売る', { cr: sellPrice(it, G.profile) });
@@ -145,8 +146,9 @@ export function buildCard(s, it, loc, big = 0) {
   x.innerHTML = svg('x');
   x.setAttribute('aria-label', '閉じる');
   // ---- head
-  const top = h('div', 'icard-top'), ic = h('div', 'icard-ic'), src = big ? '' : iconSrc(d, 0, Math.max(48, 96 / Math.max(d.w, d.h)));   // a small thing is shown larger than in its cell
-  if (big) { const im = h('img', ''); im.alt = ''; im.draggable = false; setIcon(im, d, 0, big, true); ic.appendChild(im); } else if (src) { const im = h('img', ''); im.alt = ''; im.src = src; im.draggable = false; ic.appendChild(im); } else ic.appendChild(h('span', 'icard-ict', d.short || '?'));
+  const rot = loc.kind === 'grid' && it.r ? 1 : 0;
+  const top = h('div', 'icard-top'), ic = h('div', 'icard-ic'), src = big ? '' : iconSrc(d, rot, Math.max(48, 96 / Math.max(d.w, d.h)));   // a small thing is shown larger than in its cell
+  if (big) { const im = h('img', ''); im.alt = ''; im.draggable = false; setIcon(im, d, rot, big, true); ic.appendChild(im); } else if (src) { const im = h('img', ''); im.alt = ''; im.src = src; im.draggable = false; ic.appendChild(im); } else ic.appendChild(h('span', 'icard-ict', d.short || '?'));
   const tt = h('div', 'icard-tt'), title = h('h3', 'icard-n');
   title.innerHTML = nm(d.name || '不明なアイテム');
   const sub = h('div', 'icard-t');
@@ -210,6 +212,10 @@ export function buildCard(s, it, loc, big = 0) {
   const list = actionsOf(s, it, loc), both = list.filter((q) => q.cr !== undefined).length > 1;   // two prices side by side: each under its word
   list.forEach((q, i) => {
     const b = button('btn ' + (DANGER[q.a] ? 'danger' : i ? '' : 'primary'), q.t, 'c-' + q.a);
+    if (q.a === 'rotate') {
+      b.insertAdjacentHTML('afterbegin', svg('rot'));
+      b.setAttribute('aria-label', '回転して横' + hh + 'マス、縦' + w + 'マスにする');
+    }
     if (q.cr !== undefined) { b.classList.add(both ? 'two' : 'pay'); b.appendChild(h('span', 'num', fmtN(q.cr) + ' CR')); }
     if (q.grid) { b._dest = q.grid; b.classList.add('repack'); }
     if (q.n) b.appendChild(h('small', '', q.n));

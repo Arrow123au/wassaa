@@ -15,7 +15,7 @@ import { App } from '../core/app.js';
 import { UI, lay, rectOf } from '../core/scale.js';
 import { healSoundOf, itemSoundOf } from '../core/samples.js';
 import { def, gearEffects, newItem, itemSize, itemValue, itemWeight, magOf, wear } from '../game/itemutil.js';
-import { canPlace, place, findSpace, stacksWith, mergeStack, splitStack, sortGrid, allowedIn, cellOwner, usedCells, pouchRefuses, addRounds, countItem, loadRounds, removeItem, unloadRounds } from '../game/inventory.js';
+import { canPlace, place, rotateItem, findSpace, stacksWith, mergeStack, splitStack, sortGrid, allowedIn, cellOwner, usedCells, pouchRefuses, addRounds, countItem, loadRounds, removeItem, unloadRounds } from '../game/inventory.js';
 import { SLOTS, SLOT_NAMES, slotAccepts, fixBagKind, sell, sellEach, sellPrice, hasIssued, handoverWarning, packedLoot, stowLoot } from '../game/profile.js';
 import { FIELD_SLOTS, fitPart, partFits, stripPart } from '../game/gun.js';
 import { mendWith, readBook, toolFits, useAtHome } from '../game/care.js';
@@ -543,6 +543,24 @@ class Session {
       if (m.r0) m.x.r = 1; else delete m.x.r;
       old.g.items.splice(Math.min(m.i, old.g.items.length), 0, { it: m.x, x: m.ex, y: m.ey });
     }
+  }
+
+  /** A tap on the card also works with only one finger. Never reinsert an item in a box being searched. */
+  turnItem(it) {
+    const loc = this.locate(it);
+    if (loc?.kind !== 'grid' || this.lockedWhy(it)) return false;
+    const g = loc.grid;
+    if (loc.index >= this.visibleCount(g) || g.items[loc.index]?.it !== it) return false;
+    if (!rotateItem(g, it)) {
+      App.sfx('ui_error');
+      this.msg('回転する空きがない', 'warn');
+      return false;
+    }
+    this.touched.add(g);
+    this.moveSound(it);
+    this.changed();
+    if (this.root) this.elOf(it)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    return true;
   }
 
   /** Move to an exact cell (same or another grid). */
@@ -2011,6 +2029,7 @@ class Session {
     switch (a) {
       case 'quick': if (this.quickMove(it)) this.closeCard(); break;
       case 'repack': this.repackLoot(it, b._dest); break;
+      case 'rotate': this.closeCard(); this.turnItem(it); break;
       case 'use': this.use(it); break;
       case 'read': this.read(it); break;
       case 'equip': this.equipAction(it); break;

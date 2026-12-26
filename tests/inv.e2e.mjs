@@ -222,6 +222,38 @@ async function run(browser, W, H) {
   const r1 = await read(''), r2 = await read('やめる'), r3 = await read('読む');
   check(D + '手引き書: read at one tap, the skill has grown, the book is gone', books[0] && r1.first === 'c-read' && !r1.asks && r1.left === 0 && r1.pts > 0 && !r1.open, { books, r1 });
   check(D + '手引き書: a dear one asks first; やめる keeps it, 読む uses it up', books[1] && r2.asks && r2.left === 1 && r2.pts === (books[0].sk === books[1].sk ? r1.pts : 0) && r3.asks && r3.left === 0 && r3.pts > r2.pts && !r3.open, { r2, r3 });
+  // A single finger turns a large item from the card. The first turn needs no drag or second touch.
+  const point = await look(() => {
+    const T = window.__inv, a = window.__fog.App, gun = T.turnGun = T.U.newItem('ar_kestrel');
+    T.I.place(T.p.stash, gun, 0, 0);
+    a.show('hub', 'deploy'); a.show('hub', 'stash');
+    return T.p.stash.items.length;
+  });
+  await wait(550);
+  for (const r of [1, 0]) {
+    const cell = await look(() => {
+      const T = window.__inv;
+      const el = [...document.querySelectorAll('.inv-hub .ii')].find((e) => e._it === T.turnGun);
+      el?.scrollIntoView({ block: 'center' });
+      return T.at(el);
+    });
+    await page.touchscreen.tap(...cell); await wait(450);
+    await page.locator('[data-a="c-rotate"]:visible').first().waitFor({ timeout: 5000 });
+    const fit = await look(async () => {
+      const b = window.__inv.shown('[data-a="c-rotate"]');
+      await Promise.allSettled(b.closest('.icard').getAnimations().map(a => a.finished));
+      const { top, bottom, width, height } = b.getBoundingClientRect();
+      return { top, bottom, width, height, viewport: innerHeight };
+    });
+    check(D + '回転 has a full touch target on the card', fit.width >= 44 && fit.height >= 44 && fit.top >= 0 && fit.bottom <= fit.viewport + 1, fit);
+    await shot(r ? 'rotate' : 'rotated');
+    await tap('[data-a="c-rotate"]'); await wait(350);
+    const info = await look(() => {
+      const T = window.__inv, g = T.p.stash, e = g.items.find((e) => e.it === T.turnGun);
+      return [g.items.length, e.it.r || 0, e.x, e.y, T.I.canPlace(g, e.it, e.x, e.y)];
+    });
+    check(D + '回転 ' + r + ': same gun and cell, fits in the turned direction', info.join() === [point, r, 0, 0, true].join(), info);
+  }
   // ---- raid: a corpse of 8 columns in six
   await look(() => window.__fog.App.startRaid({ skipChecks: true }));
   await page.waitForFunction(() => window.__fog.G.screen === 'raid' && window.__fog.G.raid, null, { timeout: 15000 });
@@ -237,6 +269,26 @@ async function run(browser, W, H) {
   await tap('[data-a="best"]'); const one = await look(() => window.__inv.grid.items.length);
   await tap('[data-a="takeall"]'); await wait(200);
   check(D + 'one tap takes the best thing, one the rest', one === 4 && await look(() => window.__inv.grid.items.length) === 0, one);
+  // In a raid, turning a found object must leave it in the box, even when it has to move.
+  await look(() => {
+    const T = window.__inv, R = window.__fog.G.raid, pl = R.player, g = T.I.makeGrid(6, 3, 'loot');
+    T.found = T.U.newItem('v_docs');
+    T.I.place(g, T.found, 0, 2);
+    T.I.place(g, T.U.newItem('bandage'), 0, 0);
+    T.grid = g; R.openLoot({ type: 'corpse', obj: { grid: g, x: pl.x, y: pl.y }, grid: g, name: '遺体' });
+  });
+  await wait(500);
+  const foundCell = await look(() => {
+    const T = window.__inv, el = [...document.querySelectorAll('.il-scroll .ii')].find((e) => e._it === T.found);
+    el?.scrollIntoView({ block: 'nearest' }); return T.at(el);
+  });
+  await page.touchscreen.tap(...foundCell); await wait(450);
+  await tap('[data-a="c-rotate"]'); await wait(300);
+  check(D + '回転 in a raid keeps both items in the box and moves the document up one row', await look(() => {
+    const T = window.__inv, [doc, bandage] = T.grid.items;
+    return T.grid.items.length === 2 && doc?.it === T.found && doc.it.r === 1 && doc.x === 0 && doc.y === 1 &&
+      bandage.it.id === 'bandage' && bandage.x === 0 && bandage.y === 0 && T.I.canPlace(T.grid, doc.it, 0, 1);
+  }));
   await look(() => {   // room for one thing only
     const T = window.__inv, R = window.__fog.G.raid, pl = R.player, g = T.I.makeGrid(6, 6, 'loot'), nuts = Object.values(T.ITEMS).filter((d) => d.type === 'junk' && d.w * d.h === 1 && !d.missing && !d.stack);
     T.kept = [pl.inv.pockets.items, pl.inv.backpack.g.items]; pl.inv.pockets.items = []; pl.inv.backpack.g.items = [];
@@ -256,6 +308,27 @@ async function run(browser, W, H) {
     Object.defineProperty(pl, 'bleed', { configurable: true, enumerable: true, writable: true, value: 0 }); [b.water, b.energy] = full; pl.inv.pockets.items = had; R.onInventoryChanged(); return r;
   });
   check(D + 'raid: the worth of the bags has its place beside the wounds', head.seen && !head.cut.length && head.worth.length > 8, head);
+  // The six original sizes also get a deterministic upper bound. Proportional digits in
+  // the real sum vary with the kit. Measure the same header at its actual safe width.
+  const sumFits = await look(() => {
+    const live = document.querySelector('.inv-raid .inv-head'), head = live.cloneNode(true);
+    live.replaceWith(head);
+    try {
+      const vit = head.querySelector('.inv-vit'), bleed = head.querySelector('.inv-bleed'), value = head.querySelector('.inv-worth');
+      bleed.hidden = false; bleed.querySelector('b').textContent = '×7'; bleed.querySelector('small').textContent = '大出血';
+      vit.classList.add('bled'); head.querySelector('.inv-hp b').textContent = '388';
+      for (const b of head.querySelectorAll('.inv-need b')) b.textContent = '100';
+      const bad = [];
+      for (const v of ['4,820,504', '8,888,888', '88,888,888', '888,888,888']) {
+        value.querySelector('b').textContent = v;
+        const h = head.getBoundingClientRect(), w = value.getBoundingClientRect(), s = vit.getBoundingClientRect(), x = head.querySelector('.inv-x').getBoundingClientRect();
+        if (w.bottom > h.bottom + 1 || w.top < h.top - 1 || w.left < s.right - 1 || w.right > x.left + 1 || w.width <= 0 ||
+          s.height < 39 || vit.scrollWidth > vit.clientWidth + 1 || value.scrollWidth > value.clientWidth + 1) bad.push(v);
+      }
+      return bad;
+    } finally { head.replaceWith(live); }
+  });
+  check(D + 'even a nine-digit value and every status fit beside the close button', sumFits.length === 0, sumFits);
   // in a raid only what is changed by hand
   await look(() => document.querySelector('.inv-raid .is-primary').scrollIntoView({ block: 'nearest' }));
   await tap('.inv-raid .is-primary .ii'); await wait(350); await tap('[data-a="c-mod"]'); await wait(200); await tap('.inv-raid .ms[data-k="brl"]');

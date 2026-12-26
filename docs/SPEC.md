@@ -185,6 +185,9 @@ Helpers in `js/game/itemutil.js` (core): `def(it|id)` (an unknown id gives a wor
 ### 3.3 Grids (`js/game/inventory.js`, core)
 `Grid = { w, h, items: [ { it, x, y } ] }` (x,y = top-left cell). API:
 `makeGrid(w,h)`, `canPlace(grid,it,x,y,ignore?)`, `place(grid,it,x,y)`, `removeItem(grid,it)`,
+`rotateItem(grid,it) → bool` toggles a rectangular item in its own grid. Its card's 回転 first tries the same top left corner, then increasing Manhattan distance (upper rows first, then left). Recheck reveal and item locks before the turn. Keep the item, entry and order intact. Only success notifies the inventory and saves in the hub.
+
+The raid header measures its inner width after safe insets. On a narrow row the labels sit above their amounts. Bleeding, HP, water, energy and a nine-digit value must remain visible without crossing the close button.
 `findSpace(grid,it) → {x,y,r}|null` (tries rotation), `autoPlace(grid,it) → bool` (merges stacks first),
 `allItems(grids)`, `cellOwner(grid,x,y)`, `mergeStack(target, src) → leftover`, `splitStack(...)`,
 `countItem(grids, id)`, `takeItems(grids, id, n, pred?)` (opens stored bags last), `moveUnits(grid, it, n, to)` (moves the
