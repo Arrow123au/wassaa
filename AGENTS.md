@@ -5,7 +5,7 @@ Codex は作業の最初にこのファイルを自動で読みます。Claude �
 
 ## このプロジェクト
 - **FOGLINE（フォグライン）**：見下ろし型の PvE エクストラクション・シューター。スマホ・iPad・パソコンのブラウザで遊べ、タッチ、キーボードとマウス、コントローラーのどれでも操作できる。HTML5 Canvas 2D と DOM の UI、プレーンな ES Modules。ビルドなし、依存ライブラリなし、package.json なし。画面の文言は日本語。
-- **Codex が次にする仕事は `docs/CODEX_NEXT.md`**（main が新しくなるたびに Claude が書き直す）。オーナーから別の指示がなければ、上から順に始める。
+- **Codex が次にする仕事は `docs/CODEX_NEXT.md`**（主担当の Codex が、仕事が1つ終わるたびに書き直す）。オーナーから別の指示がなければ、上から順に始める。
 - 現状・既知の課題・次のタスクは `docs/HANDOFF.md`、仕様と API は `docs/SPEC.md`。**作業を始める前に両方を読む。** 体・銃の部品・投げ物・鍵・商人・治療・保険・図鑑に触れるときは `docs/SYSTEMS.md`、アイテムを足すときは `docs/CATALOG.md`、音を足すときは `docs/SOUNDS.md` も読む。
 - 起動：`node tools/serve.mjs 8080` → http://localhost:8080/（`?dev` でデバッグ API、`?scene=raid` ですぐレイド）
 
@@ -13,9 +13,9 @@ Codex は作業の最初にこのファイルを自動で読みます。Claude �
 1. **最新の main から始める**（`git fetch origin main` のあと `origin/main` からブランチを切る）。古い版から始めると、別の人の変更とぶつかる。
 2. 作業用のブランチで変更し、下の「テスト」をすべて実行する。途中で main が進んだら、プルリクエストの前に取り込む。
 3. プルリクエストを作る。説明欄には、変更点の要約、各テストの結果（実行できなかったものは「未実行」と理由）を書く。画面を変えたときはスクリーンショットも付ける。
-4. オーナーが GitHub でマージするか、Claude が手元でほかの変更と1つにまとめて main に入れる（2人で同時に進めているときは、後のほう）。分担は `docs/HANDOFF.md` §3。
+4. オーナーが GitHub でマージする。オーナーから「まとめて入れてよい」と言われたら、主担当の Codex が1つにまとめて main に入れてよい。体制と分担は `docs/HANDOFF.md` §0.6 と §3。
 5. 仕様や状況が変わったら、同じプルリクエストで `docs/HANDOFF.md`（やったこと・既知の課題・次のタスク）と `docs/SPEC.md` も直す。
-6. 遊べる版（claude.ai のアーティファクト）は Claude だけが更新できる。main にマージされたら、オーナーが Claude に更新を頼む。
+6. 遊べる版のうち、claude.ai のアーティファクトは Claude だけが更新できる。Claude が使えないあいだは、ふつうのウェブサイト（GitHub Pages。オーナーが一度だけ設定を入れる）で遊ぶ。main に入ったものが、そのまま出る（`docs/HANDOFF.md` §0.5）。
 
 ## 必ず守ること
 - **独自性**：既存のゲームの名前・キャラクター・マップ・見た目・音楽を再現しない。固有名詞はすべてオリジナルにする。
@@ -45,6 +45,8 @@ Codex は作業の最初にこのファイルを自動で読みます。Claude �
   4. `node tools/fontcheck.mjs` が PASS になることを確かめる。`chars.txt` はコミットしない。
 
 ## テスト（プルリクエストの前にすべて実行）
+`node tools/testall.mjs` が、下の表のものをまとめて走らせる（3本を並べて1〜2時間。`--only=<名前の一部>` で選べる。落ちたものは最後に1つずつやり直し、2回とも落ちたら終了コード1）。1つずつ実行するときは表のコマンドを使う。
+
 | 内容 | コマンド |
 |---|---|
 | 単体テスト（フォント検査を含む） | `node --test tests/*.test.mjs` |
@@ -88,7 +90,7 @@ Codex は作業の最初にこのファイルを自動で読みます。Claude �
 | `js/ui/` | レイド：hud.js、bodyview.js、coach.js。持ち物：invui.js と inv*.js、modui.js（改造）。拠点：screens.js（枠）、hubparts.js（共通の部品）、タブごとの *ui.js（deployui と kitui・careui・mapui、shopui、jobsui、hideoutui、recordsui と dexui・skillsui、settingsui）、広さの組（room.js）、メニューの枠（padnav.js）、resultui.js（結果）、signals.js（無線記録）、dialog.js、news.js（更新のお知らせ）、inviteui.js（友達を誘う）、homeui.js（ホーム画面に追加）、copyui.js（引き継ぎコード）。仲間：coopui.js（部屋）、matesui.js（見え方）、downui.js（倒れたとき）、callui.js（合図）、lineui.js（回線の試し） |
 | `js/game/` | プロフィール（レイド結果、補充、特需）、腕前（skills.js）、持ち物の格子、銃の部品（gun.js）、店（shop.js）、治療・修理・保険（care.js）、図鑑と収集（dex.js、dexpack.js）、調査（dive.js）、予報と通信室（intel.js）、漂着物の交換（salvage.js）、「詰めて取る」（repack.js）、隠れ家の処理 |
 | `js/data/` | アイテム（items.js と cat/*.js）、銃の持ち味（traits.js）、図鑑の並び（dexpages.js。公開したページは並べ替えない・足さない。新しい品は新しいページに置く）、出る場所（loot.js、pools.js、wanted.js）、鍵のかかった箱（locks.js）、商人と物々交換（traders.js、barter.js）、依頼（tasks.js、jobs.js）、収集（sets.js）、音の表（sfx.js）、隠れ家、無線記録（signals.js）、調査（dives.js）、マップ（maps.js に登録） |
-| `tools/` | 開発サーバー、マップ生成（mapgen.mjs、mapgen_refinery.mjs、mapgen_shipyard.mjs、mapgen_cape.mjs）、マップ検査、アイテム検査（catlint.mjs）、品物の釣り合い（balance.mjs）、自動プレイによる難度と収支の測定（autoplay.mjs、career.mjs、2〜4人は coplay.mjs）、交換表づくり（mkbarter.mjs）、読み込み一覧づくり（preload.mjs）、スモーク、フォント検査、音の検査、効果音の素材づくり（sfx/、sfxpack.py） |
+| `tools/` | テストをまとめて走らせる（testall.mjs）、開発サーバー、マップ生成（mapgen.mjs、mapgen_refinery.mjs、mapgen_shipyard.mjs、mapgen_cape.mjs）、マップ検査、アイテム検査（catlint.mjs）、品物の釣り合い（balance.mjs）、自動プレイによる難度と収支の測定（autoplay.mjs、career.mjs、2〜4人は coplay.mjs）、交換表づくり（mkbarter.mjs）、読み込み一覧づくり（preload.mjs）、スモーク、フォント検査、音の検査、効果音の素材づくり（sfx/、sfxpack.py） |
 
 - マップを編集したら、生成スクリプトで作り直し、`node tools/mapcheck.mjs` で検査する。
 - アイテムの性能を決めるときは、`docs/SYSTEMS.md` §16 の決まりに従う。同じ種類の品どうしで、強さの違いが分からないものを作らない（`tests/variety.test.mjs`）。
