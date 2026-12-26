@@ -49,6 +49,8 @@ export function hasMarked(p, it) {
   if (!p?.flags?.marks || !it) return false;
   if (isMarked(p, it.id) || (it.ld?.n > 0 && isMarked(p, it.ld.a))) return true;
   if (it.p && Object.values(it.p).some(id => isMarked(p, id))) return true;
+  // A sealed box is still one object. Its contents are in the catalogue until it is opened.
+  if (ITEMS[it.id]?.parcel?.some(({ id }) => isMarked(p, id))) return true;
   return !!it.g?.items.some(e => hasMarked(p, e.it));
 }
 

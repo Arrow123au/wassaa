@@ -130,3 +130,28 @@ test('the same sale guard covers loaded rounds, mounted parts and the contents o
   delete gun.p.mz;
   assert.equal(bulkSale(p, [gun]).n, 1);
 });
+
+test('marking one of the sealed contents keeps every unopened box, even inside a bag', t => {
+  const p = newProfile(), id = 'a9_fmj';
+  // The market and the personal marks can ship separately. Use a small sealed kit here
+  // when the market catalogue is not installed yet.
+  let box = Object.values(ITEMS).find(d => d.parcel?.some(a => a.id === id));
+  if (!box) {
+    box = { ...ITEMS.j_tape, id: 'test_box', type: 'valuable', parcel: [{ id: 'bandage', n: 1 }, { id, n: 3 }] };
+    ITEMS[box.id] = box;
+    t.after(() => { delete ITEMS[box.id]; });
+  }
+  const boxes = Array.from({ length: keepCount(p, box.id) + 2 }, () => newItem(box.id));
+  const bag = newItem('bp_day');
+  assert.ok(autoPlace(bag.g, boxes[0]));
+  assert.equal(bulkSale(p, boxes).sell.length, 2);
+  const prior = JSON.stringify(boxes);
+  assert.ok(setMarked(p, id, true));
+  assert.ok(!isMarked(p, box.id) && hasMarked(p, bag));
+  assert.equal(bulkSale(p, boxes).keep.length, boxes.length);
+  assert.equal(bulkSale(p, boxes).sell.length, 0);
+  assert.equal(JSON.stringify(boxes), prior);
+  assert.ok(setMarked(p, id, false));
+  assert.ok(!hasMarked(p, bag));
+  assert.equal(bulkSale(p, boxes).sell.length, 2);
+});
