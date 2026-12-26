@@ -83,15 +83,26 @@ test('the yard keeps the names and numbers that jobs, texts and the raid rules r
 
   // the value of a raid hangs on this mix and on how much of it lies in which tier
   const kinds = {}, tiers = {};
-  const allKinds = {}, allTiers = {};
-  for (const c of map.containers) {
+  // Check the 310 ordinary containers as before, then the three appended shelves and the full mix.
+  const allKinds = {}, allTiers = {}, combinedKinds = {}, combinedTiers = {}, shelves = [];
+  for (const [i, c] of map.containers.entries()) {
     const t = map.tierAt(c.tx, c.ty);
+    combinedKinds[c.ch] = (combinedKinds[c.ch] || 0) + 1;
+    combinedTiers[t] = (combinedTiers[t] || 0) + 1;
+    if (c.vault) {
+      assert.ok(!inRect(c.tx, c.ty, shipyard.core));
+      shelves.push([i, c.ch, c.vault.id, t]);
+      continue;
+    }
     allKinds[c.ch] = (allKinds[c.ch] || 0) + 1;
     allTiers[t] = (allTiers[t] || 0) + 1;
     if (!inRect(c.tx, c.ty, shipyard.core)) continue;
     kinds[c.ch] = (kinds[c.ch] || 0) + 1;
     tiers[t] = (tiers[t] || 0) + 1;
   }
+  assert.deepEqual(shelves, [[310, 'K', 'float_scrap', 1], [311, 'K', 'float_model', 1], [312, 'K', 'float_loft', 1]]);
+  assert.deepEqual(combinedKinds, { K: 70, F: 29, L: 48, M: 17, S: 10, W: 17, B: 31, X: 91 });
+  assert.deepEqual(combinedTiers, { 1: 95, 2: 168, 3: 50 });
   assert.deepEqual(allKinds, { K: 67, F: 29, L: 48, M: 17, S: 10, W: 17, B: 31, X: 91 });
   assert.deepEqual(allTiers, { 1: 92, 2: 168, 3: 50 });
   assert.deepEqual(kinds, { K: 21, F: 10, L: 15, M: 9, S: 5, W: 7, B: 12, X: 27 });
