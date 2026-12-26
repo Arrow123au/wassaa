@@ -835,12 +835,22 @@ async function run(width, height, how) {
   }
   const room = await look(() => { const v = document.querySelector('.ist-scroll').getBoundingClientRect(), g = document.querySelector('.ist-scroll .ig').getBoundingClientRect(); return [(Math.min(v.bottom, innerHeight) - g.top) / (g.width / 10), g.right <= v.right + 1]; });
   check(D + '倉庫: at least five rows of the stash in sight', room[0] >= 5 && room[1], room);
-  for (const [n, count] of [['ケストレル AR', 5], ['デイパック', 3], ['12ga バックショット', 3]]) {
+  // Keep all the original actions as well as the new ones. Check each by name, even in the wide inspector.
+  for (const [n, count, expected] of [
+    ['ケストレル AR', 6, 'equip mod bags unload rotate sell'],
+    ['デイパック', 4, 'equip bags rotate sell'],
+    ['12ga バックショット', 3, 'bags split sell'],
+  ]) {
     await press('.ist-scroll .ii[aria-label="' + n + '"]');
     await page.waitForSelector('.icard');   // it waits for the second half of a double tap
     await settle();
-    const card = await look(() => { const c = document.querySelector('.icard'), b = [...c.querySelectorAll('.icard-act button')].filter((e) => e.checkVisibility()); return { buttons: b.length, hidden: b.filter((e) => !window.__T.shown(e)).map((e) => e.textContent), breaks: window.__T.breaks(c) }; });
-    check(D + '倉庫: card of ' + n + ': every button on screen, no broken line', card.buttons === count && !card.hidden.length && !card.breaks.length, card);
+    const card = await look(() => {
+      const c = document.querySelector('.icard'), b = [...c.querySelectorAll('.icard-act button')].filter((e) => e.checkVisibility());
+      return { buttons: b.length, actions: b.map((e) => e.dataset.a).join(' '),
+        hidden: b.filter((e) => !window.__T.shown(e)).map((e) => e.textContent), breaks: window.__T.breaks(c) };
+    });
+    check(D + '倉庫: card of ' + n + ': every button on screen, no broken line', card.buttons === count && !card.hidden.length && !card.breaks.length &&
+      card.actions === expected.split(' ').map((a) => 'c-' + a).join(' '), card);
     // the hub sells cheap things without a question: the price has to be read before the tap, however little of the card fits
     const price = await look((label) => {
       const T = window.__T, c = document.querySelector('.icard'), it = document.querySelector('.ist-scroll .ii[aria-label="' + label + '"]')._it;
@@ -877,6 +887,32 @@ async function run(width, height, how) {
     await page.keyboard.press('Escape'); await page.waitForTimeout(120); keys.push(await at());
     check(D + '倉庫: with the keys the focus chooses, Enter leads to the buttons, Escape back', keys.join(' ') === '1|ケストレル AR|false|ケストレル AR inspector ケストレル AR', keys);
   }
+
+  // A spare, a half-full magazine and a repair kit make every rifle action available at once.
+  await look(() => {
+    const T = window.__T, p = T.fresh(6);
+    p.stash.items = [];
+    T.M.autoPlace(p.stash, T.M.newItem('ar_kestrel', { ld: { a: 'a556_fmj', n: 15 }, d: 47 }));
+    T.put('tool_gun_oil'); T.M.giveItems(p.stash, 'a556_fmj', 40); T.put('ar_kestrel');
+    window.__fog.App.show('hub', 'stash');
+  });
+  await settle();
+  const spare = page.locator('.ist-scroll .ii[aria-label="ケストレル AR"]').first();
+  await (phone ? spare.tap() : spare.click());
+  await page.waitForSelector('.icard-act [data-a="c-mend"]');
+  await settle();
+  const fullCard = await look(() => {
+    const c = document.querySelector('.icard'), actions = [...c.querySelectorAll('.icard-act button')];
+    const bad = actions.filter((e) => {
+      const r = e.getBoundingClientRect();
+      return !window.__T.shown(e) || Math.min(r.width, r.height) < 43.9 || e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1;
+    });
+    return { names: actions.map((e) => e.dataset.a.slice(2)).join(' '), bad: bad.map((e) => e.dataset.a),
+      worth: window.__T.shown('.icard-val'), breaks: window.__T.breaks(c) };
+  });
+  check(D + '倉庫: a worn, loaded spare rifle keeps its value and every action in sight',
+    fullCard.names === 'equip mod load mend bags unload rotate sell sellkind' && fullCard.worth && !fullCard.bad.length && !fullCard.breaks.length, fullCard);
+  if (await look(() => !document.querySelector('.has-ins'))) await press('.icard [data-a="c-close"]');
 
   // ------------------------------------------------------------------ what a raid brought home
   const back = (ids) => look((l) => {

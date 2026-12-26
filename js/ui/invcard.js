@@ -210,6 +210,7 @@ export function buildCard(s, it, loc, big = 0) {
   // ---- actions
   const acts = h('div', 'icard-act');
   const list = actionsOf(s, it, loc), both = list.filter((q) => q.cr !== undefined).length > 1;   // two prices side by side: each under its word
+  if (list.length >= 7) card.classList.add('many-actions');
   list.forEach((q, i) => {
     const b = button('btn ' + (DANGER[q.a] ? 'danger' : i ? '' : 'primary'), q.t, 'c-' + q.a);
     if (q.a === 'rotate') {

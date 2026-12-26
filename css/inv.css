@@ -949,6 +949,15 @@ img:not([src]) { visibility: hidden; }   /* a picture still being drawn: browser
 .icard.wide2 .icard-val { margin-top: 1px; }
 .icard.wide2 .icard-act .btn { flex: 1 1 96px; }
 .icard.wide2 .icard-act, .icard.wide2 .icard-split { bottom: -10px; margin-bottom: -10px; padding-bottom: 10px; }
+/* A loaded spare rifle can offer ten actions. Leave the heading and the price above the sticky buttons. */
+@media (max-height: 680px) {
+  .inv-hub .icard.sheet.many-actions { max-height: calc(100% - 16px); }
+}
+.icard.wide2.many-actions .icard-act { gap: 6px; }
+.icard.wide2.many-actions .icard-act .btn { flex-basis: 80px; padding-inline: 4px; }
+.icard.wide2.many-actions .icard-act .btn.two { padding-inline: 2px; }
+.icard.wide2.many-actions .icard-act [data-a="c-mend"] { flex-direction: column; gap: 3px; }
+.icard.wide2.many-actions .icard-act .btn small { margin-left: 0; }
 .icard-why { display: flex; gap: 7px; padding: 7px 9px; border-left: 2px solid var(--warn); background: rgba(216, 192, 122, .09); font-size: 12px; line-height: 1.5; color: var(--bone); }
 .icard-why .ic { flex: 0 0 15px; width: 15px; height: 15px; margin-top: 2px; color: var(--warn); }
 .icard-w { padding: 0; list-style: none; display: grid; gap: 4px; }
