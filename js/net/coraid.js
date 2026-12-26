@@ -116,7 +116,7 @@ export class CoRaid {
     const { room, seats, me, names = [] } = go, now = clock();
     Object.assign(this, { raid, room, clock, date, name: cleanName(names[me]) });
     this.away = this.alone = this.empty = false;                 // my page is in the background; I go on without the others, for good; it has been said that nobody else is left
-    this.awake = this.before = now; this.day = this.began = date();      // since when I listen; the frame before this one, by both clocks
+    this.awake = this.before = now; this.day = this.began = date(); this.listened = 0;      // since when I listen; the frame before this one, by both clocks; for how many s I have listened in all
     this.due = 0; this.was = { now, day: this.day };             // how late it is in the raid if nobody sleeps (time), and when that was
     this.agreed = now;                                           // when by the word of the host it was last not earlier than that
     this.back = 0; this.fired = false;                           // s by which my clock has been set back; have I shot yet
@@ -187,11 +187,12 @@ export class CoRaid {
   }
 
   /** One card for all. It is spent as soon as he who pays has heard from anybody who is there (js/main.js): not from somebody who has gone home again, nor only once, for the room keeps the last words
-   *  of a page that has died. Then he says so (paid); whoever hears that says it on. true: that is so, the crossing stands. null: not yet. false: it is not going to happen any more. Then the crossing has never begun, and has cost nothing. */
+   *  of a page that has died. Then he says so (paid); whoever hears that says it on. true: that is so, the crossing stands. null: not yet. false: it is not going to happen any more. Then the crossing has never begun, and has cost nothing.
+   *  It is all the time of listening that counts: nobody gets longer to look about there for nothing by putting his page away now and then. */
   crossing() {
     const there = ({ n, m: { last: s } }) => n > 1 && (s?.life === 'up' || s?.life === 'down');
     if (this.paid || this.others.some((o) => (this.payer === this.me ? there(o) : o.m.last?.paid))) return true;
-    return this.alone || !this.others.some(inRaid) || this.others.some((o) => o.a.left && o.a.seat === this.payer) || this.link.now - this.awake > GONE ? false : null;
+    return this.alone || !this.others.some(inRaid) || this.others.some((o) => o.a.left && o.a.seat === this.payer) || this.listened > GONE ? false : null;
   }
   /** Am I the only one left, whether the others are gone or my line is? */
   get solitary() { return this.alone || this.empty; }
@@ -209,7 +210,7 @@ export class CoRaid {
     for (const o of this.others) if (o.n < WARM) this.warm(o);
     this.world.tellHits();
     const news = link.frame(), now = link.now;
-    if (now - this.before > 1) this.listen(now);
+    if (now - this.before > 1) this.listen(now); else this.listened += now - this.before;
     const turn = news.findIndex((e) => e.type === 'role'), last = news.splice(0, Math.max(0, turn));
     if (!raid.result) for (const e of last) this.happened(e);    // whose work the last dead of the last host were
     if (turn >= 0) this.role(news.shift().state);

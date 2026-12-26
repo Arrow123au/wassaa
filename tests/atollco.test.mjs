@@ -84,6 +84,9 @@ test('it is called off when he who pays is not there: then it has cost nobody an
   // … nor where the page of him who pays only begins then, and is told those last words when it is already listening
   const later = (...dead) => (w) => { const { room } = w.pages[0], { onPeers } = room; room.onPeers = (...f) => { let off = () => {}; w.time.after(60, () => { off = onPeers(...f); }); return () => off(); }; w.each = (t) => { if (t > 2) for (const i of dead) w.pages[i].on = false; }; };
   crossing(2, later(1), { late: [4] }).all(false, 48, 52, [0]); crossing(2, later(), { late: [4] }).all(true, 4, 5); crossing(3, later(1), { late: [4] }).all(true, 4, 5, [0, 2]);
+  // … and nobody gets longer than those 45 s by putting his page away now and then, whether the other one sleeps or was never there
+  const restless = (...f) => (w) => { let next = 8; for (const g of f) g(w); w.each = (t) => { const { co, on } = w.pages[0]; if (on && t > next) { next += 8; co.hide(true); co.hide(false); } }; };
+  crossing(2, restless((w) => { w.pages[1].on = false; })).all(false, 9, 47, [0]); crossing(2, restless((w) => bye(w, 1))).all(false, 9, 47, [0]); crossing(2, restless()).all(true, 0, 1);
 });
 
 // ------------------------------------------------------------------ the marks
