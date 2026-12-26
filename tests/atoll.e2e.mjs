@@ -41,7 +41,7 @@ async function cross(width, height) {
     await page.waitForTimeout(220);
     await page.screenshot({ animations: 'disabled', path: dir + tag + '-' + name + '.png' });
   };
-  const settled = () => page.waitForTimeout(330);              // a card that has just come takes no tap yet (js/ui/kitui.js)
+  const settled = () => page.waitForTimeout(450);              // a card that has just come takes no tap yet (js/ui/kitui.js), and a tap on the same spot within 0.4 s is the second half of a double tap (js/ui/dialog.js)
   const own = id => ev(async id => {
     const { ownedItems } = await import('./js/game/profile.js');
     return ownedItems(window.__fog.G.profile).filter(it => it.id === id).length;
