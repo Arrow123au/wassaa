@@ -7,6 +7,7 @@ import { LOCK_BY_ID } from '../data/locks.js';
 import { DESTINATIONS } from '../data/maps.js';
 import { def, itemSize, itemValue, wear } from '../game/itemutil.js';
 import { autoPlace } from '../game/inventory.js';
+import { hasMarked, isMarked } from '../game/dex.js';
 import { hasIssued, sellPrice } from '../game/profile.js';
 import { FX_STEP } from '../raid/body.js';
 import { factLine, fitsText, gunBars, usesOf } from './itemfacts.js';
@@ -19,10 +20,10 @@ export const perCell = (it) => itemValue(it) / cellsOf(it);
 export const isValuable = (it) => rarOf(def(it)) >= 3 || perCell(it) >= VALUE_PER_CELL;
 
 // ------------------------------------------------------------------ filters
-// A filter is a string: 'all' | 'want' (a job, a collection or an upgrade asks for it) | 't:<type>' | 'c:<kind of goods>'.
+// A filter is a string: 'all' | 'want' (marked by the player or needed by a job, collection or upgrade) | 't:<type>' | 'c:<kind of goods>'.
 const STRONG = { task: 1, set: 1, upgrade: 1 };
-/** Does a job, a collection or the next upgrade of the hideout ask for it? */
-export const isWanted = (p, id) => !!p && usesOf(p, id).some((u) => STRONG[u.kind]);
+/** Did the player mark it, or does a job, a collection or the next upgrade of the hideout ask for it? */
+export const isWanted = (p, id) => !!p && (isMarked(p, id) || usesOf(p, id).some((u) => STRONG[u.kind]));
 
 /** Predicate over items. Unknown filters let everything through. */
 export function keeps(filter, p = null) {
@@ -164,7 +165,7 @@ export function bulkSale(p, items) {
   const out = { sell: [], keep: [], cr: 0, n: 0, top: null }, left = new Map();
   let dear = -1;
   for (const it of sortItems(items, 'value')) {
-    if (hasIssued(it) || (it.g && it.g.items.length) || rarOf(def(it)) >= 6 || def(it).missing) { out.keep.push(it); continue; }
+    if (hasMarked(p, it) || hasIssued(it) || (it.g && it.g.items.length) || rarOf(def(it)) >= 6 || def(it).missing) { out.keep.push(it); continue; }
     if (!left.has(it.id)) left.set(it.id, keepCount(p, it.id));
     const want = left.get(it.id);
     if (want > 0) { left.set(it.id, want - (it.n || 1)); out.keep.push(it); continue; }

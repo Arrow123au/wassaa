@@ -33,6 +33,37 @@ function known(p) {
   return cache.set;
 }
 export const inDex = (p, id) => known(p).has(dexCode(id));
+// A player's own marks are independent of discoveries. The same compact pages let every
+// kind be marked without filling the save with names. Keeping a separate cache also means
+// a mark on an unknown silhouette never changes which names a search may reveal.
+let marked = { text: '', set: new Set() };
+function marks(p) {
+  const text = p?.flags?.marks || '';
+  if (marked.text !== text) marked = { text, set: readIndex(text) };
+  return marked.set;
+}
+export const isMarked = (p, id) => !!p?.flags?.marks && Object.hasOwn(ITEMS, id) && marks(p).has(dexCode(id));
+
+/** A sale also takes whatever is fitted, loaded or packed inside. */
+export function hasMarked(p, it) {
+  if (!p?.flags?.marks || !it) return false;
+  if (isMarked(p, it.id) || (it.ld?.n > 0 && isMarked(p, it.ld.a))) return true;
+  if (it.p && Object.values(it.p).some(id => isMarked(p, id))) return true;
+  return !!it.g?.items.some(e => hasMarked(p, e.it));
+}
+
+/** Set or remove a mark on a kind, not on the individual object. Idempotent on repeated input. */
+export function setMarked(p, id, on) {
+  if (!p?.flags || p.inRaid || !Object.hasOwn(ITEMS, id) || ITEMS[id].issue) return false;
+  const code = dexCode(id), before = marks(p);
+  if (before.has(code) === !!on) return false;
+  const set = new Set(before);
+  if (on) set.add(code); else set.delete(code);
+  p.flags.marks = writeIndex(set);
+  marked = { text: p.flags.marks, set };
+  return true;
+}
+
 /** Write ids into the 図鑑. Returns the new ones. */
 export function dexAdd(p, ids) {
   const k = known(p), fresh = [];
@@ -132,6 +163,7 @@ export function rollRumor(p, rng, opts = {}) {
 }
 
 export function mendDex(p) {
+  if (p.flags && (typeof p.flags.marks !== 'string' || p.flags.marks.length % 4 || !/^[\w!~-]{0,40000}$/.test(p.flags.marks))) p.flags.marks = '';
   if (typeof p.dex !== 'string' || p.dex.length % 4) p.dex = '';
   if (!p.sets || typeof p.sets !== 'object' || Array.isArray(p.sets)) p.sets = {};
   for (const k of Object.keys(p.sets)) if (p.sets[k] !== true && !Array.isArray(p.sets[k])) delete p.sets[k];

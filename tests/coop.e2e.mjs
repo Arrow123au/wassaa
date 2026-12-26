@@ -628,6 +628,16 @@ async function hands(check, ctx, hit, size, name) {
 }
 
 // ------------------------------------------------------------------ looks
+// Chromium can report the new CSS viewport before it sends the resize event. Observe
+// a complete layout and ResizeObserver delivery before reading the scroll fade. Keep
+// every original time allowance and assertion, including the six pixel rule.
+async function viewAt(p, width, height, ms) {
+  await p.setViewportSize({ width, height });
+  await Promise.all([
+    p.waitForTimeout(ms),
+    p.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done())))),
+  ]);
+}
 const SIZES = [[320, 568], [390, 844], [568, 320], [844, 390], [1180, 820], [1440, 900]];
 /** What both runs of pictures need: a page to look at, one that talks, and the look at every size. */
 async function stage(check, who, level) {
@@ -647,9 +657,9 @@ async function stage(check, who, level) {
   /** One state at every size. all: what must be in sight without scrolling */
   const every = async (p, name, all = [], sel = '.coop', sizes = SIZES) => {
     for (const [w, h] of sizes) {
-      await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(110);
-      const bad = await p.evaluate(faults, sel), hid = [];
-      for (const s of all) { const r = await p.evaluate(seen, s); if (!r.length || r.includes(false)) hid.push(s); }
+      await viewAt(p, w, h, 110);
+      const [bad, ...views] = await Promise.all([p.evaluate(faults, sel), ...all.map((s) => p.evaluate(seen, s))]);
+      const hid = all.filter((s, i) => !views[i].length || views[i].includes(false));
       check(!bad.length && !hid.length, name + ' at ' + w + 'x' + h, [...bad.slice(0, 6), ...hid.map((s) => 'out of sight: ' + s)]);
       await shot(p, 'looks-' + name.replace(/[^a-z0-9]+/gi, '-') + '-' + w + 'x' + h);
     }
@@ -660,11 +670,11 @@ const DOORS = ['[data-act="make"]', '.coop [data-close]', '.dlg-title'], FOOT = 
 async function looks(check) {
   const { ctx, a, g, lobby, enter, every } = await stage(check, 'ナギサ', 8);
   await every(a, 'the row', ['.dp-coop', '.dp-go', '.dp-choice'], '.dp-coop');
-  for (const [w, h] of SIZES) { await a.setViewportSize({ width: w, height: h }); await a.waitForTimeout(60); check(await a.evaluate(() => { const s = document.querySelector('.dp-coop small'); return s.getBoundingClientRect().height / parseFloat(getComputedStyle(s).lineHeight) < 2.2; }), 'the row at ' + w + 'x' + h + ': its small text takes two lines at most'); }
+  for (const [w, h] of SIZES) { await viewAt(a, w, h, 60); check(await a.evaluate(() => { const s = document.querySelector('.dp-coop small'); return s.getBoundingClientRect().height / parseFloat(getComputedStyle(s).lineHeight) < 2.2; }), 'the row at ' + w + 'x' + h + ': its small text takes two lines at most'); }
   // the row takes height from the column above it: what the map card is for stays in sight all the same, and not in the soft edge at the end of the column
   await a.evaluate(() => { window.__fog.G.profile.hideout.comms = 3; window.__fog.Screens.refresh(); });
   for (const [w, h] of [[1024, 768], [1133, 664], [1133, 744], [1180, 820], [1194, 834], [1280, 800], [1366, 768]]) {
-    await a.setViewportSize({ width: w, height: h }); await a.waitForTimeout(150);
+    await viewAt(a, w, h, 150);
     const low = await a.evaluate(() => { const c = document.querySelector('.dp-right').getBoundingClientRect(); return [...document.querySelectorAll('.dp-facts dd')].filter((e) => e.getBoundingClientRect().bottom > c.bottom - 12).map((e) => e.previousElementSibling.textContent); });
     check(!low.length, 'the row at ' + w + 'x' + h + ': time, weather and what the radio knows stay in sight above it', low);
   }
@@ -676,14 +686,21 @@ async function looks(check) {
   await lobby('w3', { n: '', c: 'B2CD', m: 'shipyard', t: 0, s: 3, o: 0 }); await lobby('w4', { n: '古い人', c: 'C3DE', m: 'cape', s: 2, o: 1, h: 'other' }); await a.waitForFunction(() => document.querySelectorAll('.co-entry').length === 4);
   check(await a.evaluate(() => ['K7QM', 'M4WW', 'B2CD', 'C3DE'].map((c) => document.querySelector('[data-v="' + c + '"] .co-tag')?.textContent || '').join()) === '本番,試し歩き,本番,', 'the list says of every room that one could enter whether it is for real');
   check(/開き直しても同じなら、このゲームの持ち主が、共有の画面で新しい版に切り替える/.test(await a.locator('.co-rooms .co-none').innerText()), 'and where one of them plays another version, what helps if loading the page anew does not');
-  await a.fill('#co-code', 'zz9z'); await a.click(act('code')); await every(a, 'looking for a room', ['.co-top p', act('stop')], '.coop', SIZES.slice(0, 3));
-  await a.waitForFunction(() => /見つからない/.test(document.querySelector('.co-top').textContent)); await every(a, 'the list with four rooms and a note', [...DOORS, '.co-top p']);
+  // Each search has a four-second lifetime. Start a real search at each size
+  // and observe both states, even on a machine where resizing takes seconds.
+  for (const [w, h] of SIZES.slice(0, 3)) {
+    await viewAt(a, w, h, 110);
+    await a.fill('#co-code', 'zz9z'); await a.click(act('code'));
+    await every(a, 'looking for a room', ['.co-top p', act('stop')], '.coop', [[w, h]]);
+    await a.waitForFunction(() => /見つからない/.test(document.querySelector('.co-top').textContent));
+  }
+  await every(a, 'the list with four rooms and a note', [...DOORS, '.co-top p']);
   // a room of his own
   await a.click(act('make')); await a.waitForSelector('.co-places'); const code = await a.locator('.co-h .num').innerText();
   await every(a, 'alone in the room', ALL);
   await a.click(act('copy')); await a.click(act('leave')); await a.waitForSelector(act('out')); await every(a, 'does he mean to close it', ALL); await a.click(act('stay'));
   for (const [w, h, n] of [[320, 568, 2], [414, 896, 2], [430, 932, 2], [844, 390, 2], [744, 1133, 4], [1180, 820, 4]]) {
-    await a.setViewportSize({ width: w, height: h }); await a.waitForTimeout(60);
+    await viewAt(a, w, h, 60);
     const [rows, gate] = await a.evaluate(() => { const l = [...document.querySelectorAll('.co-map:not(.gate)')].map((e) => Math.round(e.getBoundingClientRect().top)), g = document.querySelector('.co-map.gate').getBoundingClientRect(), all = document.querySelector('.co-maps').getBoundingClientRect(); return [[...new Set(l)].map((t) => l.filter((x) => x === t).length), [g.width - all.width, g.top > Math.max(...l) + 40]]; });
     check(rows.every((x) => x === n) && Math.abs(gate[0]) < 1 && gate[1], 'the destinations at ' + w + 'x' + h + ': no line is shorter than the others, and the crossing has the last one to itself', [rows, gate]);
   }
@@ -706,14 +723,17 @@ async function looks(check) {
     }
   });
   check(visible.length === 4 && visible.every(Boolean), 'all four places fit immediately on a phone, even before the tablet scale is reset', visible);
-  await g.evaluate(() => { window.who.c.mute = true; });         // ten seconds from now he will be shown as silent
   await every(a, 'four in the room', ALL);
   await a.click(mode(0)); await a.waitForSelector('.co-sky'); await enter('b', code, { r: 2 }); await enter('c', code, { b: 1 }); await people(a, 4, 'home'); await every(a, 'four in the room, for real', ALL);
   await ills(a, { body: { hp: { legL: 0.01 } }, bare: true }); await a.waitForSelector('.own'); await every(a, 'for real, and he is hurt', [...ALL, '.own small']); await ills(a, {}); await a.waitForFunction(() => !document.querySelector('.own'));
   await a.click(mode(1)); await enter('b', code, { r: 1 }); await enter('c', code, { b: null });
   await a.click('.co-map[data-map="shipyard"]'); await enter('b', code, { m: 'shipyard' }); await a.waitForSelector('.co-places .shut'); await every(a, 'one of them cannot go there', ALL);
   await a.click(act('leave')); await every(a, 'does he mean to leave', ALL); await a.click(act('stay')); await a.click('.co-map[data-map="port"]'); await enter('b', code, { m: 'port' });
-  await enter('d', code, { r: 1, m: 'port' }); await people(a, 4, 'quiet'); await every(a, 'somebody has gone quiet', ALL, '.coop', SIZES.slice(0, 3));
+  await enter('d', code, { r: 1, m: 'port' });
+  // Start the silence here. The preceding layout checks can take longer than
+  // the 45 seconds after which a silent player is removed from the room.
+  await g.evaluate(() => { window.who.c.mute = true; });
+  await people(a, 4, 'quiet'); await every(a, 'somebody has gone quiet', ALL, '.coop', SIZES.slice(0, 3));
   await a.waitForFunction(() => /待たずに出撃もできる/.test(document.querySelector('.co-step').textContent), null, { timeout: 24000 }); await every(a, 'one who is not ready holds up nobody', ALL); check(!(await a.locator(act('go')).isDisabled()), 'and the others may set off without him');
   await g.evaluate(() => { window.who.c.mute = false; }); await enter('c', code, { r: 1, m: 'port' }); await a.waitForSelector(act('go') + ':not(:disabled)'); await every(a, 'all ready', ALL);
   await enter('c', code, { p: 'x' }); await people(a, 4, 'raid'); const out = await a.waitForFunction(() => /^WWWWWWWWはまだレイド中。待たずに出撃もできる$/.test(document.querySelector('.co-step').textContent), null, { timeout: 6000 }).then(() => true, () => false);

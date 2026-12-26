@@ -3,6 +3,7 @@
 import { G } from '../core/state.js';
 import { def, itemSize, itemValue, itemWeight, wear } from '../game/itemutil.js';
 import { FIELD_SLOTS, partsOf, sockets } from '../game/gun.js';
+import { isMarked } from '../game/dex.js';
 import { hasIssued, isHotItem, sellPrice } from '../game/profile.js';
 import { repairOffer } from '../game/care.js';
 import { lesson } from '../game/skills.js';
@@ -60,6 +61,10 @@ export function actionsOf(s, it, loc) {
   if (d.stack && (it.n || 1) > 1) add('split', '分割');
   if (raid && !loot) add('drop', '捨てる');
   if (!raid) {
+    if (!it.issued && !d.issue && !d.missing) {
+      const marked = isMarked(G.profile, d.id);
+      add(marked ? 'unpin' : 'pin', marked ? '印を外す' : '印を付ける');
+    }
     add('sell', '売る', { cr: sellPrice(it, G.profile) });
     const more = owner === 'stash' ? s.sameKind(it) : null;
     if (more && more.sell.length > 1) add('sellkind', more.sell.length + '点とも売る', { cr: more.cr });
@@ -68,14 +73,15 @@ export function actionsOf(s, it, loc) {
 }
 const DANGER = { drop: 1, sell: 1, sellkind: 1 };
 
-const KIND_SIGN = { task: 'arrow', set: 'star', upgrade: 'up', craft: 'stow', barter: 'wide', read: 'book' };
+const KIND_SIGN = { pin: 'star', task: 'arrow', set: 'star', upgrade: 'up', craft: 'stow', barter: 'wide', read: 'book' };
 /** 「依頼「…」の品 あと2点」: at most `max` lines, the strong wishes first. */
 function wantLines(id, max) {
   const all = G.profile ? usesOf(G.profile, id) : [];
+  if (isMarked(G.profile, id)) all.unshift({ kind: 'pin', text: '印を付けた品' });
   if (!all.length) return null;
   const box = h('ul', 'icard-w');
   for (const u of all.slice(0, max)) {
-    const strong = u.kind === 'task' || u.kind === 'set' || u.kind === 'upgrade', li = h('li', strong ? 'on' : '');
+    const strong = u.kind === 'pin' || u.kind === 'task' || u.kind === 'set' || u.kind === 'upgrade', li = h('li', strong ? 'on' : '');
     li.innerHTML = svg(KIND_SIGN[u.kind] || 'arrow') + '<span>' + tx(u.text + (u.kind === 'task' && u.n > 1 ? '　あと' + u.n + '点' : u.kind === 'barter' && u.n > 1 ? '　' + u.n + '点で' : '')) + '</span>';
     box.appendChild(li);
   }

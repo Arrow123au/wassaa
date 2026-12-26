@@ -19,7 +19,7 @@ import { canPlace, place, findSpace, stacksWith, mergeStack, splitStack, sortGri
 import { SLOTS, SLOT_NAMES, slotAccepts, fixBagKind, sell, sellEach, sellPrice, hasIssued, handoverWarning, packedLoot, stowLoot } from '../game/profile.js';
 import { FIELD_SLOTS, fitPart, partFits, stripPart } from '../game/gun.js';
 import { mendWith, readBook, toolFits, useAtHome } from '../game/care.js';
-import { setPerk } from '../game/dex.js';
+import { hasMarked, isMarked, setMarked, setPerk } from '../game/dex.js';
 import { makeRoom } from '../game/repack.js';
 import { loadEffect } from '../raid/actor.js';
 import { applyUse } from '../raid/body.js';
@@ -925,6 +925,19 @@ class Session {
     App.sfx('ui.tab');
   }
 
+  markKind(it, on) {
+    const p = G.profile;
+    if (!this.stash || !it || it.issued || !this.locate(it)) return;
+    if (!setMarked(p, it.id, on)) return;
+    this.want.delete(it.id);
+    this.closeCard();
+    this.slotsTouched = true;
+    this.touched.add(this.stash);
+    this.changed();
+    App.sfx('ui_click');
+    this.msg(on ? '印を付けた。同じ品はまとめ売りに含まれない' : '印を外した', 'good');
+  }
+
   async sellItem(it) {
     if (this.mode !== 'hub' || !G.profile) return;
     if (!this.locate(it)) return;
@@ -933,11 +946,11 @@ class Session {
     const price = sellPrice(it, G.profile);
     const full = !!(it.g && it.g.items && it.g.items.length);
     const task = handoverWarning(G.profile, it);
-    const note = task ? '\n' + task : '';
+    const note = (task ? '\n' + task : '') + (isMarked(G.profile, it.id) ? '\n印を付けた品です。' : hasMarked(G.profile, it) ? '\n印を付けた品も含まれます。' : '');
     if (hasIssued(it)) { // the broker pays nothing for issued gear: never let it go by accident
       const ok = await App.confirm('ミナトは支給品を買い取りません。\n' + d.name + (full ? '（中身ごと）' : '') + ' を ' + fmtN(price) + ' CR で手放しますか？' + note, '手放す', 'やめる');
       if (!ok) return;
-    } else if (itemValue(it) >= CONFIRM_SELL || full || task) {
+    } else if (itemValue(it) >= CONFIRM_SELL || full || note) {
       const ok = await App.confirm(d.name + (full ? '（中身ごと）' : '') + ' を ' + fmtN(price) + ' CR で売りますか？' + note, '売る', 'やめる');
       if (!ok) return;
     }
@@ -2013,6 +2026,7 @@ class Session {
       case 'repack': this.repackLoot(it, b._dest); break;
       case 'use': this.use(it); break;
       case 'read': this.read(it); break;
+      case 'pin': case 'unpin': this.markKind(it, a === 'pin'); break;
       case 'equip': this.equipAction(it); break;
       case 'bags': {
         const loc = this.locate(it), r = loc && this.pack(it, loc);

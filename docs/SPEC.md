@@ -168,6 +168,10 @@ Required ids (other modules reference them; the data agent may add more but must
 (rewards of the radio jobs, §13), radio cargo and finds `v_spool, v_chart, v_relay, v_prism, v_mallet, v_axe`, those of the cape (BETA 0.9) `ar_gannet, v_lens, v_logbook`,
 `hemostat, antidote, v_gauge, v_manifest, v_catalyst, v_flarebox, j_valve, j_filter`.
 
+#### 集めたい品の印
+
+The optional `flags.marks` string uses the same immutable four-character codes and compact pages as `dex`, with an independent cache. Missing marks default to the empty string. `setMarked(p, id, on)` acts on a kind at the hub and is idempotent. Never derive a discovery, a reward, or a search result for an unknown name from a mark. The marked chapter groups known and unknown entries and counts rarities within that list. Marks participate in the stash's needed filter. Automatic bulk sales omit marked goods. Intentional sales warn about marked goods, including loaded ammunition, attached parts and the contents of bags.
+
 ### 3.2 Item instances (saved in profile; plain JSON)
 ```
 { u: 'uid', id: 'defId', n?: count (stackables), r?: 0|1 (rotated 90°), d?: durability (armor/helmet),
