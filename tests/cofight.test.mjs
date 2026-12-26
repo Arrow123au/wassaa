@@ -269,6 +269,42 @@ test('that he is dead may be known here before whose work it was: it counts all 
   }
 });
 
+test('a new host finishes a pending hit before the helper report arrives: replace nearby credit once', () => {
+  for (const mode of ['near', 'far', 'near with another', 'no hit', 'no share', 'wrong killer', 'already helped', 'own kill', 'raid over']) {
+    const w = pages(3, { map: 'refinery', calm: true }), i = target(w, { armor: null });
+    w.run(1);
+    const [, g] = w.pages, { raid } = g, { world } = g.co, a = raid.enemies[i], f = a.faction;
+    w.page = g;
+    // The thrower was a guest and saw the strike. The previous host resolved the damage.
+    if (mode !== 'no hit') a.lastHit = { zone: 'torso', cls: 'throw', m: 0 };
+    if (mode === 'already helped') a.dealt[1] = a.maxHp;
+    if (mode === 'far') raid.player.x = a.x + (COOP.metres + 3) * T;
+    const prior = mode === 'near with another' ? 1 : 0;
+    if (prior) raid.stats.near[f] = prior;
+    const by = mode === 'own kill' ? 1 : 2, credit = () => [total(raid), raid.stats.assists[f] || 0, (raid.stats.near[f] || 0) - prior, raid.counted[a.n] || 0];
+    // The new host has to resolve a teammate's last shot during the handoff.
+    world.lead({ foes: [] });
+    world.hits[i] = [{ nth: 0, seat: by, dmg: 5 }];
+    world.settle({ [i]: { state: { hp: 1 / a.maxHp } } });
+    assert.ok(a.dead && a.loot && a.slayer === raid.party[by], mode);
+    const initial = mode === 'own kill' ? [1, 0, 0, 1] : mode === 'already helped' ? [0, 1, 0, 1] : mode === 'far' ? [0, 0, 0, 0] : [0, 0, 1, 1];
+    assert.deepEqual(credit(), initial, mode);
+    const remains = a.loot, report = { type: 'died', seat: 0, when: raid.t, ago: 0.16, foe: i, by: mode === 'wrong killer' ? 0 : by,
+      x: a.x, y: a.y, head: false, helpers: [false, mode !== 'no share', true, false] };
+    if (mode === 'raid over') raid.state = 'dying';
+    const want = ['near', 'far', 'near with another'].includes(mode) ? [0, 1, 0, 1] : initial;
+    for (let j = 0; j < 3; j++) {
+      world.hear(report);
+      assert.deepEqual(credit(), want, mode + ' report ' + j);
+      assert.equal(a.loot, remains);
+      assert.equal(a.slayer, raid.party[by]);
+    }
+    world.hear({ ...report, helpers: [false, false, false, false] });
+    assert.deepEqual(credit(), want, mode + ' on a later report without helpers');
+    w.page = null;
+  }
+});
+
 test('whom I have killed while I was cut off stands up again, for he still lives where the host is; but he counts only once for me', () => {
   for (const again of ['by me', 'by a mate']) {
     const w = pages(3, { map: 'refinery', calm: true, net: { latency: 60 } }), i = target(w, { by: 2, hp: 100, armor: null }), [h, , s] = w.pages, foe = () => s.raid.enemies[i];

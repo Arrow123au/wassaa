@@ -283,6 +283,11 @@ time; the crate is put on the tile the other page names (`land(raid, tx, ty)`, s
 anything: his own page decides what hits him. Enemy bullets end at him, those of the people pass through people. In a real raid (`raid.co`; a
 試し歩き has `trial` and nothing at stake) `COOP` adds enemies by the number of people (at the start by how many set out, with every wave by how many are still in it), and whoever is hit to the end goes down first (`down.js`). `counts(a)` (party.js) is
 false for whoever is dead, down, away or out: enemies and bullets ignore him, and what he was busy with (`doing`) has ended.
+
+A host handoff can settle a teammate's last hit before the previous host reports a helper. While still playing, match a late report to the
+same enemy and the same teammate. With evidence of a hit here, count one assist. If the enemy already counted as nearby, replace that credit.
+Repeated reports keep the same killer, body and single award. This uses the existing `died` message.
+
 Never ask `kind === 'player'` for "me". The raid stands still only as `raidStops()` (main.js) says: alone behind a menu, a question or a hidden page, with others never.
 
 ### 3.7 Maps (`js/world/map.js`, core) — ASCII format for the five raid destinations
