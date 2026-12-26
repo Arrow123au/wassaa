@@ -12,9 +12,10 @@ function footprint(g, m) {
   } else g.rect(-m.w, -m.h, 2 * m.w, 2 * m.h);
 }
 
-function plate(g, q, t, impact) {
-  const progress = Math.min(1, Math.max(0, (t - q.start) / (q.at - q.start)));
-  const fade = impact ? 1 - (t - q.at) / .36 : 1;
+const AFTER = .36;         // s for which the strike is seen
+function plate(g, q, impact) {
+  const progress = clamp(1 - q.left / q.total, 0, 1);
+  const fade = impact ? clamp(1 + q.left / AFTER, 0, 1) : 1;
   g.save(); g.translate(q.x, q.y);
   for (const m of q.marks) {
     g.save();
@@ -47,7 +48,7 @@ export function drawWarnings(g, raid, inView) {
   for (const s of raid.stations) {
     if (s.chief.dead) continue;
     const q = s.pulse || s.spent;
-    if (q && raid.t - q.at < .36 && inView(q.x, q.y, 272)) plate(g, q, raid.t, !s.pulse);
+    if (q && q.left > -AFTER && inView(q.x, q.y, 272)) plate(g, q, !s.pulse);
   }
 }
 

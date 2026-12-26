@@ -51,7 +51,8 @@ Simulation events (payload fields):
  signal      { phase: 'pulse'|'located'|'secured', at, far, a }  霧中通信. far: one of the others is with it, not the one on this screen; a: who has just switched the receiver on, only with the first pulse
  supply_drop { drop }                                 the supply crate is down and its flare burns (raid/supply.js)
  extract_open { ex }  extract_tick { ex, left }  extract_cancel { ex }
- siren       { ex }                                   a switch exit has just opened
+ siren       { ex }                                   a switch exit has just opened, or the bell of the atoll
+ atoll_warning { raid, site }  atoll_strike { raid, site, hit }  a chief marks the ground (site.pulse), and it goes off (raid/atoll.js)
  tide        { phase: 'start'|'tick', dmg }           the white tide after the time limit
  skill       { id, lv, port }                         腕前: a safe return would bring level lv (raid/deeds.js); port: the level is there (game/skills.js)
  toast       { msg, kind: 'info'|'warn'|'good'|'bad' }

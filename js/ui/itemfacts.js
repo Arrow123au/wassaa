@@ -110,7 +110,7 @@ const ROWS = {
     ...Object.keys(PART_STATS).filter((k) => d.mod[k]).map((k) => pctRow(PART_STATS[k].name, d.mod[k], PART_STATS[k].good)),
   ],
   armor: (it, d) => [
-    row('防護等級', 'クラス' + d.tier), ...wearRow(it, '耐久'), row('素材', (MAT_CARE[d.mat] || MAT_CARE.aramid).name), row('守る所', ['胸', ...(d.cov || []).map((k) => COVER[k])].join('・')), ...wornRows(d), ...speedRow(d),
+    row('防護等級', 'クラス' + d.tier), ...wearRow(it, '耐久'), row('素材', (MAT_CARE[d.mat] || MAT_CARE.aramid).name), row('守る所', ['胸', ...Object.keys(COVER).filter((k) => d.cov?.includes(k)).map((k) => COVER[k])].join('・')), ...wornRows(d), ...speedRow(d),
   ],
   helmet: (it, d) => [
     row('防護等級', 'クラス' + d.tier), ...wearRow(it, '耐久'), row('素材', (MAT_CARE[d.mat] || MAT_CARE.aramid).name), row('守る所', d.face ? '頭・顔' : '頭'), ...lampRow(d), ...senses(d), ...shownRow(d), ...wornRows(d), ...speedRow(d), ...(d.noaux ? [row('補助装備', '付けられない', { tone: 'bad' })] : []),

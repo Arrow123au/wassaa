@@ -929,6 +929,7 @@ class Session {
     if (this.mode !== 'hub' || !G.profile) return;
     if (!this.locate(it)) return;
     const d = def(it);
+    if (d.missing) { App.sfx('ui_error'); this.msg('この版では扱えない品。ページを開き直すと分かる', 'warn'); return; }    // a page that is still open while his other device has gone on
     const price = sellPrice(it, G.profile);
     const full = !!(it.g && it.g.items && it.g.items.length);
     const task = handoverWarning(G.profile, it);
@@ -2800,6 +2801,13 @@ export const InvUI = {
     if (!s || !s.open || !s.msgEl || s.cardEl || s.pane) return false;
     s.msgEl.innerHTML = html; s.msgEl.className = 'inv-msg on ' + kind; s.msgT = secs;
     return true;
+  },
+
+  /** What will hit him in a moment, where 被弾中 stands: a card or a pane does not hide it. */
+  alarm(text, secs) {
+    const s = raidS;
+    if (!s || !s.open || !s.hitEl) return;
+    s.hitArrow.hidden = true; s.hitTxt.textContent = text; s.hitEl.classList.add('on'); s.hitT = secs;
   },
 
   isOpen() { return !!(raidS && raidS.open); },

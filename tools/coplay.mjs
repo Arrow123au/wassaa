@@ -16,14 +16,16 @@ import { pathToFileURL } from 'node:url';
 import { COOP, TILE as T, XP } from '../js/config.js';
 import { clearAll, on } from '../js/core/events.js';
 import { makeRng } from '../js/core/util.js';
-import { MAPS } from '../js/data/maps.js';
+import { DESTINATIONS, MAPS } from '../js/data/maps.js';
 import { allItems, autoPlaceAny } from '../js/game/inventory.js';
 import { newItem } from '../js/game/itemutil.js';
 import * as prof from '../js/game/profile.js';
 import { CoRaid, partyRaid } from '../js/net/coraid.js';
-import { partOf, worldHash } from '../js/raid/party.js';
+import { WATCH } from '../js/raid/atoll.js';
+import { partOf, stillIn, worldHash } from '../js/raid/party.js';
 import { Raid } from '../js/raid/raid.js';
 import { handClock, makeRoom, memoryBus } from '../tests/fakeroom.mjs';
+import { crossing, expedition } from './atollplay.mjs';
 import { KITS, outfit, steps, train } from './autoplay.mjs';
 
 const TICK = 1 / 60, QUIET = 5, NAMES = ['ミナト', 'シオ', 'ナギ', 'トバリ'];      // (QUIET: as in js/main.js)
@@ -46,7 +48,7 @@ export function together(map, seed, { n = 2, line = LINES[1], trouble = 0, kit =
     for (let me = 0; me < n; me++) w.pages.push(page(w, me, { r, map, seed, n, seats, line, kit, skills, fps, host, leave, chores, within, say }));
     if (trouble && n > 1) for (const p of w.pages) mishaps(w, p, r, trouble, within);
     w.befall = (me, kind, s = 1) => befalls(w, w.pages[me], r, within, kind, s);
-    const end = Math.min(until, (MAPS[map].timeLimit || 600) + 330), look = n > 1 ? checks(w, say) : () => {};
+    const end = Math.min(until, (DESTINATIONS[map].timeLimit || 600) + 330), look = n > 1 ? checks(w, say) : () => {};
     let off = until < Infinity;
     for (let i = 0; now() < end && !w.pages.every((p) => p.closed || p.hung); i++) {
       for (const p of w.pages) {
@@ -54,16 +56,16 @@ export function together(map, seed, { n = 2, line = LINES[1], trouble = 0, kit =
         while (p.plan.length && now() >= p.plan[0].at) { const { act } = p.plan.shift(); if (!p.closed && !p.hung) act(); }
         if (!p.closed && !p.hung && !p.asleep && now() >= p.from) within(p, () => p.tick());
       }
-      if (i % 15 === 0) look();
+      if (i % 15 === 0) { look(); clocks(w); }
       if (step?.(w)) { off = true; break; }
     }
     if (n > 1) reckon(w, say); else if (w.pages[0].booked.some((b, i, l) => l.findIndex((x) => x.n === b.n) !== i)) say('somebody was killed twice');
     if (!off) for (const p of w.pages) if (!p.closed && !p.result) say('his raid has never ended: ' + p.raid?.state + ', ' + p.raid?.line.state, p);
   } finally { console.error = cry; for (const p of w.pages) p.co?.stop?.(); clearAll(); }
   const raids = w.pages.map((p) => p.raid).filter(Boolean);
-  return { seed, map, n, line, bad: w.bad, notes: w.notes, t: +now().toFixed(0), foes: Math.max(...raids.map((x) => x.spawned)), late: Math.max(...raids.map((x) => x.spawned - x.settled)), bytes: Math.max(...w.pages.map((p) => p.room.stats.max)), falls: w.pages.reduce((s, p) => s + p.falls, 0), rises: w.pages.reduce((s, p) => s + p.rises, 0),
+  return { seed, map, n, lives: (w.lives || []).map((l) => (l?.to ? +(l.to - l.from).toFixed(1) : l?.from ? -1 : 0)), line, bad: w.bad, notes: w.notes, t: +now().toFixed(0), foes: Math.max(...raids.map((x) => x.spawned)), late: Math.max(...raids.map((x) => x.spawned - x.settled)), bytes: Math.max(...w.pages.map((p) => p.room.stats.max)), falls: w.pages.reduce((s, p) => s + p.falls, 0), rises: w.pages.reduce((s, p) => s + p.rises, 0),
     pages: w.pages.map((p) => ({ ...p.row, state: p.closed ? 'gone' : p.result?.state ?? 'none', seat: p.me, xp: p.result?.xp ?? 0, downs: p.raid?.stats.downs ?? 0, helps: p.raid?.stats.helps ?? 0, home: p.result?.home ?? 0,
-      assists: sum(p.raid?.stats.assists ?? {}), near: sum(p.raid?.stats.near ?? {}), worth: ['kills', 'assists', 'near'].map((k) => Object.entries(p.raid?.stats[k] ?? {}).reduce((s, [f, x]) => s + x * XP.kill[f], 0)), dealt: Math.round(p.raid?.stats.dmgDealt ?? 0), fired: p.raid?.stats.shots ?? 0, did: p.did.map((l) => l.map(Math.round)), led: +p.led.toFixed(0), how: p.how })) };
+      marks: p.marks.length, struck: p.struck, assists: sum(p.raid?.stats.assists ?? {}), near: sum(p.raid?.stats.near ?? {}), worth: ['kills', 'assists', 'near'].map((k) => Object.entries(p.raid?.stats[k] ?? {}).reduce((s, [f, x]) => s + x * XP.kill[f], 0)), dealt: Math.round(p.raid?.stats.dmgDealt ?? 0), fired: p.raid?.stats.shots ?? 0, did: p.did.map((l) => l.map(Math.round)), led: +p.led.toFixed(0), how: p.how })) };
 }
 
 /** An enemy, as every page has him: his number and what he is. */
@@ -77,15 +79,15 @@ const key = (e) => e.n + e.man, TELL = 8;      // s: so long it takes at most un
  * since when it goes on alone, for good, in a world of its own
  */
 function page(w, me, { r, map, seed, n, seats, line: { rtt = 120, jitter = 30, loss = 1, stall = 0, oneLine = false }, kit, skills, fps, host, leave, chores, within, say }) {
-  const profile = train(outfit(kit, makeRng(seed * 31 + 7 + me * 7717)), skills), skew = me ? r.range(0, 3000) : 1500;
-  const p = { me, profile, plan: [], from: host < 0 ? me && r() * 1.2 : me === host ? 0 : 4 + r(), k: 0, every: fps ? 60 / fps : r.weighted([[1, 6], [2, 3], [4, 1]]), asleep: false, closed: false, hung: false, goneAt: Infinity, lost: 0, raid: null, co: null, row: null, result: null, led: 0, did: [[0, 0, 0], [0, 0, 0]], falls: 0, rises: 0, booked: [], last: 0, helped: new Set(), counted: new Set(), felled: new Map(), thrown: [], deaths: [], tolls: [], pain: null, how: '', shaky: -1e9, out: [], aloneAt: Infinity,
+  const far = !!DESTINATIONS[map].sectors, profile = far ? expedition(kit === 'relic' ? 'relic' : 'best', Number(skills ?? 30)) : train(outfit(kit, makeRng(seed * 31 + 7 + me * 7717)), skills), skew = me ? r.range(0, 3000) : 1500;
+  const p = { me, profile, plan: [], from: host < 0 ? me && r() * 1.2 : me === host ? 0 : 4 + r(), k: 0, every: fps ? 60 / fps : r.weighted([[1, 6], [2, 3], [4, 1]]), asleep: false, closed: false, hung: false, goneAt: Infinity, lost: 0, raid: null, co: null, row: null, result: null, led: 0, did: [[0, 0, 0], [0, 0, 0]], falls: 0, rises: 0, booked: [], last: 0, helped: new Set(), counted: new Set(), felled: new Map(), marks: [], struck: 0, thrown: [], deaths: [], tolls: [], pain: null, how: '', shaky: -1e9, out: [], aloneAt: Infinity,
     stays: r.pick([2, 15, 1e9]), clock: () => w.now() + skew - p.lost, room: makeRoom({ bus: w.bus, clock: w.time, peer: seats[me], rand: makeRng(seed + 99 + me), net: { latency: rtt / 2, jitter: jitter / 2, loss: loss / 100, stall: stall / 100, stallMs: 700, oneLine } }) };
   p.mine = (type, fn) => on(type, (e) => { if (w.page === p) fn(e); });
   let hand = null, inp = null; const dt = Math.min(2, p.every) * TICK;
   const begin = () => {
-    if (chores) autoPlaceAny([profile.loadout.pouch, profile.loadout.pockets, profile.loadout.backpack?.g].filter(Boolean), newItem('key_vault'));
+    if (chores && !far) autoPlaceAny([profile.loadout.pouch, profile.loadout.pockets, profile.loadout.backpack?.g].filter(Boolean), newItem('key_vault'));
     prof.beginRaid(profile);
-    const raid = p.raid = n > 1 ? partyRaid(profile, { map, seed, party: n, seat: me }, { quiet: QUIET }, true) : new Raid({ quiet: QUIET, mapDef: MAPS[map], seed, inv: profile.loadout, profile });
+    const raid = p.raid = n > 1 ? partyRaid(profile, { map, seed, party: n, seat: me }, { quiet: QUIET }, true) : new Raid({ quiet: QUIET, mapDef: DESTINATIONS[map], seed, inv: profile.loadout, profile });
     p.hash = n > 1 ? worldHash(raid) : 0; p.credits = raid.profile.credits; p.own = new Set(allItems(raid.playerGrids(true)).map((it) => it.u));
     // Whose kill is it, and who has done his part? Asked where it is booked: each kill once, on one page, and what the page that thinks for the enemies says of the others on theirs.
     raid.kill = (a, ...more) => {
@@ -103,6 +105,16 @@ function page(w, me, { r, map, seed, n, seats, line: { rtt = 120, jitter = 30, l
     };
     raid.end = (...how) => { const had = sum(raid.stats.kills); Raid.prototype.end.call(raid, ...how); p.last += sum(raid.stats.kills) - had; };      // (shot down in the last moment, and nobody has said yet that they are dead)
     p.co = n > 1 ? new CoRaid({ raid, go: { room: p.room, seats, me, names: NAMES.slice(0, n), raid: 3 }, clock: p.clock, date: () => 1.7e12 + w.time.now() }) : null;
+    // The marks that the chiefs of the atoll put on the ground: nobody may be hit by one that he has not seen for the whole time
+    p.mine('atoll_warning', ({ site: s }) => p.marks.push({ foe: s.n, x: s.pulse.x, y: s.pulse.y, rage: s.pulse.rage, total: s.pulse.total, at: w.now(), t: raid.t, own: raid.world === 'own' }));
+    const { player } = raid, take = player.takeHit;
+    player.takeHit = function (r, h) {
+      if (raid.stations && h.part === 'belly' && h.pen === 64 && h.cls === 'throw') {
+        const m = p.marks.findLast((x) => x.foe === h.from.n), shown = m ? w.now() - m.at : 0; p.struck++;
+        if (!m || shown < m.total - 0.1) say('hit by the mark of ' + h.from.n + ', seen for ' + shown.toFixed(1) + ' s');
+      }
+      return take.call(this, r, h);
+    };
     p.mine('raid_end', (e) => { p.result = e.result; p.ended = w.now(); });
     p.mine('toss', (e) => { const g = raid.thrown.at(-1); if (e.phase === 'out') p.thrown.push({ who: e.a.kind === 'player' ? 'P' + (e.a.seat + 1) : 'enemy ' + e.a.n, foe: e.a.n, own: raid.isMe(e.a) || (e.a.kind === 'ai' && raid.world === 'own'), x: g.tx, y: g.ty, at: w.now() }); });
     p.mine('fall', (e) => { p.falls++; p.felled.set(e.a.n, w.now()); }); p.mine('rise', (e) => { p.rises++; w.notes.push('t ' + w.now().toFixed(1) + ' P' + (me + 1) + ' ' + e.a.faction + ' ' + e.a.n + ' stands up again'); });
@@ -110,7 +122,7 @@ function page(w, me, { r, map, seed, n, seats, line: { rtt = 120, jitter = 30, l
     for (const [type, what] of [['switch', (e) => e.s?.name], ['door', () => 'the vault'], ['signal', (e) => (e.phase === 'secured' ? 'the case of the receiver' : 'the receiver')]]) p.mine(type, (e) => { if (e.a ? raid.isMe(e.a) : e.phase === 'secured') w.notes.push('t ' + w.now().toFixed(1) + ' P' + (me + 1) + ' opens ' + what(e)); });
     p.mine('down', (e) => w.notes.push('t ' + w.now().toFixed(1) + ' P' + (me + 1) + ' down, by ' + (e.killer?.faction ? e.killer.faction + ' ' + e.killer.n : e.killer?.kind || 'nobody')));
     p.mine('up', (e) => { p.pain = null; p.upAt = w.now(); w.notes.push('t ' + w.now().toFixed(1) + ' P' + (me + 1) + ' up, ' + (e.by ? 'by P' + (e.by.seat + 1) : 'alone')); });      // (a round that is meant for his helper may fell him again within the same frame)
-    hand = steps(raid.profile, map, seed, { K: KITS[kit], raid, dt, leave, chores, on: p.mine });
+    hand = far ? crossing(raid, { dt, on: p.mine }) : steps(raid.profile, map, seed, { K: KITS[kit], raid, dt, leave, chores, on: p.mine });
   };
   p.tick = () => {
     if (!p.raid) begin();
@@ -173,7 +185,7 @@ function befalls(w, p, r, within, kind, s, at = w.now()) {
 }
 /** One after the other in the first eight minutes, now and then none. */
 function mishaps(w, p, r, trouble, within) {
-  for (let at = r.range(8, 160); at < 480; at += r.range(20, 220)) {
+  for (let at = r.range(8, 160); at < 0.53 * (DESTINATIONS[w.map].timeLimit || 900); at += r.range(20, 220)) {
     const kind = r.weighted([['sleep', 3], ['tab', 2], ['cut', 3], ['slow', 2], ['close', 0.6], ['crash', 0.6], ['quit', 0.8]]), s = r.weighted([[r.range(0.5, 4), 4], [r.range(4, 20), 4], [r.range(20, 150), 2]]);
     if (r() < 0.5 * trouble) { befalls(w, p, r, within, kind, s, at); at += s; if (ENDS.includes(kind)) break; }
   }
@@ -181,6 +193,10 @@ function mishaps(w, p, r, trouble, within) {
 
 // ------------------------------------------------------------------------------------------------ what has to be the same on all pages, while they play
 /** Every quarter of a second. What crosses the line is late, so only what lasts is wrong; and where a page has slept or had no line, nobody asks it. */
+/** How long the chiefs live once they have been hit. */
+function clocks(w) {
+  for (const p of w.pages) if (p.raid?.stations && p.raid.world === 'own' && p.raid.state === 'play') p.raid.stations.forEach((s, i) => { const l = (w.lives ??= [])[i] ??= {}; if (l.from === undefined && s.chief.hp < s.chief.maxHp) l.from = w.now(); if (l.from !== undefined && l.to === undefined && s.chief.dead) l.to = w.now(); });
+}
 function checks(w, say) {
   const since = new Map(), stands = (a) => (!a ? 'unknown' : a.left ? 'out' : a.fallen ? 'fallen' : a.dead ? 'dead' : 'up');
   const lasts = (key, wrong, s, what, p) => { if (!wrong) { since.delete(key); return; } if (!since.has(key)) since.set(key, w.now()); else if (w.now() - since.get(key) > s) { since.set(key, Infinity); say(what(), p); } };
@@ -204,7 +220,7 @@ function checks(w, say) {
         same(' foe' + i, () => stands(x) !== stands(y) && h.raid.state === 'play', 5, tell);
         same(' foeman' + i, () => stands(x) === 'up' && stands(y) === 'up' && (x.faction !== y.faction || x.weapons[0]?.id !== y.weapons[0]?.id), 3, () => tell() + ' and another man: ' + [y, x].map((a) => a.faction + ' with ' + a.weapons[0]?.id).join(' instead of '));
         same(' foeat' + i, () => stands(x) === 'up' && stands(y) === 'up' && Math.hypot(x.x - y.x, x.y - y.y) > 6 * T, 4, () => tell() + ', ' + Math.round(Math.hypot(x.x - y.x, x.y - y.y) / T) + ' m from there');
-        same(' foehp' + i, () => stands(x) === 'up' && stands(y) === 'up' && Math.abs(x.hp - y.hp) > 0.2 * x.maxHp && h.raid.state === 'play', 3, () => tell() + ', and has ' + y.hp.toFixed(0) + ' HP instead of ' + x.hp.toFixed(0));
+        same(' foehp' + i, () => stands(x) === 'up' && stands(y) === 'up' && Math.abs(x.hp / x.maxHp - y.hp / y.maxHp) > 0.2 && h.raid.state === 'play', 3, () => tell() + ', and has ' + y.hp.toFixed(0) + ' HP instead of ' + x.hp.toFixed(0));
         same(' foebody' + i, () => stands(x) === 'dead' && stands(y) === 'dead' && !!x.loot && !!y.loot && Math.hypot(x.x - y.x, x.y - y.y) > 3 * T, 6, () => tell() + ', his body ' + Math.round(Math.hypot(x.x - y.x, x.y - y.y) / T) + ' m from there');
       }
       if (tie && h.raid.state === 'play') {
@@ -221,6 +237,12 @@ function checks(w, say) {
         lasts(g.me + ' hp' + q.me, fine && plays(q) && life === 'up' && here === 'up' && Math.abs(a.hp / a.maxHp - q.raid.player.hp / q.raid.player.maxHp) > 0.2, 4, () => who(q) + ' has ' + a.hp.toFixed(0) + ' HP here instead of ' + q.raid.player.hp.toFixed(0), g);
         lasts(g.me + ' mate' + q.me, fine && plays(q) && life === 'up' && here === 'up' && Math.hypot(a.x - q.raid.player.x, a.y - q.raid.player.y) > 6 * T, 4, () => who(q) + ' stands ' + Math.round(Math.hypot(a.x - q.raid.player.x, a.y - q.raid.player.y) / T) + ' m from where he is', g);
       }
+    }
+    for (const p of w.pages) if (p.raid?.stations && !p.closed && !p.asleep && p.raid.state === 'play' && w.now() > p.from + 5) {
+      const want = COOP.boss[Math.max(1, stillIn(p.raid).length)];
+      lasts(p.me + ' weight', p.raid.stations.some((s) => s.chief.brain && !s.chief.dead && Math.abs(s.chief.maxHp - WATCH[s.id].hp * want) > 3), 1, () => 'the chiefs have ' + p.raid.stations.map((s) => s.chief.maxHp).join('/') + ' HP, and it should be ×' + want, p);
+      const relics = p.raid.enemies.filter((a) => a?.loot).map((a) => allItems([a.loot]).filter((it) => it.id.startsWith('relic_')).length);
+      lasts(p.me + ' relic', relics.some((n) => n > 1), 1, () => 'two relics on one body', p);
     }
     for (const p of w.pages) if (p.raid) {
       const { player } = p.raid;
@@ -259,6 +281,10 @@ function reckon(w, say) {
   if (calm && w.line.rtt <= 200) for (const p of on_) for (const x of p.thrown) if (x.own) for (const q of on_) {
     if (q !== p && hears(q.me, x.at) && !(q.felled.get(x.foe) < x.at + 1) && !q.thrown.some((y) => y.who === x.who && Math.abs(y.at - x.at) < 3 && Math.hypot(y.x - x.x, y.y - x.y) < 2 * T)) say('has never seen what ' + x.who + ' threw at t ' + x.at.toFixed(1), q);
   }
+  // Every mark is on every page that hears, at the same place
+  if (calm && w.line.rtt <= 200) for (const p of on_) for (const x of p.marks) if (x.own) for (const q of on_) {
+    if (q !== p && hears(q.me, x.at) && !(q.felled.get(x.foe) < x.at + 1) && !q.marks.some((y) => !y.own && y.foe === x.foe && y.x === x.x && y.y === x.y && y.rage === x.rage && y.at - x.at < 2)) say('has never seen the mark of ' + x.foe + ' at t ' + x.at.toFixed(1), q);
+  }
   // what everybody has is his own, and each thing is there once
   const whose = new Map(), tolls = on_.flatMap((p) => p.tolls);
   for (const p of on_) {
@@ -292,7 +318,7 @@ export function table(rs, alone = 0) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const args = process.argv.slice(2).filter((a) => !a.startsWith('--')), opt = (k, d) => (process.argv.find((a) => a.startsWith('--' + k + '=')) || '').split('=')[1] || d;
   const [map = 'port', count = '12'] = args, maps = map === 'all' ? Object.keys(MAPS) : [map], [lo, hi = lo] = opt('party', '2..4').split('..').map(Number), rs = [], t0 = Date.now(), only = opt('trace');
-  if (!maps.every((m) => MAPS[m]) || !(lo >= 1 && hi <= 4 && lo <= hi)) throw new Error('coplay.mjs <map or all> <raids> --party=1 to 4, or 2..4');
+  if (!maps.every((m) => DESTINATIONS[m]) || !(lo >= 1 && hi <= 4 && lo <= hi)) throw new Error('coplay.mjs <map or all> <raids> --party=1 to 4, or 2..4');
   for (const f of opt('read', '').split(',').filter(Boolean)) rs.push(...readFileSync(f, 'utf8').split('\n').filter((l) => l.startsWith('{')).map((l) => JSON.parse(l)));
   Object.assign(COOP, JSON.parse(opt('coop', '{}')));
   for (let i = 0, plays = opt('read') ? 0 : Number(count); i < plays; i++) {
@@ -304,7 +330,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     for (const b of x.bad) console.log(`BAD ${m} seed ${seed}, ${n} people, line ${JSON.stringify(line)}: ${b}`);
     if (x.bad.length || only) for (const s of x.notes) console.log('    ' + s);
   }
-  for (const n of [1, 2, 3, 4]) for (const m of [...Object.keys(MAPS), '']) {
+  for (const n of [1, 2, 3, 4]) for (const m of [...Object.keys(DESTINATIONS), '']) {
     const l = rs.filter((x) => x.n === n && (!m || x.map === m)), one = rs.filter((x) => x.n === 1 && (!m || x.map === m)).flatMap((x) => x.pages);
     if (l.length && (m || l.some((x) => x.map !== l[0].map))) console.log((m || 'all maps') + ': ' + table(l, one.length && 3600 * sum(one.map((p) => p.xp)) / sum(one.map((p) => p.t || 0))));
   }

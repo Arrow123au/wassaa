@@ -721,7 +721,7 @@ both('for real it is the next raid of the maker: nobody asks for it before the s
   await allReady(t); await t.run(2000);
   assert.deepEqual([t.pages.map((p) => p.checks.join()), t.pages.map((p) => p.seeds.length)], [['', 'cape', 'cape'], [0, 0, 0]]);
   c.lobby.hash = (g) => { first = g; return null; }; a.lobby.go(); await t.run(2000);
-  assert.deepEqual([states(t.pages), first], [['room', 'room', 'room'], { map: 'cape', seed: next.seed, near: true, trial: false, party: 3 }]);
+  assert.deepEqual([states(t.pages), first], [['room', 'room', 'room'], { map: 'cape', seed: next.seed, near: true, trial: false, party: 3, pays: false }]);
   c.lobby.hash = hash; await allReady(t); a.lobby.go(); await t.run(2000);
   const { map, seed, near, trial } = sameRaid(t.pages);
   assert.deepEqual([{ map, seed, near, trial }, a.seeds, a.checks], [{ map: 'cape', ...next, trial: false }, ['cape', 'cape'], ['cape', 'cape']], 'the same one again');
@@ -738,6 +738,26 @@ both('for real it is the next raid of the maker: nobody asks for it before the s
 both('a 試し歩き is not the next real raid of anybody, and nobody has to answer anything for it', async (o) => {
   const t = await together(3, o), [a] = t.pages; await allReady(t); a.lobby.go(); await t.run(1500);
   assert.deepEqual([sameRaid(t.pages).trial, a.raids[0].seed !== nextOf(a, 'port').seed, t.pages.map((p) => p.checks.length + p.seeds.length)], [true, true, [0, 0, 0]]);
+});
+
+both('a crossing (js/raid/atoll.js): never a 試し歩き, and everybody knows whose card it is', async (o) => {
+  const MAPS5 = [...MAPS, 'atoll'], five = { lobby: { maps: MAPS5, real: ['atoll'], open: MAPS5 } }, hashed = [];
+  const page = (n, first = {}) => Array.from({ length: n }, (_, i) => ({ lobby: { ...five.lobby, hash: (g) => { (hashed[i] ||= []).push(g); return sum({ ...g, map: 'port' }); }, ...(i ? {} : first) } }));
+  // Asked for a trial there he gets a room for another map; the choice of the atoll needs 本番, and back to the trial he does not come with it
+  let t = await together(2, { ...o, map: 'atoll', page: page(2) }), [a, b] = t.pages;
+  assert.deepEqual([a.view().map, a.view().trial], ['port', true]);
+  a.lobby.pick('atoll'); await t.run(800); assert.deepEqual([a.view().map, b.view().map], ['port', 'port']);
+  a.lobby.pick('port', false); a.lobby.pick('atoll'); await t.run(800); assert.deepEqual([a, b].map((p) => [p.view().map, p.view().trial]), [['atoll', false], ['atoll', false]]);
+  a.lobby.pick('atoll', true); await t.run(800); assert.deepEqual([a, b].map((p) => [p.view().map, p.view().trial]), [['atoll', false], ['atoll', false]]);
+  const asked = []; for (const p of t.pages) { const { may } = p.lobby; p.lobby.may = (map, lead) => { asked.push([p.id, map, lead]); return may(map); }; }
+  await allReady(t); a.lobby.go(); await t.run(2000);
+  assert.deepEqual(asked, [['p1', 'atoll', false], ['p0', 'atoll', true]], 'the one who gives the signal is asked as such');
+  const [mine, his] = t.pages.map((p) => p.raids[0]); assert.deepEqual(hashed.map((l) => l.at(-1).pays), [true, false]);
+  assert.deepEqual([mine.map, mine.trial, his.map, his.trial, mine.payer, his.payer, mine.seats], ['atoll', false, 'atoll', false, mine.me, mine.me, his.seats]); assert.notEqual(his.me, his.payer);
+  // Somebody who has not been there long enough does not lose it from his list, and no page can be talked into a trial there
+  const said = a.lobby.read({ v: a.lobby.v, h: 'abc', m: 'atoll', t: 1, g: { i: 1, m: 'atoll', s: 5, t: 1, p: ['x', 'y'] } }); assert.deepEqual([said.m, said.g], ['', null]);
+  assert.deepEqual([{ r: 1 }, { r: 2 }, { r: 2, t: 1 }].map((o) => a.lobby.read({ v: a.lobby.v, h: 'abc', m: 'atoll', ...o }).m), ['', 'atoll', ''], 'and a guest who is ready for it says so by that');
+  const real = a.lobby.read({ v: a.lobby.v, h: 'abc', m: 'atoll', t: 0, g: { i: 1, m: 'atoll', s: 5, t: 0, p: ['x', 'y'] } }); assert.deepEqual([real.m, real.g?.m], ['atoll', 'atoll']);
 });
 
 test('no next raid, or one that cannot be: nobody is asked, and the maker is told', async () => {

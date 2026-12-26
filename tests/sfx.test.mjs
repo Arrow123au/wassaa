@@ -115,7 +115,9 @@ test('every sound the code asks for by name exists', () => {
     for (const m of s.matchAll(/(?:\bsfx|\bplay)\(([^;{]*)/g)) for (const q of m[1].matchAll(/'([a-z][a-z0-9_.]*)'/g)) if (/[_.]|^(shot|step|swap|dry|zip|open|search|pickup|drop|switch|reload|heal|bandage|whiz|hurt|death|siren|supply|signal|levelup|survive|kia|mia|explode)$/.test(q[1])) seen.add(q[1]);
   }
   assert.ok(seen.size > 30, [...seen].join(' '));
-  assert.deepEqual([...seen].filter((n) => n !== 'shot' && n !== 'ear_ring' && !cueFor(n, {}, { surface: 'concrete', mode: 'walk' })), []);
+  const OWN = ['shot', 'ear_ring', 'explode'], audio = readFileSync(new URL('js/core/audio.js', root), 'utf8');      // put together by js/core/audio.js itself, out of several
+  for (const n of OWN) assert.ok(audio.includes("'" + n + "'"), n);
+  assert.deepEqual([...seen].filter((n) => !OWN.includes(n) && !cueFor(n, {}, { surface: 'concrete', mode: 'walk' })), []);
 });
 
 test('items sound like what they are made of', () => {

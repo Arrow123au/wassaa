@@ -5,7 +5,7 @@ import { fmt, fmtTime, makeRng } from '../core/util.js';
 import { mapById } from '../data/maps.js';
 import { beginRaid, emptyLoadout } from './profile.js';
 import { moduleLevel } from './hideout.js';
-import { ATOLL, takePass } from './atoll.js';
+import { ATOLL, passage, takePass } from './atoll.js';
 import { Raid } from '../raid/raid.js';
 
 const WEATHER_KEYS = ['light', 'heavy', 'rain', 'night'];
@@ -39,16 +39,25 @@ export function nextRaid(p, mapId) {
 }
 
 /**
- * Leave for that raid: to `mapId`, else where the deploy screen goes. It is looked up first: beginRaid() counts the departure, and after that the
- * next one is another. null: he has no card for the crossing
+ * Leave for that raid: to `map`, else where the deploy screen goes. It is looked up first: beginRaid() counts the departure, and after that the next
+ * one is another. pays: it is his card that opens the atoll. null: he has none, or is out there already
  */
-export function depart(p, mapId) {
-  const next = nextRaid(p, mapId), crossing = next.mapDef === ATOLL;
-  // The card is gone before the backup of the kit is taken: neither giving up nor loading the page anew brings it back.
-  if (crossing && (p.inRaid || !takePass(p))) return null;
+export function depart(p, { map, pays = true } = {}) {
+  const next = nextRaid(p, map), crossing = next.mapDef === ATOLL;
+  if (crossing && (p.inRaid || (pays && !passage(p)))) return null;
+  const card = crossing && pays ? takePass(p) : null;   // out of his bags before the copy of the kit is made: no reload doubles it
   beginRaid(p);
-  if (crossing) { p.inRaid.map = ATOLL; p.inRaid.card = 1; }   // map: this raid is live for longer (save.js); card: see recoverInterruptedRaid()
+  if (crossing) p.inRaid.map = ATOLL;                   // it is live for longer on his other device (save.js)
+  if (card) p.inRaid.card = card;                       // his until the crossing stands: whatever ends this raid before gives it back (profile.js)
   return next;
+}
+/** The crossing stands: the card is used up, and only an update of the game gives it back now. true: the save has to be written */
+export function spendPass(p) {
+  const r = p?.inRaid;
+  if (!r?.card) return false;
+  r.spent = r.card;
+  delete r.card;
+  return true;
 }
 
 /** Where a tile lies, as the map of the raid names it. Between two zones (about 3 receivers in 100) the nearest one gives the name. */

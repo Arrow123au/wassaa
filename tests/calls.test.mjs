@@ -132,7 +132,7 @@ test('a word that we do not have is nothing; a place off the map is moved into i
   const { w, log, say, heard } = company(2), m = w.pages[0].raid.map;
   for (const kind of [8, 9, 15]) { say(1, kind, 500, 500); w.run(1.1); }
   assert.equal(log.filter((c) => c.me === 0).length, 0);
-  say(1, FOE, 8191, 8191); w.run(1.5); const [c] = heard(0, 1); assert.deepEqual([c.kind, c.x, c.y], [FOE, m.pxW - 1, m.pxH - 1]);
+  say(1, FOE, 16383, 16383); w.run(1.5); const [c] = heard(0, 1); assert.deepEqual([c.kind, c.x, c.y], [FOE, m.pxW - 1, m.pxH - 1]);
   assert.equal(w.pages[0].co.link.stats.broken, 0);
 });
 

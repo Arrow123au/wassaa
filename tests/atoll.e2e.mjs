@@ -41,6 +41,7 @@ async function cross(width, height) {
     await page.waitForTimeout(220);
     await page.screenshot({ animations: 'disabled', path: dir + tag + '-' + name + '.png' });
   };
+  const settled = () => page.waitForTimeout(330);              // a card that has just come takes no tap yet (js/ui/kitui.js)
   const own = id => ev(async id => {
     const { ownedItems } = await import('./js/game/profile.js');
     return ownedItems(window.__fog.G.profile).filter(it => it.id === id).length;
@@ -92,6 +93,9 @@ async function cross(width, height) {
     assert.ok(await surveyFits(), tag + ' keeps 最高難度 together beside the chart');
     assert.equal(await ev(() => window.__fog.App.startRaid({ skipChecks: true })), false);
     await press('.dp-go');
+    await page.waitForSelector('#modal.on .card-top');
+    assert.match(await page.locator('#modal').textContent(), /遠凪のカードキー[^]*持っていない[^]*箱/, 'the card itself says where it is found');
+    await shot('where'); await settled(); await page.keyboard.press('Escape'); await has(() => !document.querySelector('#modal.on'));
     assert.deepEqual(await ev(() => [window.__fog.G.profile.stats.raids, !!window.__fog.G.raid]), [100, false]);
     const report = await ev(async () => {
       const f = window.__fog, { signalTitle } = await import('./js/ui/signals.js');
@@ -185,11 +189,11 @@ async function cross(width, height) {
     await press('.at-reward >> nth=0');
     await page.waitForSelector('.card-top.r7');
     await shot('prize');
-    await press('#modal button[data-close] >> nth=0');
+    await settled(); await press('#modal button[data-close] >> nth=0');
     await press('.at-brief .dp-mapimg');
     await page.waitForSelector('.bigmap .bm-bar b:not(:empty)');
     await shot('plan');
-    await press('button.bm-x');
+    await settled(); await press('button.bm-x');
     const choose = async () => {
       await press('.dp-go');
       await has(() => document.querySelector('#modal.on')?.textContent.includes('1枚使って出撃'));
@@ -214,11 +218,20 @@ async function cross(width, height) {
       assert.equal(await own('key_atoll'), 1);
       assert.equal(await ev(() => !!window.__fog.G.raid), false);
     }
-    stage = 'confirmed crossing';
+    stage = 'a crossing that is cut off before it stands costs nothing';
+    const stored = () => ev(() => { const r = JSON.parse(localStorage.getItem('fogline.profile.v1')).inRaid; return r && [r.map, r.card?.id, r.spent?.id]; });
     await choose(); await press(page.getByText('1枚使って出撃', { exact: true }));
     await has(() => window.__fog.G.raid?.stations?.length === 4);
     assert.equal(await own('key_atoll'), 0);
-    assert.equal(await ev(() => JSON.parse(localStorage.getItem('fogline.profile.v1')).inRaid.map), 'atoll');
+    assert.deepEqual(await stored(), ['atoll', 'key_atoll', undefined], 'set aside, for whoever reads this save next');
+    await page.reload(); await ready();
+    await has(() => /カードキーも戻った/.test(document.querySelector('#toasts')?.textContent || document.body.textContent));
+    assert.deepEqual([await own('key_atoll'), await stored()], [1, null]);
+    stage = 'confirmed crossing';
+    await choose(); await press(page.getByText('1枚使って出撃', { exact: true }));
+    await has(() => window.__fog.G.raid?.stations?.length === 4);
+    await has(() => window.__fog.G.profile.inRaid?.spent);
+    assert.deepEqual([await own('key_atoll'), await stored()], [0, ['atoll', undefined, 'key_atoll']]);
     stage = 'sealed extraction and guidance';
     await shot('landing');
     await ev(() => {
@@ -255,7 +268,7 @@ async function cross(width, height) {
       const f = window.__fog, r = f.G.raid, s = r.stations[2], p = r.player;
       const { warning } = await import('./js/raid/atoll.js');
       p.x = s.chief.x; p.y = s.chief.y + 128; p.face = -Math.PI / 2;
-      f.step(4); s.pulse = warning(s, p.x, p.y, r.t, false);
+      f.step(4); s.pulse = warning(s, p.x, p.y, false);
     });
     await page.waitForSelector('.ht-guide.st-danger');
     assert.match(await page.locator('.ht-lbl').textContent(), /斜めへ/); await shot('wire');
@@ -288,7 +301,7 @@ async function cross(width, height) {
     await shot('dex');
     await ev(() => {
       const f = window.__fog;
-      f.give('key_atoll'); f.App.show('hub', 'deploy'); f.App.startRaid({ skipChecks: true });
+      f.give('key_atoll'); f.App.show('hub', 'deploy'); f.App.startRaid();
     });
     await press(page.getByText('1枚使って出撃', { exact: true }));
     await has(() => !!window.__fog.G.raid?.stations);
@@ -306,7 +319,9 @@ async function cross(width, height) {
       } finally { await peer.close(); }
     }
     stage = 'interrupted crossing';
+    await has(() => window.__fog.G.profile.inRaid?.spent);
     await page.reload(); await ready();
+    await has(() => /使ったカードキーは戻らない/.test(document.body.textContent));
     assert.equal(await own('key_atoll'), 0); assert.equal(await own('relic_chain'), 1);
     assert.deepEqual(errors, []);
     console.log('PASS ' + tag + ' • sealed crossing, locker, pickup, cancel, confirmation, 4 posts, cues, relic, extraction, dex, reload');

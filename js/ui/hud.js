@@ -222,7 +222,7 @@ const LZ = {
 let feedInCol = false;   // kill feed lives in the column (portrait / narrow landscape)
 let colH = 0;            // last measured column height
 let lineSeq = 0;         // creation order of toast / feed lines
-let mapSay = 0;          // s that the line about one of the others still stands on the open chart
+let mapSay = 0;          // s that the line on the open chart still stands: about one of the others, or what is about to hit him
 let tipYield = false;    // tip card stepped aside for a toast that did not fit
 let tipThru = false;     // the runner stands under the tip card
 const colB = [0, 0, 0, 0], colL = [0, 0, 0, 0], colR = [0, 0, 0, 0];
@@ -1309,6 +1309,7 @@ function updateGuide(raid, p) {
       if (gStatus !== 'danger') {
         E.guide.className = 'ht-guide hud-tap st-danger';
         gStatus = 'danger'; gDist = gIdx = -1; gEx = gLabel = null;
+        if (mapOn) onChart('bad', '<span>' + textHTML(alert.skill + '・' + alert.hint) + '</span>', alert.left); else InvUI.alarm(alert.skill + '・' + alert.hint, alert.left);
       }
       setText(E.gName, alert.skill); setText(E.gLbl, alert.hint); setText(E.gDist, alert.clock);
       return;
@@ -1687,12 +1688,12 @@ function snug(lines = [...toasts, ...feeds]) {
   texts.forEach((t, i) => { if (all[i]) t.style.width = all[i]; });
 }
 
-/** A 幻 find: a card of its own in the column under the clock, where nothing of the fight is covered; its picture, its name. */
+/** A 幻 find, or a 秘宝級 one: a card of its own in the column under the clock, where nothing of the fight is covered; its picture, its name. */
 function addRare(text, life) {
   const d = rareId ? def(rareId) : null, el = document.createElement('div');
   rareId = null;
-  el.className = 'ln rare';
-  el.innerHTML = '<i class="rr-pic"></i><span class="rr-t"><b>幻の品</b><span class="ln-t"></span></span><i class="rr-sheen"></i>';
+  el.className = 'ln rare' + (d?.rarity === 7 ? ' r7' : '');
+  el.innerHTML = '<i class="rr-pic"></i><span class="rr-t"><b>' + (d?.rarity === 7 ? '秘宝級の装備' : '幻の品') + '</b><span class="ln-t"></span></span><i class="rr-sheen"></i>';
   if (d) el.firstChild.style.backgroundImage = 'url("' + (iconURL(d, 44, 2) || '') + '")';
   el.querySelector('.ln-t').innerHTML = textHTML(d ? d.name : text);
   E.toasts.prepend(el);
@@ -2918,6 +2919,8 @@ function resetDom() {
   E.vHp.style.opacity = E.vSup.style.opacity = E.vTide.style.opacity = E.vHurt.style.opacity = E.vHaz.style.opacity = '0';
 }
 
+/** A line on the open chart. */
+function onChart(kind, html, secs) { E.mSay.className = 'hm-say ' + (kind || ''); E.mSay.innerHTML = html; mapSay = secs; show(E.mSay, true); }
 const underGun = (x, y, hw, hh) => y + hh > LZ.wpT && Math.abs(x - LZ.prW / 2) < hw + LZ.wpW / 2;
 /** What matesui.js and callui.js use of this module. */
 const LENT = {
@@ -2935,7 +2938,7 @@ const LENT = {
     // the bag and the chart hide these lines, and he hears that there is one: it stands there as well
     const kind = /\b(?:good|warn|bad)\b/.exec(cls)?.[0];
     if (InvUI.isOpen()) InvUI.tell(pic + '<span>' + html + '</span>', kind, 4);
-    else if (mapOn) { E.mSay.className = 'hm-say ' + (kind || ''); E.mSay.innerHTML = pic + '<span>' + html + '</span>'; mapSay = 4; show(E.mSay, true); }
+    else if (mapOn) onChart(kind, pic + '<span>' + html + '</span>', 4);
   },
   /** Is he, or the sign over his head, drawn under the lines of the feed, where these stand in the column? */
   underFeed: (a) => colFeed >= 0 && standsAt(a, LZ.prW / 2 + colL[colFeed], LZ.colTopCur + (colFeed ? colB[colFeed - 1] : 0), LZ.prW / 2 + colR[colFeed], LZ.colTopCur + colB[colFeed], 16),

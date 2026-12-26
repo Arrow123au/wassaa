@@ -15,9 +15,9 @@ import { DEED, mendRound, mendSkills, seedSkills, settle, skillOf, train } from 
 import { addTrust, mendShop, noteSold, shopState, traderBase, traderStock, trustLevel } from './shop.js';
 import { LOW, bodyAfterRaid, bodyReport, claimInsurance, mendCare, payInsurance, returnsArrive, settleBody } from './care.js';
 import { activeDive, mendDive, settleDive } from './dive.js';
-import { returnPass } from './atoll.js';
 import { dexAdd, dexCount, dexNote, mendDex, rollRumor, setPerk } from './dex.js';
 import { CAT_NAMES, ITEMS } from '../data/items.js';
+import { PASS } from '../data/cat/atoll.js';
 
 export const PROFILE_VERSION = 1;
 export const SLOTS = ['primary', 'secondary', 'helmet', 'aux', 'armor', 'rig', 'backpack'];
@@ -636,11 +636,13 @@ export function joinOuts(p, other) {
  * The page died mid-raid (reload, app closed, crash). In a quiet moment the pre-raid kit comes back and the raid does
  * not count: 'restored'. With o.danger (the device noted Raid.inDanger() while the raid ran) it is an MIA like
  * abandoning the raid: 'mia', or 'protected' when first-raid protection gave the kit back. '' when no raid was running.
- * o.card: it was none of his doing (the game was updated, the raid could not be built), so the card of a crossing comes back, too.
+ * The card of a crossing that did not stand yet (spendPass in intel.js) comes back always; with o.card the one that has been used up, too:
+ * the game was updated, that is none of his doing.
  */
 export function recoverInterruptedRaid(p, o = {}) {
   if (!p.inRaid) return '';
   p.cut = Math.max(p.cut || 0, p.inRaid.at || 0);          // the page that may still play it (another tab) ends it there, too (main.js otherSaved)
+  if (o.card) p.inRaid.card ||= p.inRaid.spent;
   if (o.danger) {
     const r = applyRaidResult(p, { state: 'mia', kills: {}, xp: 0, switches: [], interrupted: true });
     trimGuns(p);
@@ -651,11 +653,16 @@ export function recoverInterruptedRaid(p, o = {}) {
   if (typeof p.inRaid.credits === 'number') p.credits = p.inRaid.credits;
   if (p.inRaid.fee > 0 && p.trust) p.trust.minato = Math.max(0, (p.trust.minato || 0) - p.inRaid.fee);   // the fee came back as well
   p.stats.raids = Math.max(0, p.stats.raids - 1);
-  const { card } = p.inRaid;
+  cardBack(p);
   p.inRaid = null;
-  if (card && o.card) returnPass(p);
   migrate(p);
   return 'restored';
+}
+/** The card of a crossing that has never begun is his again. Not lost for want of room: then the stash gets a row for it. */
+function cardBack(p, it = p.inRaid?.card) {
+  if (mendItem(it)?.id !== PASS || autoPlace(p.stash, it) || autoPlace(p.loadout.pockets, it)) return;
+  p.stash.h++;
+  autoPlace(p.stash, it);
 }
 
 /**
@@ -707,7 +714,7 @@ function partsOnGuns(lo) {
 export function applyRaidResult(p, result, opts = {}) {
   const before = activeDive(p);
   const done = [];
-  const { backup, picked, ins, fee = 0 } = p.inRaid || {};
+  const { backup, picked, ins, fee = 0, card } = p.inRaid || {};
   p.inRaid = null;
   const guns = result.guns || partsOnGuns(p.loadout);     // before the loadout is emptied
   let shielded = false;
@@ -741,6 +748,7 @@ export function applyRaidResult(p, result, opts = {}) {
     if (p.flags && p.flags.tutorial && backup) { restoreKit(p, backup, picked); shielded = true; }
     else { gone = SLOTS.map((s) => backup && backup[s] && backup[s].id).filter(Boolean); p.loadout = emptyLoadout(p.loadout.pouch); }
   }
+  cardBack(p, card);
   // task progress
   for (const t of ALL_TASKS) {
     // Older results without a map came from the port. Use the actual raid, never the current hub selection.
@@ -841,7 +849,7 @@ export function packedLoot(p) {
   for (const grid of [lo.pockets, lo.rig?.g, lo.backpack?.g, lo.pouch]) {
     for (const { it } of grid?.items || []) {
       const d = def(it);
-      if (!KIT.has(d.type) && !(d.type === 'ammo' && cal.includes(d.caliber))) out.push({ grid, it });
+      if (d.entry || (!KIT.has(d.type) && !(d.type === 'ammo' && cal.includes(d.caliber)))) out.push({ grid, it });
     }
   }
   return out;

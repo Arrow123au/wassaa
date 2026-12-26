@@ -65,7 +65,7 @@ export function simulate({ net = {}, secs = 120, pages = 4, foes = 30, seed = 1,
   const all = Array(64).fill(false), head = { doors: all, switches: all, exits: [], locks: all, supply: 1, sx: 40, sy: 51, signal: 1, signalT: 9, later: [] };
   const look = { gun0: 3278, gun1: 17, reach0: 1104, reach1: 640, armor: 4, helmet: 3, pack: 2, skill: 1, loud: 0.8 }, foeNow = (way) => ({ ...way(now()), gait: 'walk', alert: 1, act: '', hp: 1, target: 0, gun: 0 });
   const links = rooms.map((room, i) => new Link({
-    room, seats, me: i, size: files ? [8192, 8192] : [SIZE, SIZE], clock: () => now() + skew[i],
+    room, seats, me: i, size: files ? [16384, 16384] : [SIZE, SIZE], clock: () => now() + skew[i],
     say(lead) {
       const at = person[i](now());
       return { me: { ...at, face: at.aim, gait: 'walk', hp: 1, life: 'up', act: '' }, look, name: '同業者同業者同業', world: lead ? { ...head, t: now(), foes: foe.map(foeNow) } : null };
@@ -133,14 +133,14 @@ export function simulate({ net = {}, secs = 120, pages = 4, foes = 30, seed = 1,
 export function fullest() {
   const fill = (n, f) => Array.from({ length: n }, (_, i) => f(i)), yes = fill(64, () => true);
   return {
-    me: { at: 2 ** 18 - 1, x: 8191.5, y: 8191.5, face: 3, aim: 3, gait: 'sprint', hp: 1, life: 'out', act: 'away', gun: 3, lamp: 3, laser: true, bleed: true, exit: 8 },
+    me: { at: 2 ** 18 - 1, x: 16383.5, y: 16383.5, face: 3, aim: 3, gait: 'sprint', hp: 1, life: 'out', act: 'away', gun: 3, lamp: 3, laser: true, bleed: true, exit: 8, paid: true },
     look: { gun0: 8191, gun1: 8191, quiet0: true, quiet1: true, reach0: 3048, reach1: 3048, armor: 7, helmet: 7, pack: 3, skill: 3, loud: 1.55 }, follow: { host: 3, term: 1023, raid: 63 }, name: '\u{20BB7}'.repeat(8),
     ack: { need: [65535, 65535, 65535, 65535], to: 3, heard: 2 ** 18 - 1, held: 255 },
     shots: { own: fill(31, (i) => ({ age: i, aim: i })), foes: fill(63, (i) => ({ age: i, aim: i, foe: i, target: i % 5, error: 0.1, mark: 15 })) },
-    events: { first: 65535, list: fill(255, (i) => ({ type: 'toss', at: i, kind: 127, foe: i % 255, x: i, y: i, tx: 8191, ty: 8191, fuse: 12 })) },
+    events: { first: 65535, list: fill(255, (i) => ({ type: 'toss', at: i, kind: 127, foe: i % 255, x: i, y: i, tx: 16383, ty: 16383, fuse: 12 })) },
     world: {
-      t: 2 ** 18 - 1, doors: yes, switches: yes, exits: fill(9, () => 3), locks: yes, supply: 15, sx: 255, sy: 255, tide: 3, signal: 7, signalT: 127, later: fill(255, (i) => i & 7),
-      foes: fill(255, (i) => ({ x: 8191 - i, y: i * 32, aim: i, gait: 'sprint', alert: 3, act: 'radio', hp: 1 - i / 300, target: i % 5, gun: 1, lamp: true, laser: true })),
+      t: 2 ** 18 - 1, doors: yes, switches: yes, exits: fill(9, () => 3), locks: yes, supply: 15, sx: 511, sy: 511, tide: 3, signal: 7, signalT: 127, later: fill(255, (i) => i & 7),
+      foes: fill(255, (i) => ({ x: 16383 - i, y: i * 32, aim: i, gait: 'sprint', alert: 3, act: 'radio', hp: 1 - i / 300, target: i % 5, gun: 1, lamp: true, laser: true })),
     },
   };
 }

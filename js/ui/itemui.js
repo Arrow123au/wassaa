@@ -126,8 +126,9 @@ export function follow(ctx, kind, id, more = {}) {
 // ------------------------------------------------------------------ the card
 const USE_ICON = { salvage: 'net', dive: 'book', task: 'tasks', set: 'shelf', upgrade: 'hideout', craft: 'bench', barter: 'swap', read: 'book', find: 'box', map: 'pin', shop: 'trade', net: 'net' };
 const linked = (u) => (u.kind === 'find' || u.kind === 'map' ? '' : ' data-act="to" data-id="' + esc(u.id || '') + '" data-k="' + u.kind + '"' + (u.view ? ' data-v="' + u.view + '"' : ''));
+export const said = (s) => (s.endsWith('。') ? tx(s) : ph(s));      // a whole sentence, or a label
 function useRow(u) {
-  const inner = svg(USE_ICON[u.kind]) + '<span>' + ph(u.text) + '</span>', to = linked(u);
+  const inner = svg(USE_ICON[u.kind]) + '<span>' + said(u.text) + '</span>', to = linked(u);
   return to ? '<button type="button" class="card-l"' + to + '>' + inner + svg('chevron', 'go') + '</button>' : '<p class="card-l">' + inner + '</p>';
 }
 const factHTML = (r) => '<div class="card-r' + (r.wide ? ' wide' : '') + (r.tone ? ' ' + r.tone : '') + '"><dt>' + esc(r.k) + '</dt><dd>' + esc(r.v) + (r.say ? '<small>' + tx(r.say) + '</small>' : '') + (r.p !== undefined ? '<span class="bar" data-p="' + r.p + '"><i></i></span>' : '') + '</dd></div>';

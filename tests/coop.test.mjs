@@ -48,7 +48,7 @@ test('more people meet more enemies in the world that is there for one', () => {
 
 test('a walk and a raid alone have nothing of it', () => {
   const one = start('port', 11), walk = start('port', 11, { party: 4, trial: true });
-  for (const r of [one, walk]) assert.deepEqual([r.co, r.more, r.strayCap], [false, { strays: 0, rivals: 0, wave: 1, boss: 1, guard: 1 }, r.map.def.strayCap ?? RAID.strayCap]);
+  for (const r of [one, walk]) assert.deepEqual([r.co, r.more, r.strayCap], [false, { strays: 0, rivals: 0, wave: 1, boss: 1, guard: 1, watch: 0, posts: 0 }, r.map.def.strayCap ?? RAID.strayCap]);
   assert.equal(worldHash(one), worldHash(walk));
   one.state = 'play'; one.end('extracted', one.extracts[0]);
   for (const k of ['party', 'assists', 'near', 'helps', 'downs', 'home']) assert.ok(!(k in one.result), k);

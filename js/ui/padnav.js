@@ -330,12 +330,13 @@ function step(d) {
   if (el) { go(el, d); return; }
   // The end of what is drawn, but not of the list: scroll on and look again. Only so far that the thing itself stays in sight, for there may be nothing but empty places behind it.
   const x = d === 'left' || d === 'right', back = d === 'left' || d === 'up', sc = scrollerOf(cur, x);
-  // Scrolling past the last item recycles the button under the ring and can put it in another bag.
-  if (!sc || (!x && cur._view?.scroller === sc && !cur._view.moreRows(d))) return;
+  const v = !x && cur._view?.scroller === sc ? cur._view : null, far = v && v.beyond(d);
+  if (!sc || (v && !far)) return;       // (nothing lies behind the last thing of a tall 倉庫)
   const at = x ? sc.scrollLeft : sc.scrollTop, c = boxOf(cur), q = boxOf(sc), room = !here ? Infinity : x ? (back ? q.r - c.r : c.l - q.l) : back ? q.b - c.b : c.t - q.t;
   const by = Math.min((x ? sc.clientWidth : sc.clientHeight) * 0.5, Math.max(0, room)) * (back ? -1 : 1);
   if (x) sc.scrollLeft += by; else sc.scrollTop += by;
   if ((x ? sc.scrollLeft : sc.scrollTop) !== at) hunt = { d, n: 4 };
+  else if (far) { sc.scrollTop += boxOf(v.gridEl).t + far.y * v.cell - (q.t + q.b) / 2; v.check(); const el1 = v.map.get(far.it); if (el1) go(el1, d); }      // over many empty rows
 }
 
 /** The next thing in a direction. Held up or down, the ring stops at the end of its list: only a new press leads out of it. */

@@ -13,11 +13,12 @@ import { ATOLL, passCount, passage, takePass, LOCKED_RATE, PASS_RATE, RELIC_RATE
 import { insurable } from '../js/game/care.js';
 import { dexCode, inDex } from '../js/game/dex.js';
 import { partFits } from '../js/game/gun.js';
-import { depart, nextRaid, commsIntel } from '../js/game/intel.js';
+import { depart, nextRaid, commsIntel, spendPass } from '../js/game/intel.js';
 import { allItems, autoPlace, countItem, makeGrid } from '../js/game/inventory.js';
 import { newItem, def, magOf } from '../js/game/itemutil.js';
 import { applyRaidResult, emptyLoadout, migrate, newProfile, noteOwned, recoverInterruptedRaid } from '../js/game/profile.js';
-import { WATCH, leaveCards, inside, warning, spoils, remaining, updateStations } from '../js/raid/atoll.js';
+import { on, clearAll } from '../js/core/events.js';
+import { WATCH, leaveCards, inside, mark, warning, spoils, remaining, updateStations } from '../js/raid/atoll.js';
 import { searchable } from '../js/raid/container.js';
 import { opens } from '../js/raid/lock.js';
 import { AI_DEBUG, aiUpdate } from '../js/raid/ai.js';
@@ -90,7 +91,9 @@ test('a transfer keeps the selected destination, valid cards, contents, wear and
   assert.equal(recoverInterruptedRaid(q), 'restored');
   const again = readCopy(await writeCopy(q));
   assert.ok(again.ok);
-  assert.equal(passCount(again.p), 1);
+  assert.equal(passCount(again.p), 2, 'it never stood: the card is his again');
+  depart(again.p); assert.ok(spendPass(again.p)); recoverInterruptedRaid(again.p);
+  assert.equal(passCount(readCopy(await writeCopy(again.p)).p), 1);
 });
 
 test('reading a transfer never reactivates an empty or issued card', async () => {
@@ -123,7 +126,7 @@ test('no other key, forecast, old flag or second departure can substitute for a 
   assert.match(sourcesOf(PASS)[0].text, /箱/);
 });
 
-test('carried before stored, even in a bag. The save before the raid contains no spent card', () => {
+test('carried before stored, even in a bag. The copy of the kit from before the raid has no card in it, so no reload doubles one', () => {
   for (const where of ['pouch', 'rig', 'pockets', 'backpack', 'stash']) {
     const p = expedition(), l = p.loadout;
     assert.ok(takePass(p));
@@ -139,6 +142,8 @@ test('carried before stored, even in a bag. The save before the raid contains no
     assert.equal(passCount(p), 1);
     assert.equal(countItem([p.stash], PASS), 1);
     assert.equal(countItem([l.pouch, l.pockets, l.rig.g, l.backpack.g], PASS), 0);
+    assert.ok(!JSON.stringify(p.inRaid.backup).includes(PASS));
+    assert.ok(spendPass(p)); assert.ok(!spendPass(p), 'once');
     const reloaded = migrate(JSON.parse(JSON.stringify(p)));
     assert.equal(recoverInterruptedRaid(reloaded), 'restored');
     assert.equal(countItem([reloaded.stash, reloaded.loadout.pouch, reloaded.loadout.rig.g, reloaded.loadout.backpack.g, reloaded.loadout.pockets], PASS), 1);
@@ -147,15 +152,59 @@ test('carried before stored, even in a bag. The save before the raid contains no
   }
 });
 
-test('no refund on failure, death or return, including first-raid protection and the safe pouch', () => {
+test('once the crossing stands there is no refund on failure, death or return, including first-raid protection and the safe pouch', () => {
   for (const state of ['mia', 'dead', 'extracted', 'interrupted']) {
     const p = newProfile(); p.flags.map = ATOLL;
     assert.ok(autoPlace(p.loadout.pouch, newItem(PASS)));
-    depart(p); assert.ok(!passage(p));
+    depart(p); assert.ok(!passage(p)); assert.ok(spendPass(p));
     if (state === 'interrupted') recoverInterruptedRaid(p, { danger: true });
     else applyRaidResult(p, { map: ATOLL, state, kills: {}, xp: 0, switches: [] });
     assert.ok(!passage(p)); assert.equal(depart(p), null);
   }
+});
+
+test('until it stands every end of the raid gives the card back, after that only an update of the game; never two, never none, also with a full stash', () => {
+  const cards = p => (JSON.stringify(p).match(/"id":"key_atoll"/g) || []).length;
+  const reload = p => migrate(JSON.parse(JSON.stringify(p)));
+  let looks = 0;
+  for (const where of ['stash', 'pockets']) for (const full of [false, true]) for (const hub of ['port', ATOLL]) for (const spent of [false, true]) {
+    for (const end of ['build', 'reload', 'danger', 'dead', 'mia', 'extracted', 'update', 'update, in danger']) {
+      let p = newProfile(); const tag = [where, full && 'full', hub, spent && 'spent', end].join(' ');
+      p.flags.tutorial = false; p.flags.map = hub; p.level = 12; p.stats.raids = 9;
+      const g = where === 'stash' ? p.stash : p.loadout.pockets;
+      if (g !== p.stash) g.items.length = 0;
+      assert.ok(autoPlace(g, newItem(PASS)));
+      if (full) while (autoPlace(p.stash, newItem('bandage', { n: 1 })));
+      assert.equal(depart(p, { map: ATOLL }).mapDef, ATOLL, tag);
+      assert.deepEqual([passCount(p), p.inRaid.card.id, p.inRaid.map], [0, PASS, ATOLL], tag);
+      assert.equal(cards(p), 1, tag + ': set aside, not doubled');
+      if (spent) assert.ok(spendPass(p));
+      const rows = p.stash.h;
+      if (end === 'build') recoverInterruptedRaid(p);
+      else if (end === 'reload') { p = reload(p); recoverInterruptedRaid(p, { danger: false }); }
+      else if (end === 'danger') { p = reload(p); recoverInterruptedRaid(p, { danger: true }); }
+      else if (end === 'update') { p = reload(p); recoverInterruptedRaid(p, { card: true }); }
+      else if (end === 'update, in danger') { p = reload(p); recoverInterruptedRaid(p, { danger: true, card: true }); }
+      else applyRaidResult(p, { map: ATOLL, state: end, kills: {}, xp: 0, switches: [], body: null });
+      const want = !spent || end.startsWith('update') ? 1 : 0;
+      for (const q of [p, reload(p)]) { assert.deepEqual([passCount(q), cards(q), q.inRaid], [want, want, null], tag); looks++; }
+      assert.ok(p.stash.h - rows <= (want && full ? 1 : 0), tag + ': no more than the row that it needs');
+    }
+  }
+  assert.equal(looks, 256);
+});
+
+test('of several only the one who leads pays; where the room goes counts, not the hub', () => {
+  const card = () => { const p = newProfile(); p.flags.tutorial = false; assert.ok(autoPlace(p.stash, newItem(PASS))); return p; };
+  const guest = card(); assert.equal(depart(guest, { map: ATOLL, pays: false }).mapDef, ATOLL);
+  assert.deepEqual([passCount(guest), guest.inRaid.card, guest.inRaid.map], [1, undefined, ATOLL]);
+  assert.ok(!spendPass(guest)); applyRaidResult(guest, { map: ATOLL, state: 'dead', kills: {}, xp: 0, switches: [] }); assert.equal(passCount(guest), 1);
+  const poor = newProfile(), was = structuredClone(poor);
+  assert.equal(depart(poor, { map: ATOLL }), null); assert.deepEqual(poor, was);
+  assert.equal(depart(poor, { map: ATOLL, pays: false }).mapDef, ATOLL, 'a guest needs none of his own');
+  const away = card(); away.flags.map = ATOLL;
+  assert.equal(depart(away, { map: 'port' }).mapDef, 'port'); assert.deepEqual([passCount(away), away.inRaid.card, away.inRaid.map], [1, undefined, undefined]);
+  const twice = card(); depart(twice, { map: ATOLL }); assert.equal(depart(twice, { map: ATOLL, pays: false }), null, 'out there already');
 });
 
 const full = (lock, kind = 'crate') => {
@@ -286,7 +335,7 @@ test('each guard has his own chief. All four guns take their actual rounds, with
       assert.equal(a.hp, Math.round(w.hp * COOP.boss[party]));
       assert.equal(gun.id, w.gun); assert.equal(gun.ld.a, w.ammo);
       assert.equal(def(gun).caliber, def(w.ammo).caliber); assert.equal(gun.ld.n, magOf(gun));
-      assert.equal(a.brain.guards.length, w.guards + Math.floor(party / 2));
+      assert.equal(a.brain.guards.length, w.guards + COOP.watch[party]);
       assert.equal(r.hostile(a, r.player), true);
       assert.ok(r.stations.every(t => !r.hostile(a, t.chief)));
     }
@@ -364,10 +413,10 @@ test('the four warnings occupy exactly the strokes on the ground with a safe way
     wire: [[0,5],[2,2]], well: [[5,0],[3,0]],
   };
   for (const s of map.sectors) for (const rage of [true, false]) {
-    const q = warning(s, 80, 30, 100, rage);
+    const q = warning(s, 80, 30, rage);
     const place = ([x, y]) => ({ x: q.x + x * T, y: q.y + y * T });
     const [hit, miss] = xyz[s.id];
-    assert.ok(q.at >= 102 && q.at <= 103 && inside(q, q));
+    assert.ok(q.left === WATCH[s.id].delay && q.total === q.left && q.left >= 2 && q.left <= 3 && inside(q, q));
     assert.equal(inside(q, place(hit)), true); assert.equal(inside(q, place(miss)), false);
     assert.equal(inside(q, place([10,10])), false);
     if (s.id === 'well') assert.ok(!inside(q, place([4,0])));
@@ -376,29 +425,49 @@ test('the four warnings occupy exactly the strokes on the ground with a safe way
 
 test('requires line of sight to commit, targets the warned spot once, cancels on defeat and escalates at half health', () => {
   const r = make(), p = r.player, s = r.stations[2], a = s.chief, b = a.brain;
+  const said = [], go = dt => updateStations(r, dt);
+  clearAll(); on('atoll_warning', ({ site }) => said.push('mark ' + site.id)); on('atoll_strike', ({ site, hit }) => said.push('strike ' + site.id + (hit.rage ? ' harder' : '')));
   r.t = 9; r.quiet = 0;
   Object.assign(b, { state: 'combat', tgt: p, tVis: true });
   p.x = a.x; p.y = a.y - 2 * T;
   const old = r.los; r.los = () => false;
-  updateStations(r); assert.equal(s.pulse, null);
+  go(.02); assert.equal(s.pulse, null);
   r.los = old;
-  updateStations(r);
-  const shot = s.pulse, hp = p.hp;
-  assert.ok(shot); assert.equal(dangerHere(r).skill, '交差放電');
+  go(.02);
+  const shot = s.pulse, hp = p.hp, { delay } = WATCH.wire;
+  assert.ok(shot); assert.equal(dangerHere(r).skill, '交差放電'); assert.equal(dangerHere(r).left, delay);
   p.x += 2 * T; p.y += 2 * T;
   assert.equal(dangerHere(r), null);
-  r.t = shot.at; updateStations(r);
-  assert.equal(p.hp, hp);
+  go(delay + .01);
+  assert.equal(p.hp, hp); assert.equal(s.spent, shot); assert.equal(s.pulse, null);
+  assert.ok(s.wait > 0, 'he takes his time for the next one');
   a.hp = a.maxHp / 2;
-  updateStations(r); assert.ok(s.rage);
-  r.t = s.next; updateStations(r); assert.ok(s.pulse.rage);
-  r.t = s.pulse.at - .01; updateStations(r); assert.equal(p.hp, hp);
-  r.t += .02; updateStations(r);
+  go(.02); assert.ok(s.rage); assert.ok(s.wait <= 1);
+  go(1); assert.ok(s.pulse.rage);
+  r.t += 60; go(delay - .01); assert.equal(p.hp, hp, 'a clock that jumps does not take anybody his time');
+  go(.02);
   assert.ok(p.hp < hp); const now = p.hp;
-  updateStations(r); assert.equal(p.hp, now);
-  r.t = s.next; updateStations(r); assert.ok(s.pulse);
-  r.t = s.pulse.at; r.kill(a, p); updateStations(r);
+  go(.01); assert.equal(p.hp, now);
+  go(s.wait + .01); assert.ok(s.pulse);
+  r.kill(a, p); go(delay + .01);
   assert.equal(p.hp, now); assert.equal(s.pulse, null);
+  assert.deepEqual(said, ['mark wire', 'strike wire', 'mark wire', 'strike wire harder', 'mark wire'], 'a mark on the ground goes off once, and not at all when its chief has died');
+  clearAll();
+});
+
+test('a mark that comes over the line late leaves the whole time from then on, or never was; and none is taken from afar', () => {
+  const r = make(), p = r.player, s = r.stations[1], { delay } = WATCH.glass;
+  r.t = 9; r.quiet = 0; updateStations(r, .02); p.x = s.chief.x + 3 * T; p.y = s.chief.y; const { hp } = p, spot = { x: Math.round(p.x), y: Math.round(p.y), rage: false };
+  assert.equal(mark(r, s, spot, delay + .1), false); assert.equal(s.pulse, null, 'gone off already where it was made');
+  assert.equal(mark(r, s, spot, delay - .1), true); assert.equal(s.pulse.left, delay);
+  updateStations(r, delay - .05); assert.equal(p.hp, hp); updateStations(r, .1); assert.ok(p.hp < hp);
+});
+
+test('all eight landings are equally likely, whatever lies near them', () => {
+  const got = Array(8).fill(0), n = 400;
+  for (let seed = 1; seed <= n; seed++) { const { start } = make(seed * 7919); got[map.playerSpawns.findIndex(({ x, y }) => Math.hypot((x + .5) * T - start[0], (y + .5) * T - start[1]) < 2 * T)]++; }
+  assert.equal(got.reduce((a, b) => a + b, 0), n, got.join());
+  for (const g of got) assert.ok(g > n / 8 * .55 && g < n / 8 * 1.5, got.join());
 });
 
 test('no waiting through the lock. Any order, all four, then one uninterrupted seven-second extraction', () => {
@@ -410,7 +479,7 @@ test('no waiting through the lock. Any order, all four, then one uninterrupted s
     assert.ok(!r.extracting && !r.result);
     r.end('extracted', ex); assert.equal(r.state, 'play');
     const s = r.stations[i];
-    r.kill(s.chief, r.player); updateStations(r);
+    r.kill(s.chief, r.player); updateStations(r, 0);
     const n = remaining(r);
     assert.equal(ex.open, !n);
     assert.equal(r.extractInfo()[0].status, n ? 'locked' : 'open');

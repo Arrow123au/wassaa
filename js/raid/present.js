@@ -13,6 +13,7 @@ import { CALLS } from '../ui/callui.js';
 import { def } from '../game/itemutil.js';
 import { TAU } from '../core/util.js';
 import { COOP, SUPPLY } from '../config.js';
+import { inside } from './atoll.js';
 import { LAST } from './down.js';
 import { initSoundscape, resetSoundscape, soundscape } from './soundscape.js';
 
@@ -54,6 +55,9 @@ function gunOf(a, o) {
 
 /** Heavy, fast rounds pass with a thump instead of a hiss. */
 const HEAVY = { dmr: 1, sniper: 1, antimat: 1, rifle_heavy: 1 };
+
+/** What is heard over the thud when a chief of the atoll strikes: his chain, his mirrors, his cable, the water. */
+const STRUCK = { chain: 'lock_break', glass: 'hit.glass', wire: 'crack', well: 'hit.water' };
 
 let bound = false;
 
@@ -226,6 +230,13 @@ export function initPresent() {
   on('extract_tick', () => { play('extract_tick'); try { Input.haptic(12); } catch (err) { /* ignore */ } });
   on('extract_cancel', () => play('ui_error', { vol: 0.5 }));
   on('siren', ({ ex }) => play('siren', { x: ex.x + ex.w / 2, y: ex.y + ex.h / 2 }));
+  on('atoll_strike', ({ raid, site: s, hit: { x, y } }) => {
+    if (raid !== G.raid) return;
+    const near = 1 - Math.sqrt(d2(x, y)) / 520;
+    play('explode', { x, y, vol: 0.55 }); play(STRUCK[s.id], { x, y, vol: 1.5 });
+    if (near > 0) Pad.rumble('boom', 0.25 + near * 0.5);
+    fx(() => { FX.impact(x, y, 0, 'metal', 0, -1, 1); if (near > 0) FX.shake(0.32 * near); });
+  });
   on('supply_drop', ({ drop }) => play('supply', { x: drop.x, y: drop.y }));
   on('alert', ({ a, level }) => {
     if (!a || level !== 'combat') return;
@@ -237,6 +248,16 @@ export function initPresent() {
     play('radio', at); play('voice_alert', { ...at, vol: 0.7 });
   });
   on('ui_buy', () => play('ui_buy'));
+}
+
+/** He stands where one of the chiefs of the atoll is about to strike. Heard and felt once for each mark, whatever lies over the picture: the bag, the chart, the sheet of the room. */
+const told = new WeakSet();
+function underfoot(raid, p) {
+  for (const { pulse } of raid.stations) if (pulse && !told.has(pulse) && inside(pulse, p)) {
+    told.add(pulse);
+    play('signal_lock');
+    try { Input.haptic([70, 45, 70]); } catch (e) { /* ignore */ }
+  }
 }
 
 /** The picture runs on for a second after the end; a sound that is started then would go on in the hub. */
@@ -268,6 +289,7 @@ export function present(raid, dt, paused) {
     const tide = raid.tide ? Math.min(1, 0.4 + raid.tide.t / 30) : 0;
     if (Math.abs(tide - lastTide) > 0.04) { lastTide = tide; Audio.setTide(tide); }
   } catch (e) { /* ignore */ }
+  if (raid.stations && raid.state === 'play' && !p.dead && !p.down) underfoot(raid, p);
   const b = p.body;   // the head and the chest decide
   const frac = !p.maxHp ? 1 : b ? Math.min(p.hp / p.maxHp, b.hp.head / b.max.head, b.hp.chest / b.max.chest) : p.hp / p.maxHp;
   let beat = 0;

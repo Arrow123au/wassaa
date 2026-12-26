@@ -88,7 +88,7 @@
 
 .dx-main { display: flex; flex-direction: column; gap: 6px; min-width: 0; min-height: 0; }
 .dx-rar { flex: none; display: flex; gap: 4px; flex-wrap: wrap; }
-.dx-rar .dx-r { flex: 1 1 44px; }
+.dx-rar .dx-r { flex: 1 1 clamp(44px, (332px - 100%) * 999, 22%); }     /* seven in a row; four and three where that is too narrow */
 .dx-rar .dx-r.r7 i { background: var(--prism); }
 .dx-rar .dx-r.r7.on { background: #355663; }
 .dx-r {

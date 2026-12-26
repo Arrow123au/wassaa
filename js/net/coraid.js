@@ -10,7 +10,7 @@ import { NOISE, TILE } from '../config.js';
 import { emit, on } from '../core/events.js';
 import { clamp } from '../core/util.js';
 import { ITEMS } from '../data/items.js';
-import { MAPS } from '../data/maps.js';
+import { DESTINATIONS } from '../data/maps.js';
 import { settleBody } from '../game/care.js';
 import { gunDef, partFits, shotReach } from '../game/gun.js';
 import { def, newItem } from '../game/itemutil.js';
@@ -52,7 +52,7 @@ const HUSHED = new Set();
 const ARM = { arms: 0, toss: FX_CAP.toss[1] };                   // nobody throws farther than with this one
 
 // ------------------------------------------------------------------ the raid that a room has agreed on
-const realPlace = (map, seed) => typeof map === 'string' && Object.hasOwn(MAPS, map) && Number.isInteger(seed) && seed > 0 && seed < 2 ** 32;      // (nextRaidSeed in js/game/intel.js)
+const realPlace = (map, seed) => typeof map === 'string' && Object.hasOwn(DESTINATIONS, map) && Number.isInteger(seed) && seed > 0 && seed < 2 ** 32;      // (nextRaidSeed in js/game/intel.js)
 /** Can this be begun? Map, seed and seats have come over the line. */
 export const canBegin = ({ room, seats, me, raid, map, seed } = {}) => !!room && Array.isArray(seats) && seats.length > 1 && seats.length <= SEATS && new Set(seats).size === seats.length
   && seats.every((s) => !!s && typeof s === 'string') && Number.isInteger(me) && !!seats[me] && Number.isInteger(raid) && raid >= 0 && raid < 64 && realPlace(map, seed);
@@ -64,14 +64,14 @@ export const canBegin = ({ room, seats, me, raid, map, seed } = {}) => !!room &&
  * live: he has set out for it (beginRaid). Then it plays on the save itself, as alone; a rumour and a dive change only the boxes of his own page.
  */
 export function partyRaid(profile, { map, seed, near = false, party, seat = 0, trial = false }, more = {}, live = false) {
-  if (!realPlace(map, seed) || !(party > 1 && party <= SEATS)) return null;
+  if (!realPlace(map, seed) || !(party > 1 && party <= SEATS) || (trial && DESTINATIONS[map].sectors)) return null;
   let p = profile;
   if (trial || !live) {
     p = structuredClone(profile);
     p.inRaid = p.rumor = null; delete p.flags.dive; p.settings = profile.settings;
     if (trial) { p.body = null; p.tasks = {}; } else settleBody(p);
   }
-  return new Raid({ ...more, mapDef: MAPS[map], seed, near: !!near, inv: p.loadout, profile: p, party, seat, trial: !!trial });
+  return new Raid({ ...more, mapDef: DESTINATIONS[map], seed, near: !!near, inv: p.loadout, profile: p, party, seat, trial: !!trial });
 }
 
 // ------------------------------------------------------------------ what goes out
@@ -119,6 +119,7 @@ export class CoRaid {
     this.due = 0; this.was = { now, day: this.day };             // how late it is in the raid if nobody sleeps (time), and when that was
     this.agreed = now;                                           // when by the word of the host it was last not earlier than that
     this.back = 0; this.fired = false;                           // s by which my clock has been set back; have I shot yet
+    this.me = me; this.payer = go.payer ?? null; this.paid = false;      // whose card it is that everybody crosses with (遠凪環礁); is it spent
     this.cuts = 0; this.torn = false; this.rtts = []; this.timed = -Infinity;                 // how often my own line was gone, and has it cost me the others; ms there and back, once a second
     raid.world = me === 0 ? 'own' : 'shown';
     raid.line = { state: 'ok', mute: false, rtt: 0, trial: raid.trial, hears: (a, on) => this.hears(a, on) };
@@ -152,7 +153,7 @@ export class CoRaid {
     return {
       me: {
         x: p.x, y: p.y, face: p.face, aim: p.aim, gait: p.sneaking ? 'sneak' : !p.moving ? 'stand' : p.sprinting ? 'sprint' : 'walk', hp: p.hp / p.maxHp, life: lifeOf(raid), act: actOf(raid),
-        gun: p.wi, lamp: p.lamp, laser: p.laser, bleed: p.bleed > 0, exit: ex ? raid.extracts.indexOf(ex) : null, rest: Math.ceil(downLeft(raid)),
+        gun: p.wi, lamp: p.lamp, laser: p.laser, bleed: p.bleed > 0, exit: ex ? raid.extracts.indexOf(ex) : null, rest: Math.ceil(downLeft(raid)), paid: this.paid,
       },
       look: {
         gun0: numberOf(one), gun1: numberOf(two), quiet0: silenced(one), quiet1: silenced(two), reach0: reachOf(one), reach1: reachOf(two), armor: p.armorTier, helmet: p.helmetTier, pack: p.packSize,
@@ -165,7 +166,7 @@ export class CoRaid {
   threw(g) { this.link.tell('toss', { kind: throwNumber(g.d), foe: null, x: g.sx, y: g.sy, tx: g.tx, ty: g.ty, fuse: g.fuse }); }
 
   /** The page goes to the background or is being closed: my last words. Or it is back, or has slept. */
-  hide(away) { this.time(this.away); this.away = away; this.world.tellHits(); this.listen(this.clock()); this.link.hide(away); }
+  hide(away) { for (const s of (!away && this.raid.stations) || []) s.pulse = null; this.time(this.away); this.away = away; this.world.tellHits(); this.listen(this.clock()); this.link.hide(away); }
   /** I have not listened until now: that nothing came says nothing about the others, nor about the line. */
   listen(now) { this.awake = this.before = now; this.day = this.date(); for (const o of this.others) { o.last = now; o.aside = true; } }
   /** How late it is in the raid by now: a page that has slept has stood still, and time has not. Only where it has said that it sleeps does the
@@ -184,6 +185,12 @@ export class CoRaid {
     return t > due || (seat.state === 'follow' && due - t < APART && link.now - link.mates[seat.host].heard < STALE) ? t : due;
   }
 
+  /** One card for all. It is spent as soon as he who pays has heard anybody (js/main.js), and he says so (paid); whoever hears that says it on. true: that is so, the crossing stands. null: not yet.
+   *  false: it is not going to happen any more. Then the crossing has never begun, and has cost nothing. */
+  crossing() {
+    if (this.paid || this.others.some((o) => (this.payer === this.me ? o.n > 0 : o.m.last?.paid))) return true;
+    return this.alone || this.others.every((o) => o.a.left) || this.others.some((o) => o.a.left && o.a.seat === this.payer) || this.link.now - this.awake > GONE ? false : null;
+  }
   /** Am I the only one left, whether the others are gone or my line is? */
   get solitary() { return this.alone || this.empty; }
   /** My raid is over. Has somebody else got the world by now, or is nobody left to get it, so that my page can fall silent? */

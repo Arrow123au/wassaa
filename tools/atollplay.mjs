@@ -10,6 +10,7 @@ import { fixBagKind, newProfile, emptyLoadout } from '../js/game/profile.js';
 import { pointsAt, SKILL_IDS } from '../js/game/skills.js';
 import { depart } from '../js/game/intel.js';
 import { inside } from '../js/raid/atoll.js';
+import { busy, counts } from '../js/raid/party.js';
 import { healPick } from '../js/raid/player.js';
 import { danger } from '../js/raid/throw.js';
 import { Raid } from '../js/raid/raid.js';
@@ -48,7 +49,7 @@ const rest = { x: 0, y: 0 };
 
 /** Follow the chart to each post. No positions or health of unseen opponents. Search round the marker if the guard has left it.
  * Decisions every tenth of a second. A thumb takes another .3–.6 s to get on target. Duck behind cover to change a magazine. */
-export function pilot(r, seat = 0) {
+export function pilot(r, seat = 0, listen = null) {
   const p = r.player, m = r.map, rng = makeRng(r.seed * 7919 + 5 + seat * 71), known = new Map();
   const q = new Set(), state = { touch: true, aimMag: 1, aim: rest, move: rest, throwAim: {} };
   const input = { state, pressed: k => q.delete(k) };
@@ -84,6 +85,12 @@ export function pilot(r, seat = 0) {
     if (best) { hide = best; avoid = t + .35; }
   }
   const aim = a => { state.aimActive = true; state.aim = thumb(a); };
+  // In a raid of several he goes by what he sees of the others: they fight a post together, wait for each other on the way, and help up whoever has fallen.
+  const mates = r.co ? r.party.filter(q => q !== p) : [], fired = new Map();
+  listen?.('shot', e => { if (e.a.remote) fired.set(e.a, r.t); });
+  const here = () => mates.filter(q => counts(q) && !q.silent);
+  const fallen = () => mates.filter(q => q.down && !q.dead && !q.left && !q.away && !q.silent && !(q.raised > 0) && distance(q, p) / 110 + 6 < q.rest
+    && !mates.some(o => busy(o, 'help') && distance(o, q) < 3 * T)).sort((a, b) => distance(a, p) - distance(b, p))[0];
   const chart = r.stations.map(s => ({ s, ...centre(s.point) })), bell = centre(r.extracts[0]);
   return {
     input,
@@ -93,6 +100,7 @@ export function pilot(r, seat = 0) {
       state.sprint = state.fire = state.aimActive = false;
       state.move = rest;
       if (r.state !== 'play') return;
+      if (p.down) { path = goal = target = null; return; }      // he lies still, so that whoever comes finds him
       let best = null, weight = Infinity;
       for (const a of r.actors) {
         if (a.dead || !a.seenByPlayer || a.kind !== 'ai') continue;
@@ -118,7 +126,7 @@ export function pilot(r, seat = 0) {
       else if (t - noise < 1.3) aim(hear);
       target = best;
       if (t >= avoid) {
-        const pulse = r.stations.find(s => s.pulse && t - s.pulse.start > .45 && inside(s.pulse, p))?.pulse;
+        const pulse = r.stations.find(s => s.pulse && s.pulse.total - s.pulse.left > .45 && inside(s.pulse, p))?.pulse;
         const bomb = danger(r, p);
         if (pulse) moveAway(v => inside(pulse, v), true, t);
         else if (bomb) moveAway(v => distance(bomb, v) < bomb.r, true, t);
@@ -135,6 +143,15 @@ export function pilot(r, seat = 0) {
         }
       }
       if (t < avoid) { state.move = hide; state.sprint = !state.fire; path = null; return; }
+      if (r.helping) {
+        if (best && p.hurtT < .3 && r.helping.t < 2.5 && r.helping.t > .7) q.add('interact'); else { q.clear(); state.fire = false; return; }
+      }
+      const lies = mates.length && t - last > .8 && !(p.bleed && p.hp < p.maxHp * .4) ? fallen() : null;
+      if (lies && !best) {
+        if (p.heal || p.reload) { if (p.heal && distance(lies, p) > 2 * T) return; } else q.clear();
+        if (r.interactTarget?.type === 'help') { if (!p.heal && !p.reload) { q.add('interact'); path = null; } } else { walk(lies, t); state.sprint = !state.aimActive && p.stamina > 15; }
+        return;
+      }
       if (best) {
         path = null;
         // Move across a long burst, or round a low obstacle when shots are blocked.
@@ -147,6 +164,8 @@ export function pilot(r, seat = 0) {
         return;
       }
       if (p.heal || t - last < .7) return;
+      const l = mates.length ? here() : mates, fight = l.filter(o => t - (fired.get(o) ?? -9) < 2.5).sort((a, b) => distance(a, p) - distance(b, p))[0];
+      if (fight && distance(fight, p) > 8 * T) { walk(fight, t); state.sprint = !state.aimActive && p.stamina > (p.sprinting ? 12 : 40); return; }
       if (!goal || goal.s?.chief.dead) {
         // In a group agree on the same order by chart markers, before setting out.
         if (!cue) {
@@ -157,6 +176,9 @@ export function pilot(r, seat = 0) {
         }
         goal = cue.find(g => !g.s.chief.dead) || bell; inspect = 0;
       }
+      // Nobody runs ahead: whoever is nearer to the next post waits for him who is far behind.
+      const late = !inspect && l.find(o => distance(o, p) > 13 * T && distance(o, goal) > distance(p, goal) + 4 * T);
+      if (late) { if (!state.aimActive) aim(direction(p, goal) + Math.sin(t) * 1.2); return; }
       if (goal.s && distance(p, goal) < 3 * T && !inspect) { inspect = t; turnAt = 0; }
       if (inspect) {
         if (t > turnAt) {
@@ -172,6 +194,15 @@ export function pilot(r, seat = 0) {
       state.sprint = !state.aimActive && p.stamina > (p.sprinting ? 26 : 80);
     },
   };
+}
+
+/** The same player as a page of tools/coplay.mjs, which hands out the steps: { inp } for each of them, and at the end the row of its table. */
+export function* crossing(r, { dt = 1 / 60, on } = {}) {
+  const bot = pilot(r, r.seat, on), every = Math.max(1, Math.round(.1 / dt)); let i = r.seat;
+  const brought = [r.player.inv.primary?.id, r.player.inv.armor?.id];
+  while (!r.result) { if (i++ % every === 0) bot.think(); yield { inp: bot.input }; }
+  const { state, kills, lootValue, killer, how, chiefs, shots, hits, dmgTaken } = r.result;
+  return { seed: r.seed, map: r.map.id, state, t: +r.t.toFixed(1), kills, loot: lootValue || 0, killer, diedOf: how, fog: r.cond.fog, gun: brought[0], armor: brought[1], chiefs, shots, hits, dmgTaken };
 }
 
 export function run(seed, { kit, skills, fog, trace } = {}) {

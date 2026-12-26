@@ -103,7 +103,7 @@ export function freeCorner(m) {
 
 // ------------------------------------------------------------------ the exits by kind and the districts by danger
 /** The kinds of exits, the surest first. */
-export const KINDS = [['always', '常時'], ['chance', '不定期'], ['paid', '有料'], ['switch', '要起動'], ['seals', '全員撃破']];
+export const KINDS = [['always', '常時'], ['chance', '不定期'], ['paid', '有料'], ['switch', '要起動'], ['seals', '要撃破']];
 /** What sets an exit apart from the others of its kind: how likely it is open, what it costs, which panel starts it and how long it then takes to come
  *  (.brief: the same in fewer letters, for the narrowest lists). */
 function exitNote(m, e) {

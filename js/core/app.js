@@ -17,7 +17,7 @@ export const App = {
    */
   partySeed: (map) => ({ seed: 1, near: false }),
   /** Before 準備よし for a real raid: everything startRaid() would ask first is asked now. Resolves whether he may set out. Begins nothing. */
-  readyForRaid: async (map) => false,
+  readyForRaid: async (map, lead) => false,
   /** The world that would be built for g ({ map, seed, near, party, trial }), as a number to compare with the others' (worldHash of js/raid/party.js). null: not now. */
   partyHash: (g) => 0,
   /** Persist the profile (debounced cloud). */

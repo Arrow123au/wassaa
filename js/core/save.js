@@ -82,8 +82,8 @@ function relate(a, aPast, b, bPast) {
 const baseOf = (p) => { const c = p && p.sync && p.sync.cloud; return c && c.wid ? { rev: c.rev | 0, wid: String(c.wid), past: pastOf(c) } : null; };
 // Until the cloud has shown that it keeps a guest's save there is none for him: it is neither in sync nor broken.
 const status = (st, msg) => { if (!proven && st !== 'connecting') st = 'off'; G.cloud = msg ? { status: st, at: Date.now(), msg } : { status: st, at: Date.now() }; };
-// Ordinary districts can stay active for 25 minutes including pauses. Allow 5 more here for the 25-minute crossing.
-const raidLive = (p) => !!(p && p.inRaid) && Date.now() - (p.inRaid.at || 0) < (p.inRaid.map === 'atoll' ? 30 : 25) * 60e3;
+// A copy saved at the start of a raid by a device that may still be playing it: a raid lasts 15 minutes, the crossing to the atoll 25, and the tide half a one; the rest is for pauses.
+const raidLive = (p) => !!(p && p.inRaid) && Date.now() - (p.inRaid.at || 0) < (p.inRaid.map === 'atoll' ? 35 : 25) * 60e3;
 const summary = (p) => JSON.stringify([p.credits, p.xp, p.stats && p.stats.raids, p.stash && p.stash.items && p.stash.items.length]);
 
 function readRaw() { try { return localStorage.getItem(KEY); } catch (e) { return null; } }

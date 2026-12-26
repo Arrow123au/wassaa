@@ -4,7 +4,7 @@
 // running), and raid.deeds of only one raid listens at a time: 腕前 is tested with one page. raid.t may jump on a guest's page.
 import { clearAll, on } from '../js/core/events.js';
 import { makeRng } from '../js/core/util.js';
-import { MAPS } from '../js/data/maps.js';
+import { DESTINATIONS as MAPS } from '../js/data/maps.js';
 import { newItem } from '../js/game/itemutil.js';
 import { newProfile } from '../js/game/profile.js';
 import { CoRaid, partyRaid } from '../js/net/coraid.js';

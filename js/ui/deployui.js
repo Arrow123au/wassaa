@@ -18,7 +18,8 @@ import { ALL_TASKS } from '../data/tasks.js';
 import { LOCK_BY_ID } from '../data/locks.js';
 import { CALIBER_NAMES, CAT_NAMES } from '../data/items.js';
 import { MAPS, mapById } from '../data/maps.js';
-import { ATOLL, PASS_HINT, passage } from '../game/atoll.js';
+import { ATOLL, passage } from '../game/atoll.js';
+import { PASS } from '../data/cat/atoll.js';
 import { atollBrief, crossing } from './atollui.js';
 import { diveBanner } from './diveui.js';
 import { activeDive } from '../game/dive.js';
@@ -484,8 +485,8 @@ export const Deploy = {
     }
     if (act === 'deploy') {
       if (deploying) return;
-      if (p.flags.map === ATOLL && !passage(p)) { App.toast(PASS_HINT, 'warn', 5600); return; }
       App.sfx('ui_click');
+      if (p.flags.map === ATOLL && !passage(p)) { itemCard(PASS, ctx); return; }
       // He is out of the room when his raid has begun, and not before: he may still think better of it
       if (inRoom()) App.confirm('部屋を出て、一人で出撃しますか？', '出撃する', 'やめる', true).then((yes) => { if (yes) setOut(); }); else setOut();
     }

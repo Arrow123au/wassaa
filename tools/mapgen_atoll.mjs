@@ -77,7 +77,7 @@ export function survey() {
         gear(-4 + 10 * i, -2 + i * 5, 8, 3);
         gear(-2 - 17 * i, -2 + 11 * i, 4, 5);
         at(3 * i, -9 * i - 3, 1, 7, 'c');
-        at(-10 * i - 4, -12 * i, 10, 3, '~');
+        at(-10 * i - 4, i > 0 ? -16 : 12, 10, 3, '~');
       } else if (s === 1) {
         for (const j of [-1, 1]) {
           gear(i * 8 - 2, j * 7 - 2, 5, 5);
@@ -120,7 +120,7 @@ export function survey() {
     rect(x - 1, y - 1, w + 2, h + 2, ':'); rect(x, y, w, h, '~');
     rect(x, y - 1, 2, 1, 'c'); rect(x + w - 2, y + h, 1, 1, 'K');
   }
-  zone('pans', '白潮の干し場', 294, 17, 35, 27);
+  zone('pans', '白塩の干し場', 294, 17, 35, 27);
   // Stepped intake canals. Closer to the sea, a series of natural rock pools interrupts the long way round.
   for (let i = 0; i < 4; ++i) {
     rect(1, 169 + i * 7, 29 + i * 4, 4, '~');

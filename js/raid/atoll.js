@@ -1,7 +1,8 @@
 // 遠凪環礁. Each installation still answers to one person. Order is up to the player.
-import { TILE as T } from '../config.js';
+import { COOP, TILE as T } from '../config.js';
 import { emit } from '../core/events.js';
 import { dist2, makeRng, rowOf } from '../core/util.js';
+import { counts, stillIn } from './party.js';
 import { PASS } from '../data/cat/atoll.js';
 import { LOCKED_RATE, PASS_RATE, RELIC_RATE } from '../game/atoll.js';
 import { autoPlace } from '../game/inventory.js';
@@ -22,7 +23,7 @@ export function leaveCards(raid, seed) {
 // Each weapon uses a real magazine and its own rounds. A single marksman, machine gun or rifle calls for different cover.
 export const WATCH = {
   chain: { gun: 'lmg_triton', ammo: 'a762_ap', hp: 1650, guards: 2, skill: '巻き鎖', hint: '上下へ', delay: 2.2 },
-  glass: { gun: 'dmr_kurotsu', ammo: 'a762_ap', hp: 1450, guards: 2, skill: '集光', hint: '円の外へ', delay: 2.4, holds: true },
+  glass: { gun: 'dmr_kurotsu', ammo: 'a762_ap', hp: 1450, guards: 2, skill: '集光', hint: '円の外へ', delay: 2.8, holds: true },
   wire: { gun: 'ar_akashobin', ammo: 'a68_ap', hp: 1550, guards: 2, skill: '交差放電', hint: '斜めへ', delay: 2.3 },
   well: { gun: 'lmg_nauman', ammo: 'a762_ap', hp: 1750, guards: 2, skill: '逆流', hint: '輪の間へ', delay: 2.6, holds: true },
 };
@@ -38,36 +39,57 @@ export function armChief(lo, post) {
   lo.carry.push(newItem(ammo, { n: def(ammo).stack }), newItem('med_ifak_guard'));
 }
 
-export function standWatch(raid, people) {
-  const team = Math.max(1, Math.min(4, people));
+const guard = (raid, s, j, rng) => {
+  const a = (s.i + j * 2) * Math.PI / 4 + rng.range(-.45, .45);
+  raid.spawnAI('warden', (s.x + .5) * T + Math.cos(a) * T * 3, (s.y + .5) * T + Math.sin(a) * T * 3, { role: 'guard', leader: s.chief });
+};
+/** The garrison of one. A chief is his number: on another page he may be another Actor, and a new one once more when he has stood up again (js/net/coworld.js). */
+export function standWatch(raid) {
   return raid.map.def.sectors.map((site, i) => {
-    const w = WATCH[site.id], x = (site.x + .5) * T, y = (site.y + .5) * T;
-    const chief = raid.spawnAI('boss', x, y, { role: 'boss', zone: site.id, post: site, hp: w.hp });      // (more people: x COOP.boss, as every chief)
-    const n = w.guards + Math.floor(team / 2);
-    for (let j = 0; j < n; j++) {
-      const a = (i + j * 2) * Math.PI / 4 + raid.rng.range(-.45, .45);
-      raid.spawnAI('warden', x + Math.cos(a) * T * 3, y + Math.sin(a) * T * 3, { role: 'guard', leader: chief });
-    }
-    return { ...site, chief, i, next: 0, rage: false, wasDead: false, pulse: null,
+    const w = WATCH[site.id], { n } = raid.spawnAI('boss', (site.x + .5) * T, (site.y + .5) * T, { role: 'boss', zone: site.id, post: site, hp: w.hp });
+    const s = { ...site, i, n, get chief() { return raid.enemies[n - 1]; }, who: null, wait: 0, rage: false, wasDead: false, pulse: null, spent: null,
       // A stationary destination for wayfinding: actual movements only show when the player sees the boss.
       point: { id: site.id, kindLabel: site.name, x: site.x * T, y: site.y * T, w: T, h: T } };
+    for (let j = 0; j < w.guards; j++) guard(raid, s, j, raid.rng);
+    return s;
   });
+}
+/** More people meet more guards: after everything that is there for one, and from numbers of their own (Raid.addMore). */
+export const moreWatch = (raid, rng) => {
+  for (const s of raid.stations) for (let j = 0; j < raid.more.watch; j++) guard(raid, s, WATCH[s.id].guards + j, rng);
+  for (const p of raid.map.def.aiSpawns) for (let j = 0; j < raid.more.posts; j++) raid.spawnAI(p.faction, (p.x + .5) * T + rng.range(-40, 40), (p.y + .5) * T + rng.range(-40, 40), { role: 'patrol', zone: p.zone, spawn: p });
+};
+
+/**
+ * The only way out leads through the chiefs. So they and their guards are as strong as the people who are still here make them (COOP.boss, COOP.guard), whatever has become of the others: whoever is left,
+ * or has been left alone by the line, does not have to fight for those who are gone (as Raid.updateReinforcements). What has been done to them stays done, by its share. Asked in every step, so no page can miss it.
+ */
+function weigh(raid) {
+  const n = Math.max(1, stillIn(raid).length), { more } = raid, boss = COOP.boss[n] / more.boss, guard = COOP.guard[n] / more.guard;
+  if (boss === 1) return;
+  more.boss = COOP.boss[n]; more.guard = COOP.guard[n];
+  for (const a of raid.enemies) {
+    const k = !a?.brain || (a.dead && !a.fallen) ? 0 : a.faction === 'boss' ? boss : a.info.role === 'guard' ? guard : 0;
+    if (k) { a.hp *= k; a.maxHp = Math.round(a.maxHp * k); a.dealt = a.dealt.map((d) => d * k); }
+  }
 }
 
 /** A separate, once-only roll per person and station, made on the body, never on opening it. */
 export function spoils(raid, a, grid) {
   if (raid.trial || !a.info?.post || a.faction !== 'boss') return;
-  const site = raid.stations.find(s => s.chief === a);
+  const site = raid.stations.find(s => s.n === a.n);
   if (!site || !rowOf(raid.seed, 10001 + site.i * 4 + raid.seat).chance(RELIC_RATE)) return;
   const it = newItem('relic_' + site.id);
   if (!autoPlace(grid, it)) { grid.h += def(it).h; autoPlace(grid, it); }
 }
 
-export const remaining = raid => raid.stations.reduce((sum, s) => sum + !s.chief.dead, 0);
+/** Who has fallen by a hit of mine is alive until the page that thinks for him says so. */
+const up = a => !a.dead || !!a.fallen;
+export const remaining = raid => raid.stations.reduce((sum, s) => sum + up(s.chief), 0);
 
 /** These are the very shapes painted on the ground, in metres about the warned position.
  * A stroke is either a rectangle or an annulus. Several strokes of one warning only hit once. */
-export function warning(site, x, y, now, rage) {
+export function warning(site, x, y, rage) {
   const w = WATCH[site.id], q = rage ? 1.2 : 1;
   const band = (a, b) => ({ w: a * T, h: b * T });
   const ring = (a, b) => ({ inner: a * T, r: b * T });
@@ -77,7 +99,7 @@ export function warning(site, x, y, now, rage) {
     wire: [band(6.5, 1.05 * q), band(1.05 * q, 6.5)],
     well: [ring(0, 1.9 * q), ring(4.6, 6.6 * q)],
   };
-  return { x, y, start: now, at: now + w.delay, rage, marks: marks[site.id] };
+  return { x, y, total: w.delay, left: w.delay, rage, marks: marks[site.id] };        // left: s, by the steps of this page: the clock of a raid may jump
 }
 
 export function inside(pulse, p) {
@@ -87,21 +109,40 @@ export function inside(pulse, p) {
 
 function strike(raid, s, hit) {
   const a = s.chief, p = raid.player;
-  if (p.dead || p.away || !inside(hit, p)) return;
+  if (raid.state !== 'play' || !counts(p) || p.mercy > 0 || !inside(hit, p)) return;
   const h = p.takeHit(raid, { dmg: hit.rage ? 62 : 48, pen: 64, armorDmg: .35, from: a,
     x: p.x, y: p.y, ang: Math.atan2(p.y - a.y, p.x - a.x), part: 'belly', cls: 'throw' });
   if (h) raid.stats.dmgTaken += h.dmg;
 }
 
+const REACH = 23 * T, EVERY = [8, 5];
+/**
+ * A chief marks the ground: here, for this page thinks for him, or because the one that does has said so (js/net/coworld.js), `late` s ago. Whoever sees it has the whole time from then on. If it has gone off over there
+ * before it is heard of here, nobody here has been warned, and so nobody is hit.
+ */
+export function mark(raid, s, { x, y, rage }, late = 0) {
+  s.wait = EVERY[+!!rage] - late;
+  if (late > WATCH[s.id].delay) return false;
+  s.pulse = warning(s, x, y, !!rage);
+  emit('atoll_warning', { raid, site: s });
+  return true;
+}
+/** May that be one of his? */
+export const canMark = (s, x, y) => dist2(s.chief.x, s.chief.y, x, y) < (REACH + 6 * T) ** 2;
+
 /** The beacon goes out with its operator. The shot is committed when the warning appears and never follows its target. */
-export function updateStations(raid) {
+export function updateStations(raid, dt) {
+  if (raid.co) weigh(raid);
   const left = remaining(raid), ex = raid.extracts[0];
   ex.open = left === 0;
   let first, count = 0;
   for (const s of raid.stations) {
     const a = s.chief, b = a.brain;
-    if (a.dead) {
-      s.pulse = null;
+    if (s.who !== a) Object.assign(s, { who: a, rage: false, pulse: null });
+    if (s.spent) s.spent.left -= dt;
+    s.wait -= dt;
+    if (a.dead) s.pulse = null;
+    if (!up(a)) {
       if (!s.wasDead) {
         s.wasDead = true;
         first ||= s.boss;
@@ -109,26 +150,24 @@ export function updateStations(raid) {
       }
       continue;
     }
-    s.wasDead = false;
-    if (raid.trial) continue;
+    if (s.wasDead) { s.wasDead = false; emit('toast', { msg: s.boss + 'はまだ生きている・残り' + left + '人', kind: 'warn' }); }
+    if (raid.trial || a.dead) continue;
     if (!s.rage && a.hp <= a.maxHp * .5) {
       s.rage = true;
-      s.next = Math.min(s.next, raid.t + 1);
+      s.wait = Math.min(s.wait, 1);
       if (a.seenByPlayer) emit('toast', { msg: s.boss + '・設備の出力が上がった', kind: 'warn' });
     }
-    if (s.pulse && raid.t >= s.pulse.at) {
+    if (s.pulse && (s.pulse.left -= dt) <= 0) {
       const hit = s.pulse;
       s.spent = hit;
       s.pulse = null;
       strike(raid, s, hit);
-      emit('impact', { x: hit.x, y: hit.y, ang: 0, nx: 0, ny: -1, surface: 'metal', block: 2 });
+      emit('atoll_strike', { raid, site: s, hit });
     }
-    if (raid.world !== 'own' || s.pulse || raid.t < s.next || b.state !== 'combat' || !b.tVis || b.tgt?.kind !== 'player') continue;
+    if (raid.world !== 'own' || s.pulse || s.wait > 0 || b.state !== 'combat' || !b.tVis || b.tgt?.kind !== 'player') continue;
     const p = b.tgt;
-    if (!raid.hostile(a, p) || dist2(a.x, a.y, p.x, p.y) > (23 * T) ** 2 || !raid.los(a.x, a.y, p.x, p.y)) continue;
-    s.pulse = warning(s, Math.round(p.x), Math.round(p.y), raid.t, s.rage);
-    s.next = raid.t + (s.rage ? 5 : 8);
-    emit('atoll_warning', { raid, site: s });
+    if (!raid.hostile(a, p) || dist2(a.x, a.y, p.x, p.y) > REACH ** 2 || !raid.los(a.x, a.y, p.x, p.y)) continue;
+    mark(raid, s, { x: Math.round(p.x), y: Math.round(p.y), rage: s.rage });
   }
   if (count) {
     const who = count === 1 ? first : '頭目' + count + '人';

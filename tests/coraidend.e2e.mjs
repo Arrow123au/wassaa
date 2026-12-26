@@ -1,8 +1,8 @@
 // Two people, each with a browser and a save of his own, on a real raid together (本番): how it begins and how it ends, for the save and on the screen (startParty and seeThemHome of
 // js/main.js, js/ui/resultui.js). Out and dead, both out at once with somebody helped up on the way, through the menu, the page loaded anew while he lies there, a raid that cannot be
-// built; and the whole way from the room to the page of the result, back into the room and out again. What the raid itself does is tested in tests/coraid.test.mjs, tests/down.test.mjs
+// built; the whole way from the room to the page of the result, back into the room and out again; and the crossing to the atoll on one card (part cross). What the raid itself does is tested in tests/coraid.test.mjs, tests/down.test.mjs
 // and tests/together.e2e.mjs, the four ends and what the line does to them in tests/codepart.test.mjs.
-// node tests/coraidend.e2e.mjs [--port=9131] [--part=ends,room,four] [--shots=dir]    (PASS/FAIL per check; exit 1 on a failure)
+// node tests/coraidend.e2e.mjs [--port=9131] [--part=ends,room,cross,four] [--shots=dir]    (PASS/FAIL per check; exit 1 on a failure)
 import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -13,7 +13,7 @@ import { inBrowser } from './fakeroom.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const arg = (k, d) => (process.argv.find((a) => a.startsWith('--' + k + '=')) || '--' + k + '=' + d).split('=')[1];
-const PORT = Number(arg('port', 9131)), SHOTS = arg('shots', ''), PART = arg('part', 'ends,room,four').split(','), ORIGIN = 'http://localhost:' + PORT, KEY = 'fogline.profile.v1', DOC = 'data/users/me/save';
+const PORT = Number(arg('port', 9131)), SHOTS = arg('shots', ''), PART = arg('part', 'ends,room,cross,four').split(','), ORIGIN = 'http://localhost:' + PORT, KEY = 'fogline.profile.v1', DOC = 'data/users/me/save';
 let fails = 0;
 const check = (ok, name, info) => { if (!ok) fails++; console.log((ok ? 'PASS ' : 'FAIL ') + name + (info === undefined ? '' : '  ' + (typeof info === 'string' ? info : JSON.stringify(info)))); };
 
@@ -79,7 +79,7 @@ await a.waitForFunction(() => window.__room.peers().length === 2); await b.waitF
 let round = 0;
 /** Both set out at once, for real, on the raid that A has before him. */
 async function setOut(more = {}) {
-  const seats = [await a.evaluate(() => window.__room.peers()[0].peer), await b.evaluate(() => window.__room.peers()[0].peer)], next = await a.evaluate(() => window.__fog.App.partySeed('port'));
+  const seats = [await a.evaluate(() => window.__room.peers()[0].peer), await b.evaluate(() => window.__room.peers()[0].peer)], next = await a.evaluate((m) => window.__fog.App.partySeed(m), more.map || 'port');
   const go = { map: 'port', ...next, trial: false, seats, names: NAMES, raid: ++round, ...more }, begun = await Promise.all(both.map((p, i) => p.evaluate(([g, i]) => window.__go(g, i), [go, i])));
   if (begun.every((x) => x.ok)) await Promise.all(both.map((p) => p.waitForFunction(() => window.__fog.G.raid?.state === 'play' && window.__fog.co?.others.every((o) => o.m.state))));
   return { begun, next };
@@ -227,6 +227,92 @@ async room() {
   await Promise.all(both.map((p) => p.evaluate(() => window.__fog.extract()))); await Promise.all(both.map(page)); await settled(a);
   await a.locator('.rs-base').tap(); await b.locator('.rs-home').tap(); await people(b, 2); await a.waitForSelector('.hub-room:not([hidden])');
   check(await a.locator('.coop').count() === 0, '「拠点へ」 leaves the room where it is: only the bar tells of it'); await shot(a, '12-a-base');
+},
+
+// ------------------------------------------------------------------ to the atoll (js/game/atoll.js): one card, of the one who leads, takes both there
+async cross() {
+  const act = (x) => '.coop [data-act="' + x + '"]', settled = (p) => p.waitForTimeout(480), people = (p, n) => p.waitForFunction((n) => document.querySelectorAll('.co-places li:not(.none)').length === n, n);
+  /** So many cards in his stash, and none anywhere else; and how many he has. */
+  const cards = (p, n) => p.evaluate(async (n) => {
+    const { G, App } = window.__fog, { takePass } = await import('/js/game/atoll.js'), { newItem } = await import('/js/game/itemutil.js'), { autoPlace } = await import('/js/game/inventory.js');
+    while (takePass(G.profile)); for (let i = 0; i < n; i++) if (!autoPlace(G.profile.stash, newItem('key_atoll'))) throw new Error('no room for the card'); App.save();
+  }, n), held = (p) => p.evaluate(async (k) => (await import('/js/game/atoll.js')).passCount(JSON.parse(localStorage.getItem(k))), KEY);
+  const kept = (p, q, but = []) => ['stash', 'loadout', 'stats', 'tasks', 'credits', 'xp', 'level', 'trust', 'hideout'].filter((k) => !but.includes(k) && JSON.stringify(p[k]) !== JSON.stringify(q[k]));
+  const hears = (p, re) => p.waitForFunction((r) => new RegExp(r).test(document.querySelector('#toasts').innerText.replace(/\s+/g, '')), re.source, { timeout: 6000 }).then(() => true, () => false);
+  const hub = (p) => p.waitForFunction(() => window.__fog.G.screen === 'hub' && !window.__fog.G.raid && !window.__fog.co), toasts = (p) => text(p, '#toasts'), overs = (p) => p.evaluate(() => window.__over.length);
+  await outfit(a, 'なぎさ'); await outfit(b, 'シオ'); await cards(a, 2); await cards(b, 1);
+
+  // from the room, with what each of them is asked
+  for (const p of both) { await p.evaluate(() => { const { App } = window.__fog; App.show('title'); App.show('hub', 'deploy'); }); await settled(p); }
+  await a.tap('.dp-coop'); await a.waitForSelector(act('make') + ':not(:disabled)'); await settled(a); await a.tap(act('make')); await a.waitForSelector('.co-places'); await settled(a);
+  if (await a.locator('.co-kind.real[aria-pressed="true"]').count() === 0) await a.tap('.co-kind.real'); await a.tap('.co-map.gate');
+  await b.tap('.dp-coop'); await b.waitForSelector('.co-entry'); await settled(b); await b.tap('.co-entry'); await Promise.all(both.map((p) => people(p, 2))); await settled(b);
+  const before = await Promise.all(both.map(disk)), forecast = await a.evaluate(() => window.__fog.App.partySeed('atoll'));
+  await b.waitForSelector(act('ready') + ':not(:disabled)'); await b.waitForTimeout(760); await b.tap(act('ready')); await b.waitForSelector('.dlg-msg'); const askB = await text(b, '#modal'); await shot(b, '30-b-asked');
+  check(/遠凪環礁へ渡りますか？ まとめ役がカードキーを1枚使います。自分のカードキーは使いません。 4人の頭目を倒すまで脱出できません。 ?やめる 準備よし/.test(askB), 'the guest is asked whether he comes along, and hears whose card it costs', askB);
+  await settled(b); await b.locator('#modal .btn', { hasText: '準備よし' }).tap(); await a.waitForSelector(act('go') + ':not(:disabled)'); await settled(a); await a.tap(act('go')); await a.waitForSelector('.dlg-msg'); const askA = await text(a, '#modal'); await shot(a, '30-a-asked');
+  check(/カードキーを1枚使います。仲間の分もこれで足ります。 渡ったあとに中断しても戻りません。/.test(askA) && (await held(a)) === 2, 'the leader is asked at the last moment, and has both cards until he says yes', askA);
+  await settled(a); await a.locator('#modal .btn', { hasText: '1枚使って出撃' }).tap();
+  await Promise.all(both.map((p) => p.waitForFunction(() => window.__fog.G.raid?.state === 'play' && window.__fog.G.raid.map.id === 'atoll' && window.__fog.co?.paid)));
+  const world = () => Promise.all(both.map((p) => p.evaluate(() => { const { raid: r } = window.__fog.G; return JSON.stringify([r.seed, r.enemies.map((e) => [e.home?.x | 0, e.maxHp]), r.stations.map((s) => [s.id, s.chief.maxHp]), r.containers.length, r.start.map((v) => v | 0)]); }))), [wa, wb] = await world(), one = JSON.parse(wa);
+  check(wa === wb && one[0] === forecast.seed && one[1].length === 68 && one[2].map((s) => s[1]).join() === '2640,2320,2480,2800', 'both are on the atoll of the forecast: the same landing, 68 enemies for two, and chiefs who stand more', [one[0], one[1].length, one[2]]);
+  const at = await Promise.all(both.map(disk));
+  check(at[0].inRaid.spent?.id === 'key_atoll' && !at[0].inRaid.card && !at[1].inRaid.spent && !at[1].inRaid.card && await held(a) === 1 && await held(b) === 1, 'the crossing stands: one card of the leader is used up, and the guest has his', [await held(a), await held(b)]);
+  await a.waitForTimeout(600); await shot(a, '31-a-landing'); await shot(b, '31-b-landing');
+
+  // a chief gives warning, and both see the same place on the floor
+  await Promise.all(both.map((p) => p.evaluate(() => { window.__fog.god(true); window.__strikes = 0; })));
+  for (const p of both) await p.evaluate(async () => { (await import('/js/core/events.js')).on('atoll_strike', () => { window.__strikes++; }); });
+  await Promise.all(both.map((p, i) => p.evaluate((i) => { const { raid: r } = window.__fog.G, c = r.stations[2].chief, q = r.map.moveCircle(c.x, c.y, r.player.r, (i ? 1 : -1) * 90, 120); r.player.x = q.x; r.player.y = q.y; }, i)));
+  const mark = (p) => p.waitForFunction(() => { const q = window.__fog.G.raid.stations[2].pulse; return q && q.left > 0.6 && JSON.stringify([Math.round(q.x), Math.round(q.y), q.rage, q.marks.length]); }).then((h) => h.jsonValue()), marks = await Promise.all(both.map(mark));
+  check(marks[0] === marks[1], 'the same warning lies on the floor on both pages', marks); await shot(a, '32-a-mark'); await shot(b, '32-b-mark');
+  await Promise.all(both.map((p) => p.waitForFunction(() => window.__strikes > 0))); check(true, 'and it strikes on both');
+
+  // each of them kills two of the chiefs, the guest with rounds of his own (what he hits the other page books, and it says who is dead): the submarine opens for both
+  await a.evaluate(() => { const { raid: r } = window.__fog.G; for (const s of r.stations.slice(2)) s.chief.hp = 8; for (const s of r.stations.slice(0, 2)) r.kill(s.chief, r.player); }); await b.waitForTimeout(500);
+  for (const n of [2, 3]) await b.evaluate((n) => new Promise((done) => {
+    const { raid: r } = window.__fog.G, me = r.player, c = r.stations[n].chief, beat = setInterval(() => {
+      if (c.dead || r.state !== 'play') { clearInterval(beat); done(); return; }
+      const q = r.map.moveCircle(c.x, c.y, me.r, 60, 0); me.x = q.x; me.y = q.y; me.aim = me.face = Math.atan2(c.y - me.y, c.x - me.x); me.fireCd = 0; me.tryFire(r);
+    }, 150);
+  }), n);
+  await Promise.all(both.map((p) => p.waitForFunction(() => window.__fog.G.raid.stations.every((s) => s.chief.dead) && window.__fog.G.raid.extracts.some((e) => e.kind === 'seals' && window.__fog.G.raid.usable(e)))));
+  check((await Promise.all(both.map((p) => p.evaluate(() => { const { kills } = window.__fog.G.raid.stats; return kills.boss; })))).join() === '2,2', 'all four are dead on both pages, two by each');
+  await Promise.all(both.map((p) => p.evaluate(() => { const { raid: r } = window.__fog.G, e = r.extracts.find((x) => x.kind === 'seals'); r.player.x = e.x + e.w / 2; r.player.y = e.y + e.h / 2; })));
+  await a.waitForTimeout(2500); await shot(a, '33-a-out'); await Promise.all(both.map(page)); await Promise.all(both.map((p) => p.waitForFunction(() => document.querySelector('.rs-mates .out')))); await a.waitForTimeout(1500);
+  const home = await Promise.all(both.map(disk)), said = await Promise.all(both.map((p) => text(p, '#scr-result')));
+  check(home.every((p, i) => !p.inRaid && p.stats.survived === before[i].stats.survived + 1 && p.stats.party.out === before[i].stats.party.out + 1) && said.every((t) => /環礁の頭目 4\/4/.test(t)), 'both are home with the submarine, and on both pages stands that all four chiefs are dead', said.map((t) => t.slice(0, 160)));
+  check(await held(a) === 1 && await held(b) === 1, 'one card has been used, and no more'); await shot(a, '34-a-result'); await shot(b, '34-b-result');
+  for (const p of both) await p.locator('.rs-home').tap(); await Promise.all(both.map((p) => people(p, 2))); await shot(a, '35-a-room');
+  check(await a.locator('.co-map.gate').getAttribute('aria-pressed') === 'true' && /カードキー 1枚/.test(await text(a, '.co-map.gate')), 'back in the room, with one card less');
+
+  // the leader's page cannot begin: the guest waits off the shore, and nothing has happened to him
+  await Promise.all(both.map(load)); await outfit(a, 'なぎさ'); await outfit(b, 'シオ'); await cards(a, 1); await cards(b, 1); await a.waitForFunction(() => window.__room.peers().length === 2); await b.waitForFunction(() => window.__room.peers().length === 2);
+  const seats = [await a.evaluate(() => window.__room.peers()[0].peer), await b.evaluate(() => window.__room.peers()[0].peer)], go = async (n) => ({ map: 'atoll', ...await a.evaluate(() => window.__fog.App.partySeed('atoll')), trial: false, seats, names: NAMES, raid: n, payer: 0 });
+  const start = (p, g, me) => p.evaluate(([g, i]) => window.__go(g, i), [g, me]), all = () => Promise.all(both.map(disk));
+  let was = await all(), g = await go(11); const fail = await start(a, { ...g, room: false }, 0), on = await start(b, g, 1);
+  await b.waitForTimeout(1500); const mid = await disk(b);
+  check(fail.ok === false && on.ok === true && await b.evaluate(() => window.__fog.G.raid?.map.id === 'atoll' && !window.__fog.co.paid) && mid.inRaid && !mid.inRaid.spent && !mid.inRaid.card, 'the leader cannot begin; the guest is on his way, and it does not stand yet'); await shot(b, '36-b-waits');
+  let now = await all(); check(!kept(was[0], now[0]).length && !now[0].inRaid && await held(a) === 1, 'it has cost the leader nothing', kept(was[0], now[0]));
+  const t0 = Date.now(); await load(a); await hub(b); const secs = (Date.now() - t0) / 1000; now = await all();       // (as long as his page is there and only says nothing it may take 45 s: GONE in js/net/coraid.js)
+  check(secs > 7 && secs < 25 && !kept(was[1], now[1]).length && !now[1].inRaid && await held(b) === 1 && await hears(b, /渡れなかった。装備もカードキーも元のまま/), 'after a while he is back in the hub, with all that he had, and is told so', [secs, kept(was[1], now[1]), await toasts(b)]);
+  await shot(b, '36-b-back'); await b.waitForFunction(() => window.__over.length === 1); check(await b.evaluate(() => !window.__fog.G.raid && window.__over[0].screen === 'hub'), 'and his page is free for the next one', await b.evaluate(() => window.__over));
+  await a.waitForFunction(() => window.__room.peers().length === 2); seats[0] = await a.evaluate(() => window.__room.peers()[0].peer);
+
+  // nobody comes along: the leader is not left alone on a shore that he has to fight free with others
+  was = await all(); g = await go(12); await start(a, g, 0); await a.waitForTimeout(1500);
+  check((await disk(a)).inRaid.card?.id === 'key_atoll' && await held(a) === 0, 'the leader is on his way: his card is laid aside'); await load(b); await hub(a); now = await all();
+  check(!kept(was[0], now[0], ['stash']).length && await held(a) === 1 && !now[0].inRaid && await hears(a, /渡れなかった。装備もカードキーも元のまま/), 'nobody has come: he is back, and so is his card', [kept(was[0], now[0], ['stash']), await toasts(a)]);
+
+  await b.waitForFunction(() => window.__room.peers().length === 2); seats[1] = await b.evaluate(() => window.__room.peers()[0].peer);
+
+  // his page is loaded anew: before it stands that costs nothing, afterwards the card is gone
+  was = await all(); g = await go(13); await start(a, g, 0); await a.waitForTimeout(700); await load(a); now = await all();
+  check(await held(a) === 1 && !now[0].inRaid && !kept(was[0], now[0], ['stash', 'stats']).length && await hears(a, /カードキーも戻った/), 'loaded anew on the way: kit and card are back', await toasts(a));
+  await a.waitForFunction(() => window.__room.peers().length === 2); await b.waitForFunction(() => window.__room.peers().length === 2); seats[0] = await a.evaluate(() => window.__room.peers()[0].peer);
+  g = await go(14); await Promise.all([start(a, g, 0), start(b, g, 1)]); await Promise.all(both.map((p) => p.waitForFunction(() => window.__fog.co?.paid))); await a.waitForFunction((k) => !!JSON.parse(localStorage.getItem(k)).inRaid?.spent, KEY);
+  await load(a); check(await held(a) === 0 && !(await disk(a)).inRaid && await hears(a, /使ったカードキーは戻らない/), 'loaded anew after it: the card is used up, and he is told', await toasts(a));
+  await b.waitForTimeout(12000); check(await b.evaluate(() => window.__fog.G.raid?.state === 'play' && window.__fog.co.alone !== undefined), 'the guest is across, and goes on without him'); await b.evaluate(() => { window.__fog.god(true); window.__fog.die(); }); await page(b); await b.locator('.rs-base').tap(); await b.waitForFunction((n) => window.__over.length === n, await overs(b) + 0); await shot(b, '37-b');
 },
 
 // ------------------------------------------------------------------ and as many as there can be: a phone upright and lying, a tablet, a PC

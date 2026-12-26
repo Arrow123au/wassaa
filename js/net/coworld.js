@@ -18,6 +18,7 @@ import { ITEMS } from '../data/items.js';
 import { TRAITS } from '../data/traits.js';
 import { gunDef } from '../game/gun.js';
 import { def } from '../game/itemutil.js';
+import { canMark, mark } from '../raid/atoll.js';
 import { aiTake, bearing, boltCue, medFor, pocketBest, radioCall, rummage, stepCue } from '../raid/ai.js';
 import { unlockedBy } from '../raid/lock.js';
 import { counts, partOf } from '../raid/party.js';
@@ -183,6 +184,7 @@ export class World {
         const foe = phase === 'out' && it ? this.foe(a) : -1, g = raid.thrown[raid.thrown.length - 1];
         if (foe >= 0) co.tell('toss', { kind: throwNumber(it), foe, x: g.sx, y: g.sy, tx: g.tx, ty: g.ty, fuse: g.fuse });
       }),
+      on('atoll_warning', ({ raid: r, site: s }) => { const foe = r === raid ? this.foe(s.chief) : -1; if (foe >= 0) co.tell('pulse', { foe, rage: s.pulse.rage, x: s.pulse.x, y: s.pulse.y }); }),
       on('alert', ({ a, level }) => voice(a, level === 'combat' ? SPOTS : SUSPECTS)),
       on('radio', ({ a, phase }) => voice(a, phase === 'done' ? CALLED : CALLS)),
       on('reload', ({ a, phase, clear }) => { if (clear && phase === 'start') voice(a, BOLT); }),
@@ -200,7 +202,9 @@ export class World {
   /** More enemies there cannot be by now: a wave is a rival, some strays and a patrol (Raid.updateReinforcements), and where hosts take turns each of them has a clock of his own.
    *  How late it is the host says, but only a little beyond my own clock: that is set to his in the same frame, unless he names a time that cannot be (coraid.js follow). */
   most() {
-    const { raid, link } = this, waves = Math.ceil((Math.max(raid.t, Math.min(link?.raidTime ?? 0, raid.t + 20)) + 30) / (RAID.reinforceEvery[0] * raid.more.wave));
+    const { raid, link } = this;
+    if (!raid.strayPoints.length) return raid.settled;           // nobody comes after the start: the atoll
+    const waves = Math.ceil((Math.max(raid.t, Math.min(link?.raidTime ?? 0, raid.t + 20)) + 30) / (RAID.reinforceEvery[0] * raid.more.wave));
     return raid.settled + raid.party.length * waves * (1 + (raid.map.def.wave || [1, 2])[1] + Math.ceil(COOP.patrol[raid.map.id][raid.party.length]));
   }
   /** Can somebody like that have come in under this number? */
@@ -400,6 +404,7 @@ export class World {
         return true;
       case 'voice': if (up && shown && e.ago < 1) VOICES[e.line]?.(raid, a); return true;
       case 'box': if (shown) this.picked(e); return true;
+      case 'pulse': { const s = up && shown ? raid.stations?.find((x) => x.n === foe + 1) : null; if (s && canMark(s, e.x, e.y)) mark(raid, s, e, e.ago); return true; }
       case 'toss': if (foe === null) return false; if (up) this.thrown(a, e); return true;
       default: return false;
     }

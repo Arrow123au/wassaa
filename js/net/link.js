@@ -24,15 +24,15 @@ const FADE = 0.09, FAR = 96;                                     // s in which a
 const SHOTS = 50, OLD = 15, GONE = 10, CLAIM = 3;                // ticks for which a shot is repeated; s: nobody waits any more for an older event to be heard,
                                                                  // for a page that has been silent so long, for the one who says such a thing to become the host
 /** More often than this in a second nobody can. Counted by the times he gives himself: what the line had held up is not lost. And by my own clock (tooOften). */
-export const OFTEN = { shot: 40, hit: 40, toss: 2, call: 1, noise: 6, died: FOES };           // the fastest guns fire 30: tests/net.test.mjs works it out from the data; and whoever
+export const OFTEN = { shot: 40, hit: 40, toss: 2, call: 1, noise: 6, died: FOES, pulse: 4 };           // the fastest guns fire 30: tests/net.test.mjs works it out from the data; and whoever
                                                                  // comes back is told at once where all of the dead lie
 const OTHERS = 50, WAIT = 600, STALE = 1;                        // of every other event; how many things may wait to be given out; s: so old, a shot is neither heard nor seen any more
 /** These belong to the moment in which the one who does them is shown; the others are given out as soon as they are here. */
-const SHOWN = new Set(['shot', 'foeShot', 'died', 'voice', 'noise', 'toss']);
+const SHOWN = new Set(['shot', 'foeShot', 'died', 'voice', 'noise', 'toss', 'pulse']);
 /** Of these there are many, and soon they are nothing any more. Of what lasts (who has died, whose kill it was, a call) nothing gets lost for them. */
-const PASSING = new Set(['shot', 'foeShot', 'hit', 'voice', 'noise', 'toss']);
+const PASSING = new Set(['shot', 'foeShot', 'hit', 'voice', 'noise', 'toss', 'pulse']);
 /** Only the host can know these. (But who has died while I have not seen the raid, anybody may tell me: frame.) */
-const hostsWord = (e) => e.type === 'died' || e.type === 'voice' || e.type === 'box' || (e.type === 'toss' && e.foe !== null);
+const hostsWord = (e) => e.type === 'died' || e.type === 'voice' || e.type === 'box' || e.type === 'pulse' || (e.type === 'toss' && e.foe !== null);
 const ticks = (s) => Math.round(s * TICKS), living = (f) => f !== null && typeof f === 'object';
 const inRaid = (me) => !!me && (me.life === 'up' || me.life === 'down');
 const rank = (list, p) => Float64Array.from(list).sort()[Math.floor(list.length * p)];

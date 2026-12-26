@@ -26,7 +26,7 @@ import { smoked, updateThrown } from './throw.js';
 import { Deeds } from './deeds.js';
 import { goDown, helpTarget, startHelp, updateDown } from './down.js';
 import { busy, counts, entryPlaces, partOf, stillIn } from './party.js';
-import { armChief, leaveCards, remaining, spoils, standWatch, updateStations } from './atoll.js';
+import { armChief, leaveCards, moreWatch, remaining, spoils, standWatch, updateStations } from './atoll.js';
 
 const T = TILE;
 const QUIET_LEAVE = 6 * T;   // px from the start that end the peace at the start of a raid
@@ -34,7 +34,7 @@ const CALM_R = 860;          // px: nobody begins the raid in sight of the entry
 const MARKED = 40 * T;       // px: as far as somebody who was hit by a tracer can be seen glowing
 const FAR = 30 * T;          // px from the entry to every exit that stands open: the way home leads through the map
 const DYING = 2.4;           // s from the death of my own player to the end of the raid
-const EX_KIND_LABEL = { always: '常時', chance: '不定期', paid: '有料', switch: '要起動', seals: '頭目全滅' };
+const EX_KIND_LABEL = { always: '常時', chance: '不定期', paid: '有料', switch: '要起動', seals: '要撃破' };
 
 /** A ride that was called is on its way here, or stands here already and only waits for its power (`stands` of the exit). */
 const wait = (ex) => (ex.stands ? 'が動くまで ' : 'の到着まで ');
@@ -55,7 +55,7 @@ export class Raid {
     this.pace = 1;             // a guest's clock runs a little faster or slower than time does, until it goes with the host's (js/net/coraid.js)
     this.trial = !!o.trial;    // 試し歩き: nothing is at stake. Nobody attacks the people, they hurt nobody, nothing hurts them, and the end of the time is the end
     this.co = !this.trial && o.party > 1;      // several people, and it is for real. Whatever hangs on it does not exist in the raid of one
-    this.more = Object.fromEntries(['strays', 'rivals', 'wave', 'boss', 'guard'].map((k) => [k, COOP[k][this.co ? o.party : 1]]));
+    this.more = Object.fromEntries(['strays', 'rivals', 'wave', 'boss', 'guard', 'watch', 'posts'].map((k) => [k, COOP[k][this.co ? o.party : 1]]));
     this.timeLimit = o.timeLimit || this.map.def.timeLimit || RAID.timeLimit;
     this.timeLeft = this.timeLimit;
     this.paused = false;
@@ -150,7 +150,7 @@ export class Raid {
       this.spawnAI('boss', bx, by, { role: 'boss' });
       for (let i = 0; i < (md.boss.guards || 0); i++) this.spawnAI('warden', bx + rng.range(-70, 70), by + rng.range(-70, 70), { role: 'guard', leader: this.actors[this.actors.length - 1 - i] });
     }
-    this.stations = md.sectors ? standWatch(this, o.party || 1) : null;
+    this.stations = md.sectors ? standWatch(this) : null;
     this.settled = this.spawned;   // these are here from the start on; whoever comes after them the other pages have to be told of
     this.nextReinforce = rng.range(RAID.reinforceFirst[0], RAID.reinforceFirst[1]);
 
@@ -158,7 +158,8 @@ export class Raid {
     const entries = (md.playerSpawns && md.playerSpawns.length ? md.playerSpawns.map((p) => Array.isArray(p) ? p : [p.x, p.y]) : this.map.spawnTiles);
     const far = o.near ? entries : entries.filter(([x, y]) => this.extracts.every((e) => !e.open || dist2((x + 0.5) * T, (y + 0.5) * T, e.x + e.w / 2, e.y + e.h / 2) > FAR * FAR));
     const spawns = far.length ? far : entries;
-    const best = drawEntry(spawns, this.actors, rng) || [this.map.pxW / 2, this.map.pxH / 2];
+    // (the boat to the atoll lands anywhere: the furthest from everybody would always be the same five of its eight places)
+    const best = drawEntry(this.stations ? [rng.pick(spawns)] : spawns, this.actors, rng) || [this.map.pxW / 2, this.map.pxH / 2];
     // One entry for everybody. What is placed by it (the enemies below, the receiver) is measured from the entry itself and never
     // from somebody's own place: every page has to build the same world.
     this.start = this.map.nearestFree(best[0], best[1], 4) || best;
@@ -217,7 +218,7 @@ export class Raid {
    * boxes, its weather and whoever is in it stay as they are alone. So does the entry; and they too keep away from it (constructor).
    */
   addMore(entries) {
-    const { strays, rivals } = this.more, own = makeRng(this.seed ^ 0x2c1b3c6d), at = own.shuffle(this.strayPoints.slice()), [px, py] = this.start;
+    const { strays, rivals } = this.stations ? { strays: 0, rivals: 0 } : this.more, own = makeRng(this.seed ^ 0x2c1b3c6d), at = own.shuffle(this.strayPoints.slice()), [px, py] = this.start;
     this.strayCap += strays;
     for (let i = 0; i < strays && at.length; i++) {
       const sp = at[i % at.length];
@@ -225,6 +226,7 @@ export class Raid {
     }
     const far = own.shuffle(entries.map(([x, y]) => [(x + 0.5) * T, (y + 0.5) * T])).filter(([x, y]) => dist2(x, y, px, py) > 900 * 900);
     for (let i = 0; i < rivals && i < far.length; i++) this.spawnAI('rival', ...far[i], { role: 'rival' });
+    if (this.stations) moreWatch(this, own);
     this.settled = this.spawned;
     this.posted = this.countAlive('warden');                     // so many wardens stand at their posts
   }
@@ -404,7 +406,7 @@ export class Raid {
     this.updateVisibility();
     if (!this.trial) this.deeds.step(this, dt);
     if (world) updateSignal(this, dt);
-    if (this.stations) { updateStations(this); if (p.dead) return; }
+    if (this.stations) { updateStations(this, dt); if (p.dead) return; }
     this.updateInteract();
     if (this.unlocking) updateUnlock(this, dt);
     this.updateLooting(dt);
@@ -430,7 +432,7 @@ export class Raid {
     if (!this.tide) {
       this.tide = { t: 0, acc: 0 };
       emit('tide', { phase: 'start' });
-      emit('toast', { msg: '白潮が来た。急いで脱出しろ', kind: 'bad' });
+      emit('toast', { msg: this.stations && remaining(this) ? '白潮が来た。頭目を倒さないと脱出できない' : '白潮が来た。急いで脱出しろ', kind: 'bad' });
     }
     const td = this.tide;
     td.t += dt;

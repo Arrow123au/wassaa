@@ -8,7 +8,7 @@
 import { TAU } from '../core/util.js';
 
 /** Goes up with every change of a table below. It stands in the name of the raid's room: pages that write differently never meet. */
-export const PROTOCOL = 2;
+export const PROTOCOL = 3;
 export const roomName = (code) => 'fl' + PROTOCOL + '-' + code.toLowerCase();      // the platform allows ^[a-z0-9][a-z0-9_.-]{0,47}$
 /** A short sum over a list of texts. Items travel as their place in the catalogue, so both pages must have the same one in the same order. */
 export function fingerprint(list) {
@@ -81,7 +81,7 @@ const record = (fields) => {
   const rows = Object.entries(fields).map(([name, k]) => ({ name, ...k })), bits = rows.reduce((n, k) => n + k.bits * (k.times || 1), 0);
   return { rows, bits, chars: Math.ceil(bits / 6) };
 };
-export const PLACE = 13, FOES = 255, EXITS = 9, SEATS = 4;       // bits for a pixel of 256 tiles; enemies in a whole raid; exits; people
+export const PLACE = 14, FOES = 255, EXITS = 9, SEATS = 4;       // bits for a pixel of 512 tiles; enemies in a whole raid; exits; people
 const foe = nth(8, FOES), exit = nth(4, EXITS);
 
 /** `p`: where I am and what I do, on every message, with my own clock (18 bits: 43 minutes) to which everything else in it refers. */
@@ -89,6 +89,7 @@ export const ME = record({
   at: clock(18), x: num(PLACE + 1, 0.5), y: num(PLACE + 1, 0.5), face: turn(8), aim: turn(9), gait: word(2, 'stand', 'sneak', 'walk', 'sprint'), hp: share(6),
   life: word(2, 'up', 'down', 'dead', 'out'), act: word(4, '', 'reload', 'heal', 'throw', 'search', 'unlock', 'help', 'radio', 'exit', 'away'),
   gun: num(2), lamp: num(2), laser: flag, bleed: flag, exit, rest: num(6),       // lamp: 0 off, else its strength; rest: s that he can still lie there (life 'down')
+  paid: flag,                                                                    // the card for this crossing is spent, as far as he knows (CoRaid.crossing)
 });
 /** `l`: what I look like, and how well others hear me. Items are numbers up to 8,191; 0 is none, so the caller counts from 1.
  *  reach: px from which a shot of this gun is heard, with its parts and the round that is in it (the loudest there is: 2,822). */
@@ -122,13 +123,14 @@ const TYPES = Object.entries({
   lock: { n: num(6) },                                                           // counted like the locks of the world, not like the boxes
   box: { n: must(nth(9, 511)) },                                                 // a rival takes something. In pairs: 255 + his number, then 0 for the crate or the number of the body (coworld.js)
   // when: how late it was in the raid, in s, for a host who slept then (coworld.js died). With the place, so that he lies at the same spot on every page
-  died: { foe: must(foe), by: nth(3, SEATS), head: flag, helpers: row(SEATS, flag), when: num(10), ...place },
+  died: { foe: must(foe), by: nth(3, SEATS), head: flag, helpers: row(SEATS, flag), when: num(11), ...place },
   toss: { kind: num(7), foe, ...place, tx: num(PLACE), ty: num(PLACE), fuse: num(8, 0.05) },      // foe: null = he himself has thrown it
   noise: { kind: num(4), r: num(6, 32) },
   voice: { foe: must(foe), line: num(4) },
   help: { who: num(2) },                                                         // the seat he helps up
   call: { kind: num(4), ...place },
   out: { how: word(2, 'left', 'dead', 'exit'), exit },
+  pulse: { foe: must(foe), rage: flag, ...place },                               // the mark that a chief of the atoll puts on the ground
 }).map(([type, fields]) => ({ type, ...record(fields) }));
 const TYPE = new Map(TYPES.map((r, i) => [r.type, i]));
 export const EVENT_TYPES = TYPES.map((r) => r.type);
@@ -138,7 +140,7 @@ export const EVENT_TYPES = TYPES.map((r) => r.type);
 const WORLD = record({
   t: clock(18), count: num(8), later: num(8), doors: row(8, flag), switches: row(4, flag), exits: row(EXITS, num(2)), locks: row(64, flag),
   until: row(4, num(7, 0.5)),                                    // s until that is there which each of the panels has called, 0: nothing is on its way
-  supply: num(4), sx: num(8), sy: num(8), tide: num(2), signal: num(3), signalT: num(7), wave: num(8),        // wave: s until the next ones come in
+  supply: num(4), sx: num(PLACE - 5), sy: num(PLACE - 5), tide: num(2), signal: num(3), signalT: num(7), wave: num(8),        // wave: s until the next ones come in
 });
 const FOE = record({
   x: num(PLACE), y: num(PLACE), aim: turn(7), gait: word(2, 'stand', 'sneak', 'walk', 'sprint'), alert: num(2),

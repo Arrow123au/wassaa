@@ -19,7 +19,7 @@ export function dangerHere(raid) {
     const q = s.pulse;
     if (!q || s.chief.dead || !inside(q, raid.player)) continue;
     const w = WATCH[s.id];
-    return { skill: w.skill, hint: w.hint, clock: (Math.max(0, q.at - raid.t)).toFixed(1) + '秒' };
+    return { skill: w.skill, hint: w.hint, left: q.left, clock: Math.max(0, q.left).toFixed(1) + '秒' };
   }
   return null;
 }

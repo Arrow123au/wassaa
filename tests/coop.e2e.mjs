@@ -11,7 +11,8 @@
 //   pad    the same with nothing but the controller, on a line that refuses rooms of their own; the ring gets to everything
 //   looks  every state of the sheet at six sizes, as the maker of a room has it: nothing sticks out, is cut off, too small to read or to hit, and what one
 //          waits for is in sight; guest   the same as a beginner has it who comes into somebody else's
-// node tests/coop.e2e.mjs [--port=9011] [--part=touch,real,bar,line,keys,pad,looks,guest] [--shots=dir]    (PASS/FAIL per check; exit 1 on a failure)
+//   gate   the crossing to the atoll: only for real, on the card of the one who leads; without it, and when it or he is gone
+// node tests/coop.e2e.mjs [--port=9011] [--part=touch,real,bar,line,keys,pad,looks,guest,gate] [--shots=dir]    (PASS/FAIL per check; exit 1 on a failure)
 import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -22,7 +23,7 @@ import { inBrowser } from './fakeroom.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const arg = (k, d) => (process.argv.find((a) => a.startsWith('--' + k + '=')) || '--' + k + '=' + d).split('=')[1];
-const PORT = Number(arg('port', 9011)), SHOTS = arg('shots', ''), PARTS = arg('part', 'touch,real,bar,line,keys,pad,looks,guest').split(','), ORIGIN = 'http://localhost:' + PORT;
+const PORT = Number(arg('port', 9011)), SHOTS = arg('shots', ''), PARTS = arg('part', 'touch,real,bar,line,keys,pad,looks,guest,gate').split(','), ORIGIN = 'http://localhost:' + PORT;
 let passed = 0, fails = 0;
 const checker = (part) => (ok, name, info) => { if (ok) passed++; else fails++; console.log((ok ? 'PASS ' : 'FAIL ') + part + ': ' + name + (ok || info === undefined ? '' : '  ' + (typeof info === 'string' ? info : JSON.stringify(info)))); };
 
@@ -59,9 +60,9 @@ async function standIn([name, level]) {
   window.__asks = []; window.__may = async () => true; window.__next = 70000 + (name.charCodeAt(0) || 0);
   App.partyHash = (g) => { window.__asks.push('hash'); return (Math.imul(g.seed, 31) + g.map.length * 7 + g.party + (g.near ? 101 : 0) + (g.trial ? 0 : 1009)) >>> 0; };
   App.partySeed = (map) => { window.__asks.push('seed ' + map); return { seed: window.__next, near: true }; };
-  App.readyForRaid = (map) => { window.__asks.push('may ' + map); return window.__may(map); };
+  App.readyForRaid = (map, lead) => { window.__asks.push('may ' + map + (map === 'atoll' ? (lead ? ' with' : ' without') + ' a card' : '')); return window.__may(map); };
   App.startParty = (go, over) => {
-    window.__walks.push({ raid: go.raid, map: go.map, seed: go.seed, near: go.near, trial: go.trial, me: go.me, seats: go.seats, names: go.names }); App.show('title');
+    window.__walks.push({ raid: go.raid, map: go.map, seed: go.seed, near: go.near, trial: go.trial, me: go.me, seats: go.seats, names: go.names, payer: go.payer }); App.show('title');
     const me = { x: 100 + go.me * 60, y: 100, face: 0, aim: 0, gait: 'stand', hp: 1, life: 'up', act: '', gun: 0, lamp: 0, laser: false, bleed: false, exit: null }, clock = () => performance.now() / 1000, at = clock();
     const link = new Link({ room: go.room, clock, seats: go.seats, me: go.me, raid: go.raid, size: [8000, 8000], say: (lead) => ({ me, look: {}, name: go.names[go.me], world: lead ? { t: clock() - at, foes: [], later: [] } : null }) }), beat = setInterval(() => link.frame(), 50);
     window.__back = (walk) => { clearInterval(beat); link.stop(); if (walk.page) G.screen = walk.page; if (walk.late) setTimeout(() => App.show('hub', 'deploy'), walk.late); else App.show('hub', 'deploy'); over(walk); };
@@ -134,6 +135,11 @@ const ills = (p, o) => p.evaluate(async (o) => {
   if (o.bare) for (const g of bags) g.items = []; if (o.dry) for (const w of [l.primary, l.secondary]) if (w?.ld) w.ld.n = 0; if (o.loot) autoPlace(bags[0], newItem(o.loot));
 }, o);
 const ill = (p) => p.evaluate(() => document.querySelector('.own small')?.innerText || '');
+/** So many cards for the atoll in his stash, and none anywhere else. */
+const cards = (p, n) => p.evaluate(async (n) => {
+  const P = window.__fog.G.profile, { takePass } = await import('./js/game/atoll.js'), { newItem } = await import('./js/game/itemutil.js'), { autoPlace } = await import('./js/game/inventory.js');
+  while (takePass(P)); for (let i = 0; i < n; i++) if (!autoPlace(P.stash, newItem('key_atoll'))) throw new Error('no room for the card');
+}, n);
 const settled = (p) => p.waitForTimeout(330);                    // a sheet that has just come up takes no taps (kitui.js)
 const calm = (p) => p.waitForTimeout(430);                       // the button that comes up under the finger takes no second half of a double tap (coopui.js AFTER)
 /** 準備よし, from somebody who has read what the room is for now: whoever presses sooner after a change means what stood there before (coopui.js LOOK). */
@@ -371,6 +377,40 @@ async function real(check) {
   await ctx.close();
 }
 
+// ------------------------------------------------------------------ the crossing
+/** To the atoll (js/game/atoll.js): only for real, and on the card of the one who leads. How it looks at every size, who is asked what, and what happens when the card or the leader is gone. */
+async function gate(check) {
+  const { ctx, a, every } = await stage(check, 'ナギサ', 8), b = await open(ctx, 390, 844, 'ハヤテ'), GATE = '.co-map.gate', goes = act('go') + ':not(:disabled)';
+  const asks = (p) => p.evaluate(() => window.__asks.splice(0).join()), small = () => a.locator(GATE + ' small').innerText(), sizes = SIZES.slice(0, 5);
+  await cards(a, 0); await a.tap('.dp-coop'); await a.waitForSelector(act('make') + ':not(:disabled)'); await settled(a); await a.tap(act('make')); await a.waitForSelector('.co-places');
+  check(await a.locator(GATE).isDisabled() && await small() === 'カードキーが必要', 'without a card nobody chooses the atoll, and it says why', await small()); await every(a, 'no card for the crossing', FOOT);
+  await cards(a, 2); await a.waitForFunction((s) => /本番のみ/.test(document.querySelector(s).innerText), GATE); check(await a.locator(GATE).isDisabled(), 'nor for a 試し歩き');
+  await a.tap(mode(0)); await a.waitForSelector(GATE + ':not(:disabled)'); check(await small() === 'カードキー 2枚', 'for real, and with a card: there it is', await small());
+  await b.tap('.dp-coop'); await b.waitForSelector('.co-entry'); await settled(b); await b.tap('.co-entry'); await people(b, 2); await people(a, 2);
+  await cards(b, 1); await a.tap(GATE); check(await says(b, /遠凪環礁 ナギサが決める カードキー まとめ役の1枚で全員が渡れる/), 'the others see where it goes, and whose card pays for it', await text(b));
+  check(await a.locator(GATE).getAttribute('aria-pressed') === 'true' && await a.locator(mode(1)).isDisabled() && /遠凪環礁は本番のみ。倒れて助けが間に合わなければ、装備を失う/.test(await text(a)) && /カードキー 1枚で全員が渡れる/.test(await text(a)), 'he sees that one card takes them all, and that nobody can try it out', await text(a));
+  await every(a, 'the crossing, as its leader has it', ALL); await every(b, 'the crossing, as a guest has it', ALL); await b.setViewportSize({ width: 390, height: 844 }); await a.setViewportSize({ width: 390, height: 844 });
+  await asks(a); await asks(b); await ready(b); await a.waitForSelector(goes); check(await asks(b) === 'may atoll without a card' && await asks(a) === '', 'the guest is asked whether he comes along, and that costs him no card');
+  // the card is gone while all wait for the sign: sold, or used on another device
+  await cards(a, 0); check(await says(a, /カードキーがない。行き先を変える/) && await a.waitForFunction((s) => document.querySelector(s).disabled, act('go'), { timeout: 4000 }).then(() => true, () => false), 'the card is gone: he is told, and nobody sets off', await step(a));
+  await every(a, 'the leader has no card any more', FOOT, '.coop', sizes); await a.setViewportSize({ width: 390, height: 844 });
+  await cards(a, 1); await a.waitForSelector(goes); check(await small() === 'カードキー 1枚', 'and with one again it goes on');
+  await a.tap(act('go')); const one = await both(check, a, b, 1, 'the crossing', true), said = [await asks(a), await asks(b)];
+  check(one.map === 'atoll' && one.payer === 0 && /^may atoll with a card,/.test(said[0]) && /seed atoll/.test(said[0]) && !/may/.test(said[1]), 'the leader is asked about his card at the last moment, and both know who pays', [one, said]);
+  // back, and the leader goes away: whoever leads now has to have a card himself
+  await Promise.all([back(a, { how: 'mia', exit: '' }), back(b, { how: 'mia', exit: '' })]); await people(a, 2); await people(b, 2); await calm(a); await a.waitForTimeout(400);
+  await cards(b, 0); await a.tap(act('leave')); await a.tap(act('out')); await a.waitForSelector('#co-code'); await b.waitForSelector(GATE);
+  check(await says(b, /カードキーがない。行き先を変える/) || await b.locator('.co-map[aria-pressed="true"]').getAttribute('data-map') !== 'atoll', 'the room is his now, and he has no card', await text(b));
+  await b.waitForTimeout(760); await b.tap('.co-map[data-map="port"]'); check(await says(b, /仲間を待っている/) && await b.locator(GATE).isDisabled(), 'he chooses another place', await text(b));
+  await b.tap(act('leave')); await b.waitForSelector(act('out') + ', #co-code'); if (await b.locator(act('out')).count()) await b.tap(act('out')); await b.waitForSelector('#co-code');
+  // from the hub: whoever stands before the crossing with a card gets a room for it, for real, whatever he has chosen last; without one the first map
+  await cards(a, 0); await a.evaluate(() => { window.__fog.G.profile.flags.map = 'atoll'; }); await calm(a); await calm(a); await a.tap(act('make')); await a.waitForSelector('.co-places');
+  check(await a.locator(GATE).getAttribute('aria-pressed') === 'false' && await a.locator('.co-map[data-map="port"]').getAttribute('aria-pressed') === 'true', 'his card is used: a room for the first map', await text(a));
+  await a.tap(act('leave')); await a.waitForSelector('#co-code'); await calm(a); await calm(a); await cards(a, 1); await a.tap(act('make')); await a.waitForSelector('.co-places');
+  check(await a.locator(GATE).getAttribute('aria-pressed') === 'true' && await a.locator(mode(0)).getAttribute('aria-pressed') === 'true', 'with a card the room is for the atoll at once', await text(a));
+  await ctx.close();
+}
+
 // ------------------------------------------------------------------ the room without its sheet
 const HUB = [[844, 390], [844, 390, 'notch'], [667, 375], [640, 360], [568, 320], [390, 844], [360, 640], [320, 568], [841, 701], [1124, 781], [713, 1026], [1280, 800], [1371, 771], [1600, 812]], TABS = ['deploy', 'stash', 'hideout', 'trade', 'tasks', 'records', 'settings'];
 /** What the bar does to the header, which has none of these faults without it: it can be hit, lies over nothing, and pushes nothing out or together. */
@@ -559,6 +599,8 @@ async function hands(check, ctx, hit, size, name) {
   check(await a.locator('.co-h .num').innerText() === his, 'the bar is reached as well, and it is the same room');
   await b.tap('.dp-coop'); await b.waitForSelector('.co-entry'); await settled(b); await b.tap('.co-entry'); await people(a, 2);
   await press(check, a, do_, '.co-map[data-map="cape"]'); check(await says(b, /鴎崎検疫岬/), 'he chooses where to go');
+  await press(check, a, do_, mode(0)); await cards(a, 1); await a.evaluate(() => window.__fog.Screens.refresh()); await press(check, a, do_, '.co-map.gate'); check(await says(b, /遠凪環礁.*まとめ役の1枚で/), 'the crossing as well'); await lost('at the crossing');
+  await press(check, a, do_, '.co-map[data-map="cape"]'); await says(b, /鴎崎検疫岬/); await press(check, a, do_, mode(1)); await says(b, /何も持ち帰れない/); await press(check, a, do_, '.co-map[data-map="cape"]');
   await ready(b); await a.waitForSelector(act('go') + ':not(:disabled)'); await a.waitForTimeout(60);
   check(await a.evaluate(() => window.__fog.PadNav.cur?.dataset.map) === 'cape', 'the ring stays where it was while the others come and go');
   await press(check, a, do_, act('leave')); check(await says(a, /部屋を出ますか？/), 'out: asked first'); await a.waitForTimeout(430); await do_('circle'); await a.waitForSelector(act('go'));
@@ -638,8 +680,8 @@ async function looks(check) {
   await a.click(act('copy')); await a.click(act('leave')); await a.waitForSelector(act('out')); await every(a, 'does he mean to close it', ALL); await a.click(act('stay'));
   for (const [w, h, n] of [[320, 568, 2], [414, 896, 2], [430, 932, 2], [844, 390, 2], [744, 1133, 4], [1180, 820, 4]]) {
     await a.setViewportSize({ width: w, height: h }); await a.waitForTimeout(60);
-    const rows = await a.evaluate(() => { const l = [...document.querySelectorAll('.co-map')].map((e) => Math.round(e.getBoundingClientRect().top)); return [...new Set(l)].map((t) => l.filter((x) => x === t).length); });
-    check(rows.every((x) => x === n), 'the destinations at ' + w + 'x' + h + ': no line is shorter than the others', rows);
+    const [rows, gate] = await a.evaluate(() => { const l = [...document.querySelectorAll('.co-map:not(.gate)')].map((e) => Math.round(e.getBoundingClientRect().top)), g = document.querySelector('.co-map.gate').getBoundingClientRect(), all = document.querySelector('.co-maps').getBoundingClientRect(); return [[...new Set(l)].map((t) => l.filter((x) => x === t).length), [g.width - all.width, g.top > Math.max(...l) + 40]]; });
+    check(rows.every((x) => x === n) && Math.abs(gate[0]) < 1 && gate[1], 'the destinations at ' + w + 'x' + h + ': no line is shorter than the others, and the crossing has the last one to itself', [rows, gate]);
   }
   await enter('b', code, { n: '霧の中の案内人八', d: 0, q: 15, r: 1, m: 'port' }); await enter('c', code, { n: 'WWWWWWWW', d: 1, q: 15 }); await enter('d', code, { n: '', d: 0, q: 1 }); await people(a, 4);
   // The first frame after shrinking a tablet window: the new media queries, with the last scale still on the root.
@@ -686,7 +728,7 @@ async function looks(check) {
 async function guest(check) {
   const { ctx, a: low, g, lobby, enter, every } = await stage(check, 'ハヤテ', 1);
   await low.click('.dp-coop'); await low.waitForSelector(act('make')); await settled(low); await low.click(act('make')); await low.waitForSelector('.co-places');
-  check(await low.locator('.co-map:disabled').count() === 3 && /Lv 7/.test(await text(low)), 'a beginner sees which maps are closed to him, and from which level'); await every(low, 'a beginner in his own room', ALL);
+  check(await low.locator('.co-map:not(.gate):disabled').count() === 3 && /Lv 7/.test(await text(low)) && await low.locator('.co-map.gate').isDisabled(), 'a beginner sees which maps are closed to him, and from which level'); await every(low, 'a beginner in his own room', ALL);
   const his = await low.locator('.co-h .num').innerText();
   await enter('r', his, { n: '霧の中の案内人八', d: 0, q: 15, m: 'port', mk: 5 }); await people(low, 2); await low.waitForTimeout(1900); check(await low.locator(act('go')).count() === 1, 'his room, and he keeps the say in it');
   await enter('r', his, { mk: 30 }); await low.waitForFunction(() => /まとめ役は霧の中の案内人八に替わった/.test(document.querySelector('.co-top').textContent)); await every(low, 'somebody else has the say now', FOOT);
@@ -715,10 +757,10 @@ async function guest(check) {
 }
 
 const t0 = Date.now(), RUN = {
-  touch, real, bar, line, looks, guest, keys: async (check) => hands(check, await town(), byKey, [1280, 800], 'keys'), pad: async (check) => hands(check, await town({ named: false }), byPad, [844, 390], 'pad'),
+  touch, real, bar, line, looks, guest, gate, keys: async (check) => hands(check, await town(), byKey, [1280, 800], 'keys'), pad: async (check) => hands(check, await town({ named: false }), byPad, [844, 390], 'pad'),
 };
 const run = async (l) => { for (const k of l.filter((k) => PARTS.includes(k))) { const t = Date.now(); await RUN[k](checker(k)); console.log('      ' + k + ': ' + Math.round((Date.now() - t) / 1000) + ' s'); } };
-await Promise.all([run(['touch', 'keys', 'pad']), run(['looks', 'real']), run(['guest', 'line', 'bar'])]);
+await Promise.all([run(['touch', 'keys', 'pad']), run(['looks', 'real']), run(['guest', 'gate', 'line', 'bar'])]);
 checker('all')(!errors.length, 'no error on any page', errors.slice(0, 5));
 await browser.close();
 console.log(`\n${passed} passed, ${fails} failed, ${Math.round((Date.now() - t0) / 1000)} s`);

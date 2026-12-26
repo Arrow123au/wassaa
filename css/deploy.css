@@ -476,7 +476,7 @@ button.dp-state:not(.soft) { border-color: rgba(255, 77, 58, 0.6); background: r
   .dp-choices { margin-inline: -5px; gap: 1px; grid-template-columns: minmax(49px,1.12fr) repeat(4,minmax(44px,1fr)); }
   .dp-choices .dp-choice, .dp-gate, .dp-gate small { font-size: 11.5px; }
 }
-.dp-go.sealed { background: #e5b782; color: #221b13; box-shadow: none; }
+.dp-go.sealed { background: #e5b782; border-color: #e5b782; color: #221b13; box-shadow: none; }
 .dp-go.sealed .dp-go-jp { font-size: 17px; }
 .dp-go.sealed .dp-dest { color: #412819; }
 .at-pass { display: flex; align-items: center; gap: 10px; padding: 7px 9px; background: #342a22; border: 1px solid #725541; color: #ffcea1; border-radius: 8px; }

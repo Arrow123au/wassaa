@@ -50,7 +50,7 @@ export function statsHTML(p) {
         tile('連続生還', fmt(s.streak || 0) + U('回'), '最長 ' + fmt(s.bestStreak || 0) + '回') + tile('開けた錠', fmt(s.unlocked || 0) + U('か所')), '', withOthers(s.party)) +
       sec('稼ぎ', tile('最高の戦利品', fmt(s.bestHaul || 0) + U('CR'), '1回の出撃で') + tile('総売上', fmt(s.totalEarned || 0) + U('CR')) + tile('純資産', fmt(safe(() => netWorth(p), p.credits)) + U('CR'), '倉庫と装備込み') +
         tile('レベル', fmt(lv), fmt(p.xp || 0) + ' XP' + (XP.levels[lv] ? '' : '・最大')), ' four') +
-      sec('集めたもの', got('dex', '図鑑', [t.have, t.of]) + got('sets', '収集', [sets, SETS.length]) + got('rare', '幻の品', t.rar[6]) + got('tasks', '依頼', [jobs, TaskData.ALL_TASKS.length]), ' four') +
+      sec('集めたもの', got('dex', '図鑑', [t.have, t.of]) + got('sets', '収集', [sets, SETS.length]) + got('rare', '幻の品', t.rar[6], t.rar[7][0] ? '秘宝級 <b class="num">' + t.rar[7].join('/') + '</b>' : '') + got('tasks', '依頼', [jobs, TaskData.ALL_TASKS.length]), ' four') +
     '</div><div class="rc-b">' +
       '<section class="panel rc-kills"><header class="card-h"><h3>撃破数</h3><b class="num">' + fmt(total) + '</b></header>' + rows(['stray', 'warden', 'rival', 'boss'].map((f) => [FACTION_NAMES[f] || f, k[f] || 0, f === 'boss' ? 'boss' : ''])) +
         (s.heads || s.far ? '<p class="rc-best"><span>頭を撃って <b class="num">' + fmt(s.heads || 0) + '</b>人</span><span>最も遠い一発 <b class="num">' + fmt(s.far || 0) + '</b>m</span></p>' : '') + '</section>' +

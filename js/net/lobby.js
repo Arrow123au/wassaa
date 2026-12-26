@@ -83,11 +83,11 @@ export class Lobby {
    * maps    the ids of all maps, in the same order on every page; open   those of them that I may enter
    * hash    (g) => App.partyHash(g); start   (go, over) => App.startParty(go, over)
    * For a 本番: seed   (map) => App.partySeed(map), { seed, near } of my own next raid there; sky   (map) => its forecast, [weather, weather, 1: certain]
-   * may     (map) => App.readyForRaid(map), a promise that is kept at some time: can I set out? true: yes, false: I do not want to, anything else: it
+   * may     (map, lead) => App.readyForRaid(map, lead), a promise that is kept at some time: can I set out, giving the signal or following it? true: yes, false: I do not want to, anything else: it
    *         cannot be now, and nobody has told me. mark   () => the copy of the save that counts, null while one has to be chosen
    */
-  constructor({ lobby, join, now, rand = Math.random, v, h, d = false, name = '', maps, open, hash, start, seed, sky, may, mark }) {
-    Object.assign(this, { lobby, join, now, rand, h, maps, hash, start, seed, sky, may, mark });
+  constructor({ lobby, join, now, rand = Math.random, v, h, d = false, name = '', maps, real = [], open, hash, start, seed, sky, may, mark }) {
+    Object.assign(this, { lobby, join, now, rand, h, maps, real, hash, start, seed, sky, may, mark });      // real: those of the maps that nobody can try out (試し歩き)
     going.get(lobby)?.gone();                                    // the sheet is open again: what the old one would wipe out is mine now
     this.v = v + '/' + PROTOCOL;
     this.self = { id: '', n: cleanName(name), d: d ? 1 : 0, q: 0, b: false, mk: 0, r: 0, m: '', i: null, born: 0, heard: 0, raid: false, no: null };
@@ -116,12 +116,13 @@ export class Lobby {
   /** What a page says, as far as it can be true. */
   read(d) {
     const o = d !== null && typeof d === 'object' ? d : {}, g = o.g ?? {}, k = o.k ?? {}, y = o.y ?? {}, no = (v) => int(v, 0, LAP - 1), map = (m) => (this.maps.includes(m) ? m : '');
+    const can = (m, t) => t !== 1 || !this.real.includes(m), t = o.t === 0 || (o.t !== 1 && o.r === 2) ? 0 : 1;       // nobody can walk there for a trial; whoever is only ready says the mode by that
     const list = (l, least, ok) => Array.isArray(l) && l.length >= least && l.length <= MOST && l.every(ok) && new Set(l).size === l.length;
     return {
-      same: o.v === this.v && o.h === this.h, n: cleanName(o.n), c: isCode(o.c) ? o.c : '', m: map(o.m), t: o.t === 0 ? 0 : 1, s: int(o.s, 1, MOST), o: o.o === 1,
+      same: o.v === this.v && o.h === this.h, n: cleanName(o.n), c: isCode(o.c) ? o.c : '', m: can(o.m, t) ? map(o.m) : '', t: o.t === 0 ? 0 : 1, s: int(o.s, 1, MOST), o: o.o === 1,
       j: Number.isFinite(o.j) && o.j >= 0 ? o.j : null, d: o.d === 1 ? 1 : 0, q: int(o.q, 0, 2 ** this.maps.length - 1) ?? 0, r: int(o.r, 0, 2) ?? 0, b: o.b === 1, mk: int(o.mk, 1, TOP) ?? 0, i: no(o.i),
       u: Array.isArray(o.u) && o.u.length === 3 && o.u.every((v, i) => int(v, 0, i < 2 ? 9 : 1) !== null) ? o.u : null,
-      g: no(g.i) !== null && map(g.m) && int(g.s, 1, SEEDS) && (g.t === 0 ? g.n === undefined || g.n === 1 : g.t === 1 && g.n === undefined) && list(g.p, 2, (p) => typeof p === 'string') ? g : null,
+      g: no(g.i) !== null && map(g.m) && can(g.m, g.t) && int(g.s, 1, SEEDS) && (g.t === 0 ? g.n === undefined || g.n === 1 : g.t === 1 && g.n === undefined) && list(g.p, 2, (p) => typeof p === 'string') ? g : null,
       k: no(k.i) !== null && int(k.h, 0, 2 ** 32 - 1) !== null ? k : null, x: no(o.x),
       y: no(y.i) !== null && ['deaf', 'world', 'busy'].includes(y.w) && list(y.p, 1, (s) => int(s, 0, MOST - 1) !== null) ? y : null,
       raid: typeof o.p === 'string' || o.solo === 1, solo: typeof o.p !== 'string' && o.solo === 1,
@@ -192,10 +193,10 @@ export class Lobby {
   /** The maps that I may enter; after a raid there may be more of them. */
   allow(open) {
     this.self.q = this.maps.reduce((q, m, i) => (open.includes(m) ? q | 1 << i : q), 0);
-    if (!open.includes(this.map)) this.map = open[0];
+    if (!open.includes(this.map) || (this.trial && this.real.includes(this.map))) this.map = open[0];
   }
   /** A room of my own. */
-  create(map, trial = true) { if (this.state === 'list') { if (this.opens(this.self, map)) this.map = map; this.trial = !!trial; this.knock('make', this.newCode()); } }
+  create(map, trial = true) { if (this.state === 'list') { if (this.opens(this.self, map)) this.map = map; this.trial = !!trial; if (trial && this.real.includes(this.map)) this.map = this.maps[0]; this.knock('make', this.newCode()); } }
   enter(code) {
     if (this.state !== 'list') return;
     if (!isCode(code)) { this.note = { what: 'code' }; return; }
@@ -250,7 +251,7 @@ export class Lobby {
    */
   check(then) {
     const mine = this.test = {};
-    (async () => this.may(this.aim.m))().catch((e) => { console.error('[lobby]', e); }).then((ok) => {
+    (async () => this.may(this.aim.m, !!this.self.mk))().catch((e) => { console.error('[lobby]', e); }).then((ok) => {
       if (this.test !== mine) return;
       this.test = null;
       if (ok === true) { this.held = this.mark(); if (this.held === null) this.note = { what: 'save' }; else then(); } else if (ok !== false) this.note = { what: 'busy' };
@@ -259,7 +260,7 @@ export class Lobby {
   }
   /** Where to, and whether for real: only the maker's choice counts, and of the maps only one that is open to him. */
   pick(map, trial = this.trial) {
-    if (this.state !== 'room' || !this.self.mk || this.ask || !this.opens(this.self, map)) return;
+    if (this.state !== 'room' || !this.self.mk || this.ask || !this.opens(this.self, map) || (trial && this.real.includes(map))) return;
     const t = this.now();
     this.map = map; this.trial = !!trial; this.turnTo(t, map, trial ? 1 : 0); this.speak(t);
   }
@@ -395,7 +396,7 @@ export class Lobby {
   /** Builds the world that was asked for and says its sum. From now on I am bound. */
   answer(g, from) {
     let h = 0;
-    try { h = this.hash({ map: g.m, seed: g.s, near: g.n === 1, trial: g.t === 1, party: g.p.length }); } catch (e) { console.error('[lobby]', e); }
+    try { h = this.hash({ map: g.m, seed: g.s, near: g.n === 1, trial: g.t === 1, party: g.p.length, pays: from === this.self.id }); } catch (e) { console.error('[lobby]', e); }
     this.built = this.now(); this.self.i = g.i; this.note = null;
     this.ans = { g, from, h: h >>> 0, b: h === null, until: this.built + BOUND };         // null: my page cannot begin just now
   }
@@ -438,11 +439,11 @@ export class Lobby {
   sign(t, i) { this.x = i; this.signed = t; this.speak(t); }
   /** Off, all of us. From here on the room belongs to the raid. (Only my own signal can have come before my no: then the others go without me.) */
   begin() {
-    const { g, b, why } = this.ans, me = this.self;
+    const { g, from, b, why } = this.ans, me = this.self;
     const names = g.p.map((id, s) => (id === me.id ? me.n : (this.people.get(id) || {}).n) || NAMELESS + (s + 1));
     this.state = 'raid'; this.ask = this.ans = this.x = this.y = this.note = this.walk = null; me.r = 0; this.vain = 0;
     let ok = false;
-    if (!b) try { ok = this.start({ room: this.room, seats: [...g.p], me: g.p.indexOf(me.id), names, raid: g.i & 63, map: g.m, seed: g.s, near: g.n === 1, trial: g.t === 1 }, (walk) => this.back(walk)) === true; } catch (e) { console.error('[lobby]', e); }
+    if (!b) try { ok = this.start({ room: this.room, seats: [...g.p], me: g.p.indexOf(me.id), names, raid: g.i & 63, map: g.m, seed: g.s, near: g.n === 1, trial: g.t === 1, payer: g.p.indexOf(from) }, (walk) => this.back(walk)) === true; } catch (e) { console.error('[lobby]', e); }
     if (!ok && this.state === 'raid') { this.state = 'room'; this.note = why || { what: 'busy' }; this.speak(this.now()); }
   }
   /** The raid is over, and the room is mine again. walk: how it was, null if the room need not say it */

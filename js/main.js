@@ -8,7 +8,7 @@ import { loadLocal, save, keepHere, flush, initCloud, resetLocal, attach, resolv
 import { holdRaid, freeRaid, raidRuns, takeTurn, hasTurn } from './core/oneraid.js';
 import { newProfile, migrate, recoverInterruptedRaid, joinOuts, applyRaidResult, deployWarning, giveItems, refreshTasks, hasProgress, saveLine } from './game/profile.js';
 import { ATOLL, PASS_HINT, passage } from './game/atoll.js';
-import { depart, nextRaid } from './game/intel.js';
+import { depart, nextRaid, spendPass } from './game/intel.js';
 import { SKILLS } from './game/skills.js';
 import { autoPlace } from './game/inventory.js';
 import { newItem, def } from './game/itemutil.js';
@@ -173,9 +173,9 @@ const barred = () => !G.profile || !!G.raid || ending || !!away || hasPending() 
 
 /**
  * All that is settled and asked before a raid, alone or with others: on `map`, else where the deploy screen goes. Then `go`, in the same moment as the last look
- * at the save. → what that says; false: something is in the way, or he does not want to
+ * at the save. → what that says; false: something is in the way, or he does not want to. lead: others come along, and it is he who leads them out (true) or not (false)
  */
-async function mayGo(go, map) {
+async function mayGo(go, map, lead) {
   const p = G.profile, [raid0, gear0] = plan(p, map);
   // settle the cloud save first: a newer copy from another device must not be overwritten by this raid
   if (G.cloud.status === 'connecting') { toast('クラウドと同期中…', 'info', 2000); await waitCloudSettled(10000); }
@@ -196,14 +196,17 @@ async function mayGo(go, map) {
   const warn = safe(() => deployWarning(G.profile), 'deployWarning');
   if (warn && !(await confirmDialog(warn.replace(/いない$/, 'いません') + '。\nこのまま出撃しますか？', '出撃する', 'やめる'))) return false;
   const seen = G.profile;
-  if (nextRaid(seen, map).mapDef === ATOLL && !(await mayCross(seen))) return false;
+  if (nextRaid(seen, map).mapDef === ATOLL && !(await mayCross(seen, lead))) return false;
   safe(() => resolvePending(), 'sync');                   // another tab may have gone on in this very moment: no question comes up over the raid
-  return !barred() && G.profile === seen && go();
+  if (!barred() && G.profile === seen) return go();
+  if (G.profile !== seen && !barred() && !modalOpen()) toast('データが替わった。もう一度出撃する', 'warn', 5000);      // he has said yes, and nothing would happen
+  return false;
 }
-/** The crossing takes a card, and nobody leaves the atoll before its four chiefs are dead: he has to say that he wants that. */
-function mayCross(p) {
-  if (!passage(p)) { toast(PASS_HINT, 'warn', 5600); return false; }
-  return confirmDialog('遠凪環礁へ渡りますか？\nカードキーを1枚使います。出撃後に中断しても戻りません。\n4人の頭目を倒すまで脱出できません。', '1枚使って出撃', 'やめる', true);
+/** The crossing takes a card, his own or that of the one who leads him out, and nobody leaves the atoll before its four chiefs are dead: he has to say that he wants that. */
+function mayCross(p, lead) {
+  if (lead !== false && !passage(p)) { toast(PASS_HINT, 'warn', 5600); return false; }
+  const card = lead === false ? 'まとめ役がカードキーを1枚使います。自分のカードキーは使いません。' : 'カードキーを1枚使います。' + (lead ? '仲間の分もこれで足ります。' : '') + '\n渡ったあとに中断しても戻りません。';
+  return confirmDialog('遠凪環礁へ渡りますか？\n' + card + '\n4人の頭目を倒すまで脱出できません。', lead === false ? '準備よし' : '1枚使って出撃', 'やめる', true);
 }
 
 async function startRaid(opts = {}) {
@@ -241,7 +244,7 @@ function setOff() {
 /** He has set out, and the raid could not be built: it has cost nothing. */
 function calledOff(p, e) {
   reportError(e, 'raid');
-  recoverInterruptedRaid(p, { card: true });
+  recoverInterruptedRaid(p);
   save(p);
   freeRaid();
   safe(() => Screens.refresh(), 'screens.refresh');   // the next try is another raid, with another forecast
@@ -256,6 +259,7 @@ function enterRaid(raid) {
   G.raid = raid;
   paused = false;
   ending = false;
+  landing = !!raid.stations && !raid.trial;
   markT = 0; markPouch = null;
   writeMark(raid, true);
   safe(() => FX.reset(), 'fx.reset');
@@ -269,6 +273,35 @@ function enterRaid(raid) {
   safe(() => { Audio.setIndoor(false); Audio.setTide(0); Audio.startAmbient(raid.map.id); }, 'audio.ambient');
   last = performance.now();
   return true;
+}
+
+let landing = false;       // he crosses to the atoll, and it is not certain yet that he gets there
+/**
+ * Asked in every frame as long as that is open. As soon as the crossing stands its card is used up. Alone it does after three seconds: a phone that gives up over the first picture of the largest
+ * map has not been there. With others it stands when they have heard of one another (CoRaid.crossing), or never does. false: he is back in the hub, and it has cost nothing.
+ */
+function crossed(raid) {
+  const stands = party ? party.co.crossing() : raid.t > 3 || null;
+  if (stands === null) return true;
+  landing = false;
+  if (!stands) { turnBack(raid); return false; }
+  if (spendPass(G.profile)) { save(); flush(); }
+  if (party) party.co.paid = true;
+  return true;
+}
+function turnBack(raid) {
+  ending = true;             // nothing is booked (onRaidEnd)
+  raid.end('mia');
+  seeThemHome(raid);         // the others hear that he is not coming
+  hushRaid();
+  clearRaid();
+  recoverInterruptedRaid(G.profile);
+  clearMark();
+  save();
+  freeRaid();
+  show('hub', { room: true });
+  clearToasts();
+  toast('渡れなかった。装備もカードキーも元のまま', 'warn', 6000);
 }
 
 // A raid with others in it. js/net/coraid.js plays it; here is how it begins and ends. For real (本番) the save goes the way that it goes alone: what
@@ -294,10 +327,10 @@ function partySeed(map) {
   return { seed, near };
 }
 
-/** May he set out for real, and does he want to? Begins nothing. Whoever is on his first raid does that alone. */
-async function readyForRaid(map) {
+/** May he set out for real, and does he want to? lead: he gives the signal, so a crossing takes his card. Begins nothing. Whoever is on his first raid does that alone. */
+async function readyForRaid(map, lead) {
   if (party) await party.done;
-  if (!G.profile || G.raid || ending || away || firstRaid() || !(await mayGo(() => true, map))) return false;
+  if (!G.profile || G.raid || ending || away || firstRaid() || !(await mayGo(() => true, map, !!lead))) return false;
   await takeTurn();                                         // of two tabs in one room only one can go (oneraid.js)
   return !barred();
 }
@@ -305,6 +338,7 @@ async function readyForRaid(map) {
 /** Which world would that be? The same number on every page that builds the same one; 0: it cannot be built. null: nothing can begin here just now (startParty). */
 function partyHash(g) {
   if (party || (g.trial === false ? barred() || !hasTurn() : !G.profile || G.raid || ending || away)) return null;
+  if (g.pays && g.map === ATOLL && !passage(G.profile)) return null;                     // sold in the meantime, on his other device
   const raid = safe(() => partyRaid(G.profile, g), 'party.hash');
   return raid ? worldHash(raid) : 0;
 }
@@ -337,7 +371,7 @@ function startParty(go, over) {
     if (modalOpen()) makeWay();                             // a question of the hub: under it no other copy would be noticed
     safe(() => resolvePending(), 'sync');
     if (barred() || !hasTurn() || G.profile !== p) return false;
-    depart(p, go.map);
+    if (!depart(p, { map: go.map, pays: go.payer === go.me })) return false;
     holdRaid(p.inRaid.at);     // before other tabs hear of it
     save(p);
   }
@@ -597,6 +631,7 @@ function raidFrame(raid, dt) {
     const sdt = simDt / n;
     for (let i = 0; i < n; i++) raid.update(sdt, Input);
   }
+  if (landing && playing && !ending && !crossed(raid)) return;
   if (playing && (markT += dt) >= 0.5) { markT = 0; writeMark(raid); }
   safe(() => present(raid, simDt, paused && stops), 'present');
   const invOpen = !!safe(() => InvUI.isOpen());
@@ -635,6 +670,11 @@ const RECOVER_MSG = {
   mia: ['前回のレイドは戦闘中に中断し、MIA（行方不明）になった。残ったのはセーフポーチの中身だけ', 'bad', 7000],
   protected: ['前回のレイドは戦闘中に中断し、MIA（行方不明）になった。初回の保護で、持ち込んだ装備は戻った', 'warn', 6000],
 };
+/** recoverInterruptedRaid(), and what there is to say about it: also what has become of the card of a crossing. → [how it was settled, that line for toast()] */
+function recover(p, o) {
+  const { card, spent } = p.inRaid || {}, how = recoverInterruptedRaid(p, o), [text, ...rest] = RECOVER_MSG[how === 'restored' && o.own ? 'updated' : how] || [];
+  return [how, text && [text + (card || (spent && o.card) ? '。カードキーも戻った' : spent ? '。使ったカードキーは戻らない' : ''), ...rest]];
+}
 
 // ------------------------------------------------------------------ one save, one raid
 // Two tabs share the save of this device. While one of them plays a raid, nothing is done with the save in the others: they wait
@@ -664,11 +704,11 @@ async function raidElsewhere(at) {
 }
 /** The raid of this save is cut off. */
 function recoverHere() {
-  const p = G.profile, how = recoverInterruptedRaid(p, marked(p));
+  const p = G.profile, [, said] = recover(p, marked(p));
   clearMark();
   save(p);
   safe(() => Screens.refresh(), 'screens.refresh');
-  if (RECOVER_MSG[how]) { clearToasts(); toast(...RECOVER_MSG[how]); }   // this says more than 'loaded'
+  if (said) { clearToasts(); toast(...said); }                            // this says more than 'loaded'
 }
 /** Another tab has saved while a raid runs here. */
 function otherSaved(other) {
@@ -928,11 +968,11 @@ function boot(hotData, again) {
  * elsewhere: when the raid began that another tab plays, 0: none.
  */
 function begin(p, how, elsewhere) {
-  let recovered = how === 'cut' ? 'updated' : '';
+  let said = how === 'cut' ? RECOVER_MSG.updated : null;
   attach(p);
   if (!elsewhere) {
-    const r = recoverInterruptedRaid(p, how === 'own' ? { card: true } : marked(p));
-    if (r) { recovered = how === 'own' ? 'updated' : r; save(p); }
+    const [r, line] = recover(p, how === 'own' ? { own: true, card: true } : marked(p));
+    if (r) { said = line; save(p); }
     if (!storedRaid()) clearMark();                          // (with a question open the save on this device may be in the raid of another tab)
   }
   Hot.snapshot(() => { handedOver = performance.now(); writeMark(G.raid, true); lastWords(); return { profile: G.profile, at: Date.now(), raid: !!G.raid, parted: isParted() }; });
@@ -959,7 +999,7 @@ function begin(p, how, elsewhere) {
 
   const scene = G.params.scene;
   show(scene === 'hub' ? 'hub' : 'title');
-  if (RECOVER_MSG[recovered]) setTimeout(() => toast(...RECOVER_MSG[recovered]), 600);
+  if (said) setTimeout(() => toast(...said), 600);
   if (elsewhere) raidElsewhere(elsewhere);
   initCloud({ hasProgress, canAdopt, makeWay, raid: otherSaved, away: (p) => raidElsewhere(p.inRaid.at), saw: sawCopy, adopt: adoptProfile, conflict: askConflict }).then(() => {
     flush();   // tells whether anything is kept here at all (screens.js says it when not)

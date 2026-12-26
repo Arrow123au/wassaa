@@ -484,6 +484,9 @@
 .rr-t { display: flex; flex-direction: column; min-width: 0; font: 700 14px/1.3 var(--f-jp); }
 .rr-t b { font: 400 12px/1.3 var(--f-head); color: #ffd68c; letter-spacing: .14em; }
 .rr-sheen { position: absolute; inset: 0; background: linear-gradient(105deg, transparent 40%, rgba(255, 240, 205, .38) 50%, transparent 60%); transform: translateX(-100%); animation: hud-sheen 1.5s .35s ease-out 2; pointer-events: none; }
+#hud .ln.rare.r7 { border-color: transparent; background: linear-gradient(135deg, #483843, #223c46 48%, #25253a); }
+.r7 .rr-pic { filter: drop-shadow(0 0 6px rgba(146, 226, 234, .6)); }
+.r7 .rr-t b { color: var(--rc); }
 @keyframes hud-rare { from { opacity: 0; transform: scale(.86); } 60% { transform: scale(1.03); } }
 @keyframes hud-sheen { to { transform: translateX(100%); } }
 .ln .hi { flex: none; width: 13px; height: 13px; }

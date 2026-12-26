@@ -9,8 +9,9 @@ import { hasPending, isParted } from '../core/save.js';
 import { G } from '../core/state.js';
 import { esc, fmtTime } from '../core/util.js';
 import { VERSION, WEATHER } from '../config.js';
-import { MAPS } from '../data/maps.js';
+import { DESTINATIONS, MAPS } from '../data/maps.js';
 import { exitParticle } from '../data/tasks.js';
+import { ATOLL, passCount } from '../game/atoll.js';
 import { commsIntel } from '../game/intel.js';
 import { deployNotes } from '../game/profile.js';
 import { listPrint } from '../net/catalog.js';
@@ -66,7 +67,7 @@ export async function showCoop() {
   if (!room) { barred = true; draw(); return; }
   try { lobby = new Lobby({
     lobby: room, join: (name) => joinNamed(room, name), now: clock, v: VERSION, h: listPrint(), d: [1, 3].includes(deviceKind()), name: callSign(),
-    maps: Object.keys(MAPS), open: openMaps(), hash: (g) => App.partyHash(g), start: depart, seed: (map) => App.partySeed(map), sky, may, mark,
+    maps: Object.keys(DESTINATIONS), real: [ATOLL], open: openMaps(), hash: (g) => App.partyHash(g), start: depart, seed: (map) => App.partySeed(map), sky, may, mark,
   }); } catch (e) { console.error('[coop]', e); barred = true; draw(); return; }
   timer = setInterval(beat, BEAT);
   document.addEventListener('visibilitychange', beat);
@@ -149,7 +150,9 @@ function depart(go, over) {
 
 // ------------------------------------------------------------------ what a raid for real needs of his own page
 /** The maps that he may enter: after a raid, or with another save, there may be more of them. */
-const openMaps = () => Object.keys(MAPS).filter((id) => G.profile.level >= (MAPS[id].minLevel ?? 1));
+const openMaps = () => Object.keys(DESTINATIONS).filter((id) => G.profile.level >= (DESTINATIONS[id].minLevel ?? 1));
+/** The one who leads pays the crossing to the atoll, for all of them: has he a card? */
+const card = () => passCount(G.profile);
 /** The save that counts; none, while he has to choose one, or once another tab of this browser has said yes. */
 const mark = () => (hasPending() || isParted() || !hasTurn() ? null : G.profile);
 /** What his hub says about his next raid there, for the others: two places in the list of the weathers, and whether it is certain. Never words. Asked on every beat, so it is kept for a second. */
@@ -168,10 +171,10 @@ function sky(map) {
  * the save in the cloud may take, that is a no. null: nobody has told him why not (lobby.js check).
  */
 let check = null, queue = Promise.resolve();                     // { at: since when nothing stands before the sheet, asked: has he been asked anything, end }
-function may(map) {
+function may(map, lead) {
   return queue = queue.then(() => new Promise((say) => {
     const mine = check = { at: clock(), asked: false, end(v) { if (check === mine) check = null; say(v); setTimeout(beat); } };      // and the sheet is back at once
-    Promise.resolve().then(() => App.readyForRaid(map)).then((ok) => mine.end(ok === true || (mine.asked ? false : null)), (e) => { console.error('[coop]', e); mine.end(null); });
+    Promise.resolve().then(() => App.readyForRaid(map, lead)).then((ok) => mine.end(ok === true || (mine.asked ? false : null)), (e) => { console.error('[coop]', e); mine.end(null); });
   }));
 }
 
@@ -198,7 +201,8 @@ function press(b, sheet, e) {
   else if (act === 'out') { leaving = false; lobby.leave(); } else if (act === 'stop') lobby.leave();
   else {
     if (field('name')) rename(field('name'));                    // typed, and then straight on to the button
-    if (act === 'make') lobby.create(G.profile.flags.map, wanted());
+    const to = G.profile.flags.map, far = to === ATOLL && card() > 0;       // whoever stands before the crossing with a card means that, and it is only for real
+    if (act === 'make') lobby.create(to === ATOLL && !far ? 'port' : to, !far && wanted());
     else lobby.enter(act === 'enter' ? b.dataset.v : codeIn(field('code').value));
   }
   if (e && lobby.state + leaving !== was) noTwin(e);             // another foot under the sheet, and another button under the finger
@@ -267,7 +271,7 @@ const lineHTML = (sign, text, cls = '') => '<p' + (cls && ' class="' + cls + '"'
 /** Above everything else: the line itself, or what has gone wrong last. */
 const topHTML = (v) => (v.line === 'dead' ? lineHTML('warn', '回線が切れた。|ページを開き直す') : v.state !== 'room' && v.line === 'never' ? lineHTML('warn', NOTE.line()) : v.state !== 'room' && (v.line === 'cut' || v.line === 'wait') ? lineHTML('clock', v.line === 'cut' ? 'つなぎ直している…' : 'つないでいる…')
   : v.state === 'room' && !copied.ok && justNow(6000) ? lineHTML('warn', '写せなかった。|コードを仲間に伝える') : v.state === 'make' ? lineHTML('clock', '部屋を作っている…', 'soft') : v.state === 'enter' ? lineHTML('clock', '部屋 ' + v.code + ' を|探している…', 'soft') : v.note ? (v.note.what === 'role' ? lineHTML('star', NOTE.role(v.note), 'soft') : lineHTML('warn', NOTE[v.note.what](v.note, v.lead, v.about, v))) : '');
-const mapName = (id) => (MAPS[id] ? MAPS[id].name : '');
+const mapName = (id) => (DESTINATIONS[id] ? DESTINATIONS[id].name : '');
 
 /** The line after a walk, as the line test judges it (js/net/linetest.js); only that a raid says less where nobody is near. What counts is the time
  *  together: whoever goes on alone has no line that could be judged. And if my own has not come back, that says it all. */
@@ -373,9 +377,9 @@ function headHTML(v) { return '<h3 class="dlg-title">部屋 <b class="num">' + v
 /** Above everything that scrolls: whoever sets off for real can lose what he takes along. The maker chooses, all the others read what he has chosen. */
 function modeHTML(v) {
   if (!v.map) return '';
-  const say = MODE[+v.trial], off = v.step.what === 'asking' ? ' disabled' : '';
+  const say = MODE[+v.trial], off = v.step.what === 'asking', only = v.map === ATOLL;       // nobody can try out the atoll
   if (!v.lead) return '<p class="co-is ' + (v.trial ? 'trial' : 'real') + '"><b>' + say[0] + '</b><span>' + tx(say[1]) + '</span></p>';
-  return '<div class="co-modes" role="group" aria-label="本番か試し歩きか">' + [0, 1].map((t) => '<button type="button" class="co-kind ' + (t ? 'trial' : 'real') + '" data-act="mode" data-v="' + t + '" aria-pressed="' + (+v.trial === t) + '"' + off + '>' + MODE[t][0] + '</button>').join('') + '</div><p>' + tx(say[1]) + '</p>';
+  return '<div class="co-modes" role="group" aria-label="本番か試し歩きか">' + [0, 1].map((t) => '<button type="button" class="co-kind ' + (t ? 'trial' : 'real') + '" data-act="mode" data-v="' + t + '" aria-pressed="' + (+v.trial === t) + '"' + (off || (t && only) ? ' disabled' : '') + '>' + MODE[t][0] + '</button>').join('') + '</div><p>' + tx(only ? '遠凪環礁は本番のみ。倒れて助けが間に合わなければ、装備を失う' : say[1]) + '</p>';
 }
 const STATE = { raid: ['deploy', '出撃中'], quiet: ['clock', '通信待ち'], home: ['', '準備中'], lead: ['star', 'まとめ役'], ready: ['check', '準備よし'], busy: ['', '準備中'] };
 /** ask: the first of the free places, for the one he wants to have here */
@@ -387,14 +391,23 @@ function placeHTML(p, ask) {
 }
 function targetHTML(v) {
   const say = v.sky ? skyText(v.sky) : '', sky = say && '<p class="co-sky">' + svg('fog') + '<span>天候</span>' + ph(say) + '</p>';
-  if (!v.lead) return '<h4>行き先</h4><p><b>' + ph(mapName(v.map) || '–') + '</b><small>' + (v.maker ? '<bdi>' + esc(v.maker) + '</bdi>が決める' : '') + '</small></p>' + sky;
+  const pass = v.map === ATOLL ? '<p class="co-sky">' + svg('key') + '<span>カードキー</span>' + ph(v.lead ? '1枚で|全員が渡れる' : 'まとめ役の1枚で|全員が渡れる') + '</p>' : '';
+  if (!v.lead) return '<h4>行き先</h4><p><b>' + ph(mapName(v.map) || '–') + '</b><small>' + (v.maker ? '<bdi>' + esc(v.maker) + '</bdi>が決める' : '') + '</small></p>' + pass + sky;
   return '<h4>行き先</h4><div class="co-maps" role="group" aria-label="行き先">' + Object.values(MAPS).map((m) => {
     const no = !lobby.opens(lobby.self, m.id);
     return '<button type="button" class="co-map" data-act="map" data-map="' + m.id + '" aria-pressed="' + (v.map === m.id) + '"' + (no || v.step.what === 'asking' ? ' disabled' : '') + '>' + ph(m.name) + (no ? '<small>' + svg('lock') + 'Lv ' + m.minLevel + '</small>' : '') + '</button>';
-  }).join('') + '</div>' + sky;
+  }).join('') + gateHTML(v) + '</div>' + pass + sky;
 }
+/** The atoll: only for real, and only with a card of the one who leads. */
+function gateHTML(v) {
+  const n = card(), no = !n || v.trial;
+  return '<button type="button" class="co-map gate" data-act="map" data-map="' + ATOLL + '" aria-pressed="' + (v.map === ATOLL) + '"' + (no || v.step.what === 'asking' ? ' disabled' : '') + '>' + ph(mapName(ATOLL)) + '<small>' + svg(no ? 'lock' : 'key') + (n ? (v.trial ? '本番のみ' : 'カードキー ' + n + '枚') : 'カードキーが必要') + '</small></button>';
+}
+/** The room is for the atoll, and I lead it without a card: sold, or the one who had it has left the room to me. */
+const poor = (v) => v.lead && v.map === ATOLL && !card();
 function stepHTML(v) {
   if (leaving) return lineHTML('warn', v.places.length > 1 ? '部屋を出ますか？ |同じコードで|また入れます。' : '部屋を閉じますか？ |伝えたコードは|使えなくなります。', 'warn');
+  if (poor(v)) return lineHTML('key', 'カードキーがない。|行き先を変える', 'warn');
   const { what, who } = v.step, [sign, say] = STEP[what];
   return lineHTML(sign, say(folk(who)), what === 'go' ? 'good' : sign === 'warn' || what === 'line' ? 'warn' : '');
 }
@@ -417,5 +430,5 @@ function roomFoot(v) {
   const say = (text) => '<span>' + (wait ? '確かめている…' : text) + '</span>' + to;
   const own = v.trial || !v.map ? '' : lacks();
   return (own ? button('base', '<span>拠点に戻る</span><small>' + own + '</small>', 'ghost two own') : button('base', '拠点に戻る', 'ghost')) + (!v.lead ? button('ready', say(v.ready ? '準備を取り消す' : '準備よし'), (v.ready ? '' : 'primary') + look, what === 'asking' || (!v.ready && (what === 'closed' || !v.map)), ' data-v="' + (v.ready ? 0 : 1) + '"' + more)
-    : waits(v) ? button('copy', copies(), 'primary', false, FIRST) : button('go', say('出撃する'), 'primary' + look, !['go', 'rest', 'check'].includes(what), more));
+    : waits(v) ? button('copy', copies(), 'primary', false, FIRST) : button('go', say('出撃する'), 'primary' + look, poor(v) || !['go', 'rest', 'check'].includes(what), more));
 }

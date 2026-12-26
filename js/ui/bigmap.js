@@ -56,12 +56,18 @@ export function layNames(m, s, width, { px = 12, small = 11.5, taken = [] } = {}
     if (next.at.length) put({ of: 'exit', n: next.e.q.n, kind: next.e.q.kind, text: next.e.q.name, word: next.word, px, x: next.at[0][0], y: next.at[0][1], w: next.w, h });
     left = left.filter((e) => e !== next.e);
   }
-  /** The names of the districts from the danger `most` down to `least`, the dangerous ones first. */
+  const red = (m.zones || []).filter((z) => z.tier === 3).map(({ rect: [x, y, w, h] }) => [x * s, y * s, (x + w) * s, (y + h) * s]);
+  /**
+   * The names of the districts from the danger `most` down to `least`, the dangerous ones first. A red one that is a little too small for its name has it below or above:
+   * a red square on the chart that says nothing is a riddle.
+   */
   const zones = (most, least) => {
     for (const z of (m.zones || []).filter((z) => (z.tier || 1) <= most && (z.tier || 1) >= least).sort((a, b) => (b.tier || 1) - (a.tier || 1))) {
       const [a, b, zw, zh] = z.rect.map((v) => v * s), w = width(z.name, small, false) + 4, hz = Math.round(small * 1.3);
-      if (w > zw + 6 || hz > zh) continue;
-      const at = SPOTS.map(([i, j]) => [a + zw / 2 + j * Math.max(0, (zw - w) / 2), b + zh / 2 + i * Math.max(0, (zh - hz) / 2)]).find(([x, y]) => fits(around(x, y, w / 2, hz / 2)));
+      const out = w > zw + 6 || hz > zh, box = ([x, y]) => around(x, y, w / 2, hz / 2);
+      if (out && (z.tier !== 3 || w > zw * 2.4)) continue;
+      const at = out ? [b + zh + hz / 2 + 2, b - hz / 2 - 2].map((y) => [a + zw / 2, y]).find((q) => fits(box(q)) && !red.some((r) => hits(r, box(q))))
+        : SPOTS.map(([i, j]) => [a + zw / 2 + j * Math.max(0, (zw - w) / 2), b + zh / 2 + i * Math.max(0, (zh - hz) / 2)]).find((q) => fits(box(q)));
       if (at) put({ of: 'zone', tier: z.tier || 1, text: z.name, px: small, x: at[0], y: at[1], w, h: hz });
     }
   };

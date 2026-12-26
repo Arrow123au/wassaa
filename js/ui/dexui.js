@@ -17,7 +17,7 @@ import { perkText } from '../data/sets.js';
 import { TRADERS } from '../data/traders.js';
 import { confirmDialog, nm, ph, tx } from './dialog.js';
 import { foldHTML, itemImg, longList, safe, sheet, svg, toggleFold } from './kitui.js';
-import { follow, itemCard, kindName, rarityTag, sourcesOf, wantsOf } from './itemui.js';
+import { follow, itemCard, kindName, rarityTag, said, sourcesOf, wantsOf } from './itemui.js';
 import { finder, kindRank } from './invlist.js';
 import { face } from './faceui.js';
 import { trustNews } from './shopui.js';
@@ -155,7 +155,7 @@ async function darkCard(id, ctx, named) {
   const ICON = { salvage: 'net', dive: 'book', find: 'box', map: 'pin', shop: 'trade', barter: 'swap', craft: 'bench', net: 'net', task: 'tasks', set: 'shelf' };
   const s = sheet('<header class="card-top r' + d.rarity + '"><span class="card-pic">' + itemImg(d, false, '', 96, true) + '</span><div class="card-id"><h3>' + (named ? nm(d.name) : '未入手の品') + '</h3><p>' + rarityTag(d) + '<span>' + esc(kindName(d)) + '</span></p></div>' +
     '<button type="button" class="st-x" data-close aria-label="閉じる">' + svg('x') + '</button></header><div class="card-body one scroll"><section class="card-s"><h4>手がかり</h4>' +
-    (from.map((u) => (u.kind === 'find' || u.kind === 'map' ? '<p class="card-l">' + svg(ICON[u.kind]) + '<span>' + ph(u.text) + '</span></p>' : '<button type="button" class="card-l" data-act="to" data-k="' + u.kind + '" data-id="' + esc(u.id || '') + '"' + (u.view ? ' data-v="' + u.view + '"' : '') + '>' + svg(ICON[u.kind]) + '<span>' + ph(u.text) + '</span>' + svg('chevron', 'go') + '</button>')).join('') || '<p class="card-none">だれも行方を知らない</p>') +
+    (from.map((u) => (u.kind === 'find' || u.kind === 'map' ? '<p class="card-l">' + svg(ICON[u.kind]) + '<span>' + said(u.text) + '</span></p>' : '<button type="button" class="card-l" data-act="to" data-k="' + u.kind + '" data-id="' + esc(u.id || '') + '"' + (u.view ? ' data-v="' + u.view + '"' : '') + '>' + svg(ICON[u.kind]) + '<span>' + ph(u.text) + '</span>' + svg('chevron', 'go') + '</button>')).join('') || '<p class="card-none">だれも行方を知らない</p>') +
     '</section><p class="card-none">' + ph(from.some((u) => u.kind === 'dive') ? '持ち帰ると、|名前と説明が図鑑に載る' : '一度でも手にすると、|名前と説明が図鑑に載る') + '</p></div>', { cls: 'card dim', label: named ? d.name : '未入手の品', click(b, sh) { sh.close({ k: b.dataset.k, id: b.dataset.id, v: b.dataset.v }); } });
   const r = await s.done;
   if (r) follow(ctx, r.k, r.id, { view: r.v });

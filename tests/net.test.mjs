@@ -8,7 +8,7 @@ import { Seat } from '../js/net/seat.js';
 import { makeRng } from '../js/core/util.js';
 import { PLAYER } from '../js/config.js';
 import { ITEMS } from '../js/data/items.js';
-import { MAPS } from '../js/data/maps.js';
+import { DESTINATIONS } from '../js/data/maps.js';
 import { TRAITS } from '../js/data/traits.js';
 import { partFits } from '../js/game/gun.js';
 import { newProfile, beginRaid } from '../js/game/profile.js';
@@ -21,12 +21,12 @@ import { simulate, fullest, bytes, cost, pct } from '../tools/netsim.mjs';
 // ------------------------------------------------------------------ the records
 const PI = Math.PI, T18 = 2 ** 18 - 1, GAITS = ['stand', 'sneak', 'walk', 'sprint'], bool = [false, true];
 const span = (from, to, step = 1, up = false) => ({ from, to, step, up }), or = (...o) => o;
-const place = { x: span(0, 8191), y: span(0, 8191) }, foe = span(0, 254), foeOrNone = or(null, foe), seatOrNone = or(null, 0, 1, 2, 3), target = or(null, 0, 1, 2, 3, 4), exit = span(0, 8);
+const place = { x: span(0, 16383), y: span(0, 16383) }, foe = span(0, 254), foeOrNone = or(null, foe), seatOrNone = or(null, 0, 1, 2, 3), target = or(null, 0, 1, 2, 3, 4), exit = span(0, 8);
 /** What may come out of every record, written down here once more and on purpose not taken from codec.js: a mistake there must not confirm itself. */
 const MAY = {
   me: {
-    at: span(0, T18), x: span(0, 8191.5, 0.5), y: span(0, 8191.5, 0.5), face: span(-PI, PI, PI / 128), aim: span(-PI, PI, PI / 256), gait: GAITS, hp: span(0, 1, 1 / 63, true),
-    life: ['up', 'down', 'dead', 'out'], act: ['', 'reload', 'heal', 'throw', 'search', 'unlock', 'help', 'radio', 'exit', 'away'], gun: span(0, 3), lamp: span(0, 3), laser: bool, bleed: bool, exit: or(null, exit), rest: span(0, 63),
+    at: span(0, T18), x: span(0, 16383.5, 0.5), y: span(0, 16383.5, 0.5), face: span(-PI, PI, PI / 128), aim: span(-PI, PI, PI / 256), gait: GAITS, hp: span(0, 1, 1 / 63, true),
+    life: ['up', 'down', 'dead', 'out'], act: ['', 'reload', 'heal', 'throw', 'search', 'unlock', 'help', 'radio', 'exit', 'away'], gun: span(0, 3), lamp: span(0, 3), laser: bool, bleed: bool, exit: or(null, exit), rest: span(0, 63), paid: bool,
   },
   look: { gun0: span(0, 8191), gun1: span(0, 8191), quiet0: bool, quiet1: bool, reach0: span(0, 3048, 24), reach1: span(0, 3048, 24), armor: span(0, 7), helmet: span(0, 7), pack: span(0, 3), skill: span(0, 3), loud: span(0, 1.55, 0.05) },
   follow: { host: span(0, 3), term: span(0, 1023), raid: span(0, 63) },
@@ -35,13 +35,13 @@ const MAY = {
   foes: { age: span(0, 63), aim: span(-PI, PI, PI / 512), foe, target, error: span(-0.896, 0.8925, 0.0035), mark: span(0, 15) },
   hit: { foe, dmg: span(0, 2047.5, 0.5), part: span(0, 7), flags: span(0, 7) },
   door: { n: span(0, 7), open: bool }, switch: { n: span(0, 3), left: span(0, 63.5, 0.5) }, pay: { exit, own: bool }, lock: { n: span(0, 63) }, box: { n: span(0, 510) },
-  died: { foe, by: seatOrNone, head: bool, helpers: Array(4).fill(bool), when: span(0, 1023), ...place },
-  toss: { kind: span(0, 127), foe: foeOrNone, ...place, tx: span(0, 8191), ty: span(0, 8191), fuse: span(0, 12.75, 0.05) },
+  died: { foe, by: seatOrNone, head: bool, helpers: Array(4).fill(bool), when: span(0, 2047), ...place },
+  toss: { kind: span(0, 127), foe: foeOrNone, ...place, tx: span(0, 16383), ty: span(0, 16383), fuse: span(0, 12.75, 0.05) },
   noise: { kind: span(0, 15), r: span(0, 2016, 32) }, voice: { foe, line: span(0, 15) }, help: { who: span(0, 3) }, call: { kind: span(0, 15), ...place },
-  out: { how: ['left', 'dead', 'exit'], exit: or(null, exit) },
+  out: { how: ['left', 'dead', 'exit'], exit: or(null, exit) }, pulse: { foe, rage: bool, ...place },
   world: {
     t: span(0, T18), doors: Array(8).fill(bool), switches: Array(4).fill(bool), exits: Array(9).fill(span(0, 3)), locks: Array(64).fill(bool), until: Array(4).fill(span(0, 63.5, 0.5)),
-    supply: span(0, 15), sx: span(0, 255), sy: span(0, 255), tide: span(0, 3), signal: span(0, 7), signalT: span(0, 127), wave: span(0, 255),
+    supply: span(0, 15), sx: span(0, 511), sy: span(0, 511), tide: span(0, 3), signal: span(0, 7), signalT: span(0, 127), wave: span(0, 255),
   },
   foe: {
     ...place, aim: span(-PI, PI, PI / 64), gait: GAITS, alert: span(0, 3), act: ['', 'reload', 'heal', 'throw', 'search', 'radio', 'exit'], hp: span(0, 1, 1 / 31, true),
@@ -81,7 +81,7 @@ function checkMessage(d) {
     assert.ok(fits(span(0, 65535), d.events.first) && d.events.list.length <= 255);
     for (const e of d.events.list) if (e) {
       assert.ok(EVENT_TYPES.includes(e.type) && fits(EVENT_AT, e.at)); checkRecord(e.type, e, true);
-      if (['hit', 'died', 'voice'].includes(e.type)) assert.notEqual(e.foe, null);
+      if (['hit', 'died', 'voice', 'pulse'].includes(e.type)) assert.notEqual(e.foe, null);
       if (e.type === 'pay') assert.notEqual(e.exit, null);
     }
   }
@@ -147,7 +147,7 @@ test('what is out of range becomes the nearest that can be said, never something
     me: { at: 2 ** 18 + 5, x: -40, y: 1e9, face: 7, aim: -100, gait: 'flying', hp: 0.0001, life: undefined, act: 'dancing', gun: NaN, lamp: Infinity, exit: 9 }, look: null,
     shots: { own: Array.from({ length: 40 }, (_, i) => ({ age: 60 - i, aim: 0 })), foes: null }, events: { first: 7, list: [{ type: 'hit', at: 4096 + 3, foe: 255, dmg: 900 }, { type: 'switch', at: 1, n: 3, left: 99 }] },
   }));
-  assert.deepEqual([d.me.at, d.me.x, d.me.y, d.me.gait, d.me.life, d.me.act, d.me.gun, d.me.lamp, d.me.exit], [5, 0, 8191.5, 'stand', 'up', '', 0, 3, null]);
+  assert.deepEqual([d.me.at, d.me.x, d.me.y, d.me.gait, d.me.life, d.me.act, d.me.gun, d.me.lamp, d.me.exit], [5, 0, 16383.5, 'stand', 'up', '', 0, 3, null]);
   assert.ok(d.me.hp > 0 && d.me.hp < 0.02, 'who has a little left is not shown with nothing');
   assert.ok(Math.abs(d.me.face - (7 - 2 * PI)) < 0.02 && Math.abs(Math.sin(d.me.aim - -100)) < 0.01, 'a direction goes round');
   assert.equal(d.look.gun0, 0); assert.equal(d.shots.own.length, 31); assert.equal(d.shots.own[30].age, 21, 'the newest shots stay');
@@ -191,7 +191,7 @@ test('the longest message a raid can need fits, and its size is counted right', 
   const full = fullest(), d = encode(full), bare = bytes(encode({ ...full, events: {} })), back = decode(d);
   assert.ok(bytes(d) <= LIMIT && LIMIT < 4096, bytes(d) + ' bytes'); assert.ok(bytes(d) > LIMIT - 20, 'and the events fill it: ' + bytes(d));
   assert.ok(bare < 3100, 'everybody alive, all shots, the longest name: ' + bare);
-  assert.equal(back.world.foes.length, 255); assert.equal(back.shots.foes.length, 63); assert.ok(back.events.list.length > 60, back.events.list.length + ' events in the same message');
+  assert.equal(back.world.foes.length, 255); assert.equal(back.shots.foes.length, 63); assert.ok(back.events.list.length > 50, back.events.list.length + ' events in the same message');
   assert.ok(!/[^A-Za-z0-9_-]/.test(d.p + d.l + d.f + d.a + d.s + d.e + d.w), 'no letter that JSON would write as two');
   for (const name of ['"'.repeat(8), '\\"'.repeat(4), '\u{20BB7}'.repeat(8), 'ﷺ'.repeat(8)]) { const s = bytes(encode({ ...full, name })); assert.ok(s <= LIMIT && s > LIMIT - 20, name + ' ' + s); }
   // The table of the design: 30 alive of 45, as it was measured there, and the busiest second.
@@ -207,10 +207,11 @@ test('the game of today fits into the records', () => {            // if not: wi
   }));
   assert.ok(loudest > 2000 && loudest <= MAY.look.reach0.to, Math.round(loudest) + ' px');
   assert.ok(items.length <= MAY.look.gun0.to, items.length + ' items; 0 is none'); assert.ok(items.filter((d) => d.type === 'throw').length <= upTo(MAY.toss.kind));
-  for (const [id, mapDef] of Object.entries(MAPS)) {
+  for (const [id, mapDef] of Object.entries(DESTINATIONS)) {
     const p = newProfile(), r = new Raid({ mapDef, inv: beginRaid(p), profile: p, seed: 1 }), m = r.map;
     const has = { wide: m.w, high: m.h, boxes: m.containers.length, locks: m.containers.filter((c) => c.lock).length, doors: m.doors.length, switches: r.switches.length, exits: r.extracts.length, enemies: r.actors.length };
-    const most = { wide: 256, high: 256, boxes: upTo(MAY.box.n), locks: upTo(MAY.lock.n), doors: upTo(MAY.door.n), switches: upTo(MAY.switch.n), exits: upTo(exit), enemies: 84 };
+    const most = { wide: 512, high: 512, boxes: upTo(MAY.box.n), locks: upTo(MAY.lock.n), doors: upTo(MAY.door.n), switches: upTo(MAY.switch.n), exits: upTo(exit), enemies: 84, secs: MAY.died.when.to };
+    has.secs = r.timeLimit + 300;                                // the tide after it lets nobody live for minutes (RAID.tide)
     for (const k in has) assert.ok(has[k] <= most[k], `${id}: ${has[k]} ${k}, the records hold ${most[k]}`);
   }
   const skill = valueAt(SKILLS.run.fx.find((f) => f[0] === 'fast'), MAX) * STRENGTH, gear = Math.max(1, ...items.map((d) => d.speedMul || 1));
