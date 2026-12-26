@@ -10,11 +10,17 @@ import { TREK } from '../js/data/trek.js';
 import { BARTER } from '../js/data/barter.js';
 import { TRADER_IDS } from '../js/data/traders.js';
 import { traderStock } from '../js/game/shop.js';
-import { MOST, isCode } from '../js/net/lobby.js';
+import { MOST } from '../js/net/lobby.js';
 import { PARTS } from '../js/raid/body.js';
 import { DIVES } from '../js/data/dives.js';
-import { CALLS } from '../js/ui/callui.js';
-import { KEY_MAP } from '../js/core/keys.js';
+import { DESTINATIONS, MAPS } from '../js/data/maps.js';
+import { RARITY_NAMES } from '../js/data/items.js';
+import { PASS, RELICS } from '../js/data/cat/atoll.js';
+import { ATOLL, passCount, ward } from '../js/game/atoll.js';
+import { insurable } from '../js/game/care.js';
+import { depart, spendPass } from '../js/game/intel.js';
+import { autoPlace, pouchRefuses } from '../js/game/inventory.js';
+import { def, newItem } from '../js/game/itemutil.js';
 
 const text = NEWS.rows.map((r) => r.join('：')).join('\n');
 
@@ -33,29 +39,32 @@ test('a newcomer never sees the news, a returning player once', () => {
 });
 
 test('the numbers on the card are those of the game', () => {
-  assert.ok(text.includes('最大' + MOST + '人') && NEWS.lead.startsWith('2人から' + MOST + '人で'), MOST + ' people');
-  assert.ok(text.includes('4文字のコード') && isCode('K7RM') && !isCode('K7R') && !isCode('K7RMA'), 'a code has four characters');
-  assert.ok(text.includes(COOP.down.s + '秒のうちなら、仲間が助け起こせる。レイド中に' + COOP.down.times + '回まで'), 'down: ' + JSON.stringify(COOP.down));
-  assert.ok(text.includes('（キーボードはV）で、' + CALLS.length + 'つの言葉を仲間に送れる') && KEY_MAP.call === 'KeyV', 'the calls');
-  assert.ok(COOP.strays.every((n, i, l) => i < 2 || n > l[i - 1]), 'more people, more enemies');
+  const { sectors, timeLimit } = DESTINATIONS[ATOLL], places = Object.keys(DESTINATIONS).length, old = Object.keys(MAPS).length;
+  assert.ok(NEWS.lead.includes(places + 'つ目の出撃先') && NEWS.lead.includes(old + 'つの地区') && text.includes(old + 'つの地区の箱'), places + ' places');
+  assert.ok(text.includes(sectors.length + '人の頭目をすべて倒すと使える') && text.includes('制限時間は' + timeLimit / 60 + '分'), sectors.length + ' chiefs, ' + timeLimit + ' s');
+  assert.ok([text, NEWS.web[1]].every((s) => s.includes('2人から' + MOST + '人でも渡れる')), MOST + ' people'); assert.ok(COOP.boss.every((n, i, l) => i < 2 || n > l[i - 1]), 'more people, stronger chiefs');
+  // one card for one crossing: it is used up once he is over there, and not before
+  const p = newProfile(); p.flags.map = ATOLL; for (let i = 0; i < 2; i++) assert.ok(autoPlace(p.stash, newItem(PASS)));
+  assert.ok(text.includes('1枚で1回渡れる') && depart(p, { map: ATOLL }) && p.inRaid.card && passCount(p) === 1); spendPass(p); assert.ok(!p.inRaid.card && p.inRaid.spent);
   // and no other number stands on it that nobody checks
-  for (const m of (NEWS.lead + text).match(/\d[\d,]*/g)) assert.ok(['2', String(MOST), String(COOP.down.s), String(CALLS.length)].includes(m), m + ' is nobody\'s number');
+  for (const m of (NEWS.lead + text + NEWS.web[1]).match(/\d[\d,]*/g)) assert.ok(['1', '2', String(MOST), String(old), String(places), String(sectors.length), String(timeLimit / 60)].includes(m), m + ' is nobody\'s number');
 });
 
 test('a web site without claude.ai has a row of its own, which does not send anybody to a button that is not there', () => {
   const old = NEWS.rows.filter((r) => r[0] === NEWS.web[0]);
   assert.equal(old.length, 1, 'it stands in the place of exactly one row');
-  assert.ok(NEWS.web[1].includes('最大' + MOST + '人') && NEWS.web[1].includes('このサイトでは使えない') && !NEWS.web[1].includes('友達を誘う'), NEWS.web[1]);
+  assert.ok(NEWS.web[1].includes('このサイトでは使えない') && !NEWS.web[1].includes('まとめ役') && !NEWS.web[1].includes('仲間と出撃'), NEWS.web[1]);
   // tests/hub.e2e.mjs measures the card as it stands on a web site: the other one must not be longer
   assert.ok(NEWS.web[1].length >= old[0][1].length, NEWS.web[1].length + ' letters for ' + old[0][1].length);
 });
 
-test('the card tells how to set out together, and calls everything as the screens do', () => {
-  const read = (f) => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8').replace(/\|/g, ''), coop = read('js/ui/coopui.js');
-  for (const s of ['仲間と出撃', '部屋を作る', 'まとめ役', '最初のレイドを終えると', '拠点に戻る']) assert.ok(coop.includes(s), s);
-  for (const s of ['「出撃」', '「仲間と出撃」', '部屋を作り', 'まとめ役', '最初のレイドを終えると使える', '「拠点に戻る」', 'ログイン', '招待']) assert.ok(text.includes(s), s);
-  for (const s of ['本番', '試し歩き', '装備は減らず、何も持ち帰れない', '間に合わなければ、持ち込んだ装備を失う']) assert.ok(coop.includes(s) && text.includes(s), s);      // what is at stake, in the same words
-  assert.ok(read('js/ui/screens.js').includes('出撃'));
+test('the card calls everything as the game does, and what it says of the pieces of the chiefs is so', () => {
+  const read = (f) => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8').replace(/\|/g, ''), { name, extracts } = DESTINATIONS[ATOLL];
+  for (const s of ['「' + def(PASS).name + '」', '「' + name + '」', extracts[0].name, '「出撃」']) assert.ok(text.includes(s), s);
+  assert.ok(NEWS.rows.some((r) => r[0] === RARITY_NAMES[7]) && NEWS.title.includes(name)); assert.ok(read('js/ui/coopui.js').includes('まとめ役') && read('js/main.js').includes('人の頭目を倒すまで脱出できません') && read('js/ui/screens.js').includes('出撃'));
+  const p = newProfile();
+  for (const d of RELICS) { p.loadout[d.type] = newItem(d.id); assert.ok(d.rarity === 7 && pouchRefuses(d), d.id); }
+  assert.ok(ward(p.loadout) > 0, 'less harm'); assert.ok(!insurable(p).some((e) => def(e.it).rarity === 7), 'no insurance');
 });
 
 test('what the page says of itself to those who search is true', () => {
