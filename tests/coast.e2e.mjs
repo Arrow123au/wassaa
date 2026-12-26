@@ -112,7 +112,21 @@ async function visit(width, height, full) {
     await page.locator('.cm-search input').fill(text); await page.keyboard.press('Enter');
     await settled();
   };
+  const verifyRows = async () => {
+    const bad = await page.evaluate(() => {
+      const root = document.querySelector('.tr.coast'), errors = [];
+      // A clipped child does not make the button overflow. Read the two lines and price too.
+      for (const el of root.querySelectorAll('.cm-name, .cm-fact, .cm-price')) {
+        const button = el.closest('.cm-row'), b = button.getBoundingClientRect(), c = el.getBoundingClientRect();
+        if (!c.width || el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1 || c.top < b.top || c.bottom > b.bottom)
+          errors.push([button.dataset.k, el.className, c.width, el.scrollWidth, c.top, c.bottom]);
+      }
+      return errors.slice(0, 8);
+    });
+    assert.deepEqual(bad, []);
+  };
   const verify = async () => {
+    await verifyRows();
     const bad = await page.evaluate(() => {
       const errors = [];
       const root = document.querySelector('.tr.coast');
@@ -150,6 +164,7 @@ async function visit(width, height, full) {
     for (const [k, expected] of Object.entries({ rounds: 687, kits: 1011, tac: 1011, throw: 42, blade: 81, tool: 114, band: 117, box: 144, chart: 21, scope: 51 })) {
       await group.selectOption(k); await settled();
       assert.equal(await count(), expected, k);
+      await verify();
     }
     await group.selectOption('all'); await settled();
     await click('[data-cm="fit"]'); await settled();
@@ -165,6 +180,20 @@ async function visit(width, height, full) {
     await page.locator('.cm-list').evaluate(e => { e.scrollTop = e.scrollHeight; });
     await settled(); await verify();
     assert.ok(await page.locator('.cm-row').count() < 120);
+    // The editable search box scrolls when full. Search by both the complete name
+    // and a suffix that fits on a phone. The shelf must show the whole name either way.
+    const parcels = COAST.filter(d => d.parcel).sort((a, b) => b.name.length - a.name.length);
+    for (const d of [parcels[0], parcels.find(d => d.name.startsWith('出航箱'))]) {
+      const offer = page.locator('.cm-row[data-k="' + d.id + '"]');
+      for (const q of [d.name, d.name.slice(-8)]) {
+        await search(q); await offer.waitFor({ state: 'visible' });
+        assert.equal(await count(), 1);
+        assert.equal(await offer.locator('.cm-name').textContent(), d.name);
+        assert.match(await offer.locator('.cm-fact').innerText(), /未開封/);
+        await verifyRows();
+      }
+      await verify();
+    }
     const kit = COAST.find(d => d.parcel && ITEMS[d.parcel[0].id].type === 'weapon' && d.name.length <= 12);
     await search(kit.name); await page.waitForSelector('.cm-row[data-k="' + kit.id + '"]');
     assert.equal(await count(), 1);

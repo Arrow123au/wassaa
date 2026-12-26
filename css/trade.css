@@ -59,6 +59,10 @@ p.tr-next { display: block; }
 .of { position: relative; display: flex; align-items: center; gap: 8px; min-height: 58px; padding: 0 7px 0 0; border: 1px solid var(--line); border-left: 3px solid var(--rc); border-radius: 7px; background: rgba(18, 27, 25, 0.88); }
 .of-open { flex: 1 1 auto; align-self: stretch; display: flex; align-items: center; gap: 10px; min-width: 0; padding: 4px 0 4px 5px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; touch-action: manipulation; }
 #scr-hub .of-open:focus-visible { outline-offset: -3px; }
+/* Fit a ten-character name in quotes and the contents of a kit on a small phone.
+   Take the spare room from the gap and picture, keeping the whole row as a touch target. */
+.of-open[data-act="offer"] { --of-gap: clamp(4px, 100% - 200px, 10px); gap: var(--of-gap); }
+.of-open[data-act="offer"] .of-ic { max-width: max(36px, 100% - 152px - var(--of-gap)); }
 .of-ic { flex: none; display: grid; place-items: center; width: 60px; height: 48px; padding: 3px; border-radius: 6px; background: rgba(159, 179, 171, 0.07); }
 .of-ic .it-img { width: auto; height: auto; max-width: 100%; max-height: 42px; min-height: 0; }
 .of-tx { flex: 1 1 auto; display: flex; flex-direction: column; gap: 1px; min-width: 0; }
@@ -406,9 +410,14 @@ p.tr-next { display: block; }
 .cm-row { height: 76px; width: 100%; display: grid; grid-template-columns: 56px minmax(0,1fr) auto; gap: 8px; align-items: center; padding: 5px 9px 5px 4px; text-align: left; color: var(--bone); border-radius: 8px; border: 1px solid #32423c; border-left: 3px solid var(--rc, #79938c); background: linear-gradient(120deg, #202e2a, #141f1e); cursor: pointer; touch-action: manipulation; }
 .cm-row:active { background: #294239; }
 .cm-row .of-ic { width: 100%; }
-.cm-data { min-width: 0; display: grid; gap: 3px; }
-.cm-name, .cm-fact { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.cm-data { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 3px; container-type: inline-size; }
+.cm-name, .cm-fact { white-space: normal; text-wrap: balance; }
 .cm-name { font: 700 14px/1.35 var(--f-jp); }
+.cm-wide { display: none; }
+@container (min-width: 320px) {
+  .cm-short { display: none; }
+  .cm-wide { display: inline; }
+}
 .cm-fact { font: 500 12px/1.4 var(--f-jp); color: var(--mist); }
 .cm-price { font: 700 14px/1.2 var(--f-jp); white-space: nowrap; color: #cfecc9; }
 .cm-price.dim { color: var(--mist); }

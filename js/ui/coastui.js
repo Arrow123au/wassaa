@@ -2,6 +2,8 @@
 // A long list only draws the rows in and near the window, never thousands of thumbnails.
 import { fmt, esc } from '../core/util.js';
 import { COAST } from '../data/coast.js';
+import { ITEMS, TYPE_NAMES } from '../data/items.js';
+import { ph } from './dialog.js';
 import { MARKET_GROUPS, marketOffer, marketGroup, marketLevel, fitsOwned } from '../game/coastshop.js';
 import { finder } from './invlist.js';
 import { reads } from './kana.js';
@@ -15,12 +17,33 @@ export function resetCoast(id) {
   Object.assign(query, { text: place?.name || '', group: 'all', ready: false, fit: false });
 }
 
+// On the smallest shelf a long kit name needs two lines. Keep a single line
+// for its contents. Opening the offer always shows the exact list and counts.
+function parcelSummary(d) {
+  const count = d.parcel.length, first = ITEMS[d.parcel[0].id].type;
+  const alike = d.parcel.every(a => ITEMS[a.id].type === first);
+  if (alike && first === 'ammo') {
+    const rounds = d.parcel.reduce((n, a) => n + a.n, 0);
+    return '未開封 · ' + (count > 1 ? count + '種 計' : '') + rounds + '発入り';
+  }
+  if (first === 'weapon') return '未開封 · 銃・弾薬・部品';
+  return '未開封 · ' + TYPE_NAMES[first] + (alike ? '' : 'など') + count + '種';
+}
+
+// Keep each effect together with its figure even when the two effects need separate lines.
+function marketFacts(d) {
+  const parts = factLine(d).split(' · ');
+  return parts.map((text, i) => '<span class="nb">' + ph(text) + (i < parts.length - 1 ? ' ·' : '') + '</span>').join(' ');
+}
+
 const row = (p, d) => {
   const o = marketOffer(p, d.id);
   const right = o.locked ? 'Lv ' + o.minLevel + ' で解放' : fmt(o.price) + ' CR';
   return '<button class="cm-row r' + d.rarity + '" type="button" data-act="coastoffer" data-k="' + d.id + '">' +
     '<span class="of-ic">' + itemImg(d) + '</span><span class="cm-data"><span class="cm-name">' + itemName(d) + (o.n > 1 ? ' ×' + o.n : '') + '</span>' +
-    '<span class="cm-fact">' + esc(factLine(d)) + '</span></span>' +
+    '<span class="cm-fact">' + (d.parcel
+      ? '<span class="cm-short">' + ph(parcelSummary(d)) + '</span><span class="cm-wide">' + ph(factLine(d)) + '</span>'
+      : marketFacts(d)) + '</span></span>' +
     '<span class="cm-price' + (o.locked || p.credits < o.price ? ' dim' : '') + '">' + right + '</span></button>';
 };
 
