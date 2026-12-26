@@ -171,4 +171,104 @@ export const TRADER_TASKS = [
     goal: { type: 'loot_value', map: 'shipyard', n: 300000 },
     reward: { cr: 600000, xp: 25000, items: [['vest_frame', 1], ['helm_quad', 1]] }, requires: ['mi_heads', 'mi_steps'], minLevel: 15,
   },
+  // ---- 霧浜港湾地区. On each coast, keep the switch before its ride. Both can count on one trip.
+  {
+    id: 'to_feeder', name: '電気を食う船', giver: 'toji',
+    desc: '東の荷揚げ場に艀を呼びたい。あいつは油じゃ動かねえ。東変電所の給電盤を頼む。',
+    goal: { type: 'switch', map: 'port', switch: 'sw_feeder', n: 1 },
+    reward: { cr: 10000, xp: 800, items: [['tool_arm_rivet', 1]] }, requires: ['last_train'], minLevel: 4,
+  },
+  {
+    id: 'ka_barge', name: '長靴の丈', giver: 'kanna',
+    desc: '東の荷揚げ場から電動艀で帰っておいで。ズボンに残る塩の線で、長靴の丈を決めるんだ。',
+    goal: { type: 'extract_via', map: 'port', extract: 'power_barge', n: 1 },
+    reward: { cr: 14000, xp: 1100, items: [['rig_tk_tackle', 1]] }, requires: ['to_feeder'], minLevel: 4,
+  },
+  {
+    id: 'yu_ferry', name: '七番浮標の先', giver: 'yura',
+    desc: '客船桟橋の先で、水先人が毎晩ひと声かけてたの。沖の渡し場から、あの人と同じ道で帰ってみて。',
+    goal: { type: 'extract_via', map: 'port', extract: 'outer_ferry', n: 1 },
+    reward: { cr: 12000, xp: 1000, items: [['key_port_22', 1]] }, requires: ['white_band'], minLevel: 4,
+  },
+  {
+    id: 'yu_pilot', name: '毎晩の一行', giver: 'yura',
+    desc: '最後に返事があった日を知りたいの。新客船ターミナルの書類棚に、水先人の手帳がないかしら。',
+    goal: { type: 'handover', map: 'port', item: 'g_dc_pilot', n: 1 },
+    reward: { cr: 18000, xp: 1350, items: [['key_port_20', 1], ['th_smoke_green', 2]] }, requires: ['yu_ferry'], minLevel: 5,
+  },
+  // ---- 潮見製油所
+  {
+    id: 'to_turbine', name: 'もう一つの電源', giver: 'toji',
+    desc: '非常電源じゃ軌道車までは動かねえ。自家発電所に行って、発電機を回してくれ。',
+    goal: { type: 'switch', map: 'refinery', switch: 'sw_turbine', n: 1 },
+    reward: { cr: 13500, xp: 1050, items: [['tool_gun_case', 1]] }, requires: ['tug_home'], minLevel: 5,
+  },
+  {
+    id: 'na_railcar', name: '担架の長さ', giver: 'nagi',
+    desc: '硫黄置場からの軌道車に、担架ごと乗れるか見てきて。足が少し出るくらいなら、私が支える。',
+    goal: { type: 'extract_via', map: 'refinery', extract: 'railcar', n: 1 },
+    reward: { cr: 18000, xp: 1400, items: [['med_rollkit', 1], ['hemostat', 2]] }, requires: ['to_turbine'], minLevel: 5,
+  },
+  {
+    id: 'yo_pipework', name: '銃口ひとつ分', giver: 'yoichi',
+    desc: '分解塔の配管に長い銃口を引っかけるな。短機関銃に慣れておけ。潮見のストレイを四人だ。',
+    goal: { type: 'kill', map: 'refinery', faction: 'stray', wclass: 'smg', n: 4 },
+    reward: { cr: 17000, xp: 1350, items: [['a9_ap', 60], ['st_pr_akari', 1]] }, requires: ['pipe_sweep'], minLevel: 6,
+  },
+  {
+    id: 'na_lifeboat', name: '空っぽの舟', giver: 'nagi',
+    desc: '油槽船跡の南に救命艇が残ってる。あれで帰って。空っぽの舟が流れてくるのは、もう見たくない。',
+    goal: { type: 'extract_via', map: 'refinery', extract: 'lifeboat', n: 1 },
+    reward: { cr: 20500, xp: 1550, items: [['surgkit', 1], ['med_styptic', 2]] }, requires: ['yo_pipework'], minLevel: 6,
+  },
+  // ---- 黒崎造船所
+  {
+    id: 'to_bridge', name: '橋から呼ぶ車', giver: 'toji',
+    desc: '水門と間違えるなよ。資材運搬車に合図を送るのは、跳ね橋のところにある信号盤だ。',
+    goal: { type: 'switch', map: 'shipyard', switch: 'sw_bridge', n: 1 },
+    reward: { cr: 18500, xp: 1450, items: [['tool_arm_tile', 1]] }, requires: ['barge_out'], minLevel: 7,
+  },
+  {
+    id: 'ka_carrier', name: '荷台の星空', giver: 'kanna',
+    desc: '工員宿舎の西から資材運搬車で帰っておいで。荷台で星が見えたら、またシートを縫い直さなきゃね。',
+    goal: { type: 'extract_via', map: 'shipyard', extract: 'carrier', n: 1 },
+    reward: { cr: 26500, xp: 1900, items: [['bp_t_tool', 1]] }, requires: ['to_bridge'], minLevel: 7,
+  },
+  {
+    id: 'yo_mooring', name: '水面すれすれ', giver: 'yoichi',
+    desc: '潜水艇庫の先、沖の係船杭から帰れ。水際から見上げると、どこから狙われてたかよく分かる。',
+    goal: { type: 'extract_via', map: 'shipyard', extract: 'mooring', n: 1 },
+    reward: { cr: 22500, xp: 1650, items: [['a556_mt', 60], ['th_smoke_black', 1]] }, requires: ['flood_gate'], minLevel: 7,
+  },
+  {
+    id: 'yu_launch', name: '写真の裏側', giver: 'yura',
+    desc: '十三番船の進水式の写真にも、あの杭が写ってるはず。現図場の書類棚を探して。裏の字も読みたいの。',
+    goal: { type: 'handover', map: 'shipyard', item: 'g_dc_launch', n: 1 },
+    reward: { cr: 31000, xp: 2200, items: [['key_shipyard_24', 1]] }, requires: ['yo_mooring'], minLevel: 8,
+  },
+  // ---- 鴎崎検疫岬
+  {
+    id: 'yu_signallamp', name: '海図の端に', giver: 'yura',
+    desc: '古い海図の端に、子供の字で「ここから船を呼べる」って。旧砲台の信号灯をつけてみて。',
+    goal: { type: 'switch', map: 'cape', switch: 'sw_signallamp', n: 1 },
+    reward: { cr: 29000, xp: 2000, items: [['key_cape_22', 1], ['key_cape_25', 1]] }, requires: ['cape_gondola'], minLevel: 9,
+  },
+  {
+    id: 'na_signalboat', name: '迎えの白い布', giver: 'nagi',
+    desc: '座礁した検疫船の東に信号船が着くの。帰りはその船に乗って。岸で白い布を振るから。',
+    goal: { type: 'extract_via', map: 'cape', extract: 'signal_boat', n: 1 },
+    reward: { cr: 42000, xp: 2800, items: [['med_doctorbag', 1], ['antidote', 1]] }, requires: ['yu_signallamp'], minLevel: 9,
+  },
+  {
+    id: 'yo_ward', name: '病棟の見張り', giver: 'yoichi',
+    desc: '離れ病棟まで白い腕章でいっぱいだ。岬のどこでもいい。ウォーデンを四人減らせ。',
+    goal: { type: 'kill', map: 'cape', faction: 'warden', n: 4 },
+    reward: { cr: 32000, xp: 2200, items: [['a762_ap', 40], ['tool_gun_case', 1]] }, requires: ['cape_winch'], minLevel: 8,
+  },
+  {
+    id: 'ka_gauge', name: '濡れない高さ', giver: 'kanna',
+    desc: '南の検潮所から海へ出ると桟橋だよ。そこから帰っておいで。避難袋をつるす高さを決めたいんだ。',
+    goal: { type: 'extract_via', map: 'cape', extract: 'gauge_pier', n: 1 },
+    reward: { cr: 30000, xp: 2100, items: [['bp_frogman', 1], ['aux_tk_wrap', 1]] }, requires: ['yo_ward'], minLevel: 8,
+  },
 ];

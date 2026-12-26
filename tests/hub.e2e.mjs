@@ -915,10 +915,10 @@ async function run(width, height, how) {
   await settle();
   const start = await look(() => {
     const T = window.__T, all = T.M.ALL_TASKS;
-    return { jobs: [...document.querySelectorAll('[data-task]')].map((e) => e.dataset.task).sort().join() === all.map((t) => t.id).sort().join(), folds: [...document.querySelectorAll('.tk-fold')].map((d) => [d.open, d.querySelector('summary').textContent, d.querySelectorAll('.tk').length]),
+    return { jobs: all.length === 80 && [...document.querySelectorAll('[data-task]')].map((e) => e.dataset.task).sort().join() === all.map((t) => t.id).sort().join(), folds: [...document.querySelectorAll('.tk-fold')].map((d) => [d.open, d.querySelector('summary').textContent, d.querySelectorAll('.tk').length]),
       names: T.M.TRADER_IDS.map((id) => T.M.TRADERS[id].name), first: T.shown('.tk-name') };
   });
-  check(D + '依頼: every job once, the locked ones folded by the trader who gives them', start.jobs && start.first && start.folds.length === 6 && start.folds.every(([open, t, n], i) => !open && t.startsWith(start.names[i] + n + '件')), start);
+  check(D + '依頼: every one of the 80 jobs once, the locked ones folded by the trader who gives them', start.jobs && start.first && start.folds.length === 6 && start.folds.every(([open, t, n], i) => !open && t.startsWith(start.names[i] + n + '件')), start);
   check(D + '依頼: a locked group names the level that opens its next job', /Lv 2/.test(start.folds[1]?.[1]) && /Lv 3/.test(start.folds[4]?.[1]), start.folds);
   await rules('依頼 new');
   await press('summary[data-k="yoichi"]');
@@ -948,6 +948,23 @@ async function run(width, height, how) {
   await rules('依頼 every map');
   const chips = await look(() => { const c = [...document.querySelectorAll('[data-act="place"]')], r = c.map((e) => e.getBoundingClientRect()); return { names: c.map((e) => e.textContent), rows: new Set(r.map((q) => Math.round(q.top))).size, high: document.querySelector('[data-act="place"]').parentElement.offsetHeight }; });
   check(D + '依頼: a chip for each map, all in one row', chips.names.length === 6 && new Set(chips.names).size === 6 && chips.rows === 1 && chips.high < 50, chips);
+  // The 16 jobs of the new districts. A regional handover also appears under 納品.
+  for (const where of ['port', 'refinery', 'shipyard', 'cape', 'home', 'all']) {
+    await press('[data-act="place"][data-v="' + where + '"]');
+    const group = await look((id) => {
+      const { ALL_TASKS, goalText, goalPlace } = window.__T.M;
+      const jobs = ALL_TASKS.slice(64, 80), cards = [...document.querySelectorAll('.tk.st-active')];
+      const shown = cards.filter((c) => jobs.some((t) => t.id === c.dataset.task));
+      const want = jobs.filter((t) => id === 'all' || (id === 'home' ? t.goal.type === 'handover' : t.goal.map === id));
+      const correct = want.every((t) => {
+        const card = shown.find((c) => c.dataset.task === t.id);
+        const line = card?.querySelector('.tk-goal')?.textContent.replace(/\s/g, '');
+        return card?.querySelector('.tk-name')?.textContent === t.name && line?.startsWith(goalPlace(t.goal) + goalText(t.goal));
+      });
+      return { n: shown.length, correct, on: document.querySelector('[data-act="place"][aria-pressed="true"]')?.dataset.v };
+    }, where);
+    check(D + '依頼: new routes and handovers under ' + where, group.on === where && group.correct && group.n === (where === 'all' ? 16 : where === 'home' ? 2 : 4), group);
+  }
   await look(() => {
     const p = window.__T.fresh(3, 60000), set = (id, state, progress) => { p.tasks[id] = { state, progress }; };
     set('first_run', 'claimed', 1); set('port_call', 'claimed', 1); set('stray_cull', 'done', 5); set('port_spool', 'done', 1); set('lost_data', 'active', 1); set('power_on', 'active', 0);
