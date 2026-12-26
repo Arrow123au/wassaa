@@ -12,7 +12,7 @@ export function contentsOf(d) {
 export function unseal(p, it, source) {
   const d = def(it), bag = p?.loadout, stash = p?.stash;
   const index = source?.items?.findIndex((e) => e.it === it) ?? -1;
-  if (index < 0 || !d.parcel?.length || it.issued || !stash ||
+  if (p?.inRaid || index < 0 || !d.parcel?.length || it.issued || !stash ||
       ![stash, bag?.backpack?.g, bag?.rig?.g, bag?.pockets, bag?.pouch].includes(source)) {
     return { ok: false, msg: 'この箱は開けられない' };
   }

@@ -125,6 +125,12 @@ test('partial stack merges roll back exactly. A bag, the stash and an unowned gr
   assert.deepEqual(p, before);
   p.stash.w++;
   assert.equal(unseal(p, item, { ...grid }).ok, false);
+  // A confirmation from an earlier hub session must not cash in a carried box during a raid.
+  p.inRaid = { at: 10 };
+  const during = structuredClone(p);
+  assert.equal(unseal(p, item, grid).ok, false);
+  assert.deepEqual(p, during);
+  p.inRaid = null;
   item.issued = true; assert.equal(unseal(p, item, grid).ok, false); delete item.issued;
   assert.ok(unseal(p, item, grid).ok);
   assert.equal(p.stash.items[0].it, rounds);
