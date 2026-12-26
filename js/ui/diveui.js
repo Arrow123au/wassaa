@@ -12,7 +12,7 @@ import { ph, nm, tx } from './dialog.js';
 import { itemImg, svg } from './kitui.js';
 import { bay } from './bay.js';
 
-const COAST = { port: '霧浜', refinery: '潮見', shipyard: '黒崎' };
+const COAST = { port: '霧浜', refinery: '潮見', shipyard: '黒崎', cape: '鴎崎' };
 const AFTER = {
   port: [
     '朝、桟橋に小さな椅子が一つ増えていた。脚が一本だけ短い。',
@@ -31,6 +31,12 @@ const AFTER = {
     '修理用の舟が一つ戻った。床に泥の足跡。左足を少し引きずっている。',
     '二隻目には古い木槌が積んであった。握りに見慣れた三本の傷がある。',
     '水門の向こうを三つ叩く。二つ、ゆっくり返ってきた。棟梁が帰る。今度は、こちらが門を押さえる番だ。',
+  ],
+  cape: [
+    '港から小包が届いた。白い産着が一枚。左の袖だけ縫い目が大きい。',
+    '包み紙の裏に母親の字で、もう着られなくなりました、とある。続きは潮で読めない。',
+    '検疫桟橋で洗って干した。夕方、灯台の窓から長い釣り糸が下りてきた。先に洗濯ばさみが一つ。',
+    '産着を挟むと、するすると上がった。翌朝、足元に白い包みが戻っていた。左の袖が、指二本ぶん伸びている。',
   ],
 };
 const MILESTONES = [1, 4, 12, 16];
@@ -53,7 +59,7 @@ export function openDive(o) {
 /** A link from deployment, also available on the first raid. */
 export function diveBanner(p, map) {
   const active = activeDive(p), on = active?.map === map.id;
-  if (!active && !Object.hasOwn(COAST, map.id)) return '';   // no files about this district yet (the cape)
+  if (!active && !Object.hasOwn(COAST, map.id)) return '';   // e.g. the atoll has no case files
   const title = active ? '調査中・' + active.f.title : '潮の記憶';
   const line = !active ? 'この地区の|幻を探す' : on ? active.site.zone + '・' + part(active) : COAST[active.map] + 'で調査';
   return '<button type="button" class="dv-banner' + (on ? ' on' : '') + '" data-act="dives">' +
@@ -86,7 +92,7 @@ function files(p) {
   const show = (f) => filter === 'all' || (filter === 'kit' ? def(f.id).type !== 'valuable' : def(f.id).type === 'valuable');
   const cases = DIVES.filter((f) => f.map === area && show(f));
   return '<div class="dv dv-' + area + ' dv-files"><div class="dv-side"><header class="dv-cover">' + bay(area, n) +
-      '<div><p>' + svg('book') + ph('調査完了') + count(total, 48) + '</p><h3>潮の記憶</h3>' +
+      '<div><p>' + svg('book') + ph('調査完了') + count(total, DIVES.length) + '</p><h3>潮の記憶</h3>' +
       '<p>' + ph('記録を三つ集め、|幻の品を探す。') + '</p></div></header>' +
     '<nav class="dv-shores" aria-label="調査する地区">' +
       done.map(([k, a]) => '<button type="button" data-act="shore" data-v="' + k + '" aria-pressed="' + (k === area) + '">' +

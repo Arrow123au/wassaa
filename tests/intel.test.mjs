@@ -8,6 +8,7 @@ import { fmtTime, makeRng } from '../js/core/util.js';
 import { MODULES } from '../js/data/hideout.js';
 import { MAPS, mapById } from '../js/data/maps.js';
 import { upgrade } from '../js/game/hideout.js';
+import { pinDive } from '../js/game/dive.js';
 import { commsIntel, depart, nextRaid } from '../js/game/intel.js';
 import { applyRaidResult, beginRaid, giveItems, joinOuts, migrate, newProfile, recoverInterruptedRaid } from '../js/game/profile.js';
 import { Raid } from '../js/raid/raid.js';
@@ -212,5 +213,21 @@ test('出撃 and 隠れ家 say what the level of the 通信室 gives, and nothin
         for (const e of f.chanceExtracts) assert.equal(s.match(new RegExp(e.name + '[^、。]{0,2}(開放|閉鎖)'))?.[1], lv >= 3 ? (e.open ? '開放' : '閉鎖') : undefined, at + ': ' + e.name);
       }
     }
+  }
+});
+
+test('a cape investigation keeps the forecast, receiver, supply drop and exits promised before pinning', () => {
+  for (const trackSignal of [true, false]) for (const n of [0, 1, 2, 3]) {
+    const p = player(8501 + n, { map: 'cape', level: MAPS.cape.minLevel, raids: 8, comms: 3 });
+    const f = commsIntel(p);
+    assert.ok(pinDive(p, 'x_t_puffin'));
+    p.flags.dive.pages.x_t_puffin = n;
+    p.flags.trackSignal = trackSignal;
+    assert.deepEqual(commsIntel(p), f);
+    const { raid } = start(p);
+    assert.deepEqual(wrong(f, raid), []);
+    assert.equal(raid.dive.final, n === 3);
+    assert.equal(raid.dive.tracking, !trackSignal);
+    assert.equal(raid.signal.tracking, trackSignal);
   }
 });

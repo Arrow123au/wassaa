@@ -9,7 +9,7 @@ import { once } from 'node:events';
 import { mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { ITEMS } from '../js/data/items.js';
-import { DIVE_BY_ID } from '../js/data/dives.js';
+import { DIVES, DIVE_BY_ID } from '../js/data/dives.js';
 import { MAPS } from '../js/data/maps.js';
 import { XP } from '../js/config.js';
 
@@ -83,12 +83,20 @@ async function play(width, height, id) {
     }, { level, xp: XP.levels[level - 1] });
     step = 'browse';
     await press('.dv-banner');
+    assert.deepEqual(await page.locator('.dv-shores button').evaluateAll((l) => l.map((b) => b.dataset.v)), ['port', 'refinery', 'shipyard', 'cape']);
+    assert.equal((await page.locator('.dv-cover .dv-count').textContent()).replace(/\s/g, ''), '0/' + DIVES.length);
     await press('.dv-shores [data-v="' + map + '"]');
     await check();
     assert.equal(await page.locator('.dv-case').count(), 16);
     await shot('shore');
     if (level === 1) {
       await press('.dv-shores [data-v="shipyard"]');
+      await press('.dv-case:first-child');
+      assert.equal(await page.locator('.dv-detail [data-act="begin"]').count(), 0);
+      await press('.dv-head [data-act="files"]');
+      await press('.dv-shores [data-v="cape"]');
+      await check();
+      assert.ok((await page.locator('.dv-lv').textContent()).includes('Lv ' + MAPS.cape.minLevel));
       await press('.dv-case:first-child');
       assert.equal(await page.locator('.dv-detail [data-act="begin"]').count(), 0);
       await press('.dv-head [data-act="files"]');
@@ -253,6 +261,7 @@ try {
   for (const args of [
     [320, 568, 'x_t_comet'], [360, 640, 'x_t_rollcall'], [568, 320, 'x_t_ember'], [844, 390, 'x_t_keel'],
     [390, 844, 'x_t_droplet'], [1280, 800, 'x_t_heart'],
+    [320, 568, 'x_t_fairway'], [568, 320, 'x_t_puffin'], [390, 844, 'x_t_bobbin'], [1920, 1080, 'x_t_breather'],
   ]) await play(...args);
 } finally {
   await browser?.close();

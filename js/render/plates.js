@@ -13,3 +13,4 @@ import './ico_trekparts.js';
 import './ico_tidetown.js';
 import './ico_tiderare.js';
 import './ico_atoll.js';
+import './ico_capedive.js';

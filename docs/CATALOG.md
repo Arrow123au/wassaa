@@ -1,6 +1,6 @@
-# FOGLINE カタログ — how the 4,284 items are written and drawn
+# FOGLINE カタログ — how the 4,300 items are written and drawn
 
-The 1,670 additions of BETA 0.8, the 36 keys of the cape, the 1,500 of 潮の記憶, the 1,000 of 渡りの支度 and the five of 遠凪環礁 live in `js/data/cat/*.js` (one line of text per item) and `js/render/ico_*.js` (their drawings).
+The 1,670 additions of BETA 0.8, the 36 keys of the cape, the 1,500 of 潮の記憶, the 1,000 of 渡りの支度, the five of 遠凪環礁 and the 16 investigation finds of 鴎崎 live in `js/data/cat/*.js` (one line of text per item) and `js/render/ico_*.js` (their drawings).
 `js/data/items.js` holds the 70 older ones and the other three of the cape (`ar_gannet`, `v_lens`, `v_logbook`), and merges everything into `ITEMS`.
 
 | module | items | id prefixes | drawings (form prefix) |
@@ -53,6 +53,13 @@ A door or container cannot use this card.
 The four `relic_*` entries must match their station ids, have `map=atoll`, and use rarity 7.
 `spoils` puts each one exclusively on its own chief. `ward` checks the corresponding slot and remaining durability.
 Keep the tier of armour (1–6) independent of rarity. The rainbow rim and 秘宝級 label are in `css/card.css`.
+
+### 鴎崎の調査 (16)
+
+`js/data/cat/capedive.js` and `js/render/ico_capedive.js` add ten valuables, two guns, a helmet, a headset,
+a rig and a backpack. Each uses `map=cape`, rarity 6, an `x_t_*` id matching a file in `js/data/dives.js` and
+a unique `cd_*` form. Keep page `!017` separate from the original `TIDE` chapter and the 39 items on `!010`.
+Only locked containers in the cape can yield them. See `rollRare` in `js/data/pools.js` and SPEC §16.
 
 ### Registration
 
