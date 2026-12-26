@@ -839,7 +839,9 @@ function promptWords(txt) {
   const i = costAt(txt), room = LZ.prMax - (touchCls ? 22 : 54);
   let what = i ? txt.slice(0, i) : txt;
   PW.txt = txt; PW.cost = i ? txt.slice(i + 1, -1) : ''; PW.costW = lineW(PW.cost) * 0.93; PW.two = false;
-  if (portrait && lineW(what) > room) {
+  // A long parcel name can also fill the space above the weapon on a small landscape phone.
+  // Its touch button still says 拾う, so give the full name the label when both cannot fit.
+  if ((portrait || (touchCls && txt.endsWith('を拾う'))) && lineW(what) > room) {
     what = what.replace(/(?:を(?:調べる|漁る|拾う|起動|助け起こす|(?:鍵で|こじ)?開ける)|の錠を外す)$/, '');
     if (!i && lineW(what) > room) {
       const parts = nameHTML(what).replace(/<(?!wbr>)[^>]*>/g, '').replace(/ |(?!^)(?=「)/g, '$&<wbr>').split('<wbr>');

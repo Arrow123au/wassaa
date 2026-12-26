@@ -11,7 +11,7 @@ const brk = (h) => h.replace(/([。！？]　?)(…+[\u3400-\u9fffァ-\u30f6ー]
 export const ph = (s) => '<span class="ph">' + brk(esc(s).replace(/[^\s·;|。、・「」]{1,6} \d[\d,.×]*(?: 以上|[\u3400-\u9fff]?\/[\u3400-\u9fff]| ?(?:kg|g|mm|m|x)(?![a-zA-Z]))?|\d[\d,]* CR|[+−]?\d[\d,.]*[\u3400-\u9fff]?\/[\u3400-\u9fff]|[ァ-\u30f6ー]{2,10} [A-Z][A-Z\d]*|「[^」]*」[\u3041-ん]|[\u3400-\u9fff]の[\u3400-\u9fff]$/g, nb))
   .replace(/ ·/g, '\u00a0·').replace(/\|/g, '<wbr>') + '</span>';
 /** Words in katakana after which a long name may break, before four letters or more of another one (tests/hub.e2e.mjs lets a line end there). */
-export const SEAMS = 'ディスク|ロータリー|ラチェット|トイレット|デジタル|クランプ|マイクロ|テープ|アシナガ|クロハラ|カオジロ|ハイイロ|リュウキュウ';
+export const SEAMS = 'ディスク|ロータリー|ラチェット|トイレット|デジタル|クランプ|マイクロ|テープ|アシナガ|クロハラ|カオジロ|ハイイロ|リュウキュウ|ホロー';
 const SEAM = new RegExp('(' + SEAMS + ')(?=[\u30a1-\u30f6\u30fc]{4})', 'g');
 /** An item's name: a label that may also break where kanji or hiragana meets katakana; a long one also before a new word in kanji and between two loan words. */
 export const nm = (s) => ph((String(s).length > 8 ? String(s).replace(/[^|]{3,}?(?:[\u3044\u3046\u304f\u3059\u305f\u3064\u3068\u306a\u306b\u306e\u3080\u308b](?=[\u3400-\u9fff][^|])|[\u3041-ん](?=[\u3400-\u9fff]{2}))/g, '$&|')
