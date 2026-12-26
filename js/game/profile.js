@@ -14,6 +14,7 @@ import { defaultHideout, ensureHideout, netCatch, netEligible } from './hideout.
 import { DEED, mendRound, mendSkills, seedSkills, settle, skillOf, train } from './skills.js';
 import { addTrust, mendShop, noteSold, shopState, traderBase, traderStock, trustLevel } from './shop.js';
 import { LOW, bodyAfterRaid, bodyReport, claimInsurance, mendCare, payInsurance, returnsArrive, settleBody } from './care.js';
+import { newLedger, mendRelay, settleRelay } from './relay.js';
 import { activeDive, mendDive, settleDive } from './dive.js';
 import { dexAdd, dexCount, dexNote, mendDex, rollRumor, setPerk } from './dex.js';
 import { CAT_NAMES, ITEMS } from '../data/items.js';
@@ -57,7 +58,7 @@ export function newProfile() {
     stats: { raids: 0, survived: 0, kia: 0, mia: 0, kills: { stray: 0, warden: 0, rival: 0, boss: 0 }, bestHaul: 0, totalEarned: 0, streak: 0, bestStreak: 0,
       unlocked: 0, heads: 0, far: 0, time: 0, guns: {},     // locks opened, kills to the head, farthest kill (m), seconds outside, kills by class of the gun
       party: { raids: 0, helped: 0, out: 0 } },             // with others: raids, how often somebody was helped up, how often they came out together
-    settings: defaultSettings(), flags: { tutorial: true, freeKitAt: -1, map: 'port', recordings: [], trackSignal: false, demand: 0, shop: Math.floor(Math.random() * 0x7fffffff), ins: false, callsign: '' },   // demand: raids counted for hotDemand; callsign: what others see, typed in by the player, last on any of his devices (coopui.js)
+    settings: defaultSettings(), flags: { relay: newLedger(), tutorial: true, freeKitAt: -1, map: 'port', recordings: [], trackSignal: false, demand: 0, shop: Math.floor(Math.random() * 0x7fffffff), ins: false, callsign: '' },   // demand: raids counted for hotDemand; callsign: what others see, typed in by the player, last on any of his devices (coopui.js)
     inRaid: null, // freeKitAt: stats.raids at the last free-kit claim (-1 = never)
     fresh: true, // untouched starter profile: a cloud save always wins over it
     hideout: defaultHideout(), // 隠れ家: module levels + drift-net tray (js/game/hideout.js)
@@ -207,6 +208,7 @@ export function migrate(p) {
   if (!p.inRaid) trimGuns(p);                                                          // the kit of a raid that was cut off comes back first
   dexNote(p, ownedGrids(p));
   mendDive(p);
+  mendRelay(p);
   p.skills = learned ? mendSkills(learned) : seedSkills(p);                             // who played before there were skills has learned something, too
   p.skillRound = mendRound(p.skillRound);
   p.flags.map = mapById(p.flags.map, p.level).id;
@@ -716,6 +718,7 @@ function partsOnGuns(lo) {
  */
 export function applyRaidResult(p, result, opts = {}) {
   const before = activeDive(p);
+  const relay = p.inRaid ? settleRelay(p, result) : null;
   const done = [];
   const { backup, picked, ins, fee = 0, card } = p.inRaid || {};
   p.inRaid = null;
@@ -800,7 +803,7 @@ export function applyRaidResult(p, result, opts = {}) {
   if (p.rumor && (fresh.includes(p.rumor.id) || returned.includes(p.rumor.id))) p.rumor = null;
   if (netEligible(result)) { shopState(p); rollRumor(p, chance); }
   if (fresh.length) refreshTasks(p, done);          // the 図鑑 may have grown enough for a job
-  return { levelUps, tasksDone: done, xp: result.xp || 0, protected: shielded, caught, recording, dive, insured, fresh, covered: !!(ins && ins.length), fee, gone, skills };
+  return { levelUps, tasksDone: done, xp: result.xp || 0, protected: shielded, caught, recording, dive, relay, insured, fresh, covered: !!(ins && ins.length), fee, gone, skills };
 }
 
 /** Is the loadout ready to deploy? Returns a hard warning string (asked for on deploy) or ''. */

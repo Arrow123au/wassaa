@@ -1,4 +1,5 @@
 // 出撃 (hub): the map, the state of the body, the loadout, news from the traders and the way out into the fog.
+import { openRelay, relayBanner } from './relayui.js';
 import { App } from '../core/app.js';
 import { G } from '../core/state.js';
 import { Pad } from '../core/pad.js';
@@ -373,7 +374,7 @@ export const Deploy = {
     const html = '<div class="dp' + (coop && ' crew') + '">' +
       '<div class="dp-scroll scroll" data-sk="dp">' +
         '<div class="dp-left scroll" data-sk="dp-l">' +
-          (home ? '' : copyRow(p)) + backHTML(p) + hurt + (file ? banner : '') + (hurt ? '' : radio) +
+          (home ? '' : copyRow(p)) + backHTML(p) + hurt + relayBanner(p, map) + (file ? banner : '') + (hurt ? '' : radio) +
           '<section class="panel dp-lo"><header class="card-h"><h3><span class="opt">持ち込む</span>装備</h3><div class="dp-lo-acts">' + resupplyHTML(p) +
             '<button class="btn small ghost dp-edit" type="button" data-act="gostash" aria-label="装備を変更"><span><span class="opt">装備を</span>変更</span>' + svg('chevron') + '</button></div></header>' +
           '<div class="lo-list">' + SLOTS.filter((k) => lo[k]).map((k) => slotRow(lo, k)).join('') + emptyRow(lo) + '</div>' + insHTML(p) +
@@ -414,6 +415,7 @@ export const Deploy = {
     dp.querySelector('.dp-side').append(...[...dp.querySelectorAll('.dp-left > *, .dp-right > *')].filter((e) => !e.matches('.dp-lo, .dp-map, .dp-back, .dp-body')));
   },
   click(act, btn, ctx, e) {
+    if (act === 'relay') { if (!deploying) openRelay(ctx); return; }
     const p = G.profile;
     if (act === 'gostash') { ctx.goTab('stash'); return; }
     if (act === 'check') { App.sfx('ui_click'); openCheck(ctx); return; }

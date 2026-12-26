@@ -1,0 +1,62 @@
+// A consignment hangs on the outside of a lid. Personal, like an investigation
+// record. Neither lifting it nor leaving it opens the box or draws from the RNG.
+import { TILE } from '../config.js';
+import { emit } from '../core/events.js';
+import { activeRelay } from '../game/relay.js';
+
+function site(raid, [tx, ty]) {
+  const box = raid.containers.find((c) => c.tx === tx && c.ty === ty && !c.lock);
+  if (!box) return null;
+  const to = [[1, 0], [-1, 0], [0, 1], [0, -1]]
+    .filter(([x, y]) => raid.map.reachable(tx + x, ty + y))
+    .map(([x, y]) => ({ x: box.x + x * TILE, y: box.y + y * TILE }))
+    .sort((a, b) => Math.hypot(a.x - raid.player.x, a.y - raid.player.y) - Math.hypot(b.x - raid.player.x, b.y - raid.player.y))[0];
+  return to && { box, to };
+}
+
+export function createRelay(raid) {
+  const item = !raid.trial && activeRelay(raid.profile);
+  if (!item || item.map !== raid.map.id) return null;
+  const start = site(raid, item.pick), end = site(raid, item.drop);
+  if (!start || !end || start.box === end.box) return null;
+  if (raid.dive) raid.dive.tracking = false;
+  return { item, step: 0, tracking: !raid.signal?.tracking, ...start, end };
+}
+
+// The route shares the investigation button until handoff. The investigation itself
+// stays live and its own box, discoveries, clue and reporting continue as before.
+export const guidePin = (raid) => raid?.relay?.box ? raid.relay : raid?.dive;
+
+/** The same lid is still under the player's hand for one search. A ground roll
+ * or a second rack must not silently take its place between the two taps. */
+export function afterHandoff(raid) {
+  const r = raid.relay, c = r.lid, p = raid.player;
+  if (!c) return null;
+  const d = Math.hypot(c.x - p.x, c.y - p.y);
+  if (p.down || p.dead || d > 1.35 * TILE || !raid.los(p.x, p.y, c.x, c.y)) { r.lid = null; return null; }
+  return { type: 'container', obj: c, d, label: c.name + 'を調べる' };
+}
+
+export function relayTarget(raid) {
+  const r = raid.relay, p = raid.player;
+  if (!r?.box || p.dead || p.down || raid.state !== 'play') return null;
+  const c = r.box, d = Math.hypot(c.x - p.x, c.y - p.y);
+  if (d > 1.35 * TILE || !raid.los(p.x, p.y, c.x, c.y)) return null;
+  return { type: r.step ? 'deliver' : 'collect', obj: c, d, label: r.step ? '荷を届ける' : '荷を受け取る' };
+}
+
+export function handleRelay(raid, it) {
+  const r = raid.relay, current = relayTarget(raid);
+  if (!current || current.obj !== it.obj || current.type !== it.type || raid.looting || raid.helping || raid.unlocking) return false;
+  r.lid = current.obj;
+  raid.interactTarget = null;
+  if (r.step === 0) {
+    Object.assign(r, r.end, { step: 1 });
+    emit('toast', { msg: r.item.name + 'を受け取った。' + r.item.to + 'へ', kind: 'good' });
+  } else {
+    if (raid.dive && r.tracking && !raid.dive.copied && !raid.dive.held && !raid.dive.left) raid.dive.tracking = true;
+    Object.assign(r, { step: 2, box: null, to: null, tracking: false });
+    emit('toast', { msg: '荷を届けた。脱出して受取票を持ち帰ろう', kind: 'good' });
+  }
+  return true;
+}

@@ -182,6 +182,12 @@ Helpers in `js/game/itemutil.js` (core): `def(it|id)` (an unknown id gives a wor
 `newItem(id, opts)`, `itemSize(it) → [w,h]` (rotation aware), `itemValue(it)` (count/durability/loaded-ammo aware),
 `ownValue(it)` (the same without bag contents), `durOf(d)`, `wear(it) → [now, top, max]`, `magOf(it)` (with the magazine that is fitted), `issuedRounds(it)`, `itemWeight(it)` (recursive), `cloneItem(it)`.
 
+#### 図書船の中継便
+
+Each of the 14 runs in `js/data/relay.js` has three distinct parcels, all addressed to the same zone. Each parcel uses two separate existing container coordinates. The 42 IDs live outside the economy. A player may choose one for a regular raid on an unlocked map. Collect from the first lid, leave at the second, then extract. A subsequent interaction can open the box normally. Receipt progress and the selected ID belong to the local profile. Items and receipts occupy no cells and give no currency or XP. A letter is available once all three receipts have returned.
+
+`js/raid/relay.js` never rolls, consumes loot, sends a network message or changes the map. No-trip, mismatched map, training and missing-site cases have no prompt. A death, timeout or abandoned run leaves the selection intact and resets this trip. `js/game/relay.js` rejects incomplete receipts, IDs outside the parcel list and duplicate credit. Profile migration and transfer codes allow a maximum of 42 distinct returned receipts.
+
 ### 3.3 Grids (`js/game/inventory.js`, core)
 `Grid = { w, h, items: [ { it, x, y } ] }` (x,y = top-left cell). API:
 `makeGrid(w,h)`, `canPlace(grid,it,x,y,ignore?)`, `place(grid,it,x,y)`, `removeItem(grid,it)`,

@@ -10,6 +10,7 @@
 // into the tables below, or it is lost on the way (tests/copy.test.mjs finds one that newProfile() has).
 import { GRIDS, VERSION } from '../config.js';
 import { ITEMS } from '../data/items.js';
+import { PARCELS } from '../data/relay.js';
 import { DIVE_BY_ID } from '../data/dives.js';
 import { MODULES } from '../data/hideout.js';
 import { LOCK_BY_ID } from '../data/locks.js';
@@ -74,7 +75,9 @@ const SETTINGS = {
   controlScale: num(0.85, 1.25), controlOpacity: num(0.3, 1), uiScale: num(OWN_MIN, OWN_MAX), padDead: num(0.05, 0.35),
   padMap: orNull((v) => (isObj(v) ? cleanMap(v) : undefined)), keyMap: orNull((v) => (isObj(v) ? cleanKeyMap(v) : undefined)),
 };
+const parcelIds = PARCELS.map((x) => x.id);
 const FLAGS = {
+  relay: rec({ id: orNull(one(...parcelIds)), done: each(parcelIds, parcelIds.length) }),
   ...all(yes, 'tutorial', 'trackSignal', 'ins', 'insTold'), ...all(N, 'demand', 'outs'), freeKitAt: int(-1, 1e9), shop: int(0, 0x7fffffff), map: one(...Object.keys(DESTINATIONS)),
   recordings: each(RECORDINGS.map((r) => r.id), 100), callsign: (v) => (typeof v === 'string' ? cleanName(v) : undefined), news: text(/^[\w.-]{1,16}$/),
   tips: dict((k) => /^\w{1,16}$/.test(k), (v) => (v ? 1 : undefined), 200), dive: rec({ id: orNull(one(...Object.keys(DIVE_BY_ID))), pages: dict((k) => has(DIVE_BY_ID, k), int(0, 99)) }),

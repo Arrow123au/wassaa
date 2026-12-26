@@ -15,6 +15,7 @@ import { RAID, PLAYER, VISION, TILE } from '../config.js';
 import { signalTarget, inSignalRange, listening } from '../raid/signal.js';
 import { supplyState } from '../raid/supply.js';
 import { onFoot } from '../world/ways.js';
+import { guidePin } from '../raid/relay.js';
 import { diveTarget } from '../raid/dive.js';
 import { drawDiveOnMap, diveRoute, drawSignalOnMap, exitLeg, signalRoute } from './signalnav.js';
 import { def, WEAR_MAX } from '../game/itemutil.js';
@@ -69,7 +70,7 @@ const PAD_TILES = 169, PAD_ROW = 83;             // px: width of the three tiles
 const FEED_ROWS = 92, RING_WORDS = 162;         // px: height of the kill feed in its band; from the middle of a countdown ring to the end of its words
 const CALLS_W = 207;                             // px: from the edge of the picture to the far side of the field of 合図 (js/ui/callui.js), and a little more
 const TOAST_MAX = 3, TOAST_LIFE = 2.8, FEED_MAX = 3, FEED_LIFE = 4.6;
-const VERB = { container: '調べる', corpse: '漁る', ground: '拾う', switch: '起動', door: '開ける', pay: '支払う', receive: '受信', cache: '開ける', help: '助ける' };
+const VERB = { collect: '集荷', deliver: '届ける', container: '調べる', corpse: '漁る', ground: '拾う', switch: '起動', door: '開ける', pay: '支払う', receive: '受信', cache: '開ける', help: '助ける' };
 const STATUS_RANK = { open: 0, pending: 1, paid: 2, locked: 3, unknown: 4, closed: 5 };
 const GUIDE_ONE = 244;                           // px of the guide at the top in which every way out fits on one line, with its state
 
@@ -418,8 +419,9 @@ function build() {
     closeMap();
   };
   const toggleDive = () => {
-    if (!mapOn || !diveTarget(cur?.dive)) return;
-    trackPoint(cur.dive.tracking ? null : cur.dive);
+    const pin = guidePin(cur);
+    if (!mapOn || !diveTarget(pin)) return;
+    trackPoint(pin.tracking ? null : pin);
     closeMap();
   };
   tap(E.mDive, toggleDive);
@@ -827,8 +829,8 @@ function roomFor(a, p) {
 
 /** Where the price of an action begins in its label (「…（9秒・大きな音）」), 0 = it has none. The price gets a line of its own. */
 const costAt = (txt) => (txt.endsWith('）') && !txt.endsWith('（空）') ? Math.max(0, txt.lastIndexOf('（')) : 0);
-/** Width of a line in the type of the prompt (13 px). */
-const lineW = (s) => { let n = 0; for (const c of s) n += c < '\u0100' ? 7.5 : 13; return n; };
+/** Width in the 13 px prompt. Count wide Latin letters in labels like 9mm at full width. */
+const lineW = (s) => { let n = 0; for (const c of s) n += c < '\u0100' && !'mMwW'.includes(c) ? 7.5 : 13; return n; };
 /** The words of the prompt and their widths. Beside the button of a phone held upright a long label has no room: it leaves out what the button
  * says anyhow (調べる, 拾う, こじ開け), and a name that is still too long gets a second line. */
 const PW = { txt: null, what: '', cost: '', w: 0, costW: 0, two: false };
@@ -1213,6 +1215,7 @@ function autoIndex(list) {
 function trackPoint(point) {
   if (cur.signal) cur.signal.tracking = point === cur.signal;
   if (cur.dive) cur.dive.tracking = point === cur.dive;
+  if (cur.relay) cur.relay.tracking = point === cur.relay;
   gManual = false; gSel = -1; gIdx = -1;
   try { Input.haptic('tick'); } catch (e) { /* ignore */ }
 }
@@ -1220,8 +1223,9 @@ function trackPoint(point) {
 /** On to the next thing the arrow at the top can lead to: every way out, the radio trail, the investigation. */
 function nextGuide() {
   if (!cur || !exInfo || !exInfo.length) return;
-  if (cur.dive?.tracking) trackPoint(null);
-  else if (cur.signal?.tracking) trackPoint(diveTarget(cur.dive) ? cur.dive : null);
+  const pin = guidePin(cur);
+  if (pin?.tracking) trackPoint(null);
+  else if (cur.signal?.tracking) trackPoint(diveTarget(pin) ? pin : null);
   else cycleGuide();
 }
 
@@ -1235,7 +1239,8 @@ function cycleGuide() {
     if (off < least && !gRound.includes(i)) { least = off; next = i; }
   });
   if (next < 0 && signalTarget(cur.signal)) { trackPoint(cur.signal); return; }
-  if (next < 0 && diveTarget(cur.dive)) { trackPoint(cur.dive); return; }
+  const pin = guidePin(cur);
+  if (next < 0 && diveTarget(pin)) { trackPoint(pin); return; }
   gManual = next >= 0; gSel = next;
   if (gManual) gRound.push(next);
   gIdx = -1;
@@ -1274,16 +1279,16 @@ function updateSignalGuide(raid, p) {
   pointGuide(signalRoute(raid), p);
 }
 
-function updateDiveGuide(raid, p) {
-  const d = raid.dive;
+function updateDiveGuide(raid, p, d) {
   if (gStatus !== 'dive') {
     gStatus = 'dive'; gEx = null; gManual = false; gSel = -1; gIdx = -1;
     gLabel = null; gDist = -1; gInside = null;
     E.guide.className = 'ht-guide hud-tap st-dive';
-    setText(E.gName, d.final ? '幻の品' : '調査箱');
     setText(E.gLbl, '');
   }
-  const route = diveRoute(raid);
+  E.guide.classList.toggle('st-relay', !!d.item);
+  setText(E.gName, d.item ? d.step ? '届け先' : '集荷先' : d.final ? '幻の品' : '調査箱');
+  const route = diveRoute(raid, d);
   pointGuide(route, p, raid.interactTarget?.obj === d.box ? d.box : null);
 }
 
@@ -1300,7 +1305,8 @@ function pointGuide(route, p, here = null) {
 
 function updateGuide(raid, p) {
   if (raid.signal?.tracking && signalTarget(raid.signal)) { updateSignalGuide(raid, p); return; }
-  if (raid.dive?.tracking && diveTarget(raid.dive)) { updateDiveGuide(raid, p); return; }
+  const pin = guidePin(raid);
+  if (pin?.tracking && diveTarget(pin)) { updateDiveGuide(raid, p, pin); return; }
   if (gStatus === 'signal' || gStatus === 'dive') { gNone = null; gDist = -1; gInside = null; gLabel = null; }
   const guides = objectives || exInfo;
   if (raid.stations) {
@@ -2691,7 +2697,8 @@ function composeMap(raid) {
   const list = exInfo || [], sd = raid.supplyDrop, radio = signalTarget(raid.signal);
   const sr = Math.max(5, s * 1.7), dx = sd ? sd.x * k : 0, dy = sd ? sd.y * k : 0;
   for (const { ex } of list) keepClear((ex.x + ex.w / 2) * k, (ex.y + ex.h / 2) * k, Math.max(5, ex.w * k) / 2, Math.max(5, ex.h * k) / 2);
-  if (diveTarget(raid.dive)) keepClear(clamp(raid.dive.box.x * k, 12, cw - 12), clamp(raid.dive.box.y * k, 12, ch - 12), 13, 13);
+  const pin = guidePin(raid);
+  if (diveTarget(pin)) keepClear(clamp(pin.box.x * k, 12, cw - 12), clamp(pin.box.y * k, 12, ch - 12), 13, 13);
   if (radio) keepClear(clamp(radio.x * k, 11, cw - 11), clamp(radio.y * k, 11, ch - 11), 12, 12);
   if (sd) keepClear(dx, dy, sr + 2, sr + 2);
   if (mates) for (const q of Calls.spots(k, cw)) keepClear(q.x, q.y, 13, 13);
@@ -2727,7 +2734,7 @@ function composeMap(raid) {
     c.font = '700 12px "Big Shoulders Display", sans-serif'; c.textAlign = 'left'; c.fillStyle = 'rgba(232,228,216,0.85)';
     c.fillText('30m', b1 + 6, ch - 10);
   }
-  if (diveTarget(raid.dive)) drawDiveOnMap(c, raid, k, cw, ch, know.keys.some((q) => q.x === raid.dive.box.x && q.y === raid.dive.box.y));
+  if (diveTarget(pin)) drawDiveOnMap(c, raid, k, cw, ch, know.keys.some((q) => q.x === pin.box.x && q.y === pin.box.y));
   for (const [q, x, y] of keyAt) keyMark(c, q, x, y);
   drawSignalOnMap(c, raid, k, cw, ch);
   mapCompose = false;
@@ -2757,7 +2764,11 @@ function mapSignature(raid) {
     sig += raid.signal.phase;
     if (raid.signal.tracking) sig += Math.floor(raid.player.x / TILE) + ',' + Math.floor(raid.player.y / TILE);
   }
-  if (diveTarget(raid.dive)) sig += raid.dive.tracking ? 'd' + Math.floor(raid.player.x / TILE) + ',' + Math.floor(raid.player.y / TILE) : 'd';
+  const d = guidePin(raid);
+  if (diveTarget(d)) {
+    sig += d.item ? 'r' + d.step : 'd';
+    if (d.tracking) sig += Math.floor(raid.player.x / TILE) + ',' + Math.floor(raid.player.y / TILE);
+  }
   for (const e of posts || []) sig += e.status;
   for (const e of exInfo || []) sig += e.status + e.label + '|';
   for (const sw of raid.switches || []) sig += sw.on ? '1' : '0';
@@ -2774,14 +2785,14 @@ function mapFade() {
 }
 
 function updateMapList(raid) {
-  const s = raid.signal;
-  const d = raid.dive;
+  const s = raid.signal, d = guidePin(raid);
   show(E.mDive, !!d);
+  E.mDive.classList.toggle('st-relay', !!d?.item);
   if (d) {
     const secured = !diveTarget(d);
     E.mDive.disabled = secured;
     E.mDive.setAttribute('aria-pressed', String(d.tracking));
-    setText(E.mFile, d.copied ? '記録確保' : d.held ? '回収済み' : d.left ? '置いた品' : d.final ? '幻の品' : '調査箱');
+    setText(E.mFile, d.item ? d.step ? '届け先' : '集荷先' : d.copied ? '記録確保' : d.held ? '回収済み' : d.left ? '置いた品' : d.final ? '幻の品' : '調査箱');
     setText(E.mFollow, d.left ? '拾い直す' : secured ? '脱出へ' : d.tracking ? '案内をやめる' : '案内する');
   }
   show(E.mSignal, !!s);
@@ -2805,7 +2816,12 @@ function updateMapList(raid) {
   if (h !== E.mList._h) { E.mList._h = h; E.mList.innerHTML = h; }
   const metres = (d) => '<span class="ml-d num">' + Math.max(1, Math.round(d / TILE)) + 'm</span>';
   h = '';
-  if (d) {
+  if (raid.relay) {
+    const { step, item } = raid.relay;
+    const line = step === 2 ? '受取票を持って脱出' : step ? item.to + 'に|荷を届ける' : item.from + 'で|荷を受け取る';
+    h += '<h4 class="hm-h relay">中継便・' + esc(item.name) + '</h4><p class="hm-p">' + phrase(line) + '</p>';
+  }
+  if (d && !d.item) {
     const label = d.copied ? '記録を持って脱出' : d.held ? '品を忘れずに脱出' : d.left ? '置いた品を拾い直す' : d.site.zone + 'の|' + d.site.box + 'を|' + (d.final ? '開けて回収' : '最後まで調べる');
     h += '<h4 class="hm-h dive">調査・' + esc(d.title) + '</h4><p class="hm-p">' + phrase(label) + '</p>';
   }

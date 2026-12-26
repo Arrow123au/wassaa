@@ -1302,6 +1302,13 @@ function drawWorld(raid, map, p, t) {
     if (!c || !inView(c.x, c.y, 28) || !sees(c.x, c.y)) continue;
     visC[k] = 1; seenC[k] = 1;
     if (typeof SP.drawContainer === 'function') SP.drawContainer(g, c, t, hi === c);
+    if (raid.relay?.box === c) {
+      g.save(); g.translate(c.x, c.y - 19);
+      g.fillStyle = '#173b3d'; g.strokeStyle = '#081919'; g.lineWidth = 5;
+      g.strokeRect(-7, -6, 14, 12); g.fillRect(-7, -6, 14, 12);
+      g.strokeStyle = g.fillStyle = '#80eed3'; g.lineWidth = 2; g.strokeRect(-7, -6, 14, 12);
+      g.fillRect(-2, -6, 4, 6); g.fillRect(-5, 2, 5, 2); g.restore();
+    }
     if (raid.dive?.box === c && !raid.dive.copied && !raid.dive.held && !raid.dive.left) {
       // The mark obeys the same fog and line of sight as the lid itself.
       const r = raid.dive.tracking ? 8 : 6;

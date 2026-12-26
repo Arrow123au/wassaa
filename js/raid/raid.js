@@ -20,6 +20,7 @@ import { GUN_SKILL, skillSet, withSkills } from '../game/skills.js';
 import { searchable } from './container.js';
 import { isLocked, keyFor, lockAt, lockLabel, startUnlock, stopUnlock, updateUnlock, wearOut } from './lock.js';
 import { createSignal, updateSignal, signalInteraction, interactSignal } from './signal.js';
+import { afterHandoff, createRelay, handleRelay, relayTarget } from './relay.js';
 import { checkDive, createDive, diveReport, placeFind } from './dive.js';
 import { scheduleSupply, updateSupply } from './supply.js';
 import { smoked, updateThrown } from './throw.js';
@@ -209,6 +210,7 @@ export class Raid {
     this.quiet = o.quiet || 0;   // s; see updateQuiet
     this.signal = createSignal(this);
     this.dive = createDive(this);
+    this.relay = createRelay(this);
     scheduleSupply(this, !this.stations && o.supply !== false);
     leaveCards(this, o.cardSeed ?? this.seed);
   }
@@ -572,6 +574,7 @@ export class Raid {
         best = { type: 'container', obj: c, d, label: isLocked(c) ? lockLabel(this, c) : c.name + 'を調べる' };
       }
     }
+    if (this.relay) best = relayTarget(this) || afterHandoff(this) || best;
     if (this.co) best = p.down ? null : helpTarget(this) || best;         // somebody who lies on the ground goes before everything else
     this.interactTarget = best;
   }
@@ -582,6 +585,9 @@ export class Raid {
     if (!it || this.state !== 'play') return false;
     const p = this.player;
     switch (it.type) {
+      case 'collect':
+      case 'deliver':
+        return handleRelay(this, it);
       case 'help':
         return startHelp(this, it.obj);
       case 'receive':
@@ -668,6 +674,7 @@ export class Raid {
   }
 
   openContainer(c) {
+    if (this.relay) this.relay.lid = null;
     if (!c.opened) { c.opened = true; emit('open', { c }); }
     const investigating = c === this.dive?.box && !this.dive.copied && !this.dive.held;
     this.openLoot({ type: 'container', obj: c, grid: c.grid, name: investigating ? (this.dive.final ? '幻の品' : '調査') + '・' + c.name : c.name });
@@ -1028,6 +1035,7 @@ export class Raid {
       cond: this.cond.label, shots: this.stats.shots, hits: this.stats.hits, dmgDealt: Math.round(this.stats.dmgDealt), dmgTaken: Math.round(this.stats.dmgTaken),
       switches: this.stats.switches.slice(), killer: this.stats.killer, how: this.stats.how || null, seed: this.seed,
       dive: diveReport(this),
+      ...(this.relay && { relay: { id: this.relay.item.id, step: this.relay.step } }),
       ...(this.stations && { chiefs: this.stations.filter(s => s.chief.dead).map(s => s.boss) }),
       recordingId: this.signal?.phase === 'secured' ? this.signal.recording?.id ?? null : null,
       supplyOpened: (this.supplyDrop?.container.seen.size || 0) > 0,

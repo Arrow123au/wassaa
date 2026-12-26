@@ -1,0 +1,192 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { XP, TILE } from '../js/config.js';
+import { clearAll } from '../js/core/events.js';
+import { readCopy, writeCopy } from '../js/core/copy.js';
+import { ITEMS } from '../js/data/items.js';
+import { MAPS } from '../js/data/maps.js';
+import { DIVES } from '../js/data/dives.js';
+import { RELAYS, PARCELS, parcelById } from '../js/data/relay.js';
+import { activeRelay, bookRelay, receipts } from '../js/game/relay.js';
+import { pinDive, activeDive } from '../js/game/dive.js';
+import { newProfile, migrate, beginRaid, applyRaidResult, recoverInterruptedRaid } from '../js/game/profile.js';
+import { Raid } from '../js/raid/raid.js';
+import { guidePin, handleRelay, relayTarget } from '../js/raid/relay.js';
+import { worldHash } from '../js/raid/party.js';
+import { diveRoute } from '../js/ui/signalnav.js';
+
+function profile(level = 12) {
+  const p = newProfile();
+  p.level = level; p.xp = XP.levels[level - 1]; p.flags.tutorial = false;
+  return p;
+}
+function start(p, o = {}) {
+  clearAll();
+  return new Raid({ mapDef: p.flags.map, seed: 81, profile: p, inv: beginRaid(p), ...o });
+}
+function finish(r, outcome = 'extracted') {
+  r.end(outcome);
+  return applyRaidResult(r.profile, r.result);
+}
+function moveTo(r, target) {
+  Object.assign(r.player, target);
+  r.updateInteract();
+}
+function act(r, step) {
+  const d = r.relay, item = d.item;
+  assert.equal(guidePin(r), d);
+  assert.equal(d.step, step);
+  const leg = diveRoute(r);
+  assert.ok(leg && leg.pts.length > 0 && Number.isFinite(leg.tail));
+  const c = d.box;
+  assert.ok(!c.lock);
+  assert.equal(r.map.zoneAt(c.tx, c.ty).name, step ? item.to : item.from);
+  assert.ok(r.map.reachable(Math.floor(d.to.x / TILE), Math.floor(d.to.y / TILE)));
+  const before = JSON.stringify(c.grid);
+  moveTo(r, d.to);
+  const old = r.interactTarget;
+  assert.equal(old.obj, c);
+  assert.equal(old.type, step ? 'deliver' : 'collect');
+  assert.ok(r.interact());
+  assert.equal(r.relay.step, step + 1);
+  assert.ok(!handleRelay(r, old), 'a repeated tap cannot run the same action twice');
+  assert.equal(JSON.stringify(c.grid), before);
+  assert.equal(c.opened, false);
+  r.updateInteract();
+  assert.equal(r.interactTarget.obj, c);
+  assert.equal(r.interactTarget.type, 'container');
+}
+
+test('14 letters and 42 distinct, non-trade parcels at 84 distinct lids', () => {
+  assert.equal(RELAYS.length, 14);
+  assert.equal(PARCELS.length, 42);
+  assert.deepEqual(new Set(RELAYS.map(x => x.map)), new Set(Object.keys(MAPS)));
+  for (const k of ['letter', 'number', 'title']) assert.equal(new Set(RELAYS.map(x => x[k])).size, RELAYS.length);
+  for (const k of ['id', 'name', 'note', 'art']) assert.equal(new Set(PARCELS.map(x => x[k])).size, PARCELS.length);
+  const places = new Set();
+  for (const row of RELAYS) {
+    assert.equal(row.parcels.length, 3);
+    for (const a of row.parcels) {
+      assert.ok(a.from && a.to && a.from !== a.to && a.to === row.to);
+      assert.ok(!ITEMS[a.id] && Object.values(ITEMS).every(x => x.name !== a.name), a.name);
+      assert.equal(parcelById(a.id), a);
+      assert.match(a.id, /^relay_\d\d[abc]$/);
+      for (const pos of [a.pick, a.drop]) places.add(a.map + '/' + pos);
+    }
+  }
+  assert.equal(places.size, PARCELS.length * 2);
+});
+
+test('every visit, a new direction at pickup, receipt on extraction, letter only after all three', () => {
+  for (const row of RELAYS) {
+    const p = profile();
+    for (const [i, item] of row.parcels.entries()) {
+      assert.ok(bookRelay(p, item.id));
+      assert.equal(p.flags.map, item.map);
+      const r = start(p);
+      assert.equal(bookRelay(p, null), false);
+      assert.ok(r.relay.tracking);
+      const inv = JSON.stringify(p.loadout);
+      act(r, 0); act(r, 1);
+      assert.ok(!r.relay.box && !r.relay.tracking && !relayTarget(r));
+      assert.equal(JSON.stringify(p.loadout), inv);
+      assert.equal(receipts(p).size, i);
+      const { relay } = finish(r);
+      assert.ok(relay.stamped);
+      assert.equal(relay.letter, i === row.parcels.length - 1 ? row.letter : null);
+      assert.ok(receipts(p).has(item.id));
+      assert.equal(activeRelay(p), null);
+      assert.equal(bookRelay(p, item.id), false);
+    }
+  }
+});
+
+test('stale, out of reach, obstructed, unconscious and wrong-end prompts cannot advance a parcel', () => {
+  const p = profile();
+  bookRelay(p, PARCELS[0].id);
+  const r = start(p), d = r.relay;
+  moveTo(r, d.end.to); assert.equal(relayTarget(r), null);
+  moveTo(r, d.to); const offer = r.interactTarget;
+  assert.equal(offer.type, 'collect');
+  const los = r.los;
+  r.los = () => false; assert.ok(!r.interact()); r.los = los;
+  r.player.down = true; assert.ok(!r.interact()); r.player.down = false;
+  r.player.dead = true; assert.ok(!r.interact()); r.player.dead = false;
+  moveTo(r, d.end.to);
+  assert.ok(!handleRelay(r, offer)); assert.equal(d.step, 0);
+  act(r, 0);
+  assert.ok(!handleRelay(r, offer));
+  act(r, 1);
+  assert.equal(finish(r, 'dead').relay.stamped, false);
+  assert.equal(receipts(p).size, 0);
+  assert.equal(activeRelay(p), d.item);
+});
+
+test('booking, cancelling, level gate, other districts, walks, evacs without a receipt and interruptions', () => {
+  const p = profile(1);
+  assert.ok(!bookRelay(p, PARCELS.at(-1).id));
+  assert.ok(!bookRelay(p, '__proto__'));
+  assert.ok(bookRelay(p, PARCELS[0].id) && bookRelay(p, PARCELS[1].id));
+  assert.equal(activeRelay(p), PARCELS[1]);
+  assert.ok(bookRelay(p, null)); assert.equal(activeRelay(p), null);
+  for (const o of [{ trial: true }, { mapDef: MAPS.cape }, { mapDef: 'atoll' }]) {
+    const q = profile(); bookRelay(q, PARCELS[0].id);
+    assert.equal(start(q, o).relay, null);
+  }
+  for (const end of ['dead', 'mia', 'extracted', 'close']) {
+    const q = profile(); bookRelay(q, PARCELS[2].id);
+    const r = start(q);
+    act(r, 0);
+    if (end === 'close') { act(r, 1); recoverInterruptedRaid(q); }
+    else assert.equal(finish(r, end).relay.stamped, false);
+    assert.equal(activeRelay(q), PARCELS[2]);
+    assert.equal(receipts(q).size, 0);
+    assert.equal(start(q).relay.step, 0);
+  }
+});
+
+test('old saves, unknown values and the carry code preserve only real entries and no duplicates', async () => {
+  const old = profile(); delete old.flags.relay;
+  assert.deepEqual(migrate(old).flags.relay, { id: null, done: [] });
+  const p = profile(), first = PARCELS[0].id;
+  for (const v of [null, 3, ['bad'], { id: {}, done: {} }]) {
+    p.flags.relay = v; migrate(p);
+    assert.deepEqual(p.flags.relay, { id: null, done: [] });
+  }
+  p.flags.relay = { id: first, done: [first, '', 'toString', first, 12, null] }; migrate(p);
+  assert.deepEqual(p.flags.relay, { id: null, done: [first] });
+  p.flags.relay.done = PARCELS.slice(0, -1).map(x => x.id);
+  assert.ok(bookRelay(p, PARCELS.at(-1).id));
+  const got = readCopy(await writeCopy(p));
+  assert.ok(got.ok);
+  assert.deepEqual(got.p.flags.relay, p.flags.relay);
+  assert.equal(activeRelay(got.p), PARCELS.at(-1));
+});
+
+test('an active investigation remains accessible, and a route does not change rolls or public state', () => {
+  const p = profile(), file = DIVES.find(x => x.map === 'port' && !x.need);
+  assert.ok(pinDive(p, file.id));
+  bookRelay(p, PARCELS[1].id);
+  const r = start(p);
+  assert.ok(r.dive && !r.dive.tracking);
+  act(r, 0); act(r, 1);
+  assert.equal(guidePin(r), r.dive);
+  assert.ok(r.dive.tracking && diveRoute(r)?.pts.length);
+  finish(r);
+  assert.equal(activeDive(p).id, file.id);
+  for (const map of Object.keys(MAPS)) {
+    const cargo = PARCELS.filter(x => x.map === map);
+    const group = Array.from({ length: 4 }, (_, seat) => {
+      const q = profile(); q.flags.map = map;
+      if (seat < 3) bookRelay(q, cargo[seat].id);
+      return start(q, { party: 4, seat });
+    });
+    assert.equal(new Set(group.map(worldHash)).size, 1);
+    const boxes = (r) => r.containers.map(c => c.grid.items.map(e => e.it.id));
+    for (const r of group.slice(0, 3)) assert.deepEqual(boxes(r), boxes(group[3]));
+    act(group[0], 0); act(group[0], 1);
+    assert.equal(group[1].relay.step, 0);
+    assert.equal(group[2].relay.step, 0);
+    assert.equal(group[3].relay, null);
+  }
+});
