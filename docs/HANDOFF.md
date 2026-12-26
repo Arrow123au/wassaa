@@ -34,7 +34,7 @@
 - **独自性ルール（厳守）**：既存ゲームの名前・キャラ・アート・音楽・マップ・見た目を再現しないこと。固有名詞はすべてオリジナル（SPEC §0）。
 
 ## 0.5 遊べる版（claude.ai Artifact）
-- claude.ai Artifact「FOGLINE」（BETA 1.5、バージョン 1798225830-c7a6）: https://claude.ai/artifact/2WwbtreCuGxsjiBQ4qWpBh （だれに見せるかは、オーナーだけが決められる。下の「だれが何をできるか」）
+- claude.ai Artifact「FOGLINE」（BETA 1.6、バージョン 1798258024-4dc5）: https://claude.ai/artifact/2WwbtreCuGxsjiBQ4qWpBh （だれに見せるかは、オーナーだけが決められる。下の「だれが何をできるか」）
 - 宣言済みの機能: db（クラウドセーブ `data/users/<id>/save`）, user, sample（ミナトの寸評）, tts（読み上げ）, ui（全画面。`{claims: 'all'}`＝共有ボタンをゲームの中に出す。ゲームのボタンで開かないという報告があれば、`['comment', 'people']` に戻すと claude.ai の側のボタンが出る）, room（ほかの人のページとの回線。「仲間と出撃」と「回線を確かめる」。SYSTEMS §18）
 - 更新は Claude Code の publish_files で、変更ファイルだけを送る（パッチモード）。使わなくなったファイルは `remove` で消す。招待した人がいるときは、更新のあとに、オーナーが共有の画面で新しい版へ進める（それまで、招待された人には前の版が見える）。
 - **ファイルの形式**：外の人（招待した人、公開リンクで開く人）に見せる前に、claude.ai がファイルを1つずつ検査する。検査できないファイルが1つでもあると、その版は外のだれも開けない。だから、画像は PNG・JPEG・WebP、音は MP3 だけにする（ico・m4a・avif などは使わない。`tests/served.test.mjs` が見る）。検査は更新のあとに行われるので、開けるようになるまで少しかかることがある。
