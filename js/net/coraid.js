@@ -32,6 +32,7 @@ const FAR = 96, STUCK = 0.2;                                     // px from whic
 const SILENT = 2.5, LOST = 6;                                    // s without a word from somebody until it shows, and until it is worth a line
 const CLOSED = 10, GONE = 45, ASLEEP = 120;                      // … and until his figure goes: where the room does not know his page any more (then he goes on alone by now: seat.js), where it
                                                                  // does, and where he had put it away: a phone lets go of the line within seconds, and yet he may be back in a minute
+const GRACE = 10;                                                // s that somebody waits longer than GONE for him who pays, once that one is there (crossing)
 const DRIFT = 0.1, APART = 2, BEHIND = 0.5;                      // a clock runs so much faster or slower at most; s off from which on that of a guest is set, and that of the host, which is only ever late
 const STALE = 0.6;                                               // s without news of the host: where his clock stands nobody knows
 const VOLLEY = 0.5, BYGONE = 2;                                  // s: so long ago, a shot is not played any more; a throw or a noise neither
@@ -186,13 +187,15 @@ export class CoRaid {
     return t > due || (seat.state === 'follow' && due - t < APART && link.now - link.mates[seat.host].heard < STALE) ? t : due;
   }
 
-  /** One card for all. It is spent as soon as he who pays has heard from anybody who is there (js/main.js): not from somebody who has gone home again, nor only once, for the room keeps the last words
-   *  of a page that has died. Then he says so (paid); whoever hears that says it on. true: that is so, the crossing stands. null: not yet. false: it is not going to happen any more. Then the crossing has never begun, and has cost nothing.
-   *  It is all the time of listening that counts: nobody gets longer to look about there for nothing by putting his page away now and then. */
+  /** One card for all. It is spent as soon as he who pays has heard from anybody who is there (js/main.js): not only once, for the room keeps the last words of a page that has died, nor from somebody
+   *  who has gone home meanwhile, for a page that has slept hears all at once what was said to it. Then he says so (paid); whoever hears that says it on. true: that is so, the crossing stands. null: not yet.
+   *  false: it is not going to happen any more. Then the crossing has never begun, and has cost nothing. It is all the time of listening that counts: nobody gets longer to look about there for nothing
+   *  by putting his page away now and then. But when he who pays has come at last nobody turns back at that very moment: he is about to pay. */
   crossing() {
-    const there = ({ n, m: { last: s } }) => n > 1 && (s?.life === 'up' || s?.life === 'down');
-    if (this.paid || this.others.some((o) => (this.payer === this.me ? there(o) : o.m.last?.paid))) return true;
-    return this.alone || !this.others.some(inRaid) || this.others.some((o) => o.a.left && o.a.seat === this.payer) || this.listened > GONE ? false : null;
+    const { others, payer } = this, there = (o) => inRaid(o) && o.n > 1 && ['up', 'down'].includes(o.m.last?.life) && this.known(o.a) && !this.elsewhere(o);
+    if (this.paid || others.some((o) => (payer === this.me ? there(o) : o.m.last?.paid))) return true;
+    const lead = others.find((o) => o.a.seat === payer);
+    return this.alone || !others.some(inRaid) || lead?.a.left || this.listened > GONE + (lead && there(lead) ? GRACE : 0) ? false : null;
   }
   /** Am I the only one left, whether the others are gone or my line is? */
   get solitary() { return this.alone || this.empty; }

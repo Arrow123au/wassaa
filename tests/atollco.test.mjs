@@ -50,12 +50,12 @@ test('on the ordinary maps everybody has a draw of his own for a card, and whose
 
 // ------------------------------------------------------------------ the crossing
 /** When does it stand on every page ('+' and s), when is it called off ('-' and s)? As js/main.js crossed() asks. */
-function crossing(n, before, { net = {}, limit = 60, late } = {}) {
-  const w = pages(n, { map: 'atoll', seed: 11, calm: true, net, late }), when = w.pages.map(() => null);
+function crossing(n, before, { net = {}, limit = 60, late, slow = 0 } = {}) {
+  const w = pages(n, { map: 'atoll', seed: 11, calm: true, net, late }), when = w.pages.map(() => null); let seen = 0;
   before?.(w);
   while (w.now() < limit && (w.now() < 9 || w.pages.some((p, i) => p.on && when[i] === null))) {
     w.run(0.1);
-    w.pages.forEach((p, i) => { if (p.on && p.co && when[i] === null) { p.co.payer = 0; const how = p.co.crossing(); if (how) p.co.paid = true; if (how !== null) when[i] = [how, w.now()]; } });
+    w.pages.forEach((p, i) => { if (p.on && p.co && when[i] === null) { p.co.payer = 0; const how = p.co.crossing(); if (how && !i && seen++ < slow) return; if (how) p.co.paid = true; if (how !== null) when[i] = [how, w.now()]; if (how === false && slow) as(w, i, (raid) => raid.end('mia')); } });
     w.each?.(w.now());
   }
   const all = (how, from, to, who = w.pages.keys()) => { for (const i of who) assert.ok(when[i] && when[i][0] === how && when[i][1] >= from && when[i][1] <= to, `P${i + 1}: ${when[i]}`); };
@@ -87,6 +87,29 @@ test('it is called off when he who pays is not there: then it has cost nobody an
   // … and nobody gets longer than those 45 s by putting his page away now and then, whether the other one sleeps or was never there
   const restless = (...f) => (w) => { let next = 8; for (const g of f) g(w); w.each = (t) => { const { co, on } = w.pages[0]; if (on && t > next) { next += 8; co.hide(true); co.hide(false); } }; };
   crossing(2, restless((w) => { w.pages[1].on = false; })).all(false, 9, 47, [0]); crossing(2, restless((w) => bye(w, 1))).all(false, 9, 47, [0]); crossing(2, restless()).all(true, 0, 1);
+});
+
+test('he who pays has slept: what is told him all at once of somebody who has gone home, or whose page is closed, is no company', () => {
+  // his page begins after 6 s, and is told in one go all that the others have said until then; what the room has of them now comes last
+  const slept = (gone) => (w) => {
+    const { room } = w.pages[0], { onPeers } = room, tape = [];
+    onPeers((c) => { if (w.now() < 5.9) tape.push(structuredClone(c.peers)); });
+    room.onPeers = (f, ...more) => { let off = () => {}; w.time.after(60, () => { for (const peers of tape) f({ peers }); off = onPeers(f, ...more); }); return () => off(); };
+    w.each = (t) => { if (t > 5 && gone && w.pages[1].on) { w.pages[1].on = false; gone(w); } };
+  };
+  let w0; const keep = (gone) => (w) => { w0 = w.pages[0]; slept(gone)(w); }, told = () => { const { n } = w0.co.others[0]; assert.ok(n > 1, 'he has been told more than once: ' + n); };
+  crossing(2, keep((w) => w.pages[1].room.presence({ ...Object.fromEntries('plfnasew'.split('').map((k) => [k, null])), v: '1.6', r: 2 })), { late: [6] }).all(false, 6, 9, [0]); told();       // back in the room
+  crossing(2, keep((w) => bye(w, 1)), { late: [6] }).all(false, 6, 17, [0]); told();                                                                 // closed
+  crossing(2, keep(), { late: [6] }).all(true, 6, 7);                                                                                // and he who is still there is company
+});
+
+test('he who pays comes at the last moment: he never pays for himself alone, and nobody crosses without his card', () => {
+  let paid = 0, all = 0;
+  for (let late = 44; late < 45.85; late += 0.15) for (const [n, latency] of [[2, 80], [2, 250], [3, 120]]) {
+    const { when } = crossing(n, null, { late: [late], net: { latency }, slow: 5 }), [lead, ...guests] = when.map((x) => x?.[0]); all++;
+    assert.ok(typeof lead === 'boolean' && lead === guests.some(Boolean) && guests.every((g) => typeof g === 'boolean'), `${n} people, ${late.toFixed(2)} s, ${latency} ms: ` + JSON.stringify(when)); if (lead) paid++;
+  }
+  assert.ok(paid > 5 && paid < all - 5, paid + ' of ' + all + ' times they have crossed');
 });
 
 // ------------------------------------------------------------------ the marks
