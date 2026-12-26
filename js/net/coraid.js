@@ -189,7 +189,7 @@ export class CoRaid {
   /** One card for all. It is spent as soon as he who pays has heard from anybody who is there (js/main.js): not from somebody who has gone home again, nor only once, for the room keeps the last words
    *  of a page that has died. Then he says so (paid); whoever hears that says it on. true: that is so, the crossing stands. null: not yet. false: it is not going to happen any more. Then the crossing has never begun, and has cost nothing. */
   crossing() {
-    const there = ({ n, m: { last: s } }) => n > 0 && (s?.life === 'up' || s?.life === 'down');
+    const there = ({ n, m: { last: s } }) => n > 1 && (s?.life === 'up' || s?.life === 'down');
     if (this.paid || this.others.some((o) => (this.payer === this.me ? there(o) : o.m.last?.paid))) return true;
     return this.alone || !this.others.some(inRaid) || this.others.some((o) => o.a.left && o.a.seat === this.payer) || this.link.now - this.awake > GONE ? false : null;
   }

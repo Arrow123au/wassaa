@@ -50,13 +50,12 @@ test('on the ordinary maps everybody has a draw of his own for a card, and whose
 
 // ------------------------------------------------------------------ the crossing
 /** When does it stand on every page ('+' and s), when is it called off ('-' and s)? As js/main.js crossed() asks. */
-function crossing(n, before, { net = {}, limit = 60 } = {}) {
-  const w = pages(n, { map: 'atoll', seed: 11, calm: true, net }), when = w.pages.map(() => null);
-  for (const p of w.pages) p.co.payer = 0;
+function crossing(n, before, { net = {}, limit = 60, late } = {}) {
+  const w = pages(n, { map: 'atoll', seed: 11, calm: true, net, late }), when = w.pages.map(() => null);
   before?.(w);
   while (w.now() < limit && (w.now() < 9 || w.pages.some((p, i) => p.on && when[i] === null))) {
     w.run(0.1);
-    w.pages.forEach((p, i) => { if (p.on && when[i] === null) { const how = p.co.crossing(); if (how) p.co.paid = true; if (how !== null) when[i] = [how, w.now()]; } });
+    w.pages.forEach((p, i) => { if (p.on && p.co && when[i] === null) { p.co.payer = 0; const how = p.co.crossing(); if (how) p.co.paid = true; if (how !== null) when[i] = [how, w.now()]; } });
     w.each?.(w.now());
   }
   const all = (how, from, to, who = w.pages.keys()) => { for (const i of who) assert.ok(when[i] && when[i][0] === how && when[i][1] >= from && when[i][1] <= to, `P${i + 1}: ${when[i]}`); };
@@ -82,6 +81,9 @@ test('it is called off when he who pays is not there: then it has cost nobody an
   crossing(3, home(1)).all(true, 6, 8, [0, 2]);                                                                                 // one has stayed
   crossing(2, (w) => { w.pages[0].on = false; w.each = (t) => { if (t > 5) as(w, 1, (raid) => { raid.player.down = false; raid.stats.downs = 9; raid.kill(raid.player, null); }); if (t > 6) w.pages[0].on = true; }; }).all(false, 6, 8, [0]);      // the only one is dead: nor does he wait for him
   crossing(2, (w) => { w.pages[0].on = false; w.each = (t) => { if (t > 5) w.pages[1].on = false; if (t > 6) w.pages[0].on = true; }; }).all(false, 9, 60, [0]);      // his page has died: what the room still has of it is no company
+  // … nor where the page of him who pays only begins then, and is told those last words when it is already listening
+  const later = (...dead) => (w) => { const { room } = w.pages[0], { onPeers } = room; room.onPeers = (...f) => { let off = () => {}; w.time.after(60, () => { off = onPeers(...f); }); return () => off(); }; w.each = (t) => { if (t > 2) for (const i of dead) w.pages[i].on = false; }; };
+  crossing(2, later(1), { late: [4] }).all(false, 48, 52, [0]); crossing(2, later(), { late: [4] }).all(true, 4, 5); crossing(3, later(1), { late: [4] }).all(true, 4, 5, [0, 2]);
 });
 
 // ------------------------------------------------------------------ the marks
