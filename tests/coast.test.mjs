@@ -3,6 +3,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { writeCopy, readCopy } from '../js/core/copy.js';
+import WINTER from '../js/data/cat/coastwinter.js';
+import { surveyMarks } from '../js/game/survey.js';
+import { TILE } from '../js/config.js';
 import { COAST } from '../js/data/coast.js';
 import { ITEMS } from '../js/data/items.js';
 import { PAGES } from '../js/data/dexpages.js';
@@ -23,11 +26,15 @@ const group = k => COAST.filter(d => marketGroup(d) === k);
 const close = (x, y) => assert.ok(Math.abs(x - y) < 1e-8, x + ' / ' + y);
 const tidy = list => Object.fromEntries(list.map(([k]) => [k, list.filter(([j]) => j === k).reduce((n, [, m]) => n + m, 0)]));
 
-test('3,279 coastal pieces in ten uses, all named and described. Discovery bit assignments are frozen', async () => {
-  assert.equal(COAST.length, 3279);
+test('3,558 coastal pieces in ten uses, all named and described. Discovery bit assignments are frozen', async () => {
+  assert.equal(COAST.length, 3279 + 279);
+  assert.equal(WINTER.length, 279);
+  assert.deepEqual(COAST.slice(3279), WINTER);
   assert.deepEqual(all.filter(d => d.coast), COAST);
   const ids = COAST.map(d => d.id);
-  assert.deepEqual(PAGES['!020'], ids.map(dexCode));
+  assert.deepEqual(PAGES['!020'], ids.slice(0, 3279).map(dexCode));
+  assert.deepEqual(PAGES['!021'], WINTER.map(d => dexCode(d.id)));
+  assert.equal(createHash('sha256').update(PAGES['!021'].join('')).digest('hex'), 'b4786e7b70a297cbd53b397bcbcff3f7c05060c6e7d9d82b274c413abdca4ffd');
   assert.equal(createHash('sha256').update(PAGES['!020'].join('')).digest('hex'), '75023dbf37ca826196ba81e604017ed0288229b9c26c9b9b936cdd24f28f7001');
   for (const k of ['id', 'name', 'desc']) {
     const seen = new Set(all.filter(d => !d.coast).map(d => d[k]));
@@ -46,13 +53,13 @@ test('3,279 coastal pieces in ten uses, all named and described. Discovery bit a
     images.add([d.icon, d.iv, d.tint, d.tint2, d.mark].join('|'));
   }
   assert.equal(images.size, COAST.length);
-  for (const [k, count] of Object.entries({ tac: 1011, throw: 42, blade: 81, band: 117, tool: 114, box: 144, rounds: 687, kits: 1011 })) {
+  for (const [k, count] of Object.entries({ tac: 1062, throw: 42, blade: 90, band: 117, tool: 114, box: 162, rounds: 690, kits: 1197 })) {
     assert.equal(group(k).length, count, k);
   }
-  for (const [k, count] of Object.entries({ scope: 51, chart: 21 })) assert.equal(group(k).filter(d => d.icon === 'cs_' + k).length, count);
+  for (const [k, count] of Object.entries({ scope: 57, chart: 27 })) assert.equal(group(k).filter(d => d.icon === 'cs_' + k).length, count);
   const p = newProfile();
   p.stats.raids = 1;
-  assert.equal(dexAdd(p, ids).length, 3279);
+  assert.equal(dexAdd(p, ids).length, 3558);
   const read = readCopy(await writeCopy(p));
   assert.ok(read.ok, read.why);
   for (const id of ids) assert.ok(inDex(read.p, id), id);
@@ -96,10 +103,10 @@ test('every sealed kit has a unique bill of goods. No nesting, gated weapons, ma
     }
   }
   assert.equal(guns, 361);
-  assert.equal(seen.size, 1698);
+  assert.equal(seen.size, 1698 + 189);
 });
 
-test('open all 1,698 boxes, including split stacks. Each item lands in the warehouse once and is discovered', () => {
+test('open all 1,887 boxes, including split stacks. Each item lands in the warehouse once and is discovered', () => {
   for (const d of boxes) {
     const p = { stash: makeGrid(12, 10, 'stash') }, it = newItem(d.id);
     assert.ok(autoPlace(p.stash, it)); assert.ok(unseal(p, it, p.stash).ok, d.id);
@@ -217,7 +224,7 @@ test('the ten market categories are available as one discovery chapter, without 
   const { MARKET_GROUPS } = await import('../js/game/coastshop.js');
   const p = newProfile(), q = { type: 'market', sub: '', rar: 0, own: '', q: '' };
   const t = dexTally(p, q);
-  assert.deepEqual(t.market.all, [0, 3279]);
+  assert.deepEqual(t.market.all, [0, 3558]);
   assert.equal(Object.keys(t.market).length, 11);
   for (const k of Object.keys(MARKET_GROUPS)) {
     const ids = dexRows(p, { ...q, sub: k }).map(r => r.d.id);
@@ -228,4 +235,49 @@ test('the ten market categories are available as one discovery chapter, without 
   assert.equal(dexRows(p, { ...q, q: d.name }).filter(r => r.d.id === d.id).length, 0);
   dexAdd(p, [d.id]);
   assert.equal(dexRows(p, { ...q, q: d.name })[0].d.id, d.id);
+});
+
+test('the winter crossing keeps the first 3,279 entries and adds exactly three choices per new use reference', () => {
+  const old = COAST.slice(0, 3279);
+  const totals = (list) => Object.fromEntries([...new Set(list.map(marketGroup))].map(k => [k, list.filter(d => marketGroup(d) === k).length]));
+  assert.equal(old.length, 3279);
+  assert.deepEqual(totals(old), { tac: 1011, throw: 42, blade: 81, band: 117, tool: 114, box: 144, rounds: 687, kits: 1011, chart: 21, scope: 51 });
+  assert.deepEqual(totals(WINTER), { tac: 17 * 3, blade: 3 * 3, box: 6 * 3, rounds: 3, kits: 62 * 3, chart: 2 * 3, scope: 2 * 3 });
+  assert.equal(old.filter(d => d.parcel).length, 1698);
+  assert.equal(dexAdd(newProfile(), old.map(d => d.id)).length, 3279);
+});
+
+test('the two winter gauges combine their readings before choosing three markers. Vault shelves stay hidden', () => {
+  const at = (n) => ({ x: TILE * n, y: 0 });
+  for (const radius of [38, 68, 105]) {
+    const probe = (survey) => newItem(WINTER.find(d => d.survey === survey && d.radius === radius).id);
+    const r = {
+      player: at(0), map: { id: 'port' },
+      extracts: [1, 3, radius, radius + 1].map(n => ({ x: n * TILE - 4, y: -6, w: 8, h: 12, name: '船' + n })),
+      switches: [{ ...at(2), on: false }, { ...at(.5), on: true }],
+      containers: [
+        { ...at(.5), name: '奥', kind: 'safe', vault: true },
+        { ...at(.6), name: '扉', kind: 'safe', door: { vault: true } },
+        { ...at(.7), name: '済', kind: 'safe', searched: true },
+        { ...at(.8), name: '開', kind: 'crate', lock: { open: true } },
+        { ...at(1), name: '一', kind: 'safe', lock: { open: false } },
+        { ...at(2), name: '二', kind: 'crate', lock: { open: false } },
+        { ...at(radius), name: '三', kind: 'safe' },
+        { ...at(radius + .1), name: '外', kind: 'safe' },
+      ],
+    };
+    r.locks = r.containers.filter(c => c.lock);
+    const marks = (k) => surveyMarks(r, [probe(k), probe(k)]).map(q => q.name);
+    assert.deepEqual(marks('return'), ['船1', '制御盤', '船3']);
+    r.switches[0].on = true;
+    assert.deepEqual(marks('return'), ['船1', '船3', '船' + radius]);
+    r.extracts.shift();
+    assert.deepEqual(marks('return'), ['船3', '船' + radius]);
+    assert.deepEqual(marks('sealed'), ['一', '二', '三']);
+    r.containers[4].searched = true;
+    assert.deepEqual(marks('sealed'), ['二', '三']);
+    r.stations = [];
+    assert.deepEqual(marks('return'), []);
+    assert.deepEqual(marks('sealed'), []);
+  }
 });

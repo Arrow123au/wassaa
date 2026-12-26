@@ -1,6 +1,7 @@
 // 沿岸市 — the search field survives filtering, including composition on a Japanese keyboard.
 // A long list only draws the rows in and near the window, never thousands of thumbnails.
 import { fmt, esc } from '../core/util.js';
+import WINTER from '../data/cat/coastwinter.js';
 import { COAST } from '../data/coast.js';
 import { ITEMS, TYPE_NAMES } from '../data/items.js';
 import { ph } from './dialog.js';
@@ -10,7 +11,8 @@ import { reads } from './kana.js';
 import { longList, itemImg, itemName } from './kitui.js';
 import { factLine } from './itemfacts.js';
 
-const groups = [['all', '全種類'], ...Object.entries(MARKET_GROUPS)];
+const winter = new Set(WINTER);
+const groups = [['all', '全種類'], ['winter', '冬の船便'], ...Object.entries(MARKET_GROUPS)];
 const query = { text: '', group: 'all', ready: false, fit: false };
 export function resetCoast(id) {
   const place = id && COAST.find(d => d.id === id);
@@ -51,7 +53,7 @@ let ordered;
 function selection(p, guns) {
   if (!ordered) {
     // Mix the families on the first screen. Inside a shelf the price runs from low to high.
-    const shelves = new Map(groups.slice(1).map(([g]) => [g, []]));
+    const shelves = new Map(Object.keys(MARKET_GROUPS).map(g => [g, []]));
     for (const d of COAST) shelves.get(marketGroup(d)).push(d);
     ordered = [];
     for (const shelf of shelves.values()) {
@@ -62,7 +64,9 @@ function selection(p, guns) {
   }
   const match = query.text ? finder(query.text, reads) : null, ranked = [[], [], [], [], []];
   for (const d of ordered) {
-    if (query.group !== 'all' && query.group !== marketGroup(d)) continue;
+    if (query.group === 'winter') {
+      if (!winter.has(d)) continue;
+    } else if (query.group !== 'all' && query.group !== marketGroup(d)) continue;
     if (query.ready && (p.level < marketLevel(d) || marketOffer(p, d.id).price > p.credits)) continue;
     if (query.fit && !fitsOwned(d, guns)) continue;
     const rank = match ? match(d) : 1;

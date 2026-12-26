@@ -33,9 +33,14 @@ export function surveyMarks(r, carried, keys = []) {
       continue;
     }
     let points;
-    if (probe === 'body') points = [...r.containers.filter((c) => c.kind === 'body'), ...r.enemies.filter((e) => e.dead && e.loot?.items.length).map((e) => ({ x: e.x, y: e.y, name: '遺体' }))];
-    else if (probe === 'panel') points = r.switches.filter((sw) => !sw.on).map((sw) => ({ ...sw, name: '制御盤' }));
-    else if (probe === 'out') points = r.extracts.map((e) => ({ name: e.name, x: e.x + e.w / 2, y: e.y + e.h / 2 }));
+    if (probe === 'return' || probe === 'out' || probe === 'panel') {
+      points = [];
+      if (probe !== 'panel') for (const e of r.extracts) points.push({ name: e.name, x: e.x + e.w / 2, y: e.y + e.h / 2 });
+      if (probe !== 'out') for (const sw of r.switches) if (!sw.on) points.push({ ...sw, name: '制御盤' });
+    } else if (probe === 'sealed') {
+      // Locks are a subset of containers. Count a locked safe only once, and never mark a vault.
+      points = r.containers.filter((c) => !c.vault && !c.door?.vault && (c.kind === 'safe' || (c.lock && !c.lock.open)));
+    } else if (probe === 'body') points = [...r.containers.filter((c) => c.kind === 'body'), ...r.enemies.filter((e) => e.dead && e.loot?.items.length).map((e) => ({ x: e.x, y: e.y, name: '遺体' }))];
     else if (probe === 'supply') points = r.supplyDrop?.container ? [r.supplyDrop.container] : [];
     else if (probe === 'near' || probe === 'lock') points = r.locks.filter((c) => !c.lock.open);
     else points = r.containers.filter((c) => !c.vault && !c.door?.vault && c.kind !== 'signal' &&

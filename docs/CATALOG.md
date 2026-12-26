@@ -1,4 +1,4 @@
-# FOGLINE カタログ — how the 7,563 items are written and drawn
+# FOGLINE カタログ — how the 7,842 items are written and drawn
 
 The 1,670 additions of BETA 0.8, the 36 keys of the cape, the 1,500 of 潮の記憶, the 1,000 of 渡りの支度 and the five of 遠凪環礁 live in `js/data/cat/*.js` (one line of text per item) and `js/render/ico_*.js` (their drawings).
 `js/data/items.js` holds the 70 older ones and the other three of the cape (`ar_gannet`, `v_lens`, `v_logbook`), and merges everything into `ITEMS`.
@@ -54,9 +54,9 @@ The four `relic_*` entries must match their station ids, have `map=atoll`, and u
 `spoils` puts each one exclusively on its own chief. `ward` checks the corresponding slot and remaining durability.
 Keep the tier of armour (1–6) independent of rarity. The rainbow rim and 秘宝級 label are in `css/card.css`.
 
-### 沿岸市 (3,279)
+### 沿岸市 (3,558)
 
-`js/data/coast.js` binds the four modules in this order. All entries are original to the coast. Leave `!020` in publication order. Fields that belong only to the market are decoded in `js/data/coastrow.js` and have no per-instance save fields.
+`js/data/coast.js` binds the five modules in this order. All entries are original to the coast. Leave `!020` and `!021` in publication order. Fields that belong only to the market are decoded in `js/data/coastrow.js` and have no per-instance save fields.
 
 | Module | Count | Extras and purpose |
 |---|---:|---|
@@ -64,6 +64,7 @@ Keep the tier of armour (1–6) independent of rarity. The rainbow rim and 秘�
 | coastkit | 498 | 117 bands, 144 packs with `cradle` category and `relief` percent, 114 plates, 81 `blade=power,reach,rest` tools, 42 casters |
 | coastcases | 1,698 | 687 ammunition cartons and 1,011 kits with `parcel=id[:count],...` |
 | coastmarks | 72 | 21 charts and 51 gauges with `points` or `survey` and optional `radius` |
+| coastwinter | 279 | 51 mounts, 9 blades, 18 packs, 6 charts, 6 gauges, 3 cartons and 186 kits. Additional coastal stamps in `ico_coastwinter.js` |
 
 The four matching icon modules and `js/render/coastpaint.js` draw the silhouettes, hardware, tinted materials and markings. [Sample sheet](qa/coast-gallery.webp). A parcel must cost more and weigh more than what it contains. Each manifest is unique. Only eligible ordinary goods, no other sealed parcel, task unlock, voyage pass or restricted rarity may be packed. One gun, ammunition in its calibre and a matching part form a launch kit. Use `tests/coast.test.mjs` to exercise every manifest and `tests/coastfield.test.mjs` for raids.
 

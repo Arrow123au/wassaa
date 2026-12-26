@@ -157,21 +157,34 @@ async function visit(width, height, full) {
     await page.waitForSelector('.cm-row');
     await page.evaluate(() => document.fonts.ready); await settled();
     await shot('market'); await verify();
-    assert.equal(await count(), 3279);
+    assert.equal(await count(), 3558);
     const n = await page.locator('.cm-row').count();
     assert.ok(n > 1 && n < 120);
     const group = page.locator('.cm-search select');
-    for (const [k, expected] of Object.entries({ rounds: 687, kits: 1011, tac: 1011, throw: 42, blade: 81, tool: 114, band: 117, box: 144, chart: 21, scope: 51 })) {
+    for (const [k, expected] of Object.entries({ rounds: 690, kits: 1197, tac: 1062, throw: 42, blade: 90, tool: 114, band: 117, box: 162, chart: 27, scope: 57 })) {
       await group.selectOption(k); await settled();
       assert.equal(await count(), expected, k);
       await verify();
     }
+    await group.selectOption('winter'); await settled();
+    assert.equal(await count(), 279);
+    await shot('winter'); await verify();
+    for (const [text, kind] of [['かえりしお', 'return'], ['蔵探し', 'sealed']]) {
+      await search(text);
+      assert.equal(await count(), 3, text);
+      const readings = await page.locator('.cm-row').evaluateAll(rows => rows.map(r => r.dataset.k));
+      assert.deepEqual(readings, COAST.filter(d => d.survey === kind).map(d => d.id));
+      await verifyRows();
+      await shot('winter-' + kind);
+    }
+    await search('');
+    assert.equal(await count(), 279);
     await group.selectOption('all'); await settled();
     await click('[data-cm="fit"]'); await settled();
     const num = await count();
     assert.ok(num > 1 && num < 3279, 'matching the guns');
     await click('[data-cm="fit"]'); await click('[data-cm="ready"]'); await settled();
-    assert.equal(await count(), 3279);
+    assert.equal(await count(), 3558);
     await click('[data-cm="ready"]');
     await search('わんしょう'); assert.equal(await count(), 117);
     await search('ココニハナイモノ');

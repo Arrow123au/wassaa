@@ -456,4 +456,23 @@ export const PAGES = Object.freeze({
     nZ_7 7X_7 fZA8 DXA8 3lA8 M1U7 y6U7 opU7 avU7 8PV7 qVV7 gAV7 SGV7 MlV7 ivV7 yrZ7 IUZ7 aeZ7
     8-Z7 KAa7 AtZ7
   `),
+  // 沿岸市・冬の船便: 279 items
+  '!021': table(`
+    El23 2s23 gy23 O423 UM23 GS23 W_-3 IB_3 -L_3 kf-3 2h-3 Ao-3 uy-3 UG-3 mI-3 IT-3 eV-3 Up93
+    mz93 w193 O893 EQ93 Wa93 oc93 -m93 E583 2-83 gE93 OK93 Ue83 Gk83 ot83 BeS3 RYS3 drS3 1lS3
+    54S3 JxS3 tFT3 l-S3 RsR3 hmR3 RHX3 dYX3 1SX3 5nX3 phX3 NzX3 FtX3 RbW3 BVW3 c1Hz mHIz 4BIz
+    -UIz sOIz mhIz QaIz OtIz 8nIz KrDF AWDF SYDF sLDF yNDF I_CF aBDF cXEF KZEF qfLF gMLF STLF
+    MALF yGLF ozKF a6KF cLMF qSMF zxta nEua T9ta fHra LBra 3Tra S3Z7 sXa7 CZa7 IKa7 6Na7 csa7
+    du43 1w43 hj43 HfyT zZyT fQyT zKyT X2yT 7wyT bQtT PKtT 7EtT nwtT zqtT fjtT zdtT XJuT 7DuT
+    P8tT b2tT XiuT jcuT _WuT DPuT HyrT bsrT vlrT 7frT HLsT zFsT f-rT z4rT XksT 7esT vYsT 6ByW
+    kLyW a1xW I_xW SYyW khyW SMyW AWyW a3yW 04yW EA6W at5W o05W ST6W EZ6W SG6W gN6W as6W 0z6W
+    6g6W om6W CF7W 0M7W i56W Q_6W 6V4W kb4W aJ4W IP4W Su4W k14W Si4W Ao4W aH5W 0O5W 674W NJjX
+    9DjX xUjX hOjX 9uiX NoiX p9iX p0iX t6jX d1jX 9KbX xdbX BXbX 93aX txaX JEbX J-aX NDcX d9bX
+    hPcX xJcX dqbX tjbX p2bX JwbX N1cX 9vcX xCdX h8cX 9ccX NWcX ppcX picX todX dhdX B0dX EIsV
+    2RsV obsV edsV ExrV W7rV g8rV OGsV 0arV GcrV 2AxV IGxV eMxV kgwV WnwV AtwV uzwV 0HwV mNwV
+    IUwV -awV 0uvV m0vV Q7vV OBwV EeyV 2lyV oryV exyV EFyV WLyV gSyV OYyV 0sxV GyxV o5xV LoQW
+    fmQW jcQW 3aQW DRQW vPQW 7FQW X8PW L6PW _wPW fcYW DWYW 3RYW jLYW PFYW 78XW X3XW rxXW _rXW
+    TkXW neXW zYXW PRXW bLXW nFXW L-WW f4WW jyWW 3sWW DlWW vfWW 7ZWW XSWW LMWW _GWW T_VW -oQZ
+    ouQZ WdQZ EjQZ OOQZ gXQZ 2CQZ EIQZ e3PZ o8PZ
+  `),
 });
