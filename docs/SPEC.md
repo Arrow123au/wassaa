@@ -182,6 +182,10 @@ Helpers in `js/game/itemutil.js` (core): `def(it|id)` (an unknown id gives a wor
 `newItem(id, opts)`, `itemSize(it) → [w,h]` (rotation aware), `itemValue(it)` (count/durability/loaded-ammo aware),
 `ownValue(it)` (the same without bag contents), `durOf(d)`, `wear(it) → [now, top, max]`, `magOf(it)` (with the magazine that is fitted), `issuedRounds(it)`, `itemWeight(it)` (recursive), `cloneItem(it)`.
 
+#### 倉庫でまとめて移す
+
+`carrySelection(profile, fromStash, selected, preview?)` in `js/game/carry.js` plans placement across the equipped rig, pockets, and backpack in that order. The opposite direction uses the stash. Only loose instances in the displayed source can be selected in `js/ui/carryui.js`. Select a range with Shift or tap individual entries. Before committing, the plan runs a second time and checks the profile, direction, source, quantities and target grids. One entire entry fits, including all stack merges, or it stays in its original cell. The safe pouch, equipped slots and items outside the displayed filter are excluded. No additional profile fields.
+
 ### 3.3 Grids (`js/game/inventory.js`, core)
 `Grid = { w, h, items: [ { it, x, y } ] }` (x,y = top-left cell). API:
 `makeGrid(w,h)`, `canPlace(grid,it,x,y,ignore?)`, `place(grid,it,x,y)`, `removeItem(grid,it)`,

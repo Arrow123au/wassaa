@@ -54,6 +54,7 @@
 
 /* ---------------------------------------------------------------- raid header */
 .inv-head {
+  container: pack-head / inline-size;
   flex: 0 0 auto;
   display: flex;
   align-items: center;
@@ -108,12 +109,6 @@
 .inv-root .inv-bleed .ic { width: 14px; height: 14px; fill: currentColor; stroke: none; }
 .inv-bleed small { font-size: 11px; font-weight: 700; }
 .inv-bleed b { font: 700 16px/1 var(--f-num); font-variant-numeric: tabular-nums; }
-/* narrow portrait phones: the HP chip needs the room more than the title */
-@media (max-width: 419px) {
-  .inv-raid.port .inv-title { display: none; }
-  .inv-raid.port .inv-stats { margin-left: 0; gap: 10px; }
-  .inv-raid.port .inv-head { gap: 8px; justify-content: space-between; }
-}
 .inv-x, .icard-x {
   flex: 0 0 auto;
   display: inline-flex;
@@ -1241,22 +1236,32 @@ img:not([src]) { visibility: hidden; }   /* a picture still being drawn: browser
 .inv-root.low .bd-c { padding: 3px 7px; font-size: 11.5px; }
 .inv-root.low .bd-need { padding: 2px 7px; }
 .inv-root.low .bd-say { gap: 4px; }
-@media (max-width: 419px) {
-  .inv-raid.port .inv-vit { flex: 0 0 auto; gap: 8px; }
-  .inv-raid.port :is(.inv-hp small:not(.inv-hp-l), .inv-bleed small) { display: none; }
-  .inv-raid.port .inv-bleed { padding: 2px 5px 2px 3px; gap: 1px; }
-  .inv-raid.port .inv-worth b { font-size: 18px; }
+/* The x, status and full value must always fit. Size from the available row after safe insets.
+   At small widths put the labels above the amounts, never fold the sum out of sight. */
+@container pack-head (max-width: 640px) {
+  .inv-raid .inv-title { display: none; }
+  .inv-root.inv-raid .inv-stats { flex: 1 1 auto; margin-left: 0; gap: 10px; justify-content: space-between; }
+  .inv-root.inv-raid .inv-vit { gap: 8px; }
 }
-@media (max-width: 379px) {   /* the word above the sum; what has no room beside the state of the body is left out, never laid under the × */
-  .inv-raid.port .inv-stats { flex: 1 1 auto; flex-wrap: wrap; align-content: flex-start; height: 44px; margin-right: -10px; overflow: hidden; }
-  .inv-raid.port .inv-worth { flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; height: 44px; }
-  .inv-raid.port .inv-worth small { font-size: 11.5px; line-height: 1; }
-  .inv-raid.port .inv-worth small:last-child { display: none; }
-  .inv-raid.port .inv-vit.bled { gap: 4px; }
+@container pack-head (max-width: 530px) {
+  .inv-raid .inv-worth { flex-direction: column; align-items: flex-end; justify-content: center; gap: 2px; }
+  .inv-raid .inv-worth b { font-size: 18px; }
+  .inv-raid .inv-worth small { font-size: 11.5px; line-height: 1; }
+  .inv-raid .inv-worth small:last-child { display: none; }
+  .inv-raid .inv-need { flex-direction: column; align-items: center; gap: 1px; }
 }
-@media (max-width: 419px) {   /* bleeding takes the room of the arrow and of CR */
-  .inv-raid.port .inv-vit.bled { padding-left: 7px; }
-  .inv-raid.port .inv-vit.bled > .ic, .inv-raid.port .inv-vit.bled + .inv-worth small:last-child { display: none; }
+@container pack-head (max-width: 450px) {
+  .inv-raid :is(.inv-hp small:not(.inv-hp-l), .inv-bleed small) { display: none; }
+  .inv-raid .inv-bleed { padding: 2px 5px 2px 3px; gap: 1px; }
+  .inv-root.inv-raid .inv-vit.bled { gap: 7px; padding-left: 7px; }
+  .inv-root.inv-raid .inv-vit.bled > .ic { display: none; }
+}
+@container pack-head (max-width: 370px) {
+  .inv-root.inv-raid .inv-stats { gap: 5px; }
+  .inv-raid .inv-hp { flex-direction: column; align-items: center; gap: 0; }
+  .inv-raid .inv-hp b { font-size: 20px; }
+  .inv-raid .inv-hp .inv-hp-l { line-height: 1.2; }
+  .inv-root.inv-raid .inv-vit, .inv-root.inv-raid .inv-vit.bled { gap: 6px; padding-left: 6px; }
 }
 @media (max-width: 339px), (max-width: 600px) and (orientation: landscape) {   /* the name of the filter in full; how many there are stands above the list */
   .inv-hub:not(.wide) .ist-t[data-a="filters"] { gap: 5px; margin-right: 0; padding: 0 8px; }
@@ -1387,3 +1392,38 @@ img:not([src]) { visibility: hidden; }   /* a picture still being drawn: browser
 .tall .mod-l { padding: 10px 20px 14px; }
 .tall .mod-r { padding: 10px 20px 0; }
 .inv-root.tall .mod-st { height: min(470px, 42 * var(--vh, 1vh)); }
+
+/* Choose and move loose items before departure, with a live list of those that fit. */
+.op-move { border-color: var(--mist-2); background: #243a34; }
+.op-b:disabled { opacity: .42; }
+.ip-carry { height: 100%; max-height: 660px; container: carry-sheet / size; }
+.cy-bar { display: grid; grid-template-columns: 1fr 1.18fr 1fr; gap: 5px; }
+.cy-bar .fp-b { justify-content: center; min-height: 44px; padding: 0 2px; }
+.cy-foot { flex: none; padding: 8px 16px 12px; border-top: 1px solid var(--line); }
+.cy-foot .fp-n { font-size: 12px; line-height: 1.4; margin: 0 0 7px; }
+.cy-foot .btn { width: 100%; min-height: 46px; }
+.cy-list .sr { height: 64px; scroll-margin-block: 1px; }
+.cy-list .sr:not(.on) img { opacity: .85; }
+.cy-title { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 3px; }
+.cy-title small { color: var(--mist); font-size: 11px; }
+.cy-title .sr-t { flex: none; }
+.cy-tag { color: var(--good); font-size: 12px; }
+.cy-tag:empty { display: none; }
+.stays .cy-tag { color: var(--warn); }
+.inv-root.low .cy-foot { display: flex; align-items: center; gap: 8px; padding: 6px 12px; }
+.inv-root.low .cy-foot .fp-n { margin: 0; flex: 1 1 0; }
+.inv-root.low .cy-foot .btn { flex: 0 0 43%; min-height: 44px; }
+@container carry-sheet (max-width: 380px) {
+  .carry, .cy-foot { padding-inline: 9px; }
+  .cy-list .sr { padding: 0 2px; gap: 5px; }
+  .cy-title { font-size: 12px; }
+  .cy-tag { font-size: 11px; }
+}
+
+/* On a short phone the three controls fit beside the list and leave another full row in view. */
+.inv-root.low .ip-carry { width: min(760px, 100%); }
+@container carry-sheet (min-width: 426px) and (min-height: 254px) and (max-height: 414px) {
+  .inv-root.low .carry { display: grid; grid-template-columns: 26% minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 12px; padding: 0 12px 8px; }
+  .inv-root.low .cy-bar { grid-template-columns: 1fr; align-self: start; gap: 4px; }
+  .inv-root.low .carry .sp-s { margin: 0; }
+}

@@ -1204,7 +1204,7 @@ class Session {
     this.filterBtn = tool('filter', 'filters', '絞り込み');
     this.filterEl = h('span', 'fl');
     this.filterBtn.appendChild(this.filterEl);
-    sh.append(this.filterBtn, this.chipBox, find, tool('search', 'find', '探す'), this.orderBtn = tool('sort', 'order', '並べ替え'), this.viewBtn, this.bulkBtn = tool('coin', 'bulk', 'まとめて売る'));
+    sh.append(this.filterBtn, this.chipBox, find, tool('search', 'find', '探す'), this.orderBtn = tool('sort', 'order', '整理と移動'), this.viewBtn, this.bulkBtn = tool('coin', 'bulk', 'まとめて売る'));
     this.stowEl = button('btn ist-stow', '', 'stow');
     this.stowEl.dataset.padfirst = '';                              // home from a raid: the ring starts here (padnav.js)
     this.stowEl.innerHTML = svg('stow') + '<span></span>';
@@ -1600,7 +1600,7 @@ class Session {
       if (v.grid) v.render();
     }
     this.noneEl.hidden = its.length > 0;
-    this.bulkBtn.disabled = this.orderBtn.disabled = !all.length;
+    this.bulkBtn.disabled = !all.length;
     if (!this.noneEl.hidden) this.noneEl.innerHTML = tx(q ? '「' + q.replace(/[<>&]/g, '') + '」に合う物は倉庫にない' : all.length ? 'ここに入る物は倉庫にない' : '倉庫は空。レイドから持ち帰った物と、取引で買った物がここに入る');
     const used = usedCells(g), size = g.w * g.h, line = [this.plain() ? '倉庫' : (q ? '「' + q + '」' : filterName(look.filter)) + ' ' + its.length + '点', '使用 ' + used + ' / ' + size];
     this.stashLn.replaceChildren(h('span', '', line[0]), h('span', 'num' + (used > size * 0.92 ? ' full' : ''), line[1]));
@@ -1859,7 +1859,7 @@ class Session {
     if (a === 'findoff') { this.showFind(false); App.sfx('ui.tab'); return; }
     if (a === 'view') { look.list = !look.list; App.sfx('ui.tab'); this.syncStash(); this.stashScroll.scrollTop = 0; return; }
     if (a === 'p-close') { this.leavePane(); App.sfx('ui_click'); return; }
-    if (a.startsWith('p-')) { if (this.pane && this.pane.act) this.pane.act(a.slice(2), b); return; }
+    if (a.startsWith('p-')) { if (this.pane && this.pane.act) this.pane.act(a.slice(2), b, e); return; }
     if (a === 'stow') { this.stow(); return; }
     if (a === 'filter') {
       this.setFilter(b.dataset.f || 'all');

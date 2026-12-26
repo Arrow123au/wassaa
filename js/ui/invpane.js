@@ -11,6 +11,7 @@ import { SORTS, bulkSale, facets, rarOf, sortKinds } from './invlist.js';
 import { isGear } from './invcard.js';
 import { ListView, button, fmtKg, fmtN, h, setIcon, svg } from './invgrid.js';
 import { loadEffect } from '../raid/actor.js';
+import { carryPane } from './carryui.js';
 import { ph, tx } from './dialog.js';
 
 // ------------------------------------------------------------------ weight
@@ -77,15 +78,21 @@ export function filterPane(s, look) {
 const SORT_SAY = { kind: '銃、弾、部品の順。同じ口径や部位を隣に', value: '高い物から', rarity: '珍しい物から', cell: '場所のわりに高い物から' };
 export function orderPane(s, look) {
   const el = h('div', 'op');
+  const move = button('op-b op-move', '', 'p-carry');
+  move.innerHTML = '<b>' + ph('まとめて移す') + '</b><span>' + tx('倉庫と手持ちの間で、選んだ品を移す') + '</span>';
+  el.appendChild(move);
   for (const k of Object.keys(SORTS)) {
     const b = button('op-b' + (k === look.sort && !s.plain() ? ' on' : ''), '', 'p-sort'), t = h('span', '');
-    b.dataset.k = k;
+    b.dataset.k = k; b.disabled = !s.stash?.items.length;
     t.innerHTML = tx(SORT_SAY[k]);
     b.append(h('b', '', SORTS[k]), t);
     el.appendChild(b);
   }
   const p = h('p', 'fp-n'); p.innerHTML = tx(s.plain() ? '倉庫の中身を詰め直す。入りきらないときは元のまま' : '見え方だけが変わり、倉庫の置き場所はそのまま'); el.appendChild(p);
-  return { kind: 'order', title: s.plain() ? '倉庫を整理' : '並べ替え', el, act: (a, b) => { if (a === 'sort') s.sortStash(b.dataset.k); } };
+  return { kind: 'order', title: '整理と移動', el, act: (a, b) => {
+    if (a === 'sort') s.sortStash(b.dataset.k);
+    if (a === 'carry' && s.mode === 'hub') { s.showPane(carryPane(s)); App.sfx('ui.tab'); }
+  } };
 }
 
 // ------------------------------------------------------------------ sale of many things
