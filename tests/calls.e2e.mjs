@@ -277,7 +277,7 @@ check(helped && lies && ground.kind === 7 && rose === 0, 'on the phone the butto
   const twice = async (o, before = async () => {}) => {
     for (let i = 0; i < 8; i++) {
       await tap(30, 200); await wait(p, () => { const C = window.__fog.HUD._dbg().calls; return !C.open && C.wait <= 0; }); await before(); await p.evaluate(() => { window.__downs = []; window.__kinds = []; });
-      const down = { type: 'touchStart', touchPoints: [{ x: o.x, y: o.y }] }, up = { type: 'touchEnd', touchPoints: [] }; for (const e of [down, up, down, { type: 'touchMove', touchPoints: [{ x: o.x - 3, y: o.y + 2 }] }, up]) await s.send('Input.dispatchTouchEvent', e);
+      const down = { type: 'touchStart', touchPoints: [{ x: o.x, y: o.y }] }, up = { type: 'touchEnd', touchPoints: [] }; await Promise.all([down, up, down, { type: 'touchMove', touchPoints: [{ x: o.x - 3, y: o.y + 2 }] }, up].map((e) => s.send('Input.dispatchTouchEvent', e)));      // (in one go: a busy machine takes longer than 0.3 s to answer each)
       await rest(250); const [t0, t1] = await p.evaluate(() => window.__downs); if (t1 - t0 < 300) return [Math.round(t1 - t0), await state(), await p.evaluate(() => window.__fog.HUD.mapOpen() || window.__fog.InvUI.isOpen())];       // (a busy machine takes longer: then once more)
     }
     return null;
