@@ -44,7 +44,11 @@ const until = (p, f, a, ms = 9000) => p.waitForFunction(f, a, { timeout: ms, pol
 const text = (p) => p.evaluate(() => { const m = document.getElementById('modal'); return m.classList.contains('on') ? m.textContent : ''; });
 const says = (p, t) => until(p, (t) => document.getElementById('modal').classList.contains('on') && document.getElementById('modal').textContent.includes(t), t);
 const quiet = (p) => until(p, () => !document.getElementById('modal').classList.contains('on'));
-const press = (p, t) => p.locator('#modal .dlg-row button', { hasText: t }).first().click({ timeout: 5000 });
+/** (the second of two presses at the same place within 0.4 s counts for nothing: js/ui/dialog.js noTwin) */
+const pressed = new WeakMap(), press = async (p, t) => {
+  await p.waitForTimeout(Math.max(0, 450 - Date.now() + (pressed.get(p) ?? 0)));
+  await p.locator('#modal .dlg-row button', { hasText: t }).first().click({ timeout: 5000 }); pressed.set(p, Date.now());
+};
 const toasts = (p) => p.evaluate(() => [...document.querySelectorAll('.toast, #toasts > *')].map((t) => t.textContent).join(' / '));
 const now = (p) => p.evaluate(() => { const { G } = window.__fog, q = G.profile; return { screen: G.screen, raids: q.stats.raids, mia: q.stats.mia | 0, xp: q.xp, credits: q.credits, kit: !!(q.loadout.primary || q.loadout.secondary), inRaid: !!q.inRaid, raid: !!G.raid }; });
 const kept = (p) => p.evaluate((k) => { const q = JSON.parse(localStorage.getItem(k)); return { raids: q.stats.raids, mia: q.stats.mia | 0, xp: q.xp, credits: q.credits, inRaid: !!q.inRaid }; }, KEY);

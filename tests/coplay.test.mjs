@@ -1,11 +1,13 @@
 // node --test tests/coplay.test.mjs — automatic players in real raids together (tools/coplay.mjs, tools/autoplay.mjs): some raids to the end over good and bad lines, with pages
 // that sleep, break off and leave, and everything adds up; that the checks would notice if it did not; and that the players do for each other what friends do. All on the smallest map, for the
-// sake of time; the long run over all of them and the balance is the tool's (docs/SYSTEMS.md §18). A seed stands for a raid in which something happened when it was chosen, not for its end.
+// sake of time, and what only the atoll has over there; the long run over all of them and the balance is the tool's (docs/SYSTEMS.md §18). A seed stands for a raid in which something happened when it was chosen, not for its end.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { COOP, TILE } from '../js/config.js';
 import { on } from '../js/core/events.js';
+import { autoPlace } from '../js/game/inventory.js';
 import { newItem } from '../js/game/itemutil.js';
+import { mark } from '../js/raid/atoll.js';
 import { counts } from '../js/raid/party.js';
 import { Raid } from '../js/raid/raid.js';
 import { tuneIn } from '../js/raid/signal.js';
@@ -60,6 +62,30 @@ test('what does not add up is noticed', () => {
     assert.ok(x.bad.some((s) => s.includes(says)), `${says}: ${JSON.stringify(x.bad)}`);
   }
   adds(together('cape', 7, { n: 2, fps: 15, until: 16 }));
+});
+
+test('over to the atoll, over a bad line, and with pages that sleep, are closed and break off: the same chiefs, marks and exit for everybody', () => {
+  for (const [n, how] of [[3, { line: BAD }], [4, { line: { rtt: 60, jitter: 10, loss: 0 }, trouble: 1 }]]) {
+    const x = together('atoll', 27, { n, fps: 30, ...how }); adds(x); const home = x.pages.filter((p) => p.state === 'extracted');
+    assert.ok(home.length && home.every((p) => p.chiefs.length === 4), 'nobody comes home before all four are dead'); assert.ok(x.pages.some((p) => p.marks > 3 && p.struck < p.marks));
+    if (n === 4) assert.ok(x.pages.some((p) => p.how), 'something has happened');
+  }
+});
+
+test('and there as well it is noticed if something does not add up', () => {
+  /** The chief of the eastern saltern stands near the others on both pages, and a little later he draws a mark under whoever leads. */
+  const near = ({ pages }) => { const [{ raid: { map, player } }] = pages, [x, y] = map.nearestFree(player.x + 9 * TILE, player.y, 6); for (const { raid } of pages) Object.assign(raid.stations[1].chief, { x, y }); };
+  const draw = (w) => { const [h] = w.pages, { player: p, stations } = h.raid; w.page = h; mark(h.raid, stations[1], { x: Math.round(p.x), y: Math.round(p.y), rage: false }); w.page = null; };
+  const cases = {
+    'has never seen the mark of': (w) => { const { world } = w.pages[1].co, { hear } = world; world.hear = function (e) { return e.type === 'pulse' || hear.call(this, e); }; draw(w); },
+    'hit by the mark of': (w) => { const { raid } = w.pages[1], { player: p, stations: [s] } = raid; p.takeHit(raid, { dmg: 5, pen: 64, armorDmg: 0, from: s.chief, x: p.x, y: p.y, ang: 0, part: 'belly', cls: 'throw' }); },
+    'HP, and it should be ×': (w) => { w.pages[1].raid.more.boss = 1; },
+    'two relics on one body': (w) => { const { raid } = w.pages[1], a = raid.enemies.find((e) => !e.dead && e.faction === 'warden'); raid.kill(a, null); a.loot.h += 9; for (const id of ['relic_wire', 'relic_wire']) assert.ok(autoPlace(a.loot, newItem(id))); },
+  };
+  for (const [says, does] of [...Object.entries(cases), ['', draw]]) {
+    const x = together('atoll', 7, { n: 2, fps: 15, until: 14, step: ((a, b) => (w) => { a(w); b(w); })(once((w) => w.now() > 5, near), once((w) => w.now() > 8, does)) });
+    if (says) assert.ok(x.bad.some((s) => s.includes(says)), `${says}: ${JSON.stringify(x.bad)}`); else { adds(x); assert.ok(x.pages.every((p) => p.marks), 'both have seen the mark'); }
+  }
 });
 
 test('whoever leads goes in the middle of a fight, while somebody lies there: nobody loses his kit by it, and the raid goes on', () => {
