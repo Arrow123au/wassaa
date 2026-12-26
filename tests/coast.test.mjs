@@ -1,0 +1,225 @@
+// The ten new uses, including every possible unseal transaction.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { writeCopy, readCopy } from '../js/core/copy.js';
+import { COAST } from '../js/data/coast.js';
+import { ITEMS } from '../js/data/items.js';
+import { PAGES } from '../js/data/dexpages.js';
+import { MAPS } from '../js/data/maps.js';
+import { SIGNAL_TASKS } from '../js/data/tasks.js';
+import { LOCK_BY_ID } from '../js/data/locks.js';
+import { newProfile, buy } from '../js/game/profile.js';
+import { autoPlace, makeGrid, pouchRefuses } from '../js/game/inventory.js';
+import { def, newItem, itemWeight } from '../js/game/itemutil.js';
+import { dexAdd, dexCode, inDex } from '../js/game/dex.js';
+import { gunDef, partFits } from '../js/game/gun.js';
+import { contentsOf, unseal } from '../js/game/unseal.js';
+import { fitsOwned, marketGroup, marketOffer, marketLevel } from '../js/game/coastshop.js';
+
+const all = Object.values(ITEMS);
+const boxes = COAST.filter(d => d.parcel);
+const group = k => COAST.filter(d => marketGroup(d) === k);
+const close = (x, y) => assert.ok(Math.abs(x - y) < 1e-8, x + ' / ' + y);
+const tidy = list => Object.fromEntries(list.map(([k]) => [k, list.filter(([j]) => j === k).reduce((n, [, m]) => n + m, 0)]));
+
+test('3,279 coastal pieces in ten uses, all named and described. Discovery bit assignments are frozen', async () => {
+  assert.equal(COAST.length, 3279);
+  assert.deepEqual(all.filter(d => d.coast), COAST);
+  const ids = COAST.map(d => d.id);
+  assert.deepEqual(PAGES['!020'], ids.map(dexCode));
+  assert.equal(createHash('sha256').update(PAGES['!020'].join('')).digest('hex'), '75023dbf37ca826196ba81e604017ed0288229b9c26c9b9b936cdd24f28f7001');
+  for (const k of ['id', 'name', 'desc']) {
+    const seen = new Set(all.filter(d => !d.coast).map(d => d[k]));
+    for (const d of COAST) {
+      assert.ok(d[k] && !seen.has(d[k]), d.id + ' ' + k);
+      seen.add(d[k]);
+    }
+  }
+  const images = new Set();
+  for (const d of COAST) {
+    assert.ok(d.rarity >= 1 && d.rarity <= 5 && d.story && !d.issue);
+    for (const text of [d.name, d.desc]) {
+      assert.equal(text.split('「').length, text.split('」').length, text);
+      assert.doesNotMatch(text, /undefined|NaN|null|・・/);
+    }
+    images.add([d.icon, d.iv, d.tint, d.tint2, d.mark].join('|'));
+  }
+  assert.equal(images.size, COAST.length);
+  for (const [k, count] of Object.entries({ tac: 1011, throw: 42, blade: 81, band: 117, tool: 114, box: 144, rounds: 687, kits: 1011 })) {
+    assert.equal(group(k).length, count, k);
+  }
+  for (const [k, count] of Object.entries({ scope: 51, chart: 21 })) assert.equal(group(k).filter(d => d.icon === 'cs_' + k).length, count);
+  const p = newProfile();
+  p.stats.raids = 1;
+  assert.equal(dexAdd(p, ids).length, 3279);
+  const read = readCopy(await writeCopy(p));
+  assert.ok(read.ok, read.why);
+  for (const id of ids) assert.ok(inDex(read.p, id), id);
+});
+
+test('every sealed kit has a unique bill of goods. No nesting, gated weapons, map rewards or arbitrage', () => {
+  const seen = new Set();
+  let guns = 0;
+  for (const d of boxes) {
+    const tag = d.parcel.map(({ id, n }) => id + '/' + n).sort().join(' ');
+    assert.ok(!seen.has(tag), d.id); seen.add(tag);
+    assert.equal(contentsOf(d).length, d.parcel.length);
+    let price = 0, weight = 0;
+    const things = d.parcel.map(({ id, n }) => {
+      const t = def(id);
+      assert.ok(!t.missing && !t.issue && !t.map && !t.parcel && (!t.story || t.coast) && t.rarity <= 5, d.id + ' → ' + id);
+      assert.ok(!SIGNAL_TASKS.some(j => j.unlock === id));
+      assert.ok(Number.isInteger(n) && n >= 1 && (n === 1 || t.stack));
+      assert.ok(d.rarity >= t.rarity);
+      price += t.value * n; weight += t.weight * n;
+      return t;
+    });
+    assert.ok(d.value > price && d.weight > weight, d.id);
+    assert.equal(pouchRefuses(d), things.some(t => t.grid || pouchRefuses(t)), d.id);
+    if (marketGroup(d) === 'rounds') {
+      assert.ok(things.every(t => t.type === 'ammo' && t.caliber === things[0].caliber));
+      assert.ok(things.length === 1 || things.length === 2);
+    } else {
+      assert.equal(things.length, 3);
+      if (things[0].type === 'weapon') {
+        guns++;
+        assert.equal(things[1].type, 'ammo');
+        assert.equal(things[1].caliber, things[0].caliber);
+        assert.ok(partFits(things[0], things[2]));
+        assert.equal(fitsOwned(d, [newItem(things[0].id)]), false);
+      }
+      if (things.every(t => t.type === 'part')) {
+        assert.equal(new Set(things.map(t => t.slot)).size, 3);
+        assert.ok(all.some(g => g.type === 'weapon' && things.every(t => partFits(g, t))));
+      }
+    }
+  }
+  assert.equal(guns, 361);
+  assert.equal(seen.size, 1698);
+});
+
+test('open all 1,698 boxes, including split stacks. Each item lands in the warehouse once and is discovered', () => {
+  for (const d of boxes) {
+    const p = { stash: makeGrid(12, 10, 'stash') }, it = newItem(d.id);
+    assert.ok(autoPlace(p.stash, it)); assert.ok(unseal(p, it, p.stash).ok, d.id);
+    for (const e of p.stash.items) {
+      assert.notEqual(e.it, it);
+      assert.ok(!e.it.n || e.it.n <= def(e.it).stack);
+      assert.ok(inDex(p, e.it.id), e.it.id);
+    }
+    assert.deepEqual(tidy(p.stash.items.map(e => [e.it.id, e.it.n || 1])), tidy(d.parcel.map(a => [a.id, a.n])), d.id);
+    assert.equal(unseal(p, it, p.stash).ok, false);
+  }
+});
+
+test('partial stack merges roll back exactly. A bag, the stash and an unowned grid have different rules', () => {
+  const d = boxes.find(b => b.parcel.length === 1 && b.parcel[0].n > def(b.parcel[0].id).stack);
+  const [{ id, n }] = d.parcel, count = def(id).stack - 1;
+  const p = newProfile(), item = newItem(d.id), grid = p.loadout.backpack.g;
+  grid.items = []; autoPlace(grid, item);
+  const rounds = newItem(id, { n: count });
+  p.stash = makeGrid(2, 1, 'stash'); autoPlace(p.stash, rounds);
+  const before = structuredClone(p);
+  assert.equal(unseal(p, item, grid).ok, false);
+  assert.deepEqual(p, before);
+  p.stash.w++;
+  assert.equal(unseal(p, item, { ...grid }).ok, false);
+  item.issued = true; assert.equal(unseal(p, item, grid).ok, false); delete item.issued;
+  assert.ok(unseal(p, item, grid).ok);
+  assert.equal(p.stash.items[0].it, rounds);
+  assert.equal(rounds.n, def(id).stack);
+  assert.equal(grid.items.length, 0);
+  assert.equal(p.stash.items.reduce((x, e) => x + e.it.n, 0), n + count);
+});
+
+test('orders respect access, money and space. A failed purchase never spends credits or discovers goods', () => {
+  const p = newProfile();
+  assert.equal(marketOffer(p, 'bandage'), null);
+  for (const d of COAST) {
+    const offer = marketOffer(p, d.id);
+    assert.equal(offer.def, d);
+    assert.equal(offer.locked, p.level < marketLevel(d));
+    if (d.map) assert.ok(offer.minLevel >= (MAPS[d.map].minLevel || 1));
+    assert.ok(offer.price >= d.value);
+  }
+  const d = group('kits').find(b => b.rarity === 5), o = marketOffer(p, d.id);
+  p.credits = o.price;
+  assert.equal(buy(p, o).ok, false);
+  p.level = o.minLevel;
+  p.stash = makeGrid(1, 1, 'stash');
+  const open = marketOffer(p, d.id);
+  assert.equal(buy(p, open).ok, false);
+  assert.ok(!inDex(p, d.id)); assert.equal(p.credits, o.price);
+  p.stash = makeGrid(10, 5, 'stash'); p.credits--;
+  assert.equal(buy(p, open).ok, false);
+  p.credits++;
+  assert.ok(buy(p, open).ok);
+  assert.equal(p.credits, 0); assert.ok(inDex(p, d.id));
+  assert.equal(p.stash.items[0].it.id, d.id);
+  assert.ok(!d.parcel.every(a => inDex(p, a.id)));
+});
+
+test('braces work only beside a mounted sight. Every kit for a gun actually fits that gun', () => {
+  const guns = all.filter(g => g.type === 'weapon');
+  for (const d of group('tac')) {
+    assert.ok(d.mount);
+    const w = guns.find(g => partFits(g, d)), sight = all.find(s => s.slot === 'st' && partFits(w, s));
+    assert.ok(sight && w, d.id);
+    assert.ok(fitsOwned(d, [newItem(w.id)]));
+    const mount = gunDef(newItem(w.id, { p: { tac: d.id } }));
+    const both = gunDef(newItem(w.id, { p: { tac: d.id, st: sight.id } }));
+    close(mount.bloomRecover, w.bloomRecover * (1 + (d.mod.stl || 0) / 100));
+    close(both.bloomRecover, mount.bloomRecover + w.bloomRecover * ((sight.mod.stl || 0) + 3) / 100);
+  }
+  for (const b of group('rounds')) {
+    const w = guns.find(g => g.caliber === def(b.parcel[0].id).caliber);
+    assert.ok(w && fitsOwned(b, [newItem(w.id)]));
+    assert.ok(!fitsOwned(b, [newItem(guns.find(g => g.caliber !== w.caliber).id)]));
+  }
+});
+
+test('all twelve pack specialties reduce only the intended load, with no discount to the pack itself', () => {
+  const targets = new Set();
+  for (const d of group('box')) {
+    targets.add(d.cradle);
+    const bag = newItem(d.id);
+    const own = all.find(v => v.type === d.cradle && v.w <= bag.g.w && v.h <= bag.g.h);
+    const other = all.find(v => v.type !== d.cradle && v.w === 1 && v.h === 1 && !v.grid);
+    const a = newItem(own.id), b = newItem(other.id);
+    assert.ok(autoPlace(bag.g, a) && autoPlace(bag.g, b), d.id);
+    close(itemWeight(bag), d.weight + (1 + (d.load || 0) / 100) * (itemWeight(a) * (1 - d.relief / 100) + itemWeight(b)));
+  }
+  assert.equal(targets.size, 12);
+});
+
+test('coastal marks point to real boxes on the right coast. Equipment has distinct effects', () => {
+  for (const d of [...group('chart'), ...group('scope')]) {
+    if (d.points) {
+      assert.equal(d.points.length, new Set(d.points).size);
+      for (const id of d.points) assert.equal(LOCK_BY_ID[id].map, d.map);
+    } else assert.ok(d.survey === 'near' || (d.survey && [38, 68, 105].includes(d.radius)));
+  }
+  for (const d of group('blade')) assert.ok(d.blade && d.pick && d.uses > 1);
+  for (const d of group('throw')) assert.ok(d.cast && d.thr >= 13);
+  for (const d of group('tool')) assert.ok(d.plate && d.fix === 'armor');
+  for (const d of group('band')) assert.ok(d.band && Object.values(d.fx).some(v => v > 0));
+});
+
+test('the ten market categories are available as one discovery chapter, without giving away unknown names', async () => {
+  const { dexRows, dexTally } = await import('../js/ui/dexui.js');
+  const { MARKET_GROUPS } = await import('../js/game/coastshop.js');
+  const p = newProfile(), q = { type: 'market', sub: '', rar: 0, own: '', q: '' };
+  const t = dexTally(p, q);
+  assert.deepEqual(t.market.all, [0, 3279]);
+  assert.equal(Object.keys(t.market).length, 11);
+  for (const k of Object.keys(MARKET_GROUPS)) {
+    const ids = dexRows(p, { ...q, sub: k }).map(r => r.d.id);
+    assert.deepEqual(t.market[k], [0, ids.length]);
+    assert.deepEqual(ids.sort(), group(k).map(d => d.id).sort());
+  }
+  const d = COAST[5];
+  assert.equal(dexRows(p, { ...q, q: d.name }).filter(r => r.d.id === d.id).length, 0);
+  dexAdd(p, [d.id]);
+  assert.equal(dexRows(p, { ...q, q: d.name })[0].d.id, d.id);
+});

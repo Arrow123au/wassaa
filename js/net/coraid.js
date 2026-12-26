@@ -80,7 +80,7 @@ export function partyRaid(profile, { map, seed, near = false, party, seat = 0, p
 /** What I am busy with, as a word of ME.act. The receiver last: one can do anything beside it, but who only stays there has his reason. */
 function actOf(raid) {
   const p = raid.player;
-  return raid.helping ? 'help' : p.toss ? 'throw' : p.heal ? 'heal' : p.reload ? 'reload' : raid.unlocking ? 'unlock' : raid.looting ? 'search' : raid.extracting ? 'exit' : raid.signal?.phase === 'receiving' && inSignalRange(raid) ? 'radio' : '';
+  return raid.helping ? 'help' : p.swing > 0 ? 'strike' : p.toss ? 'throw' : p.heal ? 'heal' : p.reload ? 'reload' : raid.unlocking ? 'unlock' : raid.looting ? 'search' : raid.extracting ? 'exit' : raid.signal?.phase === 'receiving' && inSignalRange(raid) ? 'radio' : '';
 }
 const lifeOf = (raid) => (raid.player.dead ? 'dead' : raid.result ? 'out' : raid.player.down ? 'down' : 'up');
 const silenced = (w) => !!w && !!gunDef(w).sup;

@@ -36,7 +36,7 @@ const start = (map, p = newProfile()) => new Raid({ mapDef: MAPS[map], inv: p.lo
 test('1,500 additions are distinct and illustrated, including 16 幻 on each of the first three shores', () => {
   assert.equal(TIDE.length, 1500);
   assert.equal(fresh.size, TIDE.length);
-  assert.equal(all.length, 1740 + 1500 + 39 + TREK.length + 5);   // one card and four pieces of equipment in 遠凪環礁
+  assert.equal(all.length, 1740 + 1500 + 39 + TREK.length + 5 + 3279);   // + 遠凪環礁, 沿岸市
   assert.equal(new Set(all.map((d) => d.name)).size, all.length);
   assert.equal(new Set(TIDE.map((d) => d.desc)).size, TIDE.length);
   const drawings = new Set(forms());

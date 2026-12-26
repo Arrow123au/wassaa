@@ -13,6 +13,8 @@ import { DESTINATIONS } from '../data/maps.js';
 import { DIVE_BY_ID } from '../data/dives.js';
 import { TIDE } from '../data/tide.js';
 import { TREK } from '../data/trek.js';
+import { COAST as MARKET } from '../data/coast.js';
+import { MARKET_GROUPS, marketGroup } from '../game/coastshop.js';
 import { perkText } from '../data/sets.js';
 import { TRADERS } from '../data/traders.js';
 import { confirmDialog, nm, ph, tx } from './dialog.js';
@@ -42,10 +44,11 @@ const GROUP = {
 };
 /** { name, ids, subs: { family or district: name } }, the newest first */
 const CHAPTERS = {
+  market: { name: '沿岸市', ids: new Set(MARKET.map(d => d.id)), subs: MARKET_GROUPS },
   trek: { name: '渡りの支度', ids: new Set(TREK.map((d) => d.id)), subs: GROUP },
   tide: { name: '潮の記憶', ids: new Set(TIDE.map((d) => d.id)), subs: { ...COAST, ...GROUP } },
 };
-const family = (d) => d.cat === 'book' ? 'book' : d.type === 'valuable' || d.type === 'junk' ? 'goods' : Object.hasOwn(GROUP, d.type) ? d.type : 'gear';
+const family = (d) => d.coast ? marketGroup(d) : d.cat === 'book' ? 'book' : d.type === 'valuable' || d.type === 'junk' ? 'goods' : Object.hasOwn(GROUP, d.type) ? d.type : 'gear';
 const inGroup = (ch, d, sub) => ch.ids.has(d.id) && (!sub || d.map === sub || family(d) === sub);
 
 const look = { type: 'all', sub: '', rar: 0, own: '', q: '' };   // what the wall shows, for this session
@@ -56,7 +59,7 @@ export function resetDex() { Object.assign(look, { type: 'all', sub: '', rar: 0,
 
 /** All counters in one pass: { have, of, type: { id: [have, of] }, sub: { 'type:sub': … }, rar: { n: … } } */
 export function dexTally(p, scope = look) {
-  const t = { have: 0, of: ALL.length, type: {}, sub: {}, rar: {}, tide: {}, trek: {}, localRar: {} };
+  const t = { have: 0, of: ALL.length, type: {}, sub: {}, rar: {}, tide: {}, trek: {}, market: {}, localRar: {} };
   const add = (o, k, n) => { const c = o[k] || (o[k] = [0, 0]); c[0] += n; c[1]++; };
   for (const { d, sub } of ALL) {
     const n = inDex(p, d.id) ? 1 : 0;
@@ -67,7 +70,7 @@ export function dexTally(p, scope = look) {
       if (!CHAPTERS[k].ids.has(d.id)) continue;
       add(t[k], 'all', n);
       add(t[k], family(d), n);
-      if (d.map) add(t[k], d.map, n);
+      if (d.map && CHAPTERS[k].subs[d.map]) add(t[k], d.map, n);
       if (scope.type === k && inGroup(CHAPTERS[k], d, scope.sub)) add(t.localRar, d.rarity, n);
     }
   }
@@ -158,7 +161,7 @@ async function darkCard(id, ctx, named) {
     (from.map((u) => (u.kind === 'find' || u.kind === 'map' ? '<p class="card-l">' + svg(ICON[u.kind]) + '<span>' + said(u.text) + '</span></p>' : '<button type="button" class="card-l" data-act="to" data-k="' + u.kind + '" data-id="' + esc(u.id || '') + '"' + (u.view ? ' data-v="' + u.view + '"' : '') + '>' + svg(ICON[u.kind]) + '<span>' + ph(u.text) + '</span>' + svg('chevron', 'go') + '</button>')).join('') || '<p class="card-none">だれも行方を知らない</p>') +
     '</section><p class="card-none">' + ph(from.some((u) => u.kind === 'dive') ? '持ち帰ると、|名前と説明が図鑑に載る' : '一度でも手にすると、|名前と説明が図鑑に載る') + '</p></div>', { cls: 'card dim', label: named ? d.name : '未入手の品', click(b, sh) { sh.close({ k: b.dataset.k, id: b.dataset.id, v: b.dataset.v }); } });
   const r = await s.done;
-  if (r) follow(ctx, r.k, r.id, { view: r.v });
+  if (r) follow(ctx, r.k, r.id, { view: r.v, item: named ? id : undefined });
 }
 
 /** The kinds in a sheet: where there is no room for the list beside the wall. */
@@ -264,7 +267,10 @@ export function dexClick(act, btn, ctx, e) {
   const p = G.profile, id = btn.dataset.id, v = btn.dataset.v;
   const again = () => { App.sfx('ui.tab'); fromTop = true; ctx.rerender(); };
   switch (act) {
-    case 'kind': look.type = btn.dataset.k; look.sub = v; again(); return true;
+    case 'kind':
+      look.type = btn.dataset.k; look.sub = v;
+      if (look.rar === 7 && CHAPTERS[look.type]) look.rar = 0;
+      again(); return true;
     case 'kinds': App.sfx('ui_click'); kindSheet(p, ctx); return true;
     case 'rar': look.rar = look.rar === Number(v) ? 0 : Number(v); again(); return true;
     case 'own': look.own = look.own === v ? '' : v; again(); return true;

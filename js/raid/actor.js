@@ -6,6 +6,7 @@ import { allItems, findItem, removeItem, countItem, autoPlaceAny, loadRounds, un
 import { clamp, DEG, turnToward } from '../core/util.js';
 import { emit } from '../core/events.js';
 import { ward } from '../game/atoll.js';
+import { plateWear, SWING } from './melee.js';
 import { CALIBERS } from '../data/gunsys.js';
 import { finishThrow } from './throw.js';
 import { TRAITS } from '../data/traits.js';
@@ -94,7 +95,7 @@ export class Actor {
     this.toss = null; this.throwId = null;   // a throw in the making, and the throwable taken in hand (throw.js)
     this.reload = null; this.heal = null; this.swap = null;
     this.half = null; this.guarded = false;   // special effects of skills: a reload that was broken off { w, share, at }; the first round was caught by the armour
-    this.fireCd = 0; this.dryCd = 0; this.bloom = 0;
+    this.swing = 0; this.fireCd = 0; this.dryCd = 0; this.bloom = 0;
     this.dead = false; this.deathT = 0; this.loot = null;
     this.cameAt = this.diedAt = 0;   // how late it was in the raid when he came in and when he died, for several pages that do not think for him at the same time (js/net/coworld.js)
     this.fallen = false;       // dead only as this page sees it (Raid.fell)
@@ -125,6 +126,7 @@ export class Actor {
     const rig = inv.rig && def(inv.rig).tier ? inv.rig : null;
     this.armor = rig && inv.armor ? (def(rig).tier > def(inv.armor).tier ? rig : inv.armor) : inv.armor || rig || null;
     this.helmet = inv.helmet || null;
+    if (this.kind === 'player') this.hasBlade = !!findItem(this.carriedGrids(), it => def(it).blade);
     this.aux = inv.aux && !(this.helmet && def(this.helmet).noaux) ? inv.aux : null;   // some helmets leave no room for it
     if (this.reload && !this.activeWeapon()) this.reload = null;
     this.rigReload = 1 + (inv.rig ? def(inv.rig).rld || 0 : 0) / 100;
@@ -191,7 +193,7 @@ export class Actor {
   /** Does the gun in hand have a stoppage? */
   jammed() { const w = this.activeWeapon(); return !!w && this.jams.has(w); }
   ammoInMag() { const w = this.activeWeapon(); return w && w.ld ? w.ld.n : 0; }
-  busy() { return !!(this.reload || this.heal || this.swap || this.toss); }
+  busy() { return !!(this.swing > 0 || this.reload || this.heal || this.swap || this.toss); }
 
   /** Grids the actor can pull ammo/meds from, in priority order. */
   carriedGrids() {
@@ -274,6 +276,8 @@ export class Actor {
    * most of them. tick() leaves these three alone where somebody is only shown, so nothing comes of them here. Does not touch `doing`.
    */
   showHands(act, dt) {
+    if (act === 'strike' && !this.swingShown) this.swing = SWING;
+    this.swingShown = act === 'strike';
     for (const [k, word] of [['reload', 'reload'], ['heal', 'heal'], ['toss', 'throw']]) {
       const o = this[k];
       if (act !== word) { this[k] = null; continue; }
@@ -295,6 +299,7 @@ export class Actor {
   tick(raid, dt) {
     if (this.dead) { this.deathT += dt; return; }
     this.hurtT += dt;
+    if (this.swing > 0) this.swing -= dt;
     if (this.fireCd > 0) this.fireCd -= dt;
     if (this.dryCd > 0) this.dryCd -= dt;
     if (this.stun > 0) this.stun -= dt;
@@ -586,13 +591,13 @@ export class Actor {
   }
 
   /** Does the shot h go through the protection `it`? It wears either way. */
-  pierce(rng, it, h) {
+  pierce(rng, it, h, wearScale = 1) {
     const d = def(it), wearBy = h.dmg * (h.armorDmg ?? 0.4) * (MAT_WEAR[d.mat] ?? 1);
     const chance = clamp(0.5 + (h.pen - (d.tier || 1) * 10) * 0.05 + (1 - it.d / (d.dur || 1)) * 0.25, 0.03, 0.97);
     let through = rng() < chance;
     // a master of 防具慣れ stands so that the first enemy round of the raid that meets his armour stays in it
     if (this.sk.wear.top && !this.guarded && h.from && h.from !== this && h.cls !== 'throw') { this.guarded = true; through = false; }
-    it.d = Math.max(0, it.d - wearBy * (1 + this.sk.wear.plate) * (through ? 0.5 : 1));
+    it.d = Math.max(0, it.d - wearBy * wearScale * (1 + this.sk.wear.plate) * (through ? 0.5 : 1));
     return through;
   }
 
@@ -639,7 +644,7 @@ export class Actor {
     if (h.from) this.lastAttacker = h.from;
     if (h.from?.kind === 'player') this.dealt[h.from.seat] += dmg;
     if (h.from === raid.player) this.lastHit = { zone, cls: h.cls, m: h.m || 0 };   // mine only: kill log, jobs and 腕前 ask it how I hit him, whoever has hit him since
-    emit('hit', { target: this, from: h.from, zone, dmg, blocked, armored, own: !!h.own, x: h.x, y: h.y, ang: h.ang, bled: this.bleed > had, lasts: !!h.lasts, shot: h.shot });
+    emit('hit', { target: this, from: h.from, zone, dmg, blocked, armored, own: !!h.own, x: h.x, y: h.y, ang: h.ang, bled: this.bleed > had, lasts: !!h.lasts, shot: h.shot, blade: h.cls === 'blade' });
     if (this.hp <= 0) { if (shown) raid.fell(this, h.from); else raid.kill(this, h.from); }
     return { zone, dmg, blocked };
   }
@@ -669,7 +674,7 @@ export class Actor {
     let dmg = h.dmg * (BODY[part].limb ? WOUND.limb : 1) * (1 - clamp(this.fit.res, -50, 60) / 100), blocked = false;
     if (raid.stations && h.from?.kind === 'ai') dmg *= 1 - ward(this.inv) / 100;
     if (cover) {
-      if (this.pierce(rng, cover, h)) dmg *= COMBAT.penDmgMul;
+      if (this.pierce(rng, cover, h, h.dmg && h.armorDmg !== 0 ? plateWear(raid, this, cover) : 1)) dmg *= COMBAT.penDmgMul;
       else { blocked = true; dmg *= WOUND.blunt * (1 + this.sk.wear.blunt); }
     }
     this.hurtT = 0;

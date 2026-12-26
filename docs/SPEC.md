@@ -168,6 +168,10 @@ Required ids (other modules reference them; the data agent may add more but must
 (rewards of the radio jobs, §13), radio cargo and finds `v_spool, v_chart, v_relay, v_prism, v_mallet, v_axe`, those of the cape (BETA 0.9) `ar_gannet, v_lens, v_logbook`,
 `hemostat, antidote, v_gauge, v_manifest, v_catalyst, v_flarebox, j_valve, j_filter`.
 
+#### 沿岸市の10用途、3,279点
+
+`COAST` is the 3,279-item catalogue for the dock market. Definitions reuse existing item types and carry `coast` and `story`. They extend the ordinary gear and loot interfaces with mount, band, cast, plate, blade, cradle, parcel, points or survey fields. Item instances still use the existing q, p, n and g fields. Unsealing in the hub is atomic. Close strikes use the existing interact action, check the target again and defer to reviving a teammate. A player's own rig protects worn armour one charge per impact. Protocol 4 carries an 8-bit throwable number, strike in ME.act and bit 8 of hit.flags. Item numbers still use 13 bits.
+
 ### 3.2 Item instances (saved in profile; plain JSON)
 ```
 { u: 'uid', id: 'defId', n?: count (stackables), r?: 0|1 (rotated 90°), d?: durability (armor/helmet),

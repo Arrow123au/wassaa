@@ -9,7 +9,7 @@ import { LOCK_BY_ID } from '../js/data/locks.js';
 import { TRAITS } from '../js/data/traits.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-export const MODULES = ['guns', 'parts_a', 'parts_b', 'armor', 'bags', 'meds', 'goods_a', 'goods_b', 'rare', 'tideguns', 'tideparts', 'tidegear', 'tidefield', 'tideworks', 'tidetown', 'tiderare', 'trekbook', 'trekfield', 'trekwear', 'trekguns', 'trekparts', 'atoll'];
+export const MODULES = ['guns', 'parts_a', 'parts_b', 'armor', 'bags', 'meds', 'goods_a', 'goods_b', 'rare', 'tideguns', 'tideparts', 'tidegear', 'tidefield', 'tideworks', 'tidetown', 'tiderare', 'trekbook', 'trekfield', 'trekwear', 'trekguns', 'trekparts', 'atoll', 'coastmounts', 'coastkit', 'coastcases', 'coastmarks'];
 export const GOODS = ['elec', 'tool', 'hard', 'ind', 'chem', 'build', 'house', 'cloth', 'office', 'medsup', 'jewel', 'art', 'doc', 'coll', 'toy', 'sport', 'souv', 'sea', 'book'];
 export const BUFFS = ['stam', 'run', 'aim', 'carry', 'reg', 'res', 'hear', 'sight', 'nv', 'fog', 'search', 'quiet', 'thirst', 'hunger', 'med', 'blast', 'clot', 'swap', 'toss'];
 const MATS = ['aramid', 'poly', 'steel', 'alu', 'ceramic', 'titan', 'comp'];

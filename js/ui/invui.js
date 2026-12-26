@@ -19,6 +19,7 @@ import { canPlace, place, findSpace, stacksWith, mergeStack, splitStack, sortGri
 import { SLOTS, SLOT_NAMES, slotAccepts, fixBagKind, sell, sellEach, sellPrice, hasIssued, handoverWarning, packedLoot, stowLoot } from '../game/profile.js';
 import { FIELD_SLOTS, fitPart, partFits, stripPart } from '../game/gun.js';
 import { mendWith, readBook, toolFits, useAtHome } from '../game/care.js';
+import { contentsOf, unseal } from '../game/unseal.js';
 import { setPerk } from '../game/dex.js';
 import { makeRoom } from '../game/repack.js';
 import { loadEffect } from '../raid/actor.js';
@@ -64,7 +65,7 @@ const HP_LOW = 0.35;          // HP fraction drawn red in the overlay's HP chip 
 const NEED_LOW = 25;          // water and energy (0..100) drawn red
 const HIT_BANNER = 1.6;       // s the 被弾中 banner stays up
 const DIR_8 = ['右', '右下', '下', '左下', '左', '左上', '上', '右上'];   // screen angle sectors (y down)
-const pouchReason = it => def(it).rarity === 7 ? '秘宝級はセーフポーチに入らない' : 'メイン武器とアーマーはセーフポーチに入らない';
+const pouchReason = it => def(it).parcel ? 'セーフポーチに入らない品が入っている' : def(it).rarity === 7 ? '秘宝級はセーフポーチに入らない' : 'メイン武器とアーマーはセーフポーチに入らない';
 const ISSUED_NO = '支給品とはまとめられない';   // inventory.js stacksWith
 const PILE_NO = '絞り込みを外すと、好きな場所に置ける';
 const FULL_BAG = '中身の入ったバッグは、ほかの入れ物に入らない。先に中身を出す';
@@ -844,6 +845,19 @@ class Session {
     App.sfx(kind === 'eat' || kind === 'drink' ? kind : 'heal', { kind, time: 1.2 });
     this.msg(r.msg, 'good');
     this.changed();
+  }
+
+  async openParcel(it) {
+    if (this.mode !== 'hub' || !def(it).parcel || !this.locate(it)) return;
+    const p = G.profile, d = def(it);
+    if (!await App.confirm(d.name + 'を開けますか？\n' + contentsOf(d).join('\n') + '\n中身は倉庫に入り、箱はなくなります。', '開封する', 'やめる')) return;
+    const loc = this.locate(it);
+    if (G.profile !== p || this.mode !== 'hub' || loc?.kind !== 'grid') return;
+    const r = unseal(p, it, loc.grid);
+    if (!r.ok) { App.sfx('ui_error'); this.msg(r.msg, 'info'); return; }
+    this.touched.add(loc.grid); this.touched.add(p.stash);
+    App.sfx('pickup', { kind: 'cloth' });
+    this.msg(r.msg, 'good'); this.closeCard(); this.changed();
   }
 
   /** 「読む」 in the hub: a handbook teaches its skill and is gone. A dear one, and one that a job asks for, only after a question. */
@@ -2012,6 +2026,7 @@ class Session {
       case 'quick': if (this.quickMove(it)) this.closeCard(); break;
       case 'repack': this.repackLoot(it, b._dest); break;
       case 'use': this.use(it); break;
+      case 'unseal': this.openParcel(it); break;
       case 'read': this.read(it); break;
       case 'equip': this.equipAction(it); break;
       case 'bags': {

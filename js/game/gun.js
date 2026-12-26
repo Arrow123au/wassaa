@@ -41,6 +41,7 @@ export function gunDef(it) {
   g = { ...d };
   for (const [slot, p] of partsOf(it)) {
     for (const k in p.mod) if (k === 'noi') m.noi *= 1 + p.mod.noi / 100; else m[k] += p.mod[k];
+    if (p.mount && it.p.st && !def(it.p.st).missing) m.stl += 3;   // a brace for an attached sight
     if (slot === 'mag' && p.mag) g.mag = p.mag;
     for (const k of ['sup', 'flash', 'laser']) if (p[k]) g[k] = p[k];
     for (const k of ['lamp', 'nv']) if (p[k]) g[k] = Math.max(g[k] || 0, p[k]);   // beside a built-in one the stronger counts

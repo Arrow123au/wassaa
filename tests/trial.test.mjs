@@ -115,7 +115,10 @@ test('items on the line: every one has a number that fits, and the number gives 
   assert.deepEqual([numberOf(null), numberOf('nothing'), numberOf(undefined), idOf(0), idOf(ids.length + 1), idOf(-3), idOf(null)], [0, 0, 0, '', '', '', '']);
   assert.equal(numberOf(newItem('bandage')), numberOf('bandage'));
   const kinds = ids.filter((id) => ITEMS[id].type === 'throw');
-  assert.ok(kinds.length > 90 && kinds.length <= 128 && EVENT_TYPES.includes('toss'));
+  const original = kinds.filter((id) => !ITEMS[id].coast);
+  assert.ok(original.length > 90 && original.length <= 128 && EVENT_TYPES.includes('toss'));
+  assert.deepEqual([original.length, kinds.length], [102, 144]);
+  assert.deepEqual(kinds.slice(0, original.length), original);
   kinds.forEach((id, i) => { assert.equal(throwNumber(id), i); assert.equal(throwOf(i), id); });
   assert.deepEqual([throwNumber('bandage'), throwNumber(null), throwOf(-1), throwOf(kinds.length)], [-1, -1, '', '']);
   const last = decode(encode({ me: { at: 5, x: 1, y: 1, life: 'up' }, follow: { host: 0, term: 1, raid: 0 }, events: { first: 0, list: [{ type: 'toss', at: 1, kind: kinds.length - 1, foe: null, x: 1, y: 1, tx: 9, ty: 9, fuse: Math.max(...kinds.map((id) => ITEMS[id].fuse || 0)) }] } })).events.list[0];

@@ -513,6 +513,8 @@ const SCENES = [
   ['隠れ家', 'hideout'], ['隠れ家: 設備2', 'hideout', mod(1)], ['隠れ家: 設備3', 'hideout', mod(2)], ['隠れ家: 設備4', 'hideout', mod(3)], ['隠れ家: 設備6', 'hideout', mod(5)], ['隠れ家: 品の詳細', 'hideout', mod(0), '[data-act="item"]'],
   ['取引: 買う', 'trade', mode('buy'), who(0)], ['取引: 品', 'trade', mode('buy'), who(2), '[data-act="offer"]'], ['取引: 交換', 'trade', who(2), view('barter')], ['取引: 交換の品', 'trade', who(2), view('barter'), '[data-act="swap"], [data-act="deal"]'], ['取引: 頼みごと', 'trade', view('service')], ['取引: 2人目', 'trade', view('goods'), who(1)], ['取引: 3人目', 'trade', who(2)], ['取引: 5人目', 'trade', who(4)],
   ['取引: 売る', 'trade', mode('sell')], ['取引: 売る品', 'trade', '[data-act="look"]'], ['取引: 選んで売る', 'trade', '[data-act="pickon"]'], ['取引: また買う', 'trade', '[data-act="pickoff"]', mode('buy')],
+  ['取引: 沿岸市', 'trade', mode('coast'), { until: '.cm-row' }],
+  ['取引: 沿岸市で注文', 'trade', mode('coast'), { until: '.cm-row' }, '[data-act="coastoffer"]'],
   ['依頼', 'tasks'], ['依頼: 品', 'tasks', '[data-act="item"]'], ['?依頼: 納品', 'tasks', '[data-act="hand"]'],
   ['記録', 'records', T(0)], ['記録: 戦績', 'records', T(1)], ['記録: 腕前', 'records', T(2)], ['記録: 腕前の詳細', 'records', T(2), '[data-act="skill"]'], ['記録: 図鑑', 'records', T(3)], ['記録: 図鑑の品', 'records', T(3), '[data-act="thing"]'], ['?記録: 図鑑の分類', 'records', T(3), '[data-act="kinds"]'], ['記録: 収集', 'records', T(4)], ['?記録: 収集の品', 'records', T(4), '[data-act="piece"]'], ['記録: 調査', 'records', T(5)], ['?記録: 調査の中身', 'records', T(5), '[data-act="file"]'],
   ['設定', 'settings'], ['設定: ボタンの割り当て', 'settings', '.st-bind summary'], ['?設定: キーの割り当て', 'settings', '.st-keys summary'], ['設定: 回線を確かめる', 'settings', '[data-st="line"]'],

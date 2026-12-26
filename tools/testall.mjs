@@ -24,7 +24,7 @@ const third = Math.ceil(units.length / 3), unit = [0, 1, 2].map((i) => ['unit-' 
 const CHECKS = [
   ['preload', 'tools/preload.mjs', '--check'], ['fontcheck', 'tools/fontcheck.mjs'], ['catlint', 'tools/catlint.mjs'], ['mkbarter', 'tools/mkbarter.mjs', '--check'], ['balance', 'tools/balance.mjs'],
   ['stockcheck', 'tools/stockcheck.mjs'], ['mapcheck', 'tools/mapcheck.mjs'], ...unit, ['sim', 'tests/sim.test.mjs'], ['ai', 'tests/ai.test.mjs'], ['audio', 'tools/audiocheck.mjs', '--quiet'], ['smoke', 'tools/smoke.mjs'],
-  ...e2e('sync', 'tabs', 'input', 'keys', 'inv', 'hideout', 'hud', 'release', 'salvage', 'repack', 'intel', 'dive', 'tide', 'signal', 'presentation', 'friend', 'invite', 'atoll'),
+  ...e2e('sync', 'tabs', 'input', 'keys', 'inv', 'hideout', 'hud', 'release', 'salvage', 'repack', 'intel', 'dive', 'tide', 'signal', 'presentation', 'friend', 'invite', 'atoll', 'coast'),
   ...each('coop.e2e', 'part', ['touch', 'line', 'keys', 'pad', 'looks', 'guest', 'real', 'bar', 'gate']), ...each('coraidend.e2e', 'part', ['ends', 'room', 'cross', 'four']),
   ...e2e('line', 'walk', 'mates', 'down', 'calls', 'together', 'devices'), ...each('screens.e2e', 'group', ['ipad', 'split', 'pc', 'wide']),
   ['hudlayout', 'tests/hudlayout.mjs'], ['hudlayout-mates', 'tests/hudlayout.mjs', '--mates=1'], ...each('pad.e2e', 'size', ['844x390', '390x844', '1371x771']),

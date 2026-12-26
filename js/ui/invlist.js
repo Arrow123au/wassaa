@@ -118,7 +118,19 @@ function words(d) {
   if (!w) {
     const name = [d.name, d.short];
     const kind = [TYPE_NAMES[d.type], CAT_NAMES[d.cat], WCLASS[d.wclass] && WCLASS[d.wclass].name, PART_SLOTS[d.slot] && PART_SLOTS[d.slot].name, traitOf(d) && traitOf(d).name, rarOf(d) >= 6 ? RARITY_NAMES[rarOf(d)] : ''].filter(Boolean);
-    const more = fold(kind.concat(d.type === 'ammo' ? d.name : '', factLine(d), fitsText(d)).join(' '));
+    if (d.coast) kind.push('沿岸市');
+    if (d.parcel) {
+      kind.push('開封', d.parcel.every((a) => def(a.id).type === 'ammo') ? '弾薬箱' : '封入品 セット');
+      for (const a of d.parcel) if (def(a.id).type === 'ammo') kind.push(CALIBERS[def(a.id).caliber]?.name);
+    }
+    if (d.mount) kind.push('取付金具', '照準器');
+    if (d.cast) kind.push('発射装置');
+    if (d.plate) kind.push('防護板');
+    if (d.blade) kind.push('近接');
+    if (d.points) kind.push(...d.points.map((id) => LOCK_BY_ID[id].zone));
+    if (d.survey || d.points) kind.push(d.radius ? '測量器具' : '地図');
+    if (d.cradle) kind.push('収納', TYPE_NAMES[d.cradle]);
+    const more = fold(kind.concat(d.type === 'ammo' ? d.name : '', d.parcel ? '' : factLine(d), fitsText(d)).join(' '));
     hay.set(d.id, w = { name: fold(name[0]), short: fold(name[1]), more: more + SAID.filter(([n]) => more.includes(n)).map((c) => c[1]).join(' '), say: name[0] + '|' + (name[1] || ''), sayKind: kind.join('|') });
   }
   return w;

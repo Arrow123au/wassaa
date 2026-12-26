@@ -494,7 +494,9 @@ test('the quoted price is what sell() pays: hot, free-issue and ordinary goods, 
     return v + (it.g ? it.g.items.reduce((s, e) => s + fair(e.it), 0) : 0);
   };
   const seen = { hot: 0, worn: 0, mixed: 0, stack: 0, zero: 0 };
-  for (let i = 0; i < 1500; i++) {
+  // The market nearly doubles the catalogue. Keep the first 1,500 draws and
+  // sample another 1,500 so stacks remain covered by the same minimum too.
+  for (let i = 0; i < 3000; i++) {
     p.stats.raids = i % 40; p.skills.deal = pointsAt(i % 31);
     const it = random(0), slot = { weapon: 'secondary', armor: 'armor', helmet: 'helmet', rig: 'rig', backpack: 'backpack' }[def(it).type];
     const worn = slot && R.chance(0.5);

@@ -5,7 +5,7 @@
 #scr-hub .tr-broker { align-self: start; display: flex; flex-direction: column; gap: 10px; max-height: 100%; padding: 10px; overflow: auto; scrollbar-width: none; }
 .tr-broker::-webkit-scrollbar { display: none; }
 .tr-mode { display: flex; }
-.tr-mode .seg-b { flex: 1 1 0; min-width: 0; padding: 0 8px; }
+.tr-mode .seg-b { flex: 1 1 0; min-width: 44px; min-height: 44px; padding: 0 1px; font-size: 13px; }
 
 /* ---- the six */
 .tr-faces { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
@@ -389,3 +389,35 @@ p.tr-next { display: block; }
 .rm-lg:not(.rm-xl) .tr-list:not(.x), .rm-lg:not(.rm-xl) .serv, .rm-lg:not(.rm-xl) .tr .fold-b, .rm-up .tr-list:not(.x), .rm-up .serv, .rm-up .tr .fold-b { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .rm-lg .tr-list > :not(.of), .rm-lg .serv > :not(.of):not(.set-r), .rm-up .tr-list > :not(.of), .rm-up .serv > :not(.of):not(.set-r) { grid-column: 1 / -1; }
 .rm-up .clinic { padding: 16px 18px; }
+
+/* 沿岸市. Let the search stay on screen as the list scrolls. */
+.cm-side { display: grid; gap: 3px; padding: 8px; }
+.cm-side b { color: var(--bone); font-size: 20px; }
+.cm-side span { font-size: 13px; color: var(--mint); }
+.cm-side p { margin: 8px 0 0; color: var(--mist); font-size: 13px; line-height: 1.6; }
+.cm-search { display: grid; gap: 6px; grid-template-columns: minmax(0, 1fr) minmax(108px, 37%); }
+.cm-search input, .cm-search select { min-width: 0; width: 100%; border-radius: 8px; height: 44px; padding: 0 8px; border: 1px solid #37514c; background: #101a18; color: var(--bone); font: 500 16px var(--f-jp); }
+.cm-search select { font-size: 13px; padding: 0 4px; }
+.cm-filters { display: flex; gap: 6px; align-items: center; }
+.cm-filters .btn.small { font-size: 13px; min-height: 44px; padding: 0 9px; }
+.cm-filters .btn[aria-pressed="true"] { background: #2a5448; border-color: #85d9b9; color: #bff8dc; }
+.cm-filters span { margin-left: auto; font-size: 13px; color: var(--mist); white-space: nowrap; }
+.cm-list .empty[hidden] { display: none; }
+.cm-row { height: 76px; width: 100%; display: grid; grid-template-columns: 56px minmax(0,1fr) auto; gap: 8px; align-items: center; padding: 5px 9px 5px 4px; text-align: left; color: var(--bone); border-radius: 8px; border: 1px solid #32423c; border-left: 3px solid var(--rc, #79938c); background: linear-gradient(120deg, #202e2a, #141f1e); cursor: pointer; touch-action: manipulation; }
+.cm-row:active { background: #294239; }
+.cm-row .of-ic { width: 100%; }
+.cm-data { min-width: 0; display: grid; gap: 3px; }
+.cm-name, .cm-fact { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.cm-name { font: 700 14px/1.35 var(--f-jp); }
+.cm-fact { font: 500 12px/1.4 var(--f-jp); color: var(--mist); }
+.cm-price { font: 700 14px/1.2 var(--f-jp); white-space: nowrap; color: #cfecc9; }
+.cm-price.dim { color: var(--mist); }
+@container (max-width: 348px) {
+  .cm-row { grid-template-columns: 46px minmax(0,1fr) auto; gap: 5px; padding-right: 6px; }
+  .cm-price { font-size: 12px; }
+  .cm-name { font-size: 13px; }
+  .cm-filters .btn.small { padding-inline: 5px; font-size: 12px; }
+}
+@media (max-width: 610px) and (orientation: portrait), (max-height: 410px) {
+  .cm-side { display: none; }
+}

@@ -78,6 +78,7 @@ export function sourcesOf(id, p = null) {
   if (offer) out.push({ kind: 'salvage', id, text: p.hideout.tray.some((it) => it.id === id)
     ? '漂着網から回収' : '漂着物と交換（網 Lv ' + offer.level + '）' });
   const lock = d.type === 'key' && LOCK_BY_ID[d.lock], where = d.map || (lock && lock.map);
+  if (d.coast) return [{ kind: 'find', text: (where ? DESTINATIONS[where].name : '通常の海岸') + 'の箱' }, { kind: 'shop', id: 'minato', view: 'coast', text: '取引の「沿岸市」で注文' }];
   if (DIVE_BY_ID[id]) out.push({ kind: 'dive', id, text: '調査「' + DIVE_BY_ID[id].title + '」' });
   if (d.entry) return [{ kind: 'find', text: PASS_HINT }];
   if (d.rarity === 7) {
@@ -120,6 +121,7 @@ export function follow(ctx, kind, id, more = {}) {
   else if (kind === 'read') ctx.goTab('records', { view: 'skills' });
   else if (kind === 'upgrade' || kind === 'craft' || kind === 'net') ctx.goTab('hideout', { id });
   else if (kind === 'barter') { const b = BARTER.find((x) => x.id === id); if (b) ctx.goTab('trade', { trader: b.by, view: 'barter', row: id }); }
+  else if (kind === 'shop' && more.view === 'coast') ctx.goTab('trade', { mode: 'coast', item: more.item });
   else if (kind === 'shop') ctx.goTab('trade', { trader: id, view: more.view || 'goods', item: more.item });
 }
 

@@ -21,6 +21,7 @@ import RARE from './cat/rare.js';
 import { TIDE } from './tide.js';
 import { TREK } from './trek.js';
 import ATOLL from './cat/atoll.js';
+import { COAST } from './coast.js';
 
 /** Icon keys of the hand-written items below (SPEC §6.1). Kept here so data tests can validate without the renderer. */
 export const ICON_VOCAB = [
@@ -460,7 +461,7 @@ Object.assign(ITEMS.surgkit.use, { bl: 2, sg: 42 });
 Object.assign(ITEMS.adrenaline.use, { pk: 60, b: [{ id: 'stam', v: 40, s: 60 }, { id: 'run', v: 6, s: 60 }], a: [{ id: 'stam', v: -20, s: 60 }] });
 Object.assign(ITEMS.antidote.use, { b: [{ id: 'fog', v: 45, s: 90 }] });
 
-for (const list of [GUNS, PARTS_A, PARTS_B, ARMOR, BAGS, MEDS, GOODS_A, GOODS_B, RARE, TIDE, TREK, ATOLL]) {
+for (const list of [GUNS, PARTS_A, PARTS_B, ARMOR, BAGS, MEDS, GOODS_A, GOODS_B, RARE, TIDE, TREK, ATOLL, COAST]) {
   for (const d of list) {
     if (Object.hasOwn(ITEMS, d.id)) console.error('[items] defined twice: ' + d.id);
     else ITEMS[d.id] = d;

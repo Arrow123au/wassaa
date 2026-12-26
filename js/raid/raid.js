@@ -18,6 +18,8 @@ import { raidPerks, moduleLevel } from '../game/hideout.js';
 import { perksOf } from '../game/dex.js';
 import { GUN_SKILL, skillSet, withSkills } from '../game/skills.js';
 import { searchable } from './container.js';
+import { strikeTarget, strike } from './melee.js';
+import { leaveShipment } from './coast.js';
 import { isLocked, keyFor, lockAt, lockLabel, startUnlock, stopUnlock, updateUnlock, wearOut } from './lock.js';
 import { createSignal, updateSignal, signalInteraction, interactSignal } from './signal.js';
 import { checkDive, createDive, diveReport, placeFind } from './dive.js';
@@ -211,6 +213,7 @@ export class Raid {
     this.dive = createDive(this);
     scheduleSupply(this, !this.stations && o.supply !== false);
     leaveCards(this, o.cardSeed ?? this.seed);
+    leaveShipment(this);
   }
 
   /**
@@ -572,6 +575,7 @@ export class Raid {
         best = { type: 'container', obj: c, d, label: isLocked(c) ? lockLabel(this, c) : c.name + 'を調べる' };
       }
     }
+    best = strikeTarget(this) || best;
     if (this.co) best = p.down ? null : helpTarget(this) || best;         // somebody who lies on the ground goes before everything else
     this.interactTarget = best;
   }
@@ -582,6 +586,8 @@ export class Raid {
     if (!it || this.state !== 'play') return false;
     const p = this.player;
     switch (it.type) {
+      case 'strike':
+        return strike(this, it);
       case 'help':
         return startHelp(this, it.obj);
       case 'receive':

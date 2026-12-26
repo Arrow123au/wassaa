@@ -169,6 +169,7 @@ export class Deeds {
     const cls = a.lastHit && a.lastHit.cls, id = GUN_SKILL[cls], n = this.hits.get(a) || 0;
     if (!n && !(a.brain && (a.brain.state === 'combat' || a.brain.state === 'search'))) this.surprised.set(a, this.t);
     this.hits.set(a, n + 1);
+    if (cls === 'blade') return;
     if (cls === 'throw') { if (this.boom) this.caught(this.boom.hurt, a); return; }
     if (id && n < DEED.hitMax) this.count(id, DEED.hit);
     const g = this.gun(raid.player);

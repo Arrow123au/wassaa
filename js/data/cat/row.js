@@ -85,9 +85,9 @@ const BUILD = {
 const SIZE = { weapon: (x) => [WCLASS[x.cls].w, WCLASS[x.cls].h] };
 
 /** A table of one type → item definitions. */
-export function table(type, text) {
+export function table(type, text, extend) {
   return lines(text).map(({ x, ...p }) => {
     const [w, h] = x.size || (SIZE[type] ? SIZE[type](x) : [1, 1]);
-    return { ...p, type, w, h, weight: x.kg, ...(x.cat ? { cat: x.cat } : null), ...(x.map ? { map: x.map } : null), ...BUILD[type](x) };
+    return { ...p, type, w, h, weight: x.kg, ...(x.cat ? { cat: x.cat } : null), ...(x.map ? { map: x.map } : null), ...BUILD[type](x), ...(extend ? extend(x) : null) };
   });
 }

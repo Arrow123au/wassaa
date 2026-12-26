@@ -18,6 +18,7 @@ export function sizeFor(it, rot) {
  */
 export function pouchRefuses(it) {
   const d = def(it);
+  if (d.parcel) return d.parcel.some(({ id }) => def(id).grid || pouchRefuses(id));
   return d.rarity === 7 || d.type === 'armor' || (d.type === 'rig' && d.tier > 0) || (d.type === 'weapon' && d.slot === 'primary');
 }
 

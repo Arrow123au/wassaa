@@ -9,6 +9,7 @@ import { CALIBER_NAMES, CAT_NAMES, ITEMS, TYPE_NAMES } from '../data/items.js';
 import { FAMILIES, PART_SLOTS, PART_STATS, WCLASS } from '../data/gunsys.js';
 import { LOCK_BY_ID } from '../data/locks.js';
 import { DESTINATIONS as MAPS } from '../data/maps.js';
+import { contentsOf } from '../game/unseal.js';
 import { WARD } from '../game/atoll.js';
 import { TRADERS } from '../data/traders.js';
 import { ALL_TASKS } from '../data/tasks.js';
@@ -107,6 +108,7 @@ const ROWS = {
   part: (it, d) => [
     row('取付位置', PART_SLOTS[d.slot].name), ...(d.mag ? [row('装弾数', d.mag + '発')] : []), ...(d.zoom ? [row('倍率', d.zoom + '倍')] : []), ...(d.sup ? [row('消音', 'あり', { tone: 'good' })] : []),
     ...(d.flash ? [row('発射炎', '隠す', { tone: 'good' })] : []), ...lampRow(d), ...nightRow({ lamp: d.lamp }), ...(d.laser ? [row('レーザー', 'あり')] : []), ...aimedRows(d), ...shownRow(d),
+    ...(d.mount ? [row('照準器と併用', PART_STATS.stl.name + ' +3%', { tone: 'good' })] : []),
     ...Object.keys(PART_STATS).filter((k) => d.mod[k]).map((k) => pctRow(PART_STATS[k].name, d.mod[k], PART_STATS[k].good)),
   ],
   armor: (it, d) => [
@@ -118,7 +120,7 @@ const ROWS = {
   aux: (it, d) => [...senses(d), ...wornRows(d)],
   rig(it, d) {
     const g = it.g, [w, h] = g ? [g.w, g.h] : d.grid || [0, 0];
-    return [row('容量', w + '×' + h + '（' + w * h + 'マス）'), ...(g ? [row('中身', g.items.length + '点')] : []), ...(d.load ? [pctRow('中身の重さ', d.load, -1)] : []), ...(d.rld ? [pctRow('装填', d.rld)] : []),
+    return [row('容量', w + '×' + h + '（' + w * h + 'マス）'), ...(g ? [row('中身', g.items.length + '点')] : []), ...(d.load ? [pctRow('中身の重さ', d.load, -1)] : []), ...(d.cradle ? [pctRow(TYPE_NAMES[d.cradle] + 'はさらに', -d.relief, -1)] : []), ...(d.rld ? [pctRow('装填', d.rld)] : []),
       ...(d.tier ? ROWS.armor(it, d) : [...wornRows(d), ...speedRow(d)])];
   },
   backpack: (it, d) => ROWS.rig(it, d),
@@ -138,6 +140,8 @@ const ROWS = {
   ],
   tool: (it, d) => [
     ...(d.fix ? [row('手入れ', d.fix === 'gun' ? '銃' : '防具'), row('直る量', '+' + d.amt), ...(d.loss ? [pctRow('上限の減り', -d.loss)] : [])] : []),
+    ...(d.plate ? [row('リグに収納', '胴の防具の消耗を20％軽減。被弾ごとに1回分', { wide: true })] : []),
+    ...(d.blade ? [row('近接の威力', d.blade.power), row('間合い', d.blade.reach + ' m'), row('次の一振り', d.blade.rest + '秒')] : []),
     ...(d.pick ? [row('解錠', d.t + '秒'), row('音', (d.noi ?? 50) + '%')] : []), ...(d.uses > 1 ? [row('残り', (it.q ?? d.uses) + '/' + d.uses + '回')] : []),
   ],
   key: (it, d) => d.entry ? [row('行き先', MAPS[d.entry].name), row('出撃時', '1枚消費')] : [row('開く場所', lockPlace(d.lock || ''), { wide: true }), ...(d.uses > 1 ? [row('残り', (it.q ?? d.uses) + '/' + d.uses + '回')] : [])],
@@ -151,7 +155,16 @@ function teachRows(t) {
   const v = teachText(G.profile, t);
   return [row('読むと', v || '教わることは、もうない', { wide: true, tone: v ? 'good' : 'bad' }), row('教わる上限', 'Lv ' + t.to)];
 }
-const goodsRows = (it, d) => [...(d.teach ? teachRows(d.teach) : []), ...(CAT_NAMES[d.cat] ? [row('種類', CAT_NAMES[d.cat])] : []), ...(d.map ? [row('出る場所', MAPS[d.map].name)] : [])];
+function siteRows(ids) {
+  return ids.map((id, i) => {
+    const a = LOCK_BY_ID[id];
+    return row('場所 ' + (i + 1), a.zone + '・' + a.box + '（' + a.x + ', ' + a.y + '）', { wide: true });
+  });
+}
+const goodsRows = (it, d) => [
+  ...contentsOf(d).map((name, i) => row('中身 ' + (i + 1), name, { wide: true })),
+  ...(d.points ? siteRows(d.points) : []),
+  ...(d.teach ? teachRows(d.teach) : []), ...(CAT_NAMES[d.cat] ? [row('種類', CAT_NAMES[d.cat])] : []), ...(d.map ? [row('出る場所', MAPS[d.map].name)] : [])];
 
 /**
  * What the player makes of medicine and food, in the raid or in the port: { sk, mul(d) (the time of a use ×), time(sec, d) }, the last as
@@ -181,12 +194,18 @@ export function factRows(x, o = {}) {
 /** One line for an offer. */
 export function factLine(x) {
   const d = x && x.type ? x : def(x), join = (...l) => l.filter(Boolean).join(' · ');
+  if (d.blade) return join('近接 ' + d.blade.power, '間合い ' + d.blade.reach + ' m', '解錠 ' + d.t + '秒');
+  if (d.plate) return join('防護板', '消耗 −20%', d.uses + '回');
+  if (d.band) return join('腕章', ...wornRows(d).slice(0, 2).map((q) => q.k + ' ' + q.v));
+  if (d.cradle) return join('専用収納', d.grid.join('×') + 'マス', TYPE_NAMES[d.cradle] + ' −' + d.relief + '%');
+  if (d.points) return join('地図', '鍵付きの箱 ' + d.points.length + 'か所');
+  if (d.survey) return join(d.radius ? '測量器具' : '地図', d.radius ? '半径 ' + d.radius + ' m' : '近くの鍵付きの箱');
   switch (d.type) {
     case 'weapon': return join(WCLASS[d.wclass].name, CALIBER_NAMES[d.caliber], d.mag + '発', d.tr ? traitOf(d).name : '');
     case 'ammo': return join(CALIBER_NAMES[d.caliber], '威力 ' + d.dmg + (d.pellets > 1 ? '×' + d.pellets : ''), '貫通 ' + d.pen);
     case 'part': {   // what only this kind of part can do comes before the figures
       const own = [...(d.lamp ? lampRow(d) : nightRow(d)), ...heatRow(d)].map((r) => r.k + ' ' + r.v);
-      return join(PART_SLOTS[d.slot].name, d.mag ? d.mag + '発' : d.zoom ? d.zoom + '倍' : '', ...own, ...Object.keys(PART_STATS).filter((k) => d.mod[k]).slice(0, 2 - own.length).map((k) => PART_STATS[k].name + ' ' + sign(d.mod[k]) + '%'));
+      return join(d.mount ? '取付金具' : PART_SLOTS[d.slot].name, d.mag ? d.mag + '発' : d.zoom ? d.zoom + '倍' : '', ...own, ...Object.keys(PART_STATS).filter((k) => d.mod[k]).slice(0, 2 - own.length).map((k) => PART_STATS[k].name + ' ' + sign(d.mod[k]) + '%'));
     }
     case 'armor': case 'helmet': return join(TYPE_NAMES[d.type], 'クラス' + d.tier, '耐久 ' + d.dur);
     case 'aux': {   // what it is bought for first, then what it costs
@@ -199,10 +218,10 @@ export function factLine(x) {
       return join(u.heal ? '回復 ' + u.heal : '', u.bl === 2 ? '大出血も止血' : u.bl || u.stopBleed ? '止血' : '', u.sg ? '手術 ' + u.sg + '%' : '', u.fr ? '骨折' : '', u.pk ? '痛み止め' : '', u.w > 0 ? '水分 +' + u.w : '', u.e > 0 ? '栄養 +' + u.e : '',
         ...(u.heal || u.bl ? [] : (u.b || []).filter((f) => f.v > 0).slice(0, 2).map((f) => FX_NAMES[f.id] + ' ' + sign(f.v) + UNIT[f.id])), d.uses > 1 ? d.uses + '回' : '');
     }
-    case 'throw': return join(THROW[d.kind], d.kind === 'decoy' ? metres(decoyReach(d)) + ' m 先まで聞こえる' : d.rad ? '半径 ' + d.rad + ' m' : '');
+    case 'throw': return join(d.cast ? '発射装置' : '', THROW[d.kind], d.kind === 'decoy' ? metres(decoyReach(d)) + ' m 先まで聞こえる' : d.rad ? '半径 ' + d.rad + ' m' : '');
     case 'tool': return join(d.fix ? (d.fix === 'gun' ? '銃の手入れ' : '防具の手入れ') : d.pick ? '解錠 ' + d.t + '秒' : TYPE_NAMES.tool, d.uses > 1 ? d.uses + '回' : '');
     case 'key': return join(TYPE_NAMES.key, d.entry ? MAPS[d.entry].name + 'への渡航' : lockPlace(d.lock || ''));
-    default: return join(CAT_NAMES[d.cat] || TYPE_NAMES[d.type] || '', d.teach ? SKILLS[d.teach.id].n : '');
+    default: return d.parcel ? join('未開封', ...contentsOf(d)) : join(CAT_NAMES[d.cat] || TYPE_NAMES[d.type] || '', d.teach ? SKILLS[d.teach.id].n : '');
   }
 }
 
@@ -226,6 +245,11 @@ export function usesOf(p, id) {
     if (g.type !== 'handover' || !st || st.state !== 'active') continue;
     if (g.item === id || (g.cat && g.cat === d.cat)) out.push({ kind: 'task', id: t.id, text: '依頼「' + t.name + '」の品', n: Math.max(1, (g.n || 1) - (st.progress || 0)) });
   }
+  if (d.parcel) out.push({ kind: 'find', text: '倉庫で開封すると中身をすべて取り出せる' });
+  if (d.points || d.survey) out.push({ kind: 'map', text: '持ち歩くと地図に水色の目印が付く' });
+  if (d.blade) out.push({ kind: 'find', text: '近くの敵に向き、調べるボタンで攻撃' });
+  if (d.plate) out.push({ kind: 'find', text: 'リグに入れて使うか、拠点で防具の補修に使う' });
+  if (d.cast) out.push({ kind: 'find', text: '投げ物の操作で発射。低く速く飛ぶ' });
   for (const s of setsWanting(p, id)) out.push({ kind: 'set', id: s.id, text: '収集「' + s.name + '」の品', n: 1 });
   if (d.teach && lesson(p, d.teach)) out.push({ kind: 'read', id: d.teach.id, text: '拠点で読むと' + SKILLS[d.teach.id].n + 'が伸びる。本はなくなる', n: 1 });
   for (const m of Object.keys(MODULES)) {

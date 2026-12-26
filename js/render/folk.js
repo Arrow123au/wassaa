@@ -15,6 +15,7 @@ import { def } from '../game/itemutil.js';
 import { gunDef } from '../game/gun.js';
 import { calm, clamp, desat, fillCirc, makeCanvas, mix, mul, rgba, rr, strHash } from './soft.js';
 import { drawThrowable } from './thrown.js';
+import { SWING } from '../raid/melee.js';
 
 const OUT = '#060a0a';         // outline
 const RIM = 'rgba(236,240,232,0.26)';
@@ -776,7 +777,7 @@ function actorBody(g, a, x, y, t) {
   const lsx = 0.4 * cd + 9.6 * sn, lsy = 0.4 * sn - 9.6 * cd;   // left shoulder (0.4,-9.6) in face frame
   const rsx = 0.4 * cd - 9.6 * sn, rsy = 0.4 * sn + 9.6 * cd;   // right shoulder (0.4, 9.6)
   g.rotate(aim);
-  const m = l.m, pistol = m && m.cls === 'pistol';
+  const m = a.swing > 0 ? null : l.m, pistol = m && m.cls === 'pistol';
   let lhx, lhy, rhx, rhy, gx = 0, gy = 0, wr = 0;
   if (m) {
     let sx = m.sup, sy = 0, e = 0;
@@ -797,7 +798,17 @@ function actorBody(g, a, x, y, t) {
     if (pistol) { lhx = gx + 0.6 * cw + 1.6 * sw2; lhy = gy + 0.6 * sw2 - 1.6 * cw; rhx = gx - 1.1 * sw2; rhy = gy + 1.1 * cw; }
     else { lhx = gx + sx * cw - sy * sw2; lhy = gy + sx * sw2 + sy * cw; rhx = gx - 0.9 * sw2; rhy = gy + 0.9 * cw; }
   } else { const s = moving ? st * 3.2 : 0; lhx = 4 + s; lhy = -8.8; rhx = 4 - s; rhy = 8.8; }
-  if (a.heal || helps) {
+  if (a.swing > 0) {
+    const t = calm() ? .46 : clamp(1 - a.swing / SWING, 0, 1), arc = 1.15 - 2.2 * t * t * (3 - 2 * t);
+    const arm = 13 + 4 * Math.sin(t * Math.PI);
+    rhx = arm * Math.cos(arc); rhy = 3 + arm * Math.sin(arc);
+    arms(g, P, lsx, lsy, rsx, rsy, 6, -9, rhx, rhy, P.band);
+    g.save(); g.translate(rhx, rhy); g.rotate(arc - .28);
+    g.fillStyle = '#594837'; g.fillRect(-4, -1.6, 8, 3.2);
+    g.fillStyle = '#95b5bc'; g.beginPath(); g.moveTo(3, -2); g.lineTo(17, -1); g.lineTo(13, 2); g.lineTo(3, 2); g.fill();
+    g.strokeStyle = '#ecfff8'; g.lineWidth = .9; g.beginPath(); g.moveTo(4, 1.5); g.lineTo(13, 1.5); g.lineTo(17, -1); g.stroke();
+    g.restore();
+  } else if (a.heal || helps) {
     const how = helps ? ROLL : howOf(a.heal.it), u = calm() ? 0 : Math.sin(t * 7);
     const near = how >= PILL ? -2.6 + u * 0.8 : 0;                               // to the mouth, or at work on the wound
     if (how === JAB) { lhx = 4; lhy = -7; rhx = 9.4; rhy = -3.4 + u * 0.5; }

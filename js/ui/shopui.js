@@ -17,6 +17,8 @@ import { SERVICES, careOpen, resetCare, serviceClick, serviceHTML, serviceMark }
 import { itemSoundOf } from '../core/samples.js';
 import { ph, tx } from './dialog.js';
 import { foldHTML, hintHTML, hintRead, itemImg, itemName, longList, memo, pick, reveal, safe, setHTML, svg, toggleFold } from './kitui.js';
+import { marketOffer } from '../game/coastshop.js';
+import { coastHTML, resetCoast } from './coastui.js';
 import { face } from './faceui.js';
 
 const HOT_BONUS = '+' + Math.round(((BROKER.hotMul || 1.35) - 1) * 100) + '%';
@@ -202,7 +204,8 @@ function pickBar(p) {
 export const Trade = {
   /** Come here from another screen: { trader, view, item | row } or { mode: 'sell' }. */
   open(o) {
-    trade.mode = o.mode === 'sell' ? 'sell' : 'buy';
+    trade.mode = o.mode === 'coast' ? 'coast' : o.mode === 'sell' ? 'sell' : 'buy';
+    if (trade.mode === 'coast') resetCoast(o.item);
     trade.picked = null; trade.kind = o.kind || 'all'; trade.scat = 'all';
     if (TRADERS[o.trader]) trade.who = o.trader;
     trade.view = o.view || 'goods';
@@ -213,9 +216,11 @@ export const Trade = {
     if (!p) return;
     const young = !p.stats.raids, buying = trade.mode === 'buy', id = trade.who, T = TRADERS[id];
     if (young) trade.view = 'goods';
-    const seg = '<div class="seg tr-mode" role="tablist" aria-label="取引">' + [['buy', '買う'], ['sell', '売る']].map(([k, l]) => '<button class="seg-b' + (trade.mode === k ? ' on' : '') + '" type="button" role="tab" aria-selected="' + (trade.mode === k) + '" data-act="mode" data-v="' + k + '">' + l + '</button>').join('') + '</div>';
+    const seg = '<div class="seg tr-mode" role="tablist" aria-label="取引">' + [['buy', '買う'], ['sell', '売る'], ['coast', '沿岸市']].map(([k, l]) => '<button class="seg-b' + (trade.mode === k ? ' on' : '') + '" type="button" role="tab" aria-selected="' + (trade.mode === k) + '" data-act="mode" data-v="' + k + '">' + l + '</button>').join('') + '</div>';
     let side, main, mount = null;
-    if (buying) {
+    if (trade.mode === 'coast') {
+      ({ main, side, mount } = coastHTML(p, gunsOf(p)));
+    } else if (buying) {
       side = '<div class="tr-faces" role="group" aria-label="商人">' + TRADER_IDS.map((t) => {
         const mark = young ? '' : safe(() => serviceMark(p, t), '');
         return '<button class="tr-f' + (t === id ? ' on' : '') + '" type="button" data-act="who" data-id="' + t + '" aria-pressed="' + (t === id) + '"><span class="tr-fp">' + face(t) + (mark ? '<i class="tr-dot ' + mark + '"></i>' : '') + '</span><span class="tr-fn">' + esc(TRADERS[t].name) + '</span></button>';
@@ -277,13 +282,18 @@ export const Trade = {
     if (!p) return;
     const D = btn.dataset, again = (sound = 'ui.tab') => { App.sfx(sound); ctx.rerender(); };
     switch (act) {
-      case 'mode': if (trade.mode !== D.v) { trade.mode = D.v === 'sell' ? 'sell' : 'buy'; trade.picked = null; trade.found = null; again(); } return;
+      case 'mode': if (trade.mode !== D.v) { trade.mode = D.v === 'coast' ? 'coast' : D.v === 'sell' ? 'sell' : 'buy'; trade.picked = null; trade.found = null; again(); } return;
       case 'who': if (trade.who !== D.id) { trade.who = D.id; trade.found = null; memo.set('trader', D.id); trade.kind = 'all'; if (trade.view === 'service') trade.view = 'goods'; const pane = btn.closest('.hub-pane'); again(); pane.querySelector('.tr-list').scrollTop = 0; } return;
       case 'view': if (trade.view !== D.v) { trade.view = D.v; trade.kind = 'all'; again(); } return;
       case 'kind': trade.kind = D.v; again(); return;
       case 'scat': trade.scat = D.v; again(); return;
       case 'fold': App.sfx('ui_click'); toggleFold(trade.view === 'service' && trade.mode === 'buy' ? careOpen : trade.open, btn, e, '.of'); return;
       case 'hint': { const said = btn.closest('.tr-who'); App.sfx('ui_click'); hintRead(btn); if (said) ctx.rerender(); return; }
+      case 'coastoffer': {
+        const o = trade.mode === 'coast' && marketOffer(p, D.k);
+        if (o) offerCard(p, o, ctx);
+        return;
+      }
       case 'buy': case 'offer': {
         const o = safe(() => shopOffers(p, trade.who), []).find((x) => x.key === D.k);
         if (!o) return;
@@ -469,4 +479,4 @@ async function sellOne(p, u, ctx) {
 }
 
 /** Forget what the tab remembers for this session only (new profile). */
-export function resetTrade() { resetCare(); Object.assign(trade, { mode: 'buy', view: 'goods', kind: 'all', scat: 'all', picked: null, found: null, lines: Object.create(null), open: Object.create(null) }); }
+export function resetTrade() { resetCare(); resetCoast(); Object.assign(trade, { mode: 'buy', view: 'goods', kind: 'all', scat: 'all', picked: null, found: null, lines: Object.create(null), open: Object.create(null) }); }
