@@ -191,7 +191,7 @@ export class CoRaid {
   crossing() {
     const there = ({ n, m: { last: s } }) => n > 0 && (s?.life === 'up' || s?.life === 'down');
     if (this.paid || this.others.some((o) => (this.payer === this.me ? there(o) : o.m.last?.paid))) return true;
-    return this.alone || this.others.every((o) => o.a.left) || this.others.some((o) => o.a.left && o.a.seat === this.payer) || this.link.now - this.awake > GONE ? false : null;
+    return this.alone || !this.others.some(inRaid) || this.others.some((o) => o.a.left && o.a.seat === this.payer) || this.link.now - this.awake > GONE ? false : null;
   }
   /** Am I the only one left, whether the others are gone or my line is? */
   get solitary() { return this.alone || this.empty; }

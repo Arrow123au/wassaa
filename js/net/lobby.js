@@ -262,6 +262,7 @@ export class Lobby {
   pick(map, trial = this.trial) {
     if (this.state !== 'room' || !this.self.mk || this.ask || !this.opens(this.self, map) || (trial && this.real.includes(map))) return;
     const t = this.now();
+    if (map !== this.map || !!trial !== this.trial) this.note = null;      // why it did not work before says nothing about another destination
     this.map = map; this.trial = !!trial; this.turnTo(t, map, trial ? 1 : 0); this.speak(t);
   }
   /**

@@ -80,6 +80,7 @@ test('it is called off when he who pays is not there: then it has cost nobody an
   const home = (...who) => (w) => { w.pages[0].on = false; w.each = (t) => { if (t > 5) for (const i of who) as(w, i, (raid) => raid.end('mia')); if (t > 6) w.pages[0].on = true; }; };
   crossing(2, home(1)).all(false, 6, 8, [0]); crossing(3, home(1, 2)).all(false, 6, 8, [0]);
   crossing(3, home(1)).all(true, 6, 8, [0, 2]);                                                                                 // one has stayed
+  crossing(2, (w) => { w.pages[0].on = false; w.each = (t) => { if (t > 5) as(w, 1, (raid) => { raid.player.down = false; raid.stats.downs = 9; raid.kill(raid.player, null); }); if (t > 6) w.pages[0].on = true; }; }).all(false, 6, 8, [0]);      // the only one is dead: nor does he wait for him
   crossing(2, (w) => { w.pages[0].on = false; w.each = (t) => { if (t > 5) w.pages[1].on = false; if (t > 6) w.pages[0].on = true; }; }).all(false, 9, 60, [0]);      // his page has died: what the room still has of it is no company
 });
 

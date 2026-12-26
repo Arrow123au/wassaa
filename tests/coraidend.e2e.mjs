@@ -318,6 +318,11 @@ async cross() {
 
   await b.waitForFunction(() => window.__room.peers().length === 2); seats[1] = await b.evaluate(() => window.__room.peers()[0].peer);
 
+  // he is shot while he waits for the others: then he has never got there
+  was = await all(); g = await go(16); await start(a, g, 0); await a.waitForFunction(() => window.__fog.G.raid?.t > 1);
+  await a.evaluate(async () => { const { raid: r } = window.__fog.G; while (r.state === 'play') { r.kill(r.player, null); await new Promise((f) => setTimeout(f, 300)); } }); await hub(a); now = await all();      // (first he goes down: the other might still come)
+  check(!kept(was[0], now[0], ['stash']).length && await held(a) === 1 && !now[0].inRaid && await hears(a, /渡れなかった。装備もカードキーも元のまま/), 'whoever dies before it stands has his kit and his card, and nothing is booked', [kept(was[0], now[0], ['stash']), await toasts(a)]);
+
   // his page is loaded anew: before it stands that costs nothing, afterwards the card is gone
   was = await all(); g = await go(13); await start(a, g, 0); await a.waitForTimeout(700); await load(a); now = await all();
   check(await held(a) === 1 && !now[0].inRaid && !kept(was[0], now[0], ['stash', 'stats']).length && await hears(a, /カードキーも戻った/), 'loaded anew on the way: kit and card are back', await toasts(a));

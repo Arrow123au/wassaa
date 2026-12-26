@@ -642,6 +642,7 @@ test('a page that cannot begin just now says so, and the others go without it', 
   await allReady(t); a.lobby.go(); await t.run(1500);
   assert.deepEqual([a.lobby.state, a.view().note], ['room', { what: 'busy' }]);
   assert.ok(!('x' in a.lobby.room.peers()[0].presence) && !('g' in a.lobby.room.peers()[0].presence), 'and he takes the signal back');
+  a.lobby.pick(a.view().map); assert.equal(a.view().note?.what, 'busy'); a.lobby.pick('cape'); assert.equal(a.view().note, null, 'it says nothing about another destination');
 });
 
 test('a destination that is not open to everybody', async () => {
