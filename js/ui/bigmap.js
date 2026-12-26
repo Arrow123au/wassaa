@@ -187,6 +187,9 @@ export function openChart(m) {
     view.size(bw, bh, W, H);
     const { s: k, ox, oy, whole, most } = view, dpr = Math.min(UI.z > 1 ? 3 : 2, (window.devicePixelRatio || 1) * UI.z, Math.sqrt(MOST / (bw * bh))), cw = W * k, ch = H * k;
     if (cv.width !== Math.round(bw * dpr) || cv.height !== Math.round(bh * dpr)) { cv.width = Math.round(bw * dpr); cv.height = Math.round(bh * dpr); }
+    // Resizing resets the context. Measure and draw the same fractional glyph widths
+    // so コンテナヤード fits after one zoom step even on a 320 px phone.
+    if ('textRendering' in c) c.textRendering = 'geometricPrecision';
     // the scale: over no exit and no plate. The names of the whole chart are laid around it
     const m30 = k * 30 > bw * 0.45 ? 10 : 30, long = Math.round(m30 * k), marks = (m.extracts || []).map(({ rect: [a, d, w, h] }) => around((a + w / 2) * k, (d + h / 2) * k, 16, 16));
     for (const q of m.sectors || []) marks.push(around((q.x + .5) * k, (q.y + .5) * k, 30, 16));

@@ -827,8 +827,8 @@ function roomFor(a, p) {
 
 /** Where the price of an action begins in its label (「…（9秒・大きな音）」), 0 = it has none. The price gets a line of its own. */
 const costAt = (txt) => (txt.endsWith('）') && !txt.endsWith('（空）') ? Math.max(0, txt.lastIndexOf('（')) : 0);
-/** Width of a line in the type of the prompt (13 px). */
-const lineW = (s) => { let n = 0; for (const c of s) n += c < '\u0100' ? 7.5 : 13; return n; };
+/** Width in the 13 px prompt. Count wide Latin letters in labels like 9mm at full width. */
+const lineW = (s) => { let n = 0; for (const c of s) n += c < '\u0100' && !'mMwW'.includes(c) ? 7.5 : 13; return n; };
 /** The words of the prompt and their widths. Beside the button of a phone held upright a long label has no room: it leaves out what the button
  * says anyhow (調べる, 拾う, こじ開け), and a name that is still too long gets a second line. */
 const PW = { txt: null, what: '', cost: '', w: 0, costW: 0, two: false };
@@ -1699,7 +1699,7 @@ function addRare(text, life) {
   const d = rareId ? def(rareId) : null, el = document.createElement('div');
   rareId = null;
   el.className = 'ln rare' + (d?.rarity === 7 ? ' r7' : '');
-  el.innerHTML = '<i class="rr-pic"></i><span class="rr-t"><b>' + (d?.rarity === 7 ? '秘宝級の装備' : '幻の品') + '</b><span class="ln-t"></span></span><i class="rr-sheen"></i>';
+  el.innerHTML = '<i class="rr-pic"></i><span class="rr-t"><b>' + (d?.shore ? '秘宝級の品' : d?.rarity === 7 ? '秘宝級の装備' : '幻の品') + '</b><span class="ln-t"></span></span><i class="rr-sheen"></i>';
   if (d) el.firstChild.style.backgroundImage = 'url("' + (iconURL(d, 44, 2) || '') + '")';
   el.querySelector('.ln-t').innerHTML = textHTML(d ? d.name : text);
   E.toasts.prepend(el);

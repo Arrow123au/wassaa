@@ -270,4 +270,9 @@ export const PAGES = Object.freeze({
   '!016': table(`
     8v8p 0MBt eY8Q DCg1 6rY-
   `),
+  // 海岸の秘宝: 30 items
+  '!018': table(`
+    FUEX AjBu YkPl zt4Y wjGc bdv- uxs3 ra8l n8H0 LJyO 4H21 cR6F 7Pqh cqej tbjY jDhq y2cQ mvHo
+    8uFq crcK Jpd_ MY-P MKgc bZv6 nmN1 mec9 8pI0 1fBj t_eM Ipoo
+  `),
 });

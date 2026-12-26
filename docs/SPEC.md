@@ -168,6 +168,10 @@ Required ids (other modules reference them; the data agent may add more but must
 (rewards of the radio jobs, §13), radio cargo and finds `v_spool, v_chart, v_relay, v_prism, v_mallet, v_axe`, those of the cape (BETA 0.9) `ar_gannet, v_lens, v_logbook`,
 `hemostat, antidote, v_gauge, v_manifest, v_catalyst, v_flarebox, j_valve, j_filter`.
 
+#### 通常4地区の秘宝級30点
+
+The 30 coastal discoveries (`SHORE`) have `type: 'valuable'`, `rarity: 7` and `shore: true`. Draw once per player on entry to one of the four ordinary maps. No draws on a trial or the atoll. The extra item occupies a real cell and cannot be secured in the pouch. Atoll equipment and its ward remain exclusive to their chiefs. The existing item instance and discovery formats suffice.
+
 ### 3.2 Item instances (saved in profile; plain JSON)
 ```
 { u: 'uid', id: 'defId', n?: count (stackables), r?: 0|1 (rotated 90°), d?: durability (armor/helmet),

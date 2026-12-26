@@ -1,5 +1,6 @@
 // Content & balance tests for js/data/{items,loot,traders,tasks}.js — run: node --test tests/*.test.mjs
 import { test } from 'node:test';
+import { SHORE } from '../js/data/cat/shore.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { makeRng } from '../js/core/util.js';
@@ -144,6 +145,9 @@ test('item common fields are valid', () => {
     if (['relic_chain', 'relic_glass', 'relic_wire', 'relic_well'].includes(key)) {
       assert.equal(d.rarity, 7, at + ': 秘宝級');
       assert.equal(d.map, 'atoll');
+    } else if (SHORE.includes(d)) {
+      assert.ok(d.shore && !d.map && d.type === 'valuable', at + ': 4地区の秘宝');
+      assert.equal(d.rarity, 7, at + ': 秘宝級');
     } else assert.ok(isInt(d.rarity) && d.rarity >= 1 && d.rarity <= 6, at + ': rarity');
     // the first items use the drawings of §6.1, the catalogue has more than five hundred forms of its own
     assert.ok(ICONS.includes(d.icon) || ICONS_MOD.forms().includes(d.icon), at + ': no drawing "' + d.icon + '"');
