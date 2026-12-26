@@ -11,7 +11,8 @@ import { Pad } from '../core/pad.js';
 import { UI, lay, rectOf } from '../core/scale.js';
 import { clamp, esc } from '../core/util.js';
 import { MapView, mapGestures } from './mapview.js';
-import { EX_COLOR, KINDS, TILE_RGB } from './mapui.js';
+import { VAULTS, vaultCells } from '../data/vaults.js';
+import { EX_COLOR, KINDS, TILE_RGB, vaultMark } from './mapui.js';
 import { sheet, svg } from './kitui.js';
 
 const P = 8;                                                                // px a tile of the painted ground
@@ -43,7 +44,8 @@ export function layNames(m, s, width, { px = 12, small = 11.5, taken = [] } = {}
   const exits = (m.extracts || []).map((e, i) => ({ n: i + 1, kind: e.kind, name: e.name, x: clamp((e.rect[0] + e.rect[2] / 2) * s, r + 2, W - r - 2), y: clamp((e.rect[1] + e.rect[3] / 2) * s, r + 2, H - r - 2) }));
   const panels = (m.switches || []).map((q) => ({ n: (m.extracts || []).findIndex((e) => e.switchId === q.id) + 1, name: q.name, x: (q.x + 0.5) * s, y: (q.y + 0.5) * s }));
   const posts = (m.sectors || []).map(q => ({ text: q.boss, x: (q.x + .5) * s, y: (q.y + .5) * s, w: width(q.boss, px, true) + 14, h: px + 8 }));
-  const full = [...taken, ...posts.map(q => around(q.x, q.y, q.w / 2, q.h / 2)), ...exits.map((e) => around(e.x, e.y, r + 1, r + 1)), ...panels.map((q) => around(q.x, q.y, d + 1, d + 1))], names = [];
+  const vaults = (VAULTS[m.id] || []).map(v => ({ v, x: (v.cx + .5) * s, y: (v.cy + .5) * s }));
+  const full = [...taken, ...vaults.map(q => around(q.x, q.y, 8, 8)), ...posts.map(q => around(q.x, q.y, q.w / 2, q.h / 2)), ...exits.map((e) => around(e.x, e.y, r + 1, r + 1)), ...panels.map((q) => around(q.x, q.y, d + 1, d + 1))], names = [];
   const fits = (b) => b[0] >= 1 && b[1] >= 1 && b[2] <= W - 1 && b[3] <= H - 1 && !full.some((t) => hits(b, t));
   const put = (n) => { full.push(around(n.x, n.y, n.w / 2 + 1, n.h / 2 + 1)); names.push(n); };
   const h = Math.round(px * 1.5);
@@ -74,7 +76,7 @@ export function layNames(m, s, width, { px = 12, small = 11.5, taken = [] } = {}
   zones(3, 3);                                      // before the plates of the panels: one of those on a red district without a name would be taken for its name
   for (const q of panels) { const w = width(q.name, px, true) + (q.n ? h + 9 : 10), at = places(q, d, w)[0]; if (at) put({ of: 'panel', n: q.n, text: q.name, px, x: at[0], y: at[1], w, h }); }
   zones(2, 1);
-  return { r, d, exits, panels, names, posts };
+  return { r, d, exits, panels, names, posts, vaults };
 }
 
 // ------------------------------------------------------------------ the picture
@@ -110,6 +112,11 @@ function ring(c, x, y, r, n, color) {
 }
 
 function drawChart(c, m, s, L) {
+  // Floating hulls are a chart overlay. Keep the water underneath intact and the contents hidden.
+  vaultCells(m, (x, y, ch) => {
+    c.fillStyle = 'rgb(' + (ch === '#' || ch === 'D' ? TILE_RGB[ch] : TILE_RGB._).join() + ')';
+    c.fillRect(x * s, y * s, s + .25, s + .25);
+  });
   const named = new Set(L.names.filter((n) => n.of === 'zone').map((n) => n.text));
   for (const z of m.zones || []) {
     const [x, y, w, h] = z.rect.map((v) => v * s), risky = (z.tier || 1) > 2;
@@ -131,6 +138,7 @@ function drawChart(c, m, s, L) {
     c.lineWidth = 3; c.strokeStyle = 'rgba(5,8,7,0.85)'; c.strokeText(n.text, n.x, n.y);
     c.fillStyle = n.tier > 2 ? '#ff9c8f' : '#c8d6d0'; c.fillText(n.text, n.x, n.y);
   }
+  for (const { v, x, y } of L.vaults) vaultMark(c, v, x, y, 8);
   for (const q of L.panels) {
     c.beginPath(); c.moveTo(q.x, q.y - L.d); c.lineTo(q.x + L.d, q.y); c.lineTo(q.x, q.y + L.d); c.lineTo(q.x - L.d, q.y); c.closePath();
     c.fillStyle = '#e8e4d8'; c.fill(); c.lineWidth = 1.5; c.strokeStyle = 'rgba(5,8,7,0.9)'; c.stroke();
@@ -187,6 +195,9 @@ export function openChart(m) {
     view.size(bw, bh, W, H);
     const { s: k, ox, oy, whole, most } = view, dpr = Math.min(UI.z > 1 ? 3 : 2, (window.devicePixelRatio || 1) * UI.z, Math.sqrt(MOST / (bw * bh))), cw = W * k, ch = H * k;
     if (cv.width !== Math.round(bw * dpr) || cv.height !== Math.round(bh * dpr)) { cv.width = Math.round(bw * dpr); cv.height = Math.round(bh * dpr); }
+    // Resizing resets the context. Measure and draw the same fractional glyph widths
+    // so コンテナヤード fits after one zoom step even on a 320 px phone.
+    if ('textRendering' in c) c.textRendering = 'geometricPrecision';
     // the scale: over no exit and no plate. The names of the whole chart are laid around it
     const m30 = k * 30 > bw * 0.45 ? 10 : 30, long = Math.round(m30 * k), marks = (m.extracts || []).map(({ rect: [a, d, w, h] }) => around((a + w / 2) * k, (d + h / 2) * k, 16, 16));
     for (const q of m.sectors || []) marks.push(around((q.x + .5) * k, (q.y + .5) * k, 30, 16));

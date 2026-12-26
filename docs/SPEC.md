@@ -168,6 +168,10 @@ Required ids (other modules reference them; the data agent may add more but must
 (rewards of the radio jobs, §13), radio cargo and finds `v_spool, v_chart, v_relay, v_prism, v_mallet, v_axe`, those of the cape (BETA 0.9) `ar_gannet, v_lens, v_logbook`,
 `hemostat, antidote, v_gauge, v_manifest, v_catalyst, v_flarebox, j_valve, j_filter`.
 
+#### 専用の鍵とカードで開く浮き保管庫12室
+
+Each ordinary coast has three extra 5×5 floating vaults in water. The old map data, entry points, locks and original door stay in place. `VAULTS[map]` fixes the order of new doors and the position of each shelf. The same overlay applies to both maps and raids. A `key` with a `vault` id grants access only to its own door. No substitute card or lockpick works. The existing door message opens the shared room, whose shelf cannot be searched through the wall.
+
 ### 3.2 Item instances (saved in profile; plain JSON)
 ```
 { u: 'uid', id: 'defId', n?: count (stackables), r?: 0|1 (rotated 90°), d?: durability (armor/helmet),

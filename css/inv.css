@@ -54,6 +54,7 @@
 
 /* ---------------------------------------------------------------- raid header */
 .inv-head {
+  container: pack-head / inline-size;
   flex: 0 0 auto;
   display: flex;
   align-items: center;
@@ -108,12 +109,6 @@
 .inv-root .inv-bleed .ic { width: 14px; height: 14px; fill: currentColor; stroke: none; }
 .inv-bleed small { font-size: 11px; font-weight: 700; }
 .inv-bleed b { font: 700 16px/1 var(--f-num); font-variant-numeric: tabular-nums; }
-/* narrow portrait phones: the HP chip needs the room more than the title */
-@media (max-width: 419px) {
-  .inv-raid.port .inv-title { display: none; }
-  .inv-raid.port .inv-stats { margin-left: 0; gap: 10px; }
-  .inv-raid.port .inv-head { gap: 8px; justify-content: space-between; }
-}
 .inv-x, .icard-x {
   flex: 0 0 auto;
   display: inline-flex;
@@ -1241,22 +1236,32 @@ img:not([src]) { visibility: hidden; }   /* a picture still being drawn: browser
 .inv-root.low .bd-c { padding: 3px 7px; font-size: 11.5px; }
 .inv-root.low .bd-need { padding: 2px 7px; }
 .inv-root.low .bd-say { gap: 4px; }
-@media (max-width: 419px) {
-  .inv-raid.port .inv-vit { flex: 0 0 auto; gap: 8px; }
-  .inv-raid.port :is(.inv-hp small:not(.inv-hp-l), .inv-bleed small) { display: none; }
-  .inv-raid.port .inv-bleed { padding: 2px 5px 2px 3px; gap: 1px; }
-  .inv-raid.port .inv-worth b { font-size: 18px; }
+/* The x, status and full value must always fit. Size from the available row after safe insets.
+   At small widths put the labels above the amounts, never fold the sum out of sight. */
+@container pack-head (max-width: 640px) {
+  .inv-raid .inv-title { display: none; }
+  .inv-root.inv-raid .inv-stats { flex: 1 1 auto; margin-left: 0; gap: 10px; justify-content: space-between; }
+  .inv-root.inv-raid .inv-vit { gap: 8px; }
 }
-@media (max-width: 379px) {   /* the word above the sum; what has no room beside the state of the body is left out, never laid under the × */
-  .inv-raid.port .inv-stats { flex: 1 1 auto; flex-wrap: wrap; align-content: flex-start; height: 44px; margin-right: -10px; overflow: hidden; }
-  .inv-raid.port .inv-worth { flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; height: 44px; }
-  .inv-raid.port .inv-worth small { font-size: 11.5px; line-height: 1; }
-  .inv-raid.port .inv-worth small:last-child { display: none; }
-  .inv-raid.port .inv-vit.bled { gap: 4px; }
+@container pack-head (max-width: 530px) {
+  .inv-raid .inv-worth { flex-direction: column; align-items: flex-end; justify-content: center; gap: 2px; }
+  .inv-raid .inv-worth b { font-size: 18px; }
+  .inv-raid .inv-worth small { font-size: 11.5px; line-height: 1; }
+  .inv-raid .inv-worth small:last-child { display: none; }
+  .inv-raid .inv-need { flex-direction: column; align-items: center; gap: 1px; }
 }
-@media (max-width: 419px) {   /* bleeding takes the room of the arrow and of CR */
-  .inv-raid.port .inv-vit.bled { padding-left: 7px; }
-  .inv-raid.port .inv-vit.bled > .ic, .inv-raid.port .inv-vit.bled + .inv-worth small:last-child { display: none; }
+@container pack-head (max-width: 450px) {
+  .inv-raid :is(.inv-hp small:not(.inv-hp-l), .inv-bleed small) { display: none; }
+  .inv-raid .inv-bleed { padding: 2px 5px 2px 3px; gap: 1px; }
+  .inv-root.inv-raid .inv-vit.bled { gap: 7px; padding-left: 7px; }
+  .inv-root.inv-raid .inv-vit.bled > .ic { display: none; }
+}
+@container pack-head (max-width: 370px) {
+  .inv-root.inv-raid .inv-stats { gap: 5px; }
+  .inv-raid .inv-hp { flex-direction: column; align-items: center; gap: 0; }
+  .inv-raid .inv-hp b { font-size: 20px; }
+  .inv-raid .inv-hp .inv-hp-l { line-height: 1.2; }
+  .inv-root.inv-raid .inv-vit, .inv-root.inv-raid .inv-vit.bled { gap: 6px; padding-left: 6px; }
 }
 @media (max-width: 339px), (max-width: 600px) and (orientation: landscape) {   /* the name of the filter in full; how many there are stands above the list */
   .inv-hub:not(.wide) .ist-t[data-a="filters"] { gap: 5px; margin-right: 0; padding: 0 8px; }

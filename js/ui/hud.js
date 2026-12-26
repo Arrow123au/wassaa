@@ -26,6 +26,8 @@ import { carriedThrows, throwPick } from '../raid/throw.js';
 import { asleepHere } from '../raid/down.js';
 import { isLocked, lockWay, opens } from '../raid/lock.js';
 import { earshot } from '../raid/deeds.js';
+import { VAULT_BY_ID, vaultLabel } from '../data/vaults.js';
+import { vaultMark } from './mapui.js';
 import { LOCK_BY_ID } from '../data/locks.js';
 import { allItems } from '../game/inventory.js';
 import { handoverHave, killsFor } from '../game/profile.js';
@@ -827,8 +829,8 @@ function roomFor(a, p) {
 
 /** Where the price of an action begins in its label (「…（9秒・大きな音）」), 0 = it has none. The price gets a line of its own. */
 const costAt = (txt) => (txt.endsWith('）') && !txt.endsWith('（空）') ? Math.max(0, txt.lastIndexOf('（')) : 0);
-/** Width of a line in the type of the prompt (13 px). */
-const lineW = (s) => { let n = 0; for (const c of s) n += c < '\u0100' ? 7.5 : 13; return n; };
+/** Width in the 13 px prompt. Count wide Latin letters in labels like 9mm at full width. */
+const lineW = (s) => { let n = 0; for (const c of s) n += c < '\u0100' && !'mMwW'.includes(c) ? 7.5 : 13; return n; };
 /** The words of the prompt and their widths. Beside the button of a phone held upright a long label has no room: it leaves out what the button
  * says anyhow (調べる, 拾う, こじ開け), and a name that is still too long gets a second line. */
 const PW = { txt: null, what: '', cost: '', w: 0, costW: 0, two: false };
@@ -2500,8 +2502,14 @@ function learn(raid) {
     if (raid.stations || d.type !== 'key' || d.entry || seen.has(d.id)) continue;
     seen.add(d.id);
     if (d.lock === 'any') { know.master = true; continue; }
-    if (!d.lock) {   // the card of the vault doors
-      for (const dr of raid.map.doors || []) if (!dr.open && opens(it, 'vault')) add(it, d.short || d.name, '保管庫の扉', (dr.tx + 0.5) * TILE, (dr.ty + 0.5) * TILE);
+    if (d.vault) {
+      const v = VAULT_BY_ID[d.vault], dr = raid.map.doors.find(dr => dr.vault === v);
+      if (!dr) know.other++;
+      else if (!dr.open) add(it, d.short, v.mark + 'の保管庫', (v.cx + .5) * TILE, (v.cy + .5) * TILE);
+      continue;
+    }
+    if (!d.lock) {   // the common card fits only the land vault
+      for (const dr of raid.map.doors || []) if (!dr.vault && !dr.open && opens(it, 'vault')) add(it, d.short || d.name, '保管庫の扉', (dr.tx + 0.5) * TILE, (dr.ty + 0.5) * TILE);
       continue;
     }
     const at = LOCK_BY_ID[d.lock];
@@ -2667,6 +2675,11 @@ function composeMap(raid) {
   // switches
   mapBox.length = mapNames = 0;
   if (raid.stations) drawStations(raid, c, s, gEx, keepClear);
+  for (const dr of m.doors || []) if (dr.vault) {
+    const v = dr.vault, x = (v.cx + .5) * s, y = (v.cy + .5) * s;
+    keepClear(x, y, 8, 8);
+    vaultMark(c, v, x, y, 8, dr.open);
+  }
   for (const sw of raid.switches || []) {
     const x = sw.x * k, y = sw.y * k, r = Math.max(4, s * 1.4);
     keepClear(x, y, r, r);
@@ -2764,7 +2777,7 @@ function mapSignature(raid) {
   if (raid.supplyDrop) sig += '|' + supplyState(raid.supplyDrop);
   if (mates) sig += Calls.sig;
   if (chart && chart.lost.length) sig += chart.lost.indexOf(raid.map.zoneAt(Math.floor(raid.player.x / TILE), Math.floor(raid.player.y / TILE))?.name);   // he walks into an area that has no name
-  return sig + (gEx ? gEx.id : '') + know.sig;
+  return sig + (gEx ? gEx.id : '') + know.sig + '/' + raid.map.version;
 }
 
 /** The list goes on below its edge: it fades out there. */
@@ -2818,8 +2831,16 @@ function updateMapList(raid) {
   if (know.keys.length || know.master || know.other) {
     h += '<h4 class="hm-h k">手持ちの鍵が合う箱</h4>';
     for (const q of know.keys) h += '<div class="hm-row k"><i>' + q.n + '</i><span class="ml-n">' + esc(q.name) + '</span><span class="ml-l">' + esc(q.box) + '</span>' + metres(q.dist) + '</div>';
-    if (know.master) h += '<p class="hm-p">親鍵は、どの錠にも使える</p>';
+    if (know.master) h += '<p class="hm-p">親鍵は陸の保管庫と箱に使える</p>';
     if (know.other) h += '<p class="hm-p">ほかの地区の鍵　' + know.other + '本</p>';
+  }
+  const hulls = raid.map.doors?.filter(dr => dr.vault);
+  if (hulls?.length) {
+    h += '<h4 class="hm-h">水上保管庫</h4><p class="hm-p">鍵・カード専用。貴重以上の品が少し出やすい</p>';
+    for (const { vault: v, open } of hulls) {
+      h += '<div class="hm-vault"><b style="color:' + v.color + '">' + phrase(vaultLabel(v)) + '</b>' +
+        '<span>' + (open ? '開錠済み' : phrase(def(v.key).name)) + '</span></div>';
+    }
   }
   if (know.rumor) h += '<h4 class="hm-h r">噂</h4><p class="hm-p"><b>' + esc(know.rumor.name) + '</b>' + phrase(know.rumor.zone + 'の|' + '鍵のかかった|' + know.rumor.box + 'の中らしい') + '</p>';
   if (know.jobs.length) {

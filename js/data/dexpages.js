@@ -270,4 +270,8 @@ export const PAGES = Object.freeze({
   '!016': table(`
     8v8p 0MBt eY8Q DCg1 6rY-
   `),
+  // 浮き保管庫: 12 items
+  '!019': table(`
+    fK3B DWb8 irCw 27EE RMYO LoDx cZB5 q1le MvNt r4JK NgKC TUtZ
+  `),
 });

@@ -156,7 +156,9 @@ test('the painted tanks and flare stop vision and fire, rack tiles are low cover
 test('the control vault needs a card and cannot be reached from its exterior wall', () => {
   const r = start();
   const m = r.map, d = m.doors[0];
-  assert.equal(m.doors.length, 1);
+  assert.equal(m.doors.length, 4);
+  assert.equal(m.doors.filter(dr => !dr.vault).length, 1);
+  assert.ok(!d.vault, 'the control vault is still door 0');
   assert.equal(m.reachable(d.tx, d.ty - 1), false);
   assert.equal(m.reachable(d.tx, d.ty + 1), true);
   r.player.x = (d.tx + 0.5) * TILE; r.player.y = (d.ty + 1.5) * TILE;

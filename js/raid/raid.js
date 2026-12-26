@@ -26,6 +26,8 @@ import { smoked, updateThrown } from './throw.js';
 import { Deeds } from './deeds.js';
 import { goDown, helpTarget, startHelp, updateDown } from './down.js';
 import { busy, counts, entryPlaces, partOf, stillIn } from './party.js';
+import { stockQuay } from './vault.js';
+import { vaultLabel } from '../data/vaults.js';
 import { armChief, leaveCards, moreWatch, remaining, spoils, standWatch, updateStations } from './atoll.js';
 
 const T = TILE;
@@ -101,6 +103,7 @@ export class Raid {
 
     // --- containers
     for (const c of this.map.containers) {
+      if (c.vault) continue;   // separate draw after the rest of the map
       const kind = CHAR_TO_KIND[c.ch] || 'crate';
       const cd = CONTAINERS[kind] || { name: '箱', grid: [4, 3] };
       const grid = makeGrid(cd.grid[0], cd.grid[1], 'loot');
@@ -211,6 +214,7 @@ export class Raid {
     this.dive = createDive(this);
     scheduleSupply(this, !this.stations && o.supply !== false);
     leaveCards(this, o.cardSeed ?? this.seed);
+    stockQuay(this, this.seed);
   }
 
   /**
@@ -538,6 +542,7 @@ export class Raid {
     const consider = (type, obj, d, label) => { if (d < bestD) { bestD = d; best = { type, obj, label, d }; } };
     for (const c of this.containers) {
       const d = rectDist(p.x, p.y, c.tx * T, c.ty * T, T, T);
+      if (c.door && !c.door.open) continue;
       if (d < R - 8) consider('container', c, d, isLocked(c) ? lockLabel(this, c) : c.searched && c.grid.items.length === 0 ? c.name + '（空）' : c.name + 'を調べる');
     }
     for (const a of this.actors) {
@@ -556,7 +561,7 @@ export class Raid {
     for (const dr of this.map.doors) {
       if (dr.open) continue;
       const d = rectDist(p.x, p.y, dr.tx * T, dr.ty * T, T, T);
-      if (d < R - 6) consider('door', dr, d, '保管庫の扉を開ける');
+      if (d < R - 6) consider('door', dr, d, dr.vault ? vaultLabel(dr.vault) + 'を開ける' : '保管庫の扉を開ける');
     }
     for (const ex of this.extracts) {
       if (ex.kind !== 'paid' || ex.paid) continue;
@@ -588,6 +593,7 @@ export class Raid {
       case 'cache':
         return interactSignal(this, it);
       case 'container': {
+        if (it.obj.door && !it.obj.door.open) return false;
         if (isLocked(it.obj)) return startUnlock(this, it.obj);
         this.openContainer(it.obj);
         return true;
@@ -616,9 +622,14 @@ export class Raid {
       case 'door': {
         const dr = it.obj;
         if (dr.open) return false;
-        const key = keyFor(this, 'vault');
-        if (!key) { emit('toast', { msg: '保管庫カードキーが必要だ', kind: 'warn' }); emit('dry', { a: p, door: it.obj }); return false; }
-        if (def(key).lock) wearOut(this, key);   // the vault card stays, a master key loses one use
+        const key = keyFor(this, dr.vault?.id || 'vault');
+        if (!key) {
+          const name = dr.vault ? def(dr.vault.key).name : '保管庫カードキー';
+          emit('toast', { msg: name + 'が必要だ', kind: 'warn' });
+          emit('dry', { a: p, door: dr });
+          return false;
+        }
+        if (dr.vault || def(key).lock) wearOut(this, key);   // the common card stays
         return this.openVault(dr, p);
       }
       case 'pay': {
@@ -655,7 +666,7 @@ export class Raid {
     this.map.setDoorOpen(dr.tx, dr.ty);
     if (by) this.emitNoise(dr.tx * T, dr.ty * T, NOISE.door, 'door', by);
     emit('door', { a: by, tx: dr.tx, ty: dr.ty });
-    if (this.isMe(by)) emit('toast', { msg: '保管庫の扉が開いた', kind: 'good' });
+    if (this.isMe(by)) emit('toast', { msg: (dr.vault ? vaultLabel(dr.vault) : '保管庫の扉') + 'が開いた', kind: 'good' });
     return true;
   }
 
@@ -668,6 +679,7 @@ export class Raid {
   }
 
   openContainer(c) {
+    if (c.door && !c.door.open) return false;
     if (!c.opened) { c.opened = true; emit('open', { c }); }
     const investigating = c === this.dive?.box && !this.dive.copied && !this.dive.held;
     this.openLoot({ type: 'container', obj: c, grid: c.grid, name: investigating ? (this.dive.final ? '幻の品' : '調査') + '・' + c.name : c.name });
@@ -675,6 +687,7 @@ export class Raid {
   }
 
   openLoot(l) {
+    if (l.type === 'container' && l.obj.door && !l.obj.door.open) return false;
     stopUnlock(this);
     if (l.type === 'container' && this.player.sk.search.top) this.bestFirst(l.obj);
     this.looting = l;
