@@ -1,6 +1,6 @@
 // Paired *loot* sample. No fighting, travel, deaths, insurance or equipment costs. The player takes the
 // target first, then sells the contents of one 5×4 bag at regular prices. This is not the profit of a raid.
-// node tools/divecheck.mjs 40   (48 files × 4 steps × 40 seeds × with and without the pin = 15,360 starts)
+// node tools/divecheck.mjs 40   (64 files × 4 steps × 40 seeds × with and without the pin = 20,480 starts)
 import assert from 'node:assert/strict';
 import { clearAll } from '../js/core/events.js';
 import { makeRng } from '../js/core/util.js';

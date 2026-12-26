@@ -1094,13 +1094,13 @@ async function run(width, height, how) {
   await past('dex');
   await rules('記録 図鑑');
   const dex = await look(() => { const M = window.__T.M, p = window.__fog.G.profile; const n = M.dexCount(p); return { sum: document.querySelector('.dx-sum').textContent.replace(/[^\d/]/g, ''), want: n.have + '/' + n.of, cells: document.querySelectorAll('.dx-c').length, leak: [...document.querySelectorAll('.dx-c.dark')].filter((e) => !/？/.test(e.textContent) || e.textContent.trim().length > 1).length, shown: window.__T.shown('.dx-c') }; });
-  check(D + '図鑑: counts all 4,284 items, builds only what is near, keeps the unknown dark', dex.sum === dex.want && dex.want.endsWith('/4284') && dex.cells > 5 && dex.cells < 140 && !dex.leak && dex.shown, dex);
+  check(D + '図鑑: counts all 4,300 items, builds only what is near, keeps the unknown dark', dex.sum === dex.want && dex.want.endsWith('/4300') && dex.cells > 5 && dex.cells < 140 && !dex.leak && dex.shown, dex);
   await look(() => { document.querySelector('.dx-wall').scrollTop = 6000; });
   await settle();
   // points that miss the gaps whatever the number of columns: ten of them have a gap at .2, .5 and .8
   check(D + '図鑑: the wall goes on', await look(() => { const r = document.querySelector('.dx-wall').getBoundingClientRect(); document.body.classList.remove('scr-fresh'); return [.42, .5, .58].some((y) => [.2, .47, .53, .8].some((k) => document.elementFromPoint(r.left + r.width * k, r.top + r.height * y)?.closest('.dx-c'))); }));   // one height alone can lie between two rows
   await press('.dx-r.r6');
-  check(D + '図鑑: a rarity alone', await look(() => /2 \/ 85/.test(document.querySelector('.dx-say').textContent) && [...document.querySelectorAll('.dx-c')].every((e) => e.classList.contains('r6')) && document.querySelector('.dx-wall').scrollTop === 0));
+  check(D + '図鑑: a rarity alone', await look(() => /2 \/ 101/.test(document.querySelector('.dx-say').textContent) && [...document.querySelectorAll('.dx-c')].every((e) => e.classList.contains('r6')) && document.querySelector('.dx-wall').scrollTop === 0));
   await press('.dx-c.dark >> nth=0');
   await page.waitForTimeout(320);
   await rules('図鑑 未入手の品', '#modal');

@@ -177,7 +177,9 @@ try {
     [568, 320, 'x_t_droplet', 'refinery_04', 'いってき'],
     [390, 844, 'x_t_heart', 'shipyard_08', 'よびしんぞう'],
     [1280, 800, 'x_t_keel', 'shipyard_07', 'りゅうこつ'],
-    [667, 375, 'x_shipbottle', 'cape_28', 'びんのなか'],   // the cape has no 幻 of its own: one of those a rumour can place anywhere
+    [667, 375, 'x_shipbottle', 'cape_28', 'びんのなか'],   // one of the original finds that a rumour can place anywhere
+    [320, 568, 'x_t_fairway', 'cape_07', 'かもめざきのすいろとう'],
+    [844, 390, 'x_t_puffin', 'cape_19', 'つのめどり'],
   ]) await exercise(...args);
 } finally {
   await browser?.close();

@@ -24,12 +24,12 @@ import { empty, pages, somebody } from './copages.mjs';
 const PLACES = ['port', 'refinery', 'shipyard', 'cape'], NAMES = ['タテジマ', 'オボロ', 'ユウナギ', 'カザミ'], json = JSON.stringify;
 const RARE = (map) => Object.keys(ITEMS).find((id) => ITEMS[id].rarity === 6 && ITEMS[id].type !== 'key' && !id.startsWith('x_t_') && (!ITEMS[id].map || ITEMS[id].map === map));
 
-/** Everything that hangs on a departure: a rumour, a file of 潮の記憶 (the cape has none), insurance, wounds, hunger, a full pouch. */
+/** Everything that hangs on a departure: a rumour, a file of 潮の記憶, insurance, wounds, hunger, a full pouch. */
 function laden(p, map, { shop = 77, raids = 12 } = {}) {
   p.level = 12; p.xp = 9e4; p.credits = 80000; p.flags.shop = shop; p.flags.outs = p.stats.raids = raids; p.flags.map = map; p.flags.ins = true;
   p.rumor = { id: RARE(map), map, lock: LOCKS[map].find((l) => l[3] >= 2)[0], until: 99 };
   const file = DIVES.find((f) => f.map === map && !f.need);
-  if (file) assert.ok(pinDive(p, file.id) && activeDive(p));
+  assert.ok(file && pinDive(p, file.id) && activeDive(p), map);
   p.body = { hp: { head: 0.7, chest: 0.4, belly: 1, armL: 1, armR: 0.2, legL: 0.1, legR: 1 }, frac: ['legL'], w: 22, e: 12, fr: 0, at: Date.now() };
   autoPlace(p.loadout.pouch, newItem('v_watch'));
   return migrate(p);                                             // (as it comes from the storage)
@@ -108,7 +108,8 @@ test('the world that is played is the one whose number was compared: with a rumo
       if (seat % 2) return before;
       assert.ok(p.credits < cr && p.inRaid.ins.length, 'insured');
       assert.ok(raid.containers.find((c) => c.lock?.id === p.rumor.lock).grid.items.some((e) => e.it.id === p.rumor.id), 'the rumour is true in my own boxes');
-      assert.equal(!!raid.dive?.box, map !== 'cape', 'and the lid of my file is there');
+      assert.ok(raid.dive?.box, 'and the lid of my file is there');
+      assert.equal(raid.dive.box.lock.id, activeDive(p).site.id);
       assert.ok(raid.player.body.water < 30 && raid.player.body.frac.legL && raid.player.body.hp.chest < raid.player.body.max.chest / 2, 'with the wounds he had');
       return before;
     });

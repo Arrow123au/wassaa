@@ -4,6 +4,7 @@ const palette = {
   port:     ['#142639', '#50758a', '#e5b485', '#1d3a48', '#10232d', '#f4d9a6'],
   refinery: ['#281f33', '#854844', '#ffc073', '#553331', '#241f27', '#ffb94e'],
   shipyard: ['#161d3e', '#645c89', '#ec9c94', '#342e49', '#151c32', '#f2c4c7'],
+  cape:     ['#082639', '#267278', '#ffc594', '#245456', '#0c282f', '#ffeab4'],
 };
 
 const lights = (x, y, n, step, dy = 0, w = 3) => Array.from({ length: n }, (_, i) =>
@@ -29,7 +30,28 @@ function stack(x, bottom, h, w) {
   </g>`;
 }
 
-function harbour(map) {
+function harbour(map, found) {
+  // The ropeway, the ward and the cliff. The lantern room stays dark. Only the channel light below it shines.
+  if (map === 'cape') return `
+    <path d="M160 147L196 112 240 103 273 97 310 115 342 117 369 109 391 112 419 103 444 105 463 85 485 81 510 58 536 61 557 74 567 90 580 111 610 135 636 141 674 139V147Z"/>
+    <path d="M414 115L448 108 452 99 469 90M512 80L495 97 466 104M538 79L560 98 567 114M471 119L519 103 537 109" fill="none" stroke="#2d5756" stroke-width="2"/>
+    <path d="M411 109V76H413V108M404 82H420V84H404ZM461 91V64H463V90M455 69H469V71H455Z"/>
+    <path d="M362 96Q394 94 412 82Q438 89 462 70Q487 77 514 60" fill="none" stroke="currentColor"/>
+    <path d="M510 78V55H532V75M494 57L520 46 545 57ZM570 105V57H575V107ZM560 61V56H586V61Z"/>
+    <path d="M531 60Q654 109 780 92M531 55Q654 104 780 87M578 63L574 82 562 101M572 61L592 121M650 91V102" fill="none" stroke="currentColor" stroke-width="1.8"/>
+    <path d="M638 116V101H662V116ZM636 102L650 96 664 102Z"/>
+    <path d="M634 117H738V121H634ZM635 138V119H638V138ZM668 147V120H671V147ZM700 147V120H703V147Z"/>
+    <path d="M735 148L746 128 757 123 764 106 781 98 804 100 811 93 831 90 849 97 864 86 880 89 900 76V148H844Q835 135 823 148Z"/>
+    <path d="M764 108V87H787V105ZM758 89L776 77 793 89ZM847 101V74H899V94ZM841 76L871 63 903 76ZM855 69V59H860V69Z"/>
+    <path d="M804 106L811 55H831L838 105ZM802 56V52H840V56ZM806 42L821 32 836 42ZM809 51V41H833V52Z"/>
+    <path d="M811 62H831L832 69H809ZM807 84H834L835 90H806Z" fill="#b66550"/>
+    <path d="M812 43H830V50H812Z" fill="#365863"/>
+    <path d="M821 33V24M805 53V48H837V53M816 41V52M825 41V52M802 83H835M805 82V77H834V82M829 84V96" fill="none" stroke="currentColor" stroke-width="1.6"/>
+    <path d="M811 72L620 145 663 144 812 76Z" fill="url(#dv-beam)"/>
+    <circle cx="811" cy="74" r="22" fill="url(#dv-light)"/>
+    <g fill="#fff3b6"><path d="M806 72H814V76H806Z"/>${lights(643, 105, 3, 6)}${lights(767, 92, 3, 6)}${lights(854, 81, 6, 7)}${lights(510, 61, 4, 5)}</g>
+    <path d="M715 136H753M719 140H743M774 117L794 109M787 123L821 113M861 117L884 104" fill="none" stroke="#467071" stroke-width="1.6"/>
+    ${found >= 16 ? '<path d="M823 93L827 91 831 94 834 91 841 94 840 98 835 97 836 105H826L827 96 823 97Z" fill="#fff7d8"/><path d="M827 97L836 100" stroke="#3584a0"/>' : ''}`;
   if (map === 'refinery') return `
     ${stack(508, 147, 72, 7)}${stack(529, 147, 60, 11)}${stack(660, 147, 92, 11)}
     ${stack(687, 147, 69, 8)}${stack(812, 147, 99, 14)}${stack(847, 147, 76, 9)}
@@ -104,7 +126,7 @@ export function bay(map, found) {
     <g fill="${distant}">${town}<rect x="357" y="137" width="543" height="10"/></g>
     <g fill="${sun}">${lights(389, 135, 41, 12, 0, 2)}</g>
     <g stroke="${sun}" stroke-linecap="round" opacity=".5">${chop}</g>
-    <g fill="${front}" color="${front}">${harbour(map)}${boats}</g>
+    <g fill="${front}" color="${front}">${harbour(map, found)}${boats}</g>
     <path d="M517 98Q522 91 529 97Q534 89 542 94M558 76Q566 71 570 76Q577 66 583 71M773 35Q780 32 782 37Q786 29 793 30" fill="none" stroke="${front}" stroke-width="1.5"/>
     <g fill="${front}"><path d="M900 172L875 179 866 201H774V204H900ZM861 201V163H869V201ZM821 201V179H827V201Z"/>
     <path d="M824 183Q845 196 865 168Q885 191 906 148" fill="none" stroke="${front}" stroke-width="2"/></g>

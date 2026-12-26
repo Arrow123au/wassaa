@@ -1199,15 +1199,18 @@ Tests: `tests/hub.test.mjs`, `tests/hub.e2e.mjs` (thirteen window sizes from 320
   and the chance of a separate rare roll stay independent of the number of entries.
 - A rumour prefers an unknown find from an unlocked map. A locked box expands to fit the promised item when needed.
   Bringing it home clears the rumour even before the two-minute threshold for a shop turn.
-- Discovery page `!009` holds 1,500 flags in 84 four-character chunks, in addition to `!008`; `!010` holds the 39 goods of the cape, `!011` to `!015` those of 渡りの支度 (24 handbooks, then 216, 275, 230 and 255). A complete index uses 1,000 characters.
+- Discovery page `!009` holds 1,500 flags in 84 four-character chunks, in addition to `!008`; `!010` holds the 39 goods of the cape, `!011` to `!015` those of 渡りの支度 (24 handbooks, then 216, 275, 230 and 255). The atoll adds five on `!016`.
+  The cape’s 16 investigation finds are on `!017`, so a complete 4,300-item index uses 1,016 characters.
   The save transport is unchanged. Upgrade all clients before syncing compressed pages.
 - Actor rendering reads the weapon family, built-in suppressor and headgear traits from the definition. A drink is identified
   by its data, independently of its icon or id. Ranges for the supply crate and the warning window are in SYSTEMS §14.
-- `node tests/tide.e2e.mjs --shots` exercises actual loot, return, reload and kana search at five viewport sizes on all four maps.
+- `node tests/tide.e2e.mjs --shots` exercises actual loot, return, reload and kana search in seven scenarios on all four maps.
 
 ## 16. Investigations (調査)
 
-- `DIVES` and `DIVE_BY_ID` in `js/data/dives.js` describe 48 files. Each uses the target item id as its stable key.
+- `DIVES` and `DIVE_BY_ID` in `js/data/dives.js` describe 64 files, 16 per ordinary map. Each uses the target item id as its stable key.
+  The 16 in `js/data/cat/capedive.js` complement the original 48 without changing `TIDE`. They use only `cape_01` through `cape_36`.
+  For ordinary rolls, `rollRare` requires both the cape and a locked box for these finds. The 36 common finds keep their original rules.
   Every district has 13 initial files, two more leads after one find and a final lead after four finds. Only a directed
   investigation requires those thresholds. A valid current rumour can point straight to the target. A regular draw is always
   possible. Four short afterwords per district open at 1, 4, 12 and 16 recoveries. The picture gains boats at 4 and 12.
@@ -1223,9 +1226,9 @@ Tests: `tests/hub.test.mjs`, `tests/hub.e2e.mjs` (thirteen window sizes from 320
   The chart and heading point to a reachable cell beside the lid. The violet and radio guides are mutually exclusive.
 - Results carry `dive: { id, n, lock, copied } | null` and `rareKept: string[]`. `applyRaidResult` captures the active
   state before advancing the market. `settleDive` compares map, step, item and lock after counting discoveries. It returns
-  `null` or `{ id, phase: 'note' | 'lost' | 'found', n? }`. For these 48 items a pickup left behind cannot close the file.
+  `null` or `{ id, phase: 'note' | 'lost' | 'found', n? }`. For these 64 items a pickup left behind cannot close the file.
   An item kept in the safe pouch or a fitted part brought back counts. Selling later does not reset progress.
-- `node --test tests/dive.test.mjs` covers all 192 steps. `node tests/dive.e2e.mjs --shots` exercises the real UI for six
+- `node --test tests/dive.test.mjs` covers all 256 steps. `node tests/dive.e2e.mjs --shots` exercises the real UI for ten
   four-raid sequences, including reload, guidance, ending conditions and the archive. Tests fix positions, earlier discoveries,
   combat safety and elapsed frames. They do not measure the likelihood of survival.
 
