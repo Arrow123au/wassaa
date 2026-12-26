@@ -1312,6 +1312,7 @@ function updateGuide(raid, p) {
       }
       // the chart and the bag lie over this line, so they say it themselves: once for each attack, also if they are opened when the mark is there already
       const over = mapOn ? 'chart' : InvUI.isOpen() ? 'bag' : '';
+      if (!over) gTold = '';               // opened again while the same mark lies there: said again
       if (over && gTold !== over + alert.skill) {
         gTold = over + alert.skill;
         if (mapOn) onChart('bad', '<span>' + textHTML(alert.skill + '・' + alert.hint) + '</span>', alert.left); else InvUI.alarm(alert.skill + '・' + alert.hint, alert.left);

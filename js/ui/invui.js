@@ -1790,7 +1790,7 @@ class Session {
 
   /** First hit while the overlay is open: short 被弾中 banner pointing toward the attacker. */
   hitBanner(p) {
-    if (!this.hitEl || !this.hitArmed) return;
+    if (!this.hitEl || !this.hitArmed || (this.hitT > 0 && this.hitArrow.hidden)) return;       // a warning stands there (alarm): that first
     this.hitArmed = false;
     const a = p.lastAttacker;
     let ang = NaN;

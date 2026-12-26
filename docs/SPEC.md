@@ -1317,8 +1317,8 @@ a hand-in, reloading and the chapter filters. The full gallery uses a separate f
 - `js/game/atoll.js` finds one usable `key_atoll` in a carried grid (including the pouch) or in storage, including
   nested bags. `depart(profile, { map, pays })` returns `null` for an unfunded or repeated crossing. It takes the ticket
   out before `beginRaid` copies the loadout, and lays it aside as `inRaid.card`. The crossing stands after three seconds of
-  the raid, or with others as soon as their pages have heard of one another (`CoRaid.crossing`). Only then `spendPass` uses the
-  ticket up (`inRaid.spent`). Whatever ends the raid before that gives kit and ticket back. Whatever ends it later does not,
+  the raid. With others it stands when the one who pays has heard somebody who is in the raid and has seen 20 pictures of it himself,
+  and for the rest when they hear that it is paid (`CoRaid.crossing`, `crossed` in main.js). Only then `spendPass` uses the ticket up (`inRaid.spent`). Whatever ends the raid before that gives kit and ticket back. Whatever ends it later does not,
   except an update of the game (`recoverInterruptedRaid(p, { card: true })`). The optional marker `inRaid.map = 'atoll'` keeps a
   25-minute raid live for the other device for 35 minutes. All four ordinary maps keep the 25-minute window of BETA 1.4.
 - `tools/mapgen_atoll.mjs` writes `js/data/map_atoll.js` deterministically. The four stations are connected by
@@ -1340,7 +1340,7 @@ a hand-in, reloading and the chapter filters. The full gallery uses a separate f
   stops on the last item. A new press may move the ring out of the list. The right stick still scrolls freely.
 - With two to four people one ticket, that of whoever gives the signal, is enough for all. The marks travel as event `pulse`: the place is the
   same for everybody, the time runs on each page from the moment it shows the mark, and each page decides only whether its own player is hit.
-  Chiefs and guards are as strong as the people who are still in the raid make them (`weigh`, `COOP.chief`, `COOP.guard`), and there are more
+  Chiefs and guards are as strong as the people make them who are still in the raid with their page open (`weigh`, `COOP.chief`, `COOP.guard`), and there are more
   guards (`COOP.watch`, `COOP.posts`). No trial walk. See SYSTEMS §23.4.
 - `node --test tests/atoll.test.mjs tests/atollco.test.mjs` checks the contracts. `node tests/atoll.e2e.mjs --shots` follows a locker
   find, a paid departure, the chart and ground warning, a staged four-chief clear, loot, extraction and reload.

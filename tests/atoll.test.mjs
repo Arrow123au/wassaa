@@ -174,7 +174,7 @@ test('until it stands every end of the raid gives the card back, after that only
       const g = p[where] || p.loadout[where];
       if (g !== p.stash) g.items.length = 0;
       assert.ok(autoPlace(g, newItem(PASS)));
-      if (full) while (autoPlace(p.stash, newItem('bandage', { n: 1 })));
+      if (full) for (const g of [p.stash, ...(where === 'pouch' ? [p.loadout.pockets] : [])]) while (autoPlace(g, newItem('bandage', { n: 1 })));       // (out of the pouch: only there is room for it again)
       assert.equal(depart(p, { map: ATOLL }).mapDef, ATOLL, tag);
       assert.deepEqual([passCount(p), p.inRaid.card.id, p.inRaid.map], [0, PASS, ATOLL], tag);
       assert.equal(cards(p), 1, tag + ': set aside, not doubled');

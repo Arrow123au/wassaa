@@ -245,6 +245,7 @@ async cross() {
   await outfit(a, 'なぎさ'); await outfit(b, 'シオ'); await cards(a, 2); await cards(b, 1);
 
   // from the room, with what each of them is asked
+  await Promise.all(both.map(load));                                             // (they may still be in the room of the part before)
   for (const p of both) { await p.evaluate(() => { const { App } = window.__fog; App.show('title'); App.show('hub', 'deploy'); }); await settled(p); }
   await a.tap('.dp-coop'); await a.waitForSelector(act('make') + ':not(:disabled)'); await settled(a); await a.tap(act('make')); await a.waitForSelector('.co-places'); await settled(a);
   if (await a.locator('.co-kind.real[aria-pressed="true"]').count() === 0) await a.tap('.co-kind.real'); await a.tap('.co-map.gate');
@@ -304,7 +305,7 @@ async cross() {
 
   // he does not wait so long: he is told what for, the menu says that nothing is at stake yet, and so it is. And the leader, who is there only now, does not pay for an empty shore
   was = await all(); g = await go(15); await start(b, g, 1);
-  await b.waitForFunction(() => /まとめ役を待っている。来なければ、装備もカードキーもそのままで戻る/.test(document.querySelector('.hud-toasts').innerText.replace(/\s/g, ''))); await shot(b, '36-b-told');
+  await b.waitForFunction(() => /まとめ役を待っている。来なければ、装備もカードキーも元のまま戻る/.test(document.querySelector('.hud-toasts').innerText.replace(/\s/g, ''))); await shot(b, '36-b-told');
   await b.keyboard.press('Escape'); await b.waitForSelector('#modal.on .dlg-title'); await settled(b); await b.locator('#modal .btn', { hasText: 'レイドを抜ける' }).click(); await b.waitForFunction(() => /引き返しますか/.test(document.querySelector('#modal').innerText)); await settled(b);
   const early = await text(b, '#modal'); await shot(b, '36-b-early'); await b.locator('#modal .btn', { hasText: '引き返す' }).click(); await hub(b); await start(a, g, 0); now = await all();
   check(/まだ渡りきっていません。装備もカードキーも元のまま戻ります。/.test(early) && !/失われ/.test(early) && !kept(was[1], now[1]).length && !now[1].inRaid && await held(b) === 1 && await hears(b, /引き返した。装備もカードキーも元のまま/), 'whoever turns back before it stands has all that he had', [early, kept(was[1], now[1]), await toasts(b)]);

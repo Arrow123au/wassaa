@@ -20,7 +20,7 @@ const each = (file, key, values, more = []) => values.map((v) => [file.replace(/
 const e2e = (...names) => names.map((n) => [n, 'tests/' + n + '.e2e.mjs']);
 const units = fs.readdirSync(path.join(root, 'tests')).filter((f) => f.endsWith('.test.mjs') && !['ai.test.mjs', 'sim.test.mjs'].includes(f)).sort().map((f) => 'tests/' + f);
 const third = Math.ceil(units.length / 3), unit = [0, 1, 2].map((i) => ['unit-' + (i + 1), '--test', '--test-concurrency=2', ...units.slice(i * third, (i + 1) * third)]);
-/** [name, what node is given]. The quick ones first: they show in a minute that a file is missing. A check that opens pages gets a port of its own (PORTS). */
+/** [name, what node is given]. The quick ones first: they show in a minute that a file is missing. A check that opens pages gets six ports of its own (PORTS). */
 const CHECKS = [
   ['preload', 'tools/preload.mjs', '--check'], ['fontcheck', 'tools/fontcheck.mjs'], ['catlint', 'tools/catlint.mjs'], ['mkbarter', 'tools/mkbarter.mjs', '--check'], ['balance', 'tools/balance.mjs'],
   ['stockcheck', 'tools/stockcheck.mjs'], ['mapcheck', 'tools/mapcheck.mjs'], ...unit, ['sim', 'tests/sim.test.mjs'], ['ai', 'tests/ai.test.mjs'], ['audio', 'tools/audiocheck.mjs', '--quiet'], ['smoke', 'tools/smoke.mjs'],
@@ -38,7 +38,7 @@ fs.mkdirSync(out, { recursive: true });
 const note = (line) => { console.log(line); fs.appendFileSync(path.join(out, 'summary.txt'), line + '\n'); };
 /** One check. Gives whether it has passed. */
 const run = ([name, ...args], again = false) => new Promise((done) => {
-  const file = path.join(out, name + (again ? '.again' : '') + '.log'), log = fs.openSync(file, 'w'), t0 = Date.now(), port = PORTS + CHECKS.findIndex((c) => c[0] === name) * 2;
+  const file = path.join(out, name + (again ? '.again' : '') + '.log'), log = fs.openSync(file, 'w'), t0 = Date.now(), port = PORTS + CHECKS.findIndex((c) => c[0] === name) * 6;
   const opens = args[0].endsWith('.e2e.mjs') || /hudlayout|smoke|audiocheck/.test(args[0]);
   const p = spawn(process.execPath, opens ? [...args, '--port=' + port] : args, { cwd: root, stdio: ['ignore', log, log] }), limit = setTimeout(() => p.kill('SIGKILL'), LIMIT * 1000);
   p.on('close', (code) => {

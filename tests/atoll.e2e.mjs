@@ -242,7 +242,7 @@ async function cross(width, height) {
     await has(() => window.__fog.G.profile.inRaid?.spent);
     assert.deepEqual([await own('key_atoll'), await stored()], [0, ['atoll', undefined, 'key_atoll']]);
     stage = 'sealed extraction and guidance';
-    assert.match(await page.locator('.hud-intro .hi-sec.goal').innerText(), /^頭目を4人倒し、中央潜水艇へ$/, 'the landing sheet says what it is about, on small screens as well');
+    assert.ok(await page.locator('.hud-intro .hi-sec.goal').isVisible(), 'the line can be seen'); assert.match(await page.locator('.hud-intro .hi-sec.goal').innerText(), /^頭目を4人倒し、中央潜水艇へ$/, 'the landing sheet says what it is about, on small screens as well');
     await shot('landing');
     await ev(() => {
       const f = window.__fog, r = f.G.raid;

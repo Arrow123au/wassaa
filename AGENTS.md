@@ -50,7 +50,7 @@ Codex は作業の最初にこのファイルを自動で読みます。Claude �
 | 内容 | コマンド |
 |---|---|
 | 単体テスト（フォント検査を含む） | `node --test tests/*.test.mjs` |
-| マップ検査（4マップ） | `node tools/mapcheck.mjs` |
+| マップ検査（5マップ） | `node tools/mapcheck.mjs` |
 | アイテム検査 | `node tools/catlint.mjs`、`node tools/mkbarter.mjs --check`、`node tools/balance.mjs`（同じ強さの品、安い品にすべて負ける品、値段の外れ） |
 | シミュレーション | `node tests/sim.test.mjs` |
 | 敵AI | `node tests/ai.test.mjs` |
@@ -67,6 +67,7 @@ Codex は作業の最初にこのファイルを自動で読みます。Claude �
 | 更新案内・作業台・図鑑、調査、地域限定の幻、漂着物の交換、「詰めて取る」の E2E | `node tests/release.e2e.mjs`、`dive.e2e.mjs`、`tide.e2e.mjs`、`salvage.e2e.mjs`、`repack.e2e.mjs`（どれも `tests/`） |
 | 予報と通信室 E2E（出撃の画面が知らせたとおりのレイドが始まる。中断・マップの変更・始められなかった出撃のあとも） | `node tests/intel.e2e.mjs` |
 | 拠点・リザルト・レイドの状態表示とヒントの E2E（13の画面サイズ、ノッチの余白、動きを減らす設定） | `node tests/hub.e2e.mjs` |
+| 遠凪環礁 E2E（カードキーを拾ってから、出撃の確認、引き返す、4人の頭目、秘宝級、脱出、図鑑まで） | `node tests/atoll.e2e.mjs` |
 | 霧中通信 E2E（4マップで受信から納品まで） | `node tests/signal.e2e.mjs` |
 | タイトル・曲・記録・リザルト E2E | `node tests/presentation.e2e.mjs` |
 | レイドの HUD の重なり・はみ出し（全サイズ・左右・大きさ 3 段階、`--shots=<dir>` で画像） | `node tests/hudlayout.mjs` |

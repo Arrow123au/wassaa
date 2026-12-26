@@ -286,7 +286,7 @@ let pictures = 0, patience = 0;      // since he who pays for a party could do s
 function crossed(raid) {
   const pays = !!party && party.co.payer === party.co.me, stands = party ? party.co.crossing() : raid.t > 3 || null;
   if (stands === null || (stands && pays && ++pictures < 20)) {
-    if (party && patience && performance.now() > patience && !safe(() => HUD.introOpen())) { patience = 0; safe(() => HUD.toast((pays ? '仲間' : 'まとめ役') + 'を待っている。来なければ、装備もカードキーもそのままで戻る', 'info'), 'hud.toast'); }
+    if (party && patience && performance.now() > patience && !safe(() => HUD.introOpen())) { patience = 0; safe(() => HUD.toast((pays ? '仲間' : 'まとめ役') + 'を待っている。来なければ、装備もカードキーも元のまま戻る', 'info'), 'hud.toast'); }
     return true;
   }
   landing = raid.landing = false;
