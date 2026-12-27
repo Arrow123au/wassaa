@@ -169,6 +169,10 @@ async function visit(width, height, full) {
       return [...out.values()];
     });
     assert.ok(!lines || ['倉庫に', '中身を', '開けよう。'].every(word => lines.some(l => l.includes(word))), JSON.stringify(lines));
+    // where that text has no room, a hint says it once
+    const hint = page.locator('.cm-list .hint');
+    assert.equal(await hint.isVisible(), !lines);
+    if (!lines) { await click('.cm-list .hint'); await hint.waitFor({ state: 'detached' }); await settled(); await verify(); }
     assert.equal(await count(), 3558);
     const n = await page.locator('.cm-row').count();
     assert.ok(n > 1 && n < 120);
