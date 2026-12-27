@@ -11,6 +11,7 @@ import { VAULT_BY_ID } from '../data/vaults.js';
 import { LOCK_BY_ID } from '../data/locks.js';
 import { DESTINATIONS as MAPS } from '../data/maps.js';
 import { contentsOf } from '../game/unseal.js';
+import { MARKET_GROUPS, marketGroup } from '../game/coastshop.js';
 import { WARD } from '../game/atoll.js';
 import { TRADERS } from '../data/traders.js';
 import { ALL_TASKS } from '../data/tasks.js';
@@ -168,10 +169,12 @@ function siteRows(ids) {
     return row('場所 ' + (i + 1), a.zone + '・' + a.box + '（' + a.x + ', ' + a.y + '）', { wide: true });
   });
 }
+/** What sort of goods the cards call it. A sealed box goes to the buyer of 金物 or 産業部品, but is called what it is. */
+export const sortName = (d) => (d.parcel ? MARKET_GROUPS[marketGroup(d)] : CAT_NAMES[d.cat]) || TYPE_NAMES[d.type] || '';
 const goodsRows = (it, d) => [
   ...contentsOf(d).map((name, i) => row('中身 ' + (i + 1), name, { wide: true })),
   ...(d.points ? siteRows(d.points) : []),
-  ...(d.teach ? teachRows(d.teach) : []), ...(CAT_NAMES[d.cat] ? [row('種類', CAT_NAMES[d.cat])] : []), ...(d.map ? [row('出る場所', MAPS[d.map].name)] : [])];
+  ...(d.teach ? teachRows(d.teach) : []), ...(CAT_NAMES[d.cat] ? [row('種類', sortName(d))] : []), ...(d.map ? [row('出る場所', MAPS[d.map].name)] : [])];
 
 /**
  * What the player makes of medicine and food, in the raid or in the port: { sk, mul(d) (the time of a use ×), time(sec, d) }, the last as
@@ -253,7 +256,7 @@ export function usesOf(p, id) {
   for (const t of ALL_TASKS) {
     const g = t.goal, st = p.tasks && p.tasks[t.id];
     if (g.type !== 'handover' || !st || st.state !== 'active') continue;
-    if (g.item === id || (g.cat && g.cat === d.cat)) out.push({ kind: 'task', id: t.id, text: '依頼「' + t.name + '」の品', n: Math.max(1, (g.n || 1) - (st.progress || 0)) });
+    if (g.item === id || (g.cat && g.cat === d.cat && !d.parcel)) out.push({ kind: 'task', id: t.id, text: '依頼「' + t.name + '」の品', n: Math.max(1, (g.n || 1) - (st.progress || 0)) });
   }
   if (d.parcel) out.push({ kind: 'find', text: '倉庫で開封すると中身をすべて取り出せる' });
   if (d.points || d.survey) out.push({ kind: 'map', text: '持ち歩くと地図に水色の目印が付く' });

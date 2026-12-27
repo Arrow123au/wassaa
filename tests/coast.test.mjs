@@ -12,13 +12,15 @@ import { PAGES } from '../js/data/dexpages.js';
 import { MAPS } from '../js/data/maps.js';
 import { SIGNAL_TASKS } from '../js/data/tasks.js';
 import { LOCK_BY_ID } from '../js/data/locks.js';
-import { newProfile, buy } from '../js/game/profile.js';
+import { newProfile, buy, handover, handoverList, handoverWarning, taskDef } from '../js/game/profile.js';
 import { autoPlace, makeGrid, pouchRefuses } from '../js/game/inventory.js';
 import { def, newItem, itemWeight } from '../js/game/itemutil.js';
 import { dexAdd, dexCode, inDex } from '../js/game/dex.js';
 import { gunDef, partFits } from '../js/game/gun.js';
 import { contentsOf, unseal } from '../js/game/unseal.js';
 import { fitsOwned, marketGroup, marketOffer, marketLevel } from '../js/game/coastshop.js';
+import { factRows, usesOf } from '../js/ui/itemfacts.js';
+import { kindName } from '../js/ui/itemui.js';
 
 const all = Object.values(ITEMS);
 const boxes = COAST.filter(d => d.parcel);
@@ -279,5 +281,30 @@ test('the two winter gauges combine their readings before choosing three markers
     r.stations = [];
     assert.deepEqual(marks('return'), []);
     assert.deepEqual(marks('sealed'), []);
+  }
+});
+
+test('a sealed box is called what it is, and no delivery takes it for its kind of goods', () => {
+  const p = newProfile(), t = taskDef('to_parts');
+  p.level = t.minLevel; p.credits = 1e6; p.stash.items = [];
+  p.tasks[t.id] = { state: 'active', progress: 0 };
+  // six boxes of meals used to be the six machine parts: 10,248 CR at the counter for 15,000 CR and a welding set
+  const like = boxes.filter(d => d.cat === t.goal.cat && d.rarity < 5);
+  const cheap = like.reduce((a, b) => (marketOffer(p, a.id).price < marketOffer(p, b.id).price ? a : b));
+  assert.ok(marketLevel(cheap) <= p.level);
+  for (let i = 0; i < t.goal.n; i++) assert.ok(buy(p, marketOffer(p, cheap.id)).ok);
+  assert.deepEqual(handoverList(p, t), []);
+  assert.equal(handover(p, t.id).ok, false);
+  assert.equal(p.stash.items.length, t.goal.n);
+  assert.equal(handoverWarning(p, newItem(cheap.id)), '');
+  assert.ok(!usesOf(p, cheap.id).some(u => u.kind === 'task'));
+  const part = all.find(d => d.cat === t.goal.cat && !d.coast && d.rarity < 5);
+  assert.ok(autoPlace(p.stash, newItem(part.id)));
+  assert.deepEqual(handoverList(p, t), [part.id]);
+  assert.ok(usesOf(p, part.id).some(u => u.kind === 'task' && u.id === t.id));
+  for (const d of boxes) {
+    const name = marketGroup(d) === 'rounds' ? '弾薬箱' : '封入品';
+    assert.equal(kindName(d), name, d.id);
+    assert.equal(factRows(newItem(d.id)).find(r => r.k === '種類').v, name, d.id);
   }
 });

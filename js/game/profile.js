@@ -302,8 +302,11 @@ export function hasIssued(it) {
   return !!it && (!!it.issued || issuedRounds(it) > 0 || !!(it.g && it.g.items.some((e) => hasIssued(e.it))));
 }
 
-/** Does a delivery take the item: the one it asks for, or any of its kind of goods but the finest (rarity 5 and 6). */
-const takes = (g, it) => (g.cat ? def(it).cat === g.cat && def(it).rarity < 5 : it.id === g.item);
+/**
+ * Does a delivery take the item: the one it asks for, or any of its kind of goods but the finest (rarity 5 and 6) and sealed boxes: their kind
+ * only says who buys them. Six boxes with meals from the counter are no machine parts.
+ */
+const takes = (g, it) => (g.cat ? def(it).cat === g.cat && def(it).rarity < 5 && !def(it).parcel : it.id === g.item);
 
 /** A delivery can unlock as soon as the player collects an outstanding reward. Warn in both sale screens. */
 export function handoverWarning(p, it) {
