@@ -31,7 +31,7 @@ export const spanText = (s) => { const m = Math.floor((s || 0) / 60), h = Math.f
 export function statsHTML(p) {
   const s = p.stats || {}, k = s.kills || {}, raids = s.raids || 0, rate = raids ? Math.round((s.survived || 0) / raids * 100) : 0;
   const lv = p.level || 1, t = dexTally(p), sets = SETS.filter((x) => p.sets?.[x.id] === true).length, jobs = TaskData.ALL_TASKS.filter((x) => p.tasks?.[x.id]?.state === 'claimed').length;
-  const total = Object.values(k).reduce((a, b) => a + b, 0), guns = Object.entries(s.guns || {}).map(([id, n]) => [id === 'throw' ? '投げ物' : WCLASS[id]?.name || '素手など', n]).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  const total = Object.values(k).reduce((a, b) => a + b, 0), guns = Object.entries(s.guns || {}).map(([id, n]) => [id === 'throw' ? '投げ物' : id === 'blade' ? '近接用具' : WCLASS[id]?.name || '素手など', n]).sort((a, b) => b[1] - a[1]).slice(0, 5);
   const lr = G.lastResult && G.lastResult.result;
   let last = '';
   if (lr) {
