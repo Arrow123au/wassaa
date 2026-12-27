@@ -16,12 +16,12 @@ export default [
     cs_chart_00b | 黒崎の東中区図 | 黒東中図 | cs_chart.17 #784b43 #f59465 *flame | 6680 | 3 | 船の道具部屋で手入れされていた。黒崎の鍵付きの箱を9か所、地図に写す。 | kg=0.11 cat=doc map=shipyard points=shipyard_32,shipyard_15,shipyard_05,shipyard_30,shipyard_12,shipyard_07,shipyard_25,shipyard_23,shipyard_20
     cs_chart_00c | 鴎崎の東中区図 | 鴎東中図 | cs_chart.22 #6e627d #a5d4ad *fish | 6560 | 3 | 潮が引いた時だけ開く工房から来た。鴎崎の鍵付きの箱を9か所、地図に写す。 | kg=0.11 cat=doc map=cape points=cape_07,cape_33,cape_22,cape_08,cape_31,cape_21,cape_12,cape_24,cape_34
     cs_chart_00d | 霧浜の東区図 | 霧東区図 | cs_chart.24 #6a7180 #deadaf *crab | 6800 | 3 | 桟橋で拾った品書きにも載っていた。霧浜の鍵付きの箱を9か所、地図に写す。 | kg=0.11 cat=doc map=port points=port_05,port_11,port_22,port_36,port_35,port_15,port_23,port_14,port_16
-    cs_chart_00e | 潮見の東区図 | 潮東区図 | cs_chart.26 #497264 #a5d4ad *eye | 6560 | 3 | 港の決める検査を通った品。潮見の鍵付きの箱を9か所、地図に写す。 | kg=0.11 cat=doc map=refinery points=refinery_26,refinery_27,refinery_25,refinery_17,refinery_19,refinery_04,refinery_06,refinery_24,refinery_28
+    cs_chart_00e | 潮見の東区図 | 潮東区図 | cs_chart.26 #497264 #a5d4ad *eye | 6560 | 3 | 港の検査を通った品。潮見の鍵付きの箱を9か所、地図に写す。 | kg=0.11 cat=doc map=refinery points=refinery_26,refinery_27,refinery_25,refinery_17,refinery_19,refinery_04,refinery_06,refinery_24,refinery_28
     cs_chart_00f | 黒崎の東区図 | 黒東区図 | cs_chart.24 #835245 #a5d4ad *star | 6560 | 3 | 一年越しに注文主へ届いた。黒崎の鍵付きの箱を9か所、地図に写す。 | kg=0.11 cat=doc map=shipyard points=shipyard_08,shipyard_10,shipyard_26,shipyard_24,shipyard_09,shipyard_19,shipyard_21,shipyard_22,shipyard_27
     cs_chart_00g | 鴎崎の東区図 | 鴎東区図 | cs_chart.26 #546567 #96d0d4 *tri | 6800 | 3 | 船から船へと渡り歩いた。鴎崎の鍵付きの箱を9か所、地図に写す。 | kg=0.11 cat=doc map=cape points=cape_23,cape_36,cape_09,cape_10,cape_11,cape_25,cape_13,cape_35,cape_26
     cs_chart_00h | 霧浜の危険区図 | 霧危険図 | cs_chart.34 #6a7180 #d9d5fe *anchor | 7640 | 3 | 油染みの荷札が古さを語る。霧浜の鍵付きの箱を9か所、地図に写す。 | kg=0.11 cat=doc map=port points=port_12,port_06,port_07,port_09,port_08,port_13,port_10,port_05,port_11
-    cs_chart_00i | 潮見の危険区図 | 潮危険図 | cs_chart.37 #596985 #f59465 *flower | 6560 | 3 | 箱に出荷の日だけを打った。潮見の鍵付きの箱を6か所、地図に写す。 | kg=0.11 cat=doc map=refinery points=refinery_12,refinery_15,refinery_16,refinery_13,refinery_14,refinery_11
-    cs_chart_00j | 黒崎の危険区図 | 黒危険図 | cs_chart.38 #835245 #eb886b *drop | 6200 | 3 | 旧い型を直して作った。黒崎の鍵付きの箱を5か所、地図に写す。 | kg=0.11 cat=doc map=shipyard points=shipyard_11,shipyard_13,shipyard_14,shipyard_15,shipyard_12
+    cs_chart_00i | 潮見の危険区図 | 潮危険図 | cs_chart.37 #596985 #f59465 *flower | 6560 | 3 | 箱には出荷の日付しかない。潮見の鍵付きの箱を6か所、地図に写す。 | kg=0.11 cat=doc map=refinery points=refinery_12,refinery_15,refinery_16,refinery_13,refinery_14,refinery_11
+    cs_chart_00j | 黒崎の危険区図 | 黒危険図 | cs_chart.38 #835245 #eb886b *drop | 6200 | 3 | 古い型を直して作った。黒崎の鍵付きの箱を5か所、地図に写す。 | kg=0.11 cat=doc map=shipyard points=shipyard_11,shipyard_13,shipyard_14,shipyard_15,shipyard_12
     cs_chart_00k | 鴎崎の危険区図 | 鴎危険図 | cs_chart.38 #835245 #e9ce88 *star4 | 6200 | 3 | 月に一便の小船で届く。鴎崎の鍵付きの箱を5か所、地図に写す。 | kg=0.11 cat=doc map=cape points=cape_12,cape_09,cape_10,cape_11,cape_13
     cs_chart_00l | 沿岸の渡り図 | 沿渡り図 | cs_chart.42 #935632 #a5d4ad *helm | 13400 | 4 | どの海岸でも向きが合う仕掛け。近くの鍵付きの箱を三つ、地図に写す。 | kg=0.22 cat=doc survey=near
 
@@ -49,25 +49,25 @@ export default [
     cs_scope_00m | 残月の携帯救護針 | 中救護針 | cs_scope.39 #546551 #79bdf1 *hex | 5730 | 3 | 出港前の船へ運ぶはずの品。持つと68m以内の医療棚が近い順に三つまで地図で分かる。 | kg=0.48 cat=elec 1x1 survey=med radius=68
     cs_scope_00n | 小潮の携帯金庫針 | 中金庫針 | cs_scope.45 #6e627d #96d0d4 *shield | 5850 | 3 | 運び手は渡し賃をこれで払った。持つと68m以内の金庫が近い順に三つまで地図で分かる。 | kg=0.48 cat=elec 1x1 survey=safe radius=68
     cs_scope_00o | 藍島の携帯戸棚針 | 中戸棚針 | cs_scope.54 #346b77 #eae5ba *fish | 5970 | 3 | 代金は港を出た時に払う約束だった。持つと68m以内のロッカーが近い順に三つまで地図で分かる。 | kg=0.48 cat=elec 1x1 survey=locker radius=68
-    cs_scope_00p | 渡り瀬の携帯鍵探し | 中鍵探し | cs_scope.62 #967f64 #79bdf1 *flower | 6090 | 3 | 箱に出荷の日だけを打った。持つと68m以内の鍵付きの箱が近い順に三つまで地図で分かる。 | kg=0.48 cat=elec 1x1 survey=lock radius=68
+    cs_scope_00p | 渡り瀬の携帯鍵探し | 中鍵探し | cs_scope.62 #967f64 #79bdf1 *flower | 6090 | 3 | 箱には出荷の日付しかない。持つと68m以内の鍵付きの箱が近い順に三つまで地図で分かる。 | kg=0.48 cat=elec 1x1 survey=lock radius=68
     cs_scope_00q | 水脈の携帯盤探し | 中盤探し | cs_scope.66 #667776 #94cbc3 *crane | 6210 | 3 | 新しい包み紙の端に潮の跡。持つと68m以内の制御盤が近い順に三つまで地図で分かる。 | kg=0.48 cat=elec 1x1 survey=panel radius=68
     cs_scope_00r | 鯨骨の携帯帰路盤 | 中帰路盤 | cs_scope.76 #465c67 #a5d4ad *flower | 6330 | 3 | 大橋の下の売店が取り寄せた。持つと68m以内の脱出地点が近い順に三つまで地図で分かる。 | kg=0.48 cat=elec 1x1 survey=out radius=68
     cs_scope_00s | 橋守の携帯木箱針 | 中木箱針 | cs_scope.82 #353b45 #e5ae59 *flame | 6450 | 3 | 波をかぶる職場からの注文品。持つと68m以内の木箱とロッカーが近い順に三つまで地図で分かる。 | kg=0.48 cat=elec 1x1 survey=food radius=68
     cs_scope_00t | 東浜の携帯救出針 | 中救出針 | cs_scope.94 #685b65 #fca34e *ring | 6570 | 3 | 沖合の船団から届いた。持つと68m以内の遺体が近い順に三つまで地図で分かる。 | kg=0.48 cat=elec 1x1 survey=body radius=68
     cs_scope_00u | 網倉の携帯支援針 | 中支援針 | cs_scope.96 #935632 #e9ce88 *helm | 6690 | 3 | 港の倉で整備した。持つと68m以内の医療棚と工具箱が近い順に三つまで地図で分かる。 | kg=0.48 cat=elec 1x1 survey=aid radius=68
-    cs_scope_00v | 長浜の携帯装備針 | 中装備針 | cs_scope.109 #9c5549 #d4e9f7 *maple | 6810 | 3 | 係留索の切れ端で包んであった。持つと68m以内の武器ケースとロッカーが近い順に三つまで地図で分かる。 | kg=0.48 cat=elec 1x1 survey=gear radius=68
+    cs_scope_00v | 長浜の携帯装備針 | 中装備針 | cs_scope.109 #9c5549 #d4e9f7 *maple | 6810 | 3 | 係留索の切れ端で縛ってあった。持つと68m以内の武器ケースとロッカーが近い順に三つまで地図で分かる。 | kg=0.48 cat=elec 1x1 survey=gear radius=68
     cs_scope_00w | 岬風の携帯財貨針 | 中財貨針 | cs_scope.112 #596985 #d9d5fe *leaf | 6930 | 3 | 船の整備帳に受領の印がある。持つと68m以内の金庫と書類棚が近い順に三つまで地図で分かる。 | kg=0.48 cat=elec 1x1 survey=case radius=68
     cs_scope_00x | 潮待ちの携帯補給針 | 中補給針 | cs_scope.125 #655446 #c1e4be *crab | 7050 | 3 | 桟橋で拾った品書きにも載っていた。持つと68m以内の封鎖物資箱が地図で分かる。 | kg=0.48 cat=elec 1x1 survey=supply radius=68
-    cs_scope_00y | 渡り瀬の携帯荷探し | 中荷探し | cs_scope.128 #5a704e #eae5ba *flower | 7170 | 3 | 箱に出荷の日だけを打った。持つと68m以内の残った箱が近い順に三つまで地図で分かる。 | kg=0.48 cat=elec 1x1 survey=any radius=68
+    cs_scope_00y | 渡り瀬の携帯荷探し | 中荷探し | cs_scope.128 #5a704e #eae5ba *flower | 7170 | 3 | 箱には出荷の日付しかない。持つと68m以内の残った箱が近い順に三つまで地図で分かる。 | kg=0.48 cat=elec 1x1 survey=any radius=68
     cs_scope_00z | 灰島の船載文書針 | 大文書針 | cs_scope.7 #596985 #82d3d5 *snow | 12400 | 4 | 木箱の内側に届け先の地図がある。持つと105m以内の書類棚が近い順に三つまで地図で分かる。 | kg=0.76 cat=elec 2x1 survey=file radius=105
     cs_scope_010 | 検潮の船載工具針 | 大工具針 | cs_scope.12 #967f64 #79bdf1 *sun | 12520 | 4 | 油紙に包んで船で送る。持つと105m以内の工具箱が近い順に三つまで地図で分かる。 | kg=0.76 cat=elec 2x1 survey=tool radius=105
     cs_scope_011 | 明け浜の船載銃庫針 | 大銃庫針 | cs_scope.23 #596985 #96d0d4 *tri | 12640 | 4 | 船から船へと渡り歩いた。持つと105m以内の武器ケースが近い順に三つまで地図で分かる。 | kg=0.76 cat=elec 2x1 survey=weapon radius=105
     cs_scope_012 | 浮き橋の船載箱の目 | 大箱の目 | cs_scope.30 #7c5853 #deadaf *drop | 12760 | 4 | 小島の工場の最後の出荷品。持つと105m以内の木箱が近い順に三つまで地図で分かる。 | kg=0.76 cat=elec 2x1 survey=crate radius=105
     cs_scope_013 | 水車の船載救護針 | 大救護針 | cs_scope.33 #425262 #94cbc3 *quarter | 12880 | 4 | 届け先の名だけ塩で消えた。持つと105m以内の医療棚が近い順に三つまで地図で分かる。 | kg=0.76 cat=elec 2x1 survey=med radius=105
-    cs_scope_014 | 貝殻の船載金庫針 | 大金庫針 | cs_scope.41 #655446 #d4e9f7 *tower | 13000 | 4 | 積み荷には目印の白い糸が結ばれる。持つと105m以内の金庫が近い順に三つまで地図で分かる。 | kg=0.76 cat=elec 2x1 survey=safe radius=105
+    cs_scope_014 | 貝殻の船載金庫針 | 大金庫針 | cs_scope.41 #655446 #d4e9f7 *tower | 13000 | 4 | 目印に白い糸が結んである。持つと105m以内の金庫が近い順に三つまで地図で分かる。 | kg=0.76 cat=elec 2x1 survey=safe radius=105
     cs_scope_015 | 水車の船載戸棚針 | 大戸棚針 | cs_scope.55 #657348 #d4e9f7 *quarter | 13120 | 4 | 届け先の名だけ塩で消えた。持つと105m以内のロッカーが近い順に三つまで地図で分かる。 | kg=0.76 cat=elec 2x1 survey=locker radius=105
     cs_scope_016 | 岬風の船載鍵探し | 大鍵探し | cs_scope.57 #967f64 #c1e4be *leaf | 13240 | 4 | 船の整備帳に受領の印がある。持つと105m以内の鍵付きの箱が近い順に三つまで地図で分かる。 | kg=0.76 cat=elec 2x1 survey=lock radius=105
-    cs_scope_017 | 渡り瀬の船載盤探し | 大盤探し | cs_scope.70 #5a704e #eae5ba *flower | 13360 | 4 | 箱に出荷の日だけを打った。持つと105m以内の制御盤が近い順に三つまで地図で分かる。 | kg=0.76 cat=elec 2x1 survey=panel radius=105
+    cs_scope_017 | 渡り瀬の船載盤探し | 大盤探し | cs_scope.70 #5a704e #eae5ba *flower | 13360 | 4 | 箱には出荷の日付しかない。持つと105m以内の制御盤が近い順に三つまで地図で分かる。 | kg=0.76 cat=elec 2x1 survey=panel radius=105
     cs_scope_018 | 銀笛の船載帰路盤 | 大帰路盤 | cs_scope.74 #887158 #f59465 *wave | 13480 | 4 | あの夜、波止場に残された一品。持つと105m以内の脱出地点が近い順に三つまで地図で分かる。 | kg=0.76 cat=elec 2x1 survey=out radius=105
     cs_scope_019 | 沖針の船載木箱針 | 大木箱針 | cs_scope.84 #927053 #82d3d5 *star | 13600 | 4 | 見本市でひときわ目を引いた。持つと105m以内の木箱とロッカーが近い順に三つまで地図で分かる。 | kg=0.76 cat=elec 2x1 survey=food radius=105
     cs_scope_01a | 沖針の船載救出針 | 大救出針 | cs_scope.90 #346b77 #eae5ba *star | 13720 | 4 | 見本市でひときわ目を引いた。持つと105m以内の遺体が近い順に三つまで地図で分かる。 | kg=0.76 cat=elec 2x1 survey=body radius=105
