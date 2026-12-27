@@ -584,8 +584,8 @@ export class Raid {
         best = { type: 'container', obj: c, d, label: isLocked(c) ? lockLabel(this, c) : c.name + 'を調べる' };
       }
     }
-    best = strikeTarget(this) || best;
     if (this.relay) best = relayTarget(this) || afterHandoff(this) || best;
+    best = strikeTarget(this) || best;                                    // an enemy at arm's length goes before the lid of a parcel: whoever turns away from him has that back
     if (this.co) best = p.down ? null : helpTarget(this) || best;         // somebody who lies on the ground goes before everything else
     this.interactTarget = best;
   }
