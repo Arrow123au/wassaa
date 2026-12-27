@@ -13,6 +13,8 @@ import { counts } from './party.js';
 
 const T = TILE;
 const SPEED = 540;              // px/s of the throw
+export const flight = (d, dist) => d.cast ? Math.max(.16, dist / 820) : Math.max(.22, dist / SPEED);
+export const arcHeight = (d, fly) => d.cast ? Math.min(22, 7 + fly * 24) : Math.min(46, 12 + fly * 40);
 const WIND_UP = 0.38;           // s until it leaves the hand
 const GROW = 1.6, FADE = 3;     // s: a cloud spreads and thins out
 const TICK = 0.5;               // s between two doses of fire and gas
@@ -101,7 +103,7 @@ export function finishThrow(raid, a) {
   if (it.n > 1) it.n--; else a.removeCarried(it);
   a.refreshLoad();
   const to = landing(raid, a, d, x, y), dist = Math.hypot(to.x - a.x, to.y - a.y);
-  raid.thrown.push({ id: _id++, d, kind: d.kind, x: a.x, y: a.y, sx: a.x, sy: a.y, tx: to.x, ty: to.y, t: 0, fly: Math.max(0.22, dist / SPEED), fuse: d.fuse || 0.1, by: a, landed: false });
+  raid.thrown.push({ id: _id++, d, kind: d.kind, x: a.x, y: a.y, sx: a.x, sy: a.y, tx: to.x, ty: to.y, t: 0, fly: flight(d, dist), fuse: d.fuse || 0.1, by: a, landed: false });
   raid.emitNoise(a.x, a.y, 130, 'throw', a);
   emit('toss', { a, phase: 'out', it, kind: d.kind });
 }
@@ -113,7 +115,7 @@ export function finishThrow(raid, a) {
 export function showThrow(raid, by, o, ago = 0, ahead = 0) {
   const d = def(o.id);
   if (d.type !== 'throw') return false;
-  const fly = Math.max(0.22, Math.hypot(o.tx - o.x, o.ty - o.y) / SPEED), less = clamp(o.fuse - fly, 0, ahead);
+  const fly = flight(d, Math.hypot(o.tx - o.x, o.ty - o.y)), less = clamp(o.fuse - fly, 0, ahead);
   by.toss = null;
   raid.thrown.push({ id: _id++, d, kind: d.kind, x: o.x, y: o.y, sx: o.x, sy: o.y, tx: o.tx, ty: o.ty, t: Math.max(0, ago) + Math.min(ahead - less, fly / 2), fly, fuse: o.fuse - less, by, landed: false });
   raid.emitNoise(by.x, by.y, 130, 'throw', by);
@@ -128,7 +130,7 @@ export function updateThrown(raid, dt) {
     g.t += dt;
     const k = Math.min(1, g.t / g.fly);
     g.x = g.sx + (g.tx - g.sx) * k; g.y = g.sy + (g.ty - g.sy) * k;
-    g.z = Math.sin(k * Math.PI) * Math.min(46, 12 + g.fly * 40);       // height above the ground, for the picture
+    g.z = Math.sin(k * Math.PI) * arcHeight(g.d, g.fly);       // height above the ground, for the picture
     if (k >= 1 && !g.landed) {
       g.landed = true; g.z = 0;
       raid.emitNoise(g.x, g.y, 190, 'throw', g.by);

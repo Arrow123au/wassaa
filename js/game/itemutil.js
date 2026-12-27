@@ -92,7 +92,13 @@ export function itemWeight(it) {
   const d = def(it);
   let w = (d.weight || 0) * (d.stack ? (it.n || 1) : 1);
   if (it.p) for (const s in it.p) w += def(it.p[s]).weight || 0;
-  if (it.g) { const k = 1 + (d.load || 0) / 100; for (const e of it.g.items) w += itemWeight(e.it) * k; }
+  if (it.g) {
+    const k = 1 + (d.load || 0) / 100;
+    for (const e of it.g.items) {
+      const relief = d.cradle && def(e.it).type === d.cradle ? d.relief / 100 : 0;
+      w += itemWeight(e.it) * k * (1 - relief);
+    }
+  }
   return w;
 }
 

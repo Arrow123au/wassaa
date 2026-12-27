@@ -187,18 +187,32 @@ test('repairs: cost with the damage, the maximum sinks each time, free-issue gea
 });
 
 test('tools mend a little at a time, each on its own kind of thing', () => {
-  const p = runner(), tools = Object.values(ITEMS).filter((d) => d.fix), gun = newItem('smg_wasp', { d: 50 }), vest = newItem('vest_soft');
+  const p = runner(), tools = Object.values(ITEMS).filter((d) => d.fix), gun = newItem('smg_wasp', { d: 50 });
+  let vest = newItem('vest_soft'), wornOut = 0;
   vest.d = 10;
   assert.ok(tools.some((d) => d.fix === 'gun') && tools.some((d) => d.fix === 'armor'));
   for (const d of tools) {
-    const tool = newItem(d.id), it = d.fix === 'gun' ? gun : vest, other = d.fix === 'gun' ? vest : gun;
+    const tool = newItem(d.id);
     assert.ok(autoPlace(p.stash, tool));
+    // The original tools share their targets as before. The extra plates eventually wear
+    // a vest down to less than a point of headroom. Prove that one is spent before replacing it.
+    if (d.plate && wear(vest)[1] - wear(vest)[0] < 1) {
+      const before = clone([vest, tool, p.stash]);
+      assert.equal(toolFits(tool, vest), false, d.id);
+      assert.equal(mendWith(tool, vest, p.stash).ok, false, d.id);
+      assert.deepEqual(clone([vest, tool, p.stash]), before, d.id + ' leaves the vest and tool alone');
+      vest = newItem('vest_soft');
+      vest.d = 10;
+      wornOut++;
+    }
+    const it = d.fix === 'gun' ? gun : vest, other = d.fix === 'gun' ? vest : gun;
     assert.ok(toolFits(tool, it) && !toolFits(tool, other), d.id);
     const [now, top] = wear(it), r = mendWith(tool, it, p.stash);
     assert.ok(r.ok && wear(it)[0] > now && wear(it)[1] <= top, d.id);
     assert.equal(countItem([p.stash], d.id) ? tool.q : 0, d.uses - 1, d.id + ' used once');
     it.d = 10;
   }
+  assert.ok(wornOut > 0, 'also exercise the limit of repeated repairs');
   assert.equal(toolFits(newItem(tools[0].id), newItem('medkit')), false);
 });
 

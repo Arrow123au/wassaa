@@ -12,6 +12,7 @@
 //   NOTHING that comes in is trusted. link.js and codec.js have looked at who speaks, at form and range; here it is asked whether there is such a
 // thing, and whether whoever says he has opened it stands at it.
 import { COMBAT, COOP, NOISE, RAID, SUPPLY, TILE } from '../config.js';
+import { DENT, POWER, REACH } from '../raid/melee.js';
 import { emit, on } from '../core/events.js';
 import { angleDiff, clamp, dist2, fmt } from '../core/util.js';
 import { ITEMS } from '../data/items.js';
@@ -451,14 +452,14 @@ export class World {
 
   // ---------------------------------------------------------------- shots at enemies, where not all of them are thought for here
   /** A round of mine has met one (Actor.takeHit): what it did is worked out. The pellets of a shell that did the same go together; but of its wounds everyone is told. */
-  landed({ target: a, zone, dmg, blocked, armored, bled, lasts, shot }) {
-    const h = { foe: a.n - 1, shot, part: ZONES.indexOf(zone) + (armored ? 3 : 0), blocked, lasts }, same = this.mine.find((x) => Object.keys(h).every((k) => x[k] === h[k]) && !(bled && x.bled));
+  landed({ target: a, zone, dmg, blocked, armored, bled, lasts, shot, blade }) {
+    const h = { foe: a.n - 1, shot, blade, part: ZONES.indexOf(zone) + (armored ? 3 : 0), blocked, lasts }, same = this.mine.find((x) => Object.keys(h).every((k) => x[k] === h[k]) && !(bled && x.bled));
     if (same) { same.dmg += dmg; same.bled ||= bled; } else this.mine.push({ ...h, dmg, bled });
   }
   /** Before anything new is heard: what I have hit since the last frame. */
   tellHits() {
     const { raid } = this;
-    for (const h of this.mine.splice(0)) this.note(h.foe, raid.seat, this.co.tell('hit', { foe: h.foe, dmg: h.dmg, part: h.part, flags: (h.bled ? 1 : 0) | (h.blocked ? 2 : 0) | (h.lasts ? 4 : 0) }), h.dmg);
+    for (const h of this.mine.splice(0)) this.note(h.foe, raid.seat, this.co.tell('hit', { foe: h.foe, dmg: h.dmg, part: h.part, flags: (h.bled ? 1 : 0) | (h.blocked ? 2 : 0) | (h.lasts ? 4 : 0) | (h.blade ? 8 : 0) }), h.dmg);
   }
   note(foe, seat, nth, dmg) { (this.hits[foe] = (this.hits[foe] || NOBODY).filter((h) => this.now - h.at < KEPT)).push({ seat, nth, dmg, at: this.now }); }
   /** So much has been taken off this enemy that the state s of him does not contain yet. */
@@ -476,7 +477,12 @@ export class World {
     if (!raid.co || !a?.inv || !by || e.part > 5 || !(e.dmg > 0) || (a.dead && !a.fallen)) return;
     if (!this.wasUp(e.seat, e.ago)) return;
     const far = Math.hypot(a.x - by.x, a.y - by.y);
-    if (e.ago > LATE || !by.weapons.some((w) => { const d = w && gunDef(w); return d && far < (d.range || 900) + ROOM_FOR + TOP * e.ago && e.dmg <= hardest(d); })) return;
+    if (e.ago > LATE) return;
+    const blade = e.flags & 8;
+    if (blade) {
+      // Same displacement allowance as a round, but no credit for the range or power of a carried gun.
+      if ((e.flags & 4) || far > REACH * T + ROOM_FOR + TOP * e.ago || e.dmg > POWER * COMBAT.mul[zone] + .5) return;
+    } else if (!by.weapons.some((w) => { const d = w && gunDef(w); return d && far < (d.range || 900) + ROOM_FOR + TOP * e.ago && e.dmg <= hardest(d); })) return;
     if (!own) {
       const s = this.news[e.foe];
       if (s?.need && e.nth < s.need[e.seat]) { a.dealt[e.seat] += e.dmg; return; }               // (what I see contains it already)
@@ -487,7 +493,7 @@ export class World {
     const last = a.hp - e.dmg, d = by.weaponDef();
     a.hp = own ? last : Math.max(1, last);
     a.hurtT = 0; a.lastAttacker = by;
-    if (armored) a.dent(zone, e.dmg, blocked, ROUNDS.find((x) => x.caliber === d?.caliber)?.armorDmg);
+    if (armored) a.dent(zone, e.dmg, blocked, blade ? DENT : ROUNDS.find((x) => x.caliber === d?.caliber)?.armorDmg);
     if (e.flags & 1 && a.bleed < COMBAT.bleedMax) { a.bleed++; a.bledBy = by; if (e.ago < 1) emit('bleed', { a }); }
     if (e.ago < 1) emit('hit', { target: a, from: by, zone, dmg: e.dmg, blocked, armored, own: false, x: a.x, y: a.y, ang: Math.atan2(a.y - by.y, a.x - by.x), seen: true });
     if (!own) return;

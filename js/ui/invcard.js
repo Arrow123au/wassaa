@@ -43,6 +43,7 @@ export function actionsOf(s, it, loc) {
   }
   if (!raid && owner === 'self' && goods) add('quick', '倉庫へ');
   if (d.use && (raid || s.helps(it))) add('use', useWord(d));
+  if (d.parcel && !raid && !it.issued) add('unseal', '開封して倉庫へ');
   if (d.teach && !raid && lesson(G.profile, d.teach)) add('read', '読む');
   if (d.type === 'weapon' && slot) add('mod', '改造');
   if (isGear(d)) { if (slot) add('equip', '外す'); else if (s.equipSlotFor(it)) add('equip', '装備'); }

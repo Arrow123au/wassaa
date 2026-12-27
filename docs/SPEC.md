@@ -176,6 +176,10 @@ The 30 coastal discoveries (`SHORE`) have `type: 'valuable'`, `rarity: 7` and `s
 
 Each ordinary coast has three extra 5×5 floating vaults in water. The old map data, entry points, locks and original door stay in place. `VAULTS[map]` fixes the order of new doors and the position of each shelf. The same overlay applies to both maps and raids. A `key` with a `vault` id grants access only to its own door. No substitute card or lockpick works. The existing door message opens the shared room, whose shelf cannot be searched through the wall.
 
+#### 沿岸市の10用途、3,558点
+
+`COAST` is the 3,558-item catalogue for the dock market. Definitions reuse existing item types and carry `coast` and `story`. They extend the ordinary gear and loot interfaces with mount, band, cast, plate, blade, cradle, parcel, points or survey fields. Item instances still use the existing q, p, n and g fields. Unsealing in the hub is atomic. Close strikes use the existing interact action, check the target again and defer to reviving a teammate. A player's own rig protects worn armour one charge per impact. Protocol 4 carries an 8-bit throwable number, strike in ME.act and bit 8 of hit.flags. Item numbers still use 13 bits. The winter delivery appends 279 definitions on page `!021`. Its `return` and `sealed` gauges pool two kinds of landmarks each before applying their range and three-pin cap. A locked safe counts once. No item behind a vault door is disclosed.
+
 ### 3.2 Item instances (saved in profile; plain JSON)
 ```
 { u: 'uid', id: 'defId', n?: count (stackables), r?: 0|1 (rotated 90°), d?: durability (armor/helmet),

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>FOGLINE　遠凪環礁へ</title>
-<meta name="claude:search" content="FOGLINE（フォグライン）は、霧に沈んだ港・製油所・造船所・検疫岬で物資を集めて生きて持ち帰る、見下ろし型の脱出シューター（ベータ版）です。箱の奥で「遠凪のカードキー」を見つけた人は、頭目たちが守る「遠凪環礁」へ渡れます。スマホ・iPad・パソコンで遊べ、指でも、キーボードとマウスでも、コントローラーでも動かせます。友達を誘って2〜4人で一緒に出撃でき、倒れた仲間は助け起こせます。進行は「引き継ぎコード」で別の端末へ移せます。箱や遺体を漁り、7つの部位の傷を手当てしながら、時間切れの前に脱出地点へ向かいます。使った技は「腕前」として育ちます。拠点では、4,342点のアイテム、「持ち味」のちがう380挺の銃とその改造、商人6人との取引と物々交換、隠れ家の強化、依頼、図鑑と収集、64件の調査に取り組みます。画面は暗い青緑の霧と赤い発炎筒の光で、ジャンルはエクストラクションシューター、サバイバルアクションです。">
+<meta name="claude:search" content="FOGLINE（フォグライン）は、霧に沈んだ港・製油所・造船所・検疫岬で物資を集めて生きて持ち帰る、見下ろし型の脱出シューター（ベータ版）です。箱の奥で「遠凪のカードキー」を見つけた人は、頭目たちが守る「遠凪環礁」へ渡れます。スマホ・iPad・パソコンで遊べ、指でも、キーボードとマウスでも、コントローラーでも動かせます。友達を誘って2〜4人で一緒に出撃でき、倒れた仲間は助け起こせます。進行は「引き継ぎコード」で別の端末へ移せます。箱や遺体を漁り、7つの部位の傷を手当てしながら、時間切れの前に脱出地点へ向かいます。使った技は「腕前」として育ちます。拠点では、7,900点のアイテム、「持ち味」のちがう380挺の銃とその改造、商人6人との取引と物々交換、隠れ家の強化、依頼、図鑑と収集、64件の調査に取り組みます。画面は暗い青緑の霧と赤い発炎筒の光で、ジャンルはエクストラクションシューター、サバイバルアクションです。">
 <meta name="description" content="霧の港から、生きて持ち帰れ。スマホ・iPad・パソコンのブラウザですぐ遊べる、見下ろし型の脱出シューター。">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="FOGLINE">
@@ -101,6 +101,8 @@
 <link rel="modulepreload" href="js/raid/player.js">
 <link rel="modulepreload" href="js/raid/ai.js">
 <link rel="modulepreload" href="js/raid/container.js">
+<link rel="modulepreload" href="js/raid/melee.js">
+<link rel="modulepreload" href="js/raid/coast.js">
 <link rel="modulepreload" href="js/raid/lock.js">
 <link rel="modulepreload" href="js/raid/signal.js">
 <link rel="modulepreload" href="js/raid/dive.js">
@@ -134,6 +136,8 @@
 <link rel="modulepreload" href="js/render/thrown.js">
 <link rel="modulepreload" href="js/ui/signalnav.js">
 <link rel="modulepreload" href="js/ui/mapui.js">
+<link rel="modulepreload" href="js/game/survey.js">
+<link rel="modulepreload" href="js/ui/surveypins.js">
 <link rel="modulepreload" href="js/data/locks.js">
 <link rel="modulepreload" href="js/render/plates.js">
 <link rel="modulepreload" href="js/ui/bodyview.js">
@@ -145,6 +149,7 @@
 <link rel="modulepreload" href="js/ui/matesui.js">
 <link rel="modulepreload" href="js/ui/downui.js">
 <link rel="modulepreload" href="js/ui/callui.js">
+<link rel="modulepreload" href="js/game/unseal.js">
 <link rel="modulepreload" href="js/game/repack.js">
 <link rel="modulepreload" href="js/ui/itemfacts.js">
 <link rel="modulepreload" href="js/ui/invgrid.js">
@@ -195,6 +200,7 @@
 <link rel="modulepreload" href="js/data/cat/capedive.js">
 <link rel="modulepreload" href="js/data/cat/shore.js">
 <link rel="modulepreload" href="js/data/cat/quay.js">
+<link rel="modulepreload" href="js/data/coast.js">
 <link rel="modulepreload" href="js/data/cat/row.js">
 <link rel="modulepreload" href="js/data/wanted.js">
 <link rel="modulepreload" href="js/world/path.js">
@@ -219,6 +225,11 @@
 <link rel="modulepreload" href="js/render/ico_capedive.js">
 <link rel="modulepreload" href="js/render/ico_shore.js">
 <link rel="modulepreload" href="js/render/ico_quay.js">
+<link rel="modulepreload" href="js/render/ico_coastmounts.js">
+<link rel="modulepreload" href="js/render/ico_coastkit.js">
+<link rel="modulepreload" href="js/render/ico_coastcases.js">
+<link rel="modulepreload" href="js/render/ico_coastmarks.js">
+<link rel="modulepreload" href="js/render/ico_coastwinter.js">
 <link rel="modulepreload" href="js/ui/itemui.js">
 <link rel="modulepreload" href="js/ui/deployui.js">
 <link rel="modulepreload" href="js/ui/shopui.js">
@@ -242,6 +253,11 @@
 <link rel="modulepreload" href="js/data/cat/trekwear.js">
 <link rel="modulepreload" href="js/data/cat/trekguns.js">
 <link rel="modulepreload" href="js/data/cat/trekparts.js">
+<link rel="modulepreload" href="js/data/cat/coastmounts.js">
+<link rel="modulepreload" href="js/data/cat/coastkit.js">
+<link rel="modulepreload" href="js/data/cat/coastcases.js">
+<link rel="modulepreload" href="js/data/cat/coastmarks.js">
+<link rel="modulepreload" href="js/data/cat/coastwinter.js">
 <link rel="modulepreload" href="js/render/iconkit.js">
 <link rel="modulepreload" href="js/render/ico_guns.js">
 <link rel="modulepreload" href="js/render/ico_parts_a.js">
@@ -253,12 +269,17 @@
 <link rel="modulepreload" href="js/render/ico_goods_b.js">
 <link rel="modulepreload" href="js/render/ico_rare.js">
 <link rel="modulepreload" href="js/render/tidepaint.js">
+<link rel="modulepreload" href="js/render/coastpaint.js">
 <link rel="modulepreload" href="js/game/salvage.js">
 <link rel="modulepreload" href="js/ui/atollui.js">
 <link rel="modulepreload" href="js/ui/diveui.js">
+<link rel="modulepreload" href="js/game/coastshop.js">
+<link rel="modulepreload" href="js/ui/coastui.js">
 <link rel="modulepreload" href="js/ui/dexui.js">
 <link rel="modulepreload" href="js/core/copy.js">
+<link rel="modulepreload" href="js/data/coastrow.js">
 <link rel="modulepreload" href="js/ui/bay.js">
+<link rel="modulepreload" href="js/ui/kana.js">
 <!-- /modules -->
 <script src="js/boot-guard.js"></script>
 <script type="module" src="js/main.js"></script>

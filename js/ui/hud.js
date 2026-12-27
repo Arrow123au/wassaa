@@ -28,6 +28,8 @@ import { isLocked, lockWay, opens } from '../raid/lock.js';
 import { earshot } from '../raid/deeds.js';
 import { VAULT_BY_ID, vaultLabel } from '../data/vaults.js';
 import { vaultMark } from './mapui.js';
+import { surveyMarks } from '../game/survey.js';
+import { surveyPins, drawPins } from './surveypins.js';
 import { LOCK_BY_ID } from '../data/locks.js';
 import { allItems } from '../game/inventory.js';
 import { handoverHave, killsFor } from '../game/profile.js';
@@ -71,7 +73,7 @@ const PAD_TILES = 169, PAD_ROW = 83;             // px: width of the three tiles
 const FEED_ROWS = 92, RING_WORDS = 162;         // px: height of the kill feed in its band; from the middle of a countdown ring to the end of its words
 const CALLS_W = 207;                             // px: from the edge of the picture to the far side of the field of 合図 (js/ui/callui.js), and a little more
 const TOAST_MAX = 3, TOAST_LIFE = 2.8, FEED_MAX = 3, FEED_LIFE = 4.6;
-const VERB = { container: '調べる', corpse: '漁る', ground: '拾う', switch: '起動', door: '開ける', pay: '支払う', receive: '受信', cache: '開ける', help: '助ける' };
+const VERB = { strike: '近接', container: '調べる', corpse: '漁る', ground: '拾う', switch: '起動', door: '開ける', pay: '支払う', receive: '受信', cache: '開ける', help: '助ける' };
 const STATUS_RANK = { open: 0, pending: 1, paid: 2, locked: 3, unknown: 4, closed: 5 };
 const GUIDE_ONE = 244;                           // px of the guide at the top in which every way out fits on one line, with its state
 
@@ -839,7 +841,9 @@ function promptWords(txt) {
   const i = costAt(txt), room = LZ.prMax - (touchCls ? 22 : 54);
   let what = i ? txt.slice(0, i) : txt;
   PW.txt = txt; PW.cost = i ? txt.slice(i + 1, -1) : ''; PW.costW = lineW(PW.cost) * 0.93; PW.two = false;
-  if (portrait && lineW(what) > room) {
+  // A long parcel name can also fill the space above the weapon on a small landscape phone.
+  // Its touch button still says 拾う, so give the full name the label when both cannot fit.
+  if ((portrait || (touchCls && txt.endsWith('を拾う'))) && lineW(what) > room) {
     what = what.replace(/(?:を(?:調べる|漁る|拾う|起動|助け起こす|(?:鍵で|こじ)?開ける)|の錠を外す)$/, '');
     if (!i && lineW(what) > room) {
       const parts = nameHTML(what).replace(/<(?!wbr>)[^>]*>/g, '').replace(/ |(?!^)(?=「)/g, '$&<wbr>').split('<wbr>');
@@ -2490,14 +2494,15 @@ const keepClear = (x, y, hw, hh, soft = 0) => mapBox.push([x - hw, y - hh, x + h
 const C_KEY = '#9fd4e4', C_RUMOR = '#e6a9c2';
 
 /* What the player knows about this place: where his keys fit, the rumour, his jobs. Rebuilt a few times a second while the map is open. */
-const know = { keys: [], other: 0, master: false, rumor: null, jobs: [], sw: new Set(), ex: new Set(), sig: '' };
+const know = { keys: [], survey: [], other: 0, master: false, rumor: null, jobs: [], sw: new Set(), ex: new Set(), sig: '' };
 const RAID_GOALS = ['kill', 'unlock', 'switch', 'extract', 'extract_via', 'loot_value', 'handover'];
 const JOBS_SHOWN = 8;
 function learn(raid) {
   const p = raid.player, prof = raid.profile || G.profile, id = raid.map.id, seen = new Set();
   know.keys.length = know.jobs.length = 0; know.other = 0; know.master = false; know.rumor = null; know.sw.clear(); know.ex.clear();
   const add = (it, name, box, x, y) => know.keys.push({ n: know.keys.length + 1, name, box, x, y, dist: Math.hypot(x - p.x, y - p.y) });
-  for (const it of allItems(raid.playerGrids())) {
+  const carried = allItems(raid.playerGrids());
+  for (const it of carried) {
     const d = def(it);
     if (raid.stations || d.type !== 'key' || d.entry || seen.has(d.id)) continue;
     seen.add(d.id);
@@ -2539,7 +2544,8 @@ function learn(raid) {
     }
     know.jobs.sort((a, b) => b.here - a.here || (a.now >= a.of) - (b.now >= b.of));
   }
-  know.sig = know.keys.map((k) => k.name + k.box).join() + '|' + (know.rumor ? know.rumor.zone : '') + '|' + [...know.sw, ...know.ex].join();
+  know.survey = surveyMarks(raid, carried, know.keys);
+  know.sig = know.survey.map((q) => q.n + q.x + '/' + q.y).join() + '|' + know.keys.map((k) => k.name + k.box).join() + '|' + (know.rumor ? know.rumor.zone : '') + '|' + [...know.sw, ...know.ex].join();
 }
 
 /** Mark with a number: the box a key fits. The same number stands in the list. */
@@ -2710,6 +2716,10 @@ function composeMap(raid) {
   if (mates) for (const q of Calls.spots(k, cw)) keepClear(q.x, q.y, 13, 13);
   const bx = barAt(cw, ch, sb + 40, mapBox);
   if (mapView.whole) keepClear(bx + sb / 2 + 20, ch - 10, sb / 2 + 20, 9);
+  const px = raid.player.x * k, py = raid.player.y * k;
+  const surveyed = surveyPins(know.survey, k, cw, ch,
+    know.survey.length ? [...mapBox, [px - 9, py - 9, px + 9, py + 9]] : mapBox);
+  for (const { x, y } of surveyed) keepClear(x, y, 10, 10);
   nameChart(raid, c, s, cw, ch);
   // extracts
   for (const e of list) {
@@ -2741,6 +2751,7 @@ function composeMap(raid) {
     c.fillText('30m', b1 + 6, ch - 10);
   }
   if (diveTarget(raid.dive)) drawDiveOnMap(c, raid, k, cw, ch, know.keys.some((q) => q.x === raid.dive.box.x && q.y === raid.dive.box.y));
+  drawPins(c, surveyed);
   for (const [q, x, y] of keyAt) keyMark(c, q, x, y);
   drawSignalOnMap(c, raid, k, cw, ch);
   mapCompose = false;
@@ -2841,6 +2852,10 @@ function updateMapList(raid) {
       h += '<div class="hm-vault"><b style="color:' + v.color + '">' + phrase(vaultLabel(v)) + '</b>' +
         '<span>' + (open ? '開錠済み' : phrase(def(v.key).name)) + '</span></div>';
     }
+  }
+  if (know.survey.length) {
+    h += '<h4 class="hm-h">手持ちの資料・測量器具</h4>';
+    for (const q of know.survey) h += '<div class="hm-row k hm-survey"><i>' + q.n + '</i><span class="ml-n">' + esc(q.name) + '</span><span class="ml-l">' + esc(q.source) + '</span>' + metres(q.dist) + '</div>';
   }
   if (know.rumor) h += '<h4 class="hm-h r">噂</h4><p class="hm-p"><b>' + esc(know.rumor.name) + '</b>' + phrase(know.rumor.zone + 'の|' + '鍵のかかった|' + know.rumor.box + 'の中らしい') + '</p>';
   if (know.jobs.length) {

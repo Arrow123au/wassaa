@@ -120,7 +120,7 @@ function updateThrow(raid, p, input) {
   const mouse = st.mouse && st.mouse.active && !st.touch;
   const at = mouse ? landing(raid, p, e.d, ...raid.screenToWorld(st.mouse.x, st.mouse.y)) : throwTarget(raid, p, e.d, ta);
   if (go) { startThrow(raid, p, e.it, at.x, at.y); return; }
-  p.throwAt = { x: at.x, y: at.y, r: (e.d.rad || 1) * TILE, kind: e.d.kind, range: throwRange(p, e.d) };
+  p.throwAt = { x: at.x, y: at.y, cast: !!e.d.cast, r: (e.d.rad || 1) * TILE, kind: e.d.kind, range: throwRange(p, e.d) };
   if (mouse || Math.hypot(ta.x, ta.y) > 0.12) p.face = p.aim = Math.atan2(at.y - p.y, at.x - p.x);
 }
 

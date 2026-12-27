@@ -11,7 +11,7 @@ const idIn = (it) => (typeof it === 'string' ? it : it?.id);
 export const numberOf = (it) => places.get(idIn(it)) || 0;
 /** The id behind a number that has come over the line, or ''. Whether it is the right sort of thing is for the caller to look at. */
 export const idOf = (n) => ids[n - 1] || '';
-/** The same for what can be thrown, 7 bits, counted from 0; −1 for anything else. */
+/** The same for what can be thrown, 8 bits, counted from 0; −1 for anything else. */
 export const throwNumber = (it) => throws.indexOf(idIn(it));
 export const throwOf = (n) => throws[n] || '';
 /** A short sum over the whole catalogue: equal on both pages, or they do not play together. */

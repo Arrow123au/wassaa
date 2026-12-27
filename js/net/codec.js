@@ -8,7 +8,7 @@
 import { TAU } from '../core/util.js';
 
 /** Goes up with every change of a table below. It stands in the name of the raid's room: pages that write differently never meet. */
-export const PROTOCOL = 3;
+export const PROTOCOL = 4;
 export const roomName = (code) => 'fl' + PROTOCOL + '-' + code.toLowerCase();      // the platform allows ^[a-z0-9][a-z0-9_.-]{0,47}$
 /** A short sum over a list of texts. Items travel as their place in the catalogue, so both pages must have the same one in the same order. */
 export function fingerprint(list) {
@@ -87,7 +87,7 @@ const foe = nth(8, FOES), exit = nth(4, EXITS);
 /** `p`: where I am and what I do, on every message, with my own clock (18 bits: 43 minutes) to which everything else in it refers. */
 export const ME = record({
   at: clock(18), x: num(PLACE + 1, 0.5), y: num(PLACE + 1, 0.5), face: turn(8), aim: turn(9), gait: word(2, 'stand', 'sneak', 'walk', 'sprint'), hp: share(6),
-  life: word(2, 'up', 'down', 'dead', 'out'), act: word(4, '', 'reload', 'heal', 'throw', 'search', 'unlock', 'help', 'radio', 'exit', 'away'),
+  life: word(2, 'up', 'down', 'dead', 'out'), act: word(4, '', 'reload', 'heal', 'throw', 'search', 'unlock', 'help', 'radio', 'exit', 'away', 'strike'),
   gun: num(2), lamp: num(2), laser: flag, bleed: flag, exit, rest: num(6),       // lamp: 0 off, else its strength; rest: s that he can still lie there (life 'down')
   paid: flag,                                                                    // the card for this crossing is spent, as far as he knows (CoRaid.crossing)
 });
@@ -116,7 +116,8 @@ const place = { x: num(PLACE), y: num(PLACE) };
 const TYPES = Object.entries({
   // All pellets of one shot on one enemy are one hit. dmg: what it has taken off his hit points; part: 0 head, 1 body, 2 limbs, + 3 if armour was in the way;
   // flags: 1 a bleeding wound, 2 the armour has stopped it, 4 it leaves behind what the 持ち味 of the gun or the round does (raid/traits.js leave)
-  hit: { foe: must(foe), dmg: num(12, 0.5), part: num(3), flags: num(3) },
+  // 8 a close strike, for which neither range nor wear comes from the gun in hand
+  hit: { foe: must(foe), dmg: num(12, 0.5), part: num(3), flags: num(4) },
   door: { n: num(3), open: flag },
   switch: { n: num(2), left: num(7, 0.5) },                                      // left: s until what it calls is there, as in the world (until)
   pay: { exit: must(exit), own: flag },                                          // own: he has paid for it himself, and does not only say once more that it is open
@@ -124,7 +125,7 @@ const TYPES = Object.entries({
   box: { n: must(nth(9, 511)) },                                                 // a rival takes something. In pairs: 255 + his number, then 0 for the crate or the number of the body (coworld.js)
   // when: how late it was in the raid, in s, for a host who slept then (coworld.js died). With the place, so that he lies at the same spot on every page
   died: { foe: must(foe), by: nth(3, SEATS), head: flag, helpers: row(SEATS, flag), when: num(11), ...place },
-  toss: { kind: num(7), foe, ...place, tx: num(PLACE), ty: num(PLACE), fuse: num(8, 0.05) },      // foe: null = he himself has thrown it
+  toss: { kind: num(8), foe, ...place, tx: num(PLACE), ty: num(PLACE), fuse: num(8, 0.05) },      // foe: null = he himself has thrown it
   noise: { kind: num(4), r: num(6, 32) },
   voice: { foe: must(foe), line: num(4) },
   help: { who: num(2) },                                                         // the seat he helps up

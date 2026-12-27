@@ -119,7 +119,19 @@ function words(d) {
   if (!w) {
     const name = [d.name, d.short];
     const kind = [TYPE_NAMES[d.type], CAT_NAMES[d.cat], WCLASS[d.wclass] && WCLASS[d.wclass].name, PART_SLOTS[d.slot] && PART_SLOTS[d.slot].name, traitOf(d) && traitOf(d).name, rarOf(d) >= 6 ? RARITY_NAMES[rarOf(d)] : ''].filter(Boolean);
-    const more = fold(kind.concat(d.type === 'ammo' ? d.name : '', factLine(d), fitsText(d)).join(' '));
+    if (d.coast) kind.push('沿岸市');
+    if (d.parcel) {
+      kind.push('開封', d.parcel.every((a) => def(a.id).type === 'ammo') ? '弾薬箱' : '封入品 セット');
+      for (const a of d.parcel) if (def(a.id).type === 'ammo') kind.push(CALIBERS[def(a.id).caliber]?.name);
+    }
+    if (d.mount) kind.push('取付金具', '照準器');
+    if (d.cast) kind.push('発射装置');
+    if (d.plate) kind.push('防護板');
+    if (d.blade) kind.push('近接');
+    if (d.points) kind.push(...d.points.map((id) => LOCK_BY_ID[id].zone));
+    if (d.survey || d.points) kind.push(d.radius ? '測量器具' : '地図');
+    if (d.cradle) kind.push('収納', TYPE_NAMES[d.cradle]);
+    const more = fold(kind.concat(d.type === 'ammo' ? d.name : '', d.parcel ? '' : factLine(d), fitsText(d)).join(' '));
     hay.set(d.id, w = { name: fold(name[0]), short: fold(name[1]), more: more + SAID.filter(([n]) => more.includes(n)).map((c) => c[1]).join(' '), say: name[0] + '|' + (name[1] || ''), sayKind: kind.join('|') });
   }
   return w;
@@ -134,20 +146,28 @@ export function finder(query, reads = null) {
   const kana = parts.map((q) => /^[ぁ-\u3096ー]+$/.test(q));
   return (d) => {
     const w = words(d);
-    let rank = 9;
-    parts.forEach((q, i) => {
+    let rank = 4;
+    for (let i = 0; i < parts.length; i++) {
+      const q = parts[i];
       const r = w.name.startsWith(q) || w.short.startsWith(q) ? 4 : w.name.includes(q) || w.short.includes(q) ? 3 : kana[i] && reads && reads(w.say, q) ? 2
         : w.more.includes(q) || (kana[i] && reads && q.length > 1 && reads(w.sayKind, q)) ? 1 : 0;
+      if (!r) return 0;
       rank = Math.min(rank, r);
-    });
+    }
     return rank;
   };
 }
 /** Items a search finds, the best matches first and those in the order they came. */
 export function search(items, query, reads = null) {
   const f = finder(query, reads), rank = new Map();
-  const of = (it) => { if (!rank.has(it.id)) rank.set(it.id, f(def(it))); return rank.get(it.id); };
-  return items.filter((it) => of(it) > 0).map((it, i) => [it, i]).sort((a, b) => of(b[0]) - of(a[0]) || a[1] - b[1]).map((e) => e[0]);
+  // Four ranks. Preserve input order within each without sorting repeated items.
+  const hits = [[], [], [], []];
+  for (const it of items) {
+    let r = rank.get(it.id);
+    if (r === undefined) { r = f(def(it)); rank.set(it.id, r); }
+    if (r) hits[4 - r].push(it);
+  }
+  return hits[0].concat(hits[1], hits[2], hits[3]);
 }
 
 // ------------------------------------------------------------------ selling many at once

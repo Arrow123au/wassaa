@@ -16,3 +16,8 @@ import './ico_atoll.js';
 import './ico_capedive.js';
 import './ico_shore.js';
 import './ico_quay.js';
+import './ico_coastmounts.js';
+import './ico_coastkit.js';
+import './ico_coastcases.js';
+import './ico_coastmarks.js';
+import './ico_coastwinter.js';

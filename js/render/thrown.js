@@ -9,6 +9,7 @@
 //   drawThrowAim(g, at, p, t, zoom)     p.throwAt: arc, landing point, reach, in the colour of the kind
 //   drawBurning / drawFlames            raid.clouds fire: glowing ground (under people) / flames (over them)
 //   drawFlares                          raid.clouds flare
+import { arcHeight, flight } from '../raid/throw.js';
 import { alphaSprite, calm, clamp, fbm, hash2, makeCanvas, sstep } from './soft.js';
 
 const TAU = Math.PI * 2;
@@ -107,7 +108,7 @@ export function drawThrown(g, raid, t, sees) {
     const dir = Math.atan2(o.ty - o.sy, o.tx - o.sx);
     if (!o.landed && !still) {   // a short trail so that the eye finds it
       g.strokeStyle = col; g.lineCap = 'round';
-      const k0 = Math.max(0, (o.t - 0.1) / o.fly), k1 = Math.min(1, o.t / o.fly), h = Math.min(46, 12 + o.fly * 40) * 0.9;
+      const k0 = Math.max(0, (o.t - 0.1) / o.fly), k1 = Math.min(1, o.t / o.fly), h = arcHeight(o.d, o.fly) * 0.9;
       const ax = o.sx + (o.tx - o.sx) * k0, ay = o.sy + (o.ty - o.sy) * k0 - Math.sin(k0 * Math.PI) * h, m = (k0 + k1) / 2;
       const mx = o.sx + (o.tx - o.sx) * m, my = o.sy + (o.ty - o.sy) * m - Math.sin(m * Math.PI) * h;
       g.globalAlpha = 0.16; g.lineWidth = 5; g.beginPath(); g.moveTo(ax, ay); g.lineTo(mx, my); g.lineTo(o.x, y); g.stroke();
@@ -157,11 +158,11 @@ function rings(g, x, y, t, col, still) {
 /* ------------------------------------------------------------------------------------------ preview */
 const STEPS = 18;
 /** Height of the arc over the ground as throw.js flies it (px on the picture). */
-const lift = (d) => Math.min(46, 12 + Math.max(0.22, d / 540) * 40) * 0.9;
+const lift = (at, d) => arcHeight(at, flight(at, d)) * 0.9;
 
 /** The arc from the hand to the landing point as short strokes. Also used to thin the fog over it. */
 export function arcPath(g, p, at, shift) {
-  const dx = at.x - p.x, dy = at.y - p.y, d = Math.sqrt(dx * dx + dy * dy), h = lift(d);
+  const dx = at.x - p.x, dy = at.y - p.y, d = Math.sqrt(dx * dx + dy * dy), h = lift(at, d);
   if (d < 20) return;
   const k0 = 13 / d;
   g.beginPath();

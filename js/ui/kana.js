@@ -2,6 +2,7 @@
 // READ holds the usual readings of the kanji in item names; a query matches when it can be read along the text from any place on.
 // Voicing, small kana and doubled consonants do not matter (はこ = ばこ, やっきょう = やくきょう). Loaded with the first search.
 const READ = `螺ら 宇う 宙ちゅう 約やく
+降ふ,お,こう,おり 囲かこ,い 冴さ,さえ 凍こお,い,とう 薪まき,たきぎ,しん
 弾だん,たま,はず 用よう 銃じゅう,つつ 器き,うつわ 鍵かぎ,けん 箱はこ,そう 発はつ,ほつ 金きん,かな,かね,こん 倉そう,くら 船ふね,ふな,せん 灯とう,ひ,あかり,とも,どん 手て,しゅ,た 光ひかり,こう,ひか 防ぼう,ふせ
 音おん,おと,ね 水みず,すい,みな 身み,しん 具ぐ 板いた,ばん 筒つつ,とう 甲こう,かぶと,かん 床しょう,とこ,ゆか 工こう,く 長ちょう,なが 消しょう,け 付つき,つけ,ふ,つ 電でん 装そう,しょう 入いり,いれ,にゅう,い 大おお,だい,たい 子こ,し,ご
 備び,そな 握にぎり,あく,にぎ 機き,はた 小こ,しょう,お,あ 二に,ふた 型かた,けい 真ま,しん 木き,もく,こ,ぼく 面めん,おもて,つら 胴どう 式しき 缶かん 帽ぼう 抜ぬき,ばつ,ぬ 鉄てつ,くろがね 形かた,けい,ぎょう,がた 品しな,ひん 合ごう,あい,あわせ,がっ,かっ 棚たな
@@ -65,7 +66,8 @@ const READ = `螺ら 宇う 宙ちゅう 約やく
 推すい,お 域いき 恒こう,つね 燭しょく 漆うるし,しつ 店みせ,てん 揃そろ 汗あせ,かん 納のう,おさ,なっ,な 版はん 裸はだか,ら 芝しば
 居い,きょ 踊おど,よう 挿さ,そう 椅い 眠ねむ,みん 竪たて 声こえ,こわ,せい,しょう 涼すず,りょう 譜ふ 宛あ,あて 簿ぼ 唱うた,しょう
 来く,き,らい,こ 許ゆる,きょ,もと 陰かげ,いん 共とも,きょう 参さん,まい 喫きつ 幻まぼろし,げん 景けい 功こう 労ろう 牌はい,ぱい 迷めい,まよ
-崩くず,ほう 臨りん,のぞ 校こう 貸か,かし 崖がけ,がい 箸はし 鶏にわとり,けい,どり 届とど,とどけ 叉さ,しゃ,また 繍しゅう 蛾が 英えい 私し,わたくし,わたし 汽き 罐かん,かま 病びょう,やまい,や 院いん 踏ふ,とう`;
+崩くず,ほう 臨りん,のぞ 校こう 貸か,かし 崖がけ,がい 箸はし 鶏にわとり,けい,どり 届とど,とどけ 叉さ,しゃ,また 繍しゅう 蛾が 英えい 私し,わたくし,わたし 汽き 罐かん,かま 病びょう,やまい,や 院いん 踏ふ,とう
+暮く,ぼ 犬いぬ,けん 霞かすみ,か 烏からす,う 秋あき,しゅう 鷹たか,おう 隼はやぶさ,しゅん 至いた,し 浦うら,ほ 筋すじ,きん 沫しぶき,あわ,まつ 率りつ,そつ 杖つえ,じょう 鉢はち,はつ 錫すず,しゃく 濃こ,のう 吹ふ,すい 紺こん 茜あかね,せん 晴は,せい 若わか,じゃく 危あぶ,き 険けわ,けん 財ざい,さい 鹿しか,ろく,か`;
 
 /** Voiced and small kana are written as plain ones, ヴァ as ば. */
 const VOICED = 'がぎぐげござじずぜぞだぢづでどばびぶべぼぱぴぷぺぽぁぃぅぇぉゃゅょっゎゔ', PLAIN = 'かきくけこさしすせそたちつてとはひふへほはひふへほあいうえおやゆよつわう';
@@ -90,21 +92,35 @@ const HIRA = (c) => String.fromCharCode(c.charCodeAt(0) - 0x60);
 const cache = new Map();
 /** The text as a list of steps: a string (kana and signs) or a list of readings. */
 function steps(text) {
-  let l = cache.get(text);
-  if (l) return l;
-  l = [];
+  const entry = cache.get(text);
+  if (entry) return entry;
+  const l = [];
   const t = readings(), s = text.normalize('NFKC').toLowerCase().replace(/[ァ-ヶ]/g, HIRA);
   let run = '';
   const flush = () => { for (const c of plain(run)) l.push(c); run = ''; };
   for (const c of s) { const r = t.get(c); if (r && r.length) { flush(); l.push(r); } else if (c === '々') { flush(); l.push(l[l.length - 1] || c); } else run += c; }
   flush();
-  cache.set(text, l);
-  return l;
+  // A match can only begin at a character boundary or the start of a reading.
+  let initials = '';
+  for (const step of l) {
+    if (typeof step === 'string') initials += step;
+    else for (const reading of step) initials += reading[0];
+  }
+  const value = { list: l, initials };
+  cache.set(text, value);
+  return value;
 }
+// A single keystroke compares the same query with every item. Keep just that query.
+let lastQuery = '', queryKana = '';
 /** Can some place of the text (kanji, kana, signs) be read as the query? The query may stop in the middle of a reading. */
 export function reads(text, query) {
-  const q = plain(String(query).normalize('NFKC').replace(/[ァ-ヶ]/g, HIRA)), l = steps(text);
-  if (!q) return false;
+  const key = String(query);
+  if (key !== lastQuery) {
+    queryKana = plain(key.normalize('NFKC').replace(/[ァ-ヶ]/g, HIRA));
+    lastQuery = key;
+  }
+  const q = queryKana, { list: l, initials } = steps(text);
+  if (!q || !initials.includes(q[0])) return false;
   const go = (i, k) => {
     if (k >= q.length) return true;
     if (i >= l.length) return false;
