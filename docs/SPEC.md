@@ -388,6 +388,21 @@ jewel and art goods; cape always: fog samples, gold bars, electronics, tools, of
 `port`. The shared inventory still supplies handovers. The tug job can earn credit on the same
 trip as its prerequisite power job. Claim the power reward first.
 
+The 80 jobs keep the original 64 ids, order and conditions. The final 16 in `TRADER_TASKS` give each
+ordinary map four jobs from the five traders other than Minato. Each row below is two pairs. The job on
+the right of an arrow requires the one on its left. A switch and its ride can both count on the same trip,
+as can a kill goal completed on the way to a permanent exit. The player claims the rewards in order.
+
+| Map | Switch → ride | Second pair |
+|---|---|---|
+| port | `sw_feeder` → `power_barge` | `outer_ferry` → hand in `g_dc_pilot` |
+| refinery | `sw_turbine` → `railcar` | four strays with an SMG → `lifeboat` |
+| shipyard | `sw_bridge` → `carrier` | `mooring` → hand in `g_dc_launch` |
+| cape | `sw_signallamp` → `signal_boat` | four wardens → `gauge_pier` |
+
+These routes use no random or paid exits. Kills count across the named map. Regional handovers can use
+earlier finds and appear in both the map filter and 納品. See SYSTEMS §7 and `tests/widejobs.test.mjs`.
+
 GameMap API (core): `w, h, tile, pxW, pxH, tiles (Uint8Array codes)`, `blocksMove(tx,ty)`,
 `blocksSight(tx,ty)`, `bulletBlock(tx,ty) → 0|1(low)|2(full)`, `walkable(tx,ty)`, `isIndoor(tx,ty)`,
 `surfaceAt(x,y)`, `moveCircle(x,y,r,dx,dy) → {x,y}`, `raySight(x0,y0,x1,y1) → bool`,
