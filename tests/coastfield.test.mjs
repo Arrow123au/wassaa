@@ -198,6 +198,17 @@ test('an enemy at arm\'s length goes before a parcel, on the way in and between 
   assert.equal(turn(false), 'container', 'and the lid is still under his hand');
 });
 
+test('loading does not hide the strike, and the strike breaks it off. What is in the gun stays in it', () => {
+  const { r, p, a, b } = setup(), w = p.activeWeapon();
+  w.ld.n = 2;
+  assert.ok(p.startReload(r)); r.updateInteract();
+  assert.equal(r.interactTarget?.type, 'strike'); assert.ok(r.interact());
+  assert.equal(p.reload, null); assert.equal(w.ld.n, 2); assert.equal(b.q, 1); assert.ok(a.hp < 120);
+  assert.equal(p.startReload(r), false, 'not in the middle of the swing');
+  for (let i = 0; i < 30; i++) p.tick(r, 1 / 60);
+  assert.ok(p.startReload(r));
+});
+
 test('a fitted insert takes 20% of the wear on the worn body armor, never changes injury or protects the helmet', () => {
   const k = COAST.find(d => d.plate && d.uses > 1);
   const gear = t => Object.values(ITEMS).find(d => d.type === t && (t === 'rig' ? !d.tier && d.grid[0] >= 2 && d.grid[1] >= 2 : d.dur > 30));
