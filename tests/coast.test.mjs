@@ -245,6 +245,16 @@ test('the ten market categories are available as one discovery chapter, without 
   assert.equal(dexRows(p, { ...q, q: d.name })[0].d.id, d.id);
 });
 
+test('short names are whole words: they label the strike button in a raid and the list of marks on the map', () => {
+  for (const [name, word] of [['船大工の斧', '斧'], ['鉄のくさび', 'くさび'], ['危険区図', '危険図'], ['西中区図', '西中図'], ['東中区図', '東中図']]) {
+    const list = COAST.filter(d => d.name.endsWith(name));
+    assert.ok(list.length >= 4, name);
+    for (const d of list) assert.ok(d.short.endsWith(word), d.name + ' → ' + d.short);
+  }
+  const guides = [...group('chart'), ...group('scope')];
+  assert.equal(new Set(guides.map(d => d.short)).size, guides.length);
+});
+
 test('the winter crossing keeps the first 3,279 entries and adds exactly three choices per new use reference', () => {
   const old = COAST.slice(0, 3279);
   const totals = (list) => Object.fromEntries([...new Set(list.map(marketGroup))].map(k => [k, list.filter(d => marketGroup(d) === k).length]));
