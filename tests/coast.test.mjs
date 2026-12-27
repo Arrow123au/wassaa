@@ -17,6 +17,7 @@ import { autoPlace, makeGrid, pouchRefuses } from '../js/game/inventory.js';
 import { def, newItem, itemWeight } from '../js/game/itemutil.js';
 import { dexAdd, dexCode, inDex } from '../js/game/dex.js';
 import { gunDef, partFits } from '../js/game/gun.js';
+import { CALIBERS } from '../js/data/gunsys.js';
 import { contentsOf, unseal } from '../js/game/unseal.js';
 import { fitsOwned, marketGroup, marketOffer, marketLevel } from '../js/game/coastshop.js';
 
@@ -104,6 +105,13 @@ test('every sealed kit has a unique bill of goods. No nesting, gated weapons, ma
   }
   assert.equal(guns, 361);
   assert.equal(seen.size, 1698 + 189);
+});
+
+test('a carton names its calibre as the guns and the rounds in it do', () => {
+  for (const d of group('rounds')) {
+    const cal = CALIBERS[def(d.parcel[0].id).caliber].name;
+    assert.ok(d.name.startsWith(cal + '・'), d.name + ' / ' + cal);
+  }
 });
 
 test('open all 1,887 boxes, including split stacks. Each item lands in the warehouse once and is discovered', () => {
