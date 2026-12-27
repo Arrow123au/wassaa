@@ -7,7 +7,7 @@ import { VAULT_BY_ID } from '../data/vaults.js';
 import { LOCKS } from '../data/locks.js';
 import { NOISE, TILE } from '../config.js';
 import { def } from '../game/itemutil.js';
-import { allItems } from '../game/inventory.js';
+import { allItems, autoPlaceAny } from '../game/inventory.js';
 import { emit } from '../core/events.js';
 
 export const KEY_TIME = 1.1, FORCE_TIME = 9;
@@ -75,15 +75,27 @@ export function stopUnlock(raid) {
   emit('unlock', { a: raid.player, phase: 'cancel', way: u.way, c: u.c });
 }
 
-/** One use of the key or the tool is gone, unless a practised hand (from Lv 16 of 錠前) has spared it. */
+/** One use of the key or the tool is gone (true), unless a practised hand (from Lv 16 of 錠前) has spared it. */
 export function wearOut(raid, it) {
   const spare = raid.player.sk.lock.keep;
-  if (spare > 0 && raid.luck.chance(spare)) return;
-  if (it.q > 1) { it.q--; return; }
+  if (spare > 0 && raid.luck.chance(spare)) return false;
+  if (it.q > 1) { it.q--; return true; }
+  it.q = 0;
   raid.player.removeCarried(it);
   raid.carried?.set(it.id, Math.max(0, (raid.carried.get(it.id) || 0) - 1));
   emit('toast', { msg: def(it).name + (def(it).type === 'key' && !VAULT_BY_ID[def(it).vault]?.card ? 'が折れた' : 'を使い切った'), kind: 'info' });
   raid.onInventoryChanged();
+  return true;
+}
+
+/** Somebody else had opened it in the same moment, and one key is enough: that use is mine again. If it was the last one, the key is back in the bag, or at my feet. */
+export function wornInVain(raid, it) {
+  if (!it.q++ && raid.state === 'play') {
+    if (autoPlaceAny(raid.playerGrids(), it)) raid.carried.set(it.id, (raid.carried.get(it.id) || 0) + 1);
+    else raid.dropItem(it, raid.player.x, raid.player.y, true);
+    raid.onInventoryChanged();
+  }
+  emit('toast', { msg: '仲間も開けていた。' + def(it).name + 'の1回分が戻った', kind: 'info' });
 }
 
 /** One of the others (or somebody, nobody knows any more who: null) has opened it, and so it is open for all. What I have done at it myself was in vain. */

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { TILE as T } from '../js/config.js';
 import { makeRng } from '../js/core/util.js';
-import { clearAll } from '../js/core/events.js';
+import { clearAll, on } from '../js/core/events.js';
 import { MAPS, DESTINATIONS } from '../js/data/maps.js';
 import QUAY from '../js/data/cat/quay.js';
 import { VAULTS, VAULT_BY_ID, vaultCells } from '../js/data/vaults.js';
@@ -184,4 +184,28 @@ for (const n of [2, 3, 4]) test(n + ' pages: guest opens a floating vault, every
       assert.equal(keyFor(r, v.id)?.q, p === guest ? v.uses - 1 : undefined);
     }
   } finally { clearAll(); }
+});
+
+test('everybody has the same key, and all press in the same moment: the door takes one use in all, also of a key that was used up with it', () => {
+  // press: who does so; spare: whose practised hand spares the use; left: what is in every bag once all have heard of each other
+  for (const [map, grade, q, press, spare, left] of [
+    ['port', 1, 6, [0, 1], [], [5, 6]], ['refinery', 2, 4, [0, 1, 2], [], [3, 4, 4]], ['cape', 3, 1, [0, 1, 2, 3], [], [0, 1, 1, 1]], ['shipyard', 3, 2, [1, 2], [], [2, 1, 2]],
+    ['port', 3, 2, [2], [], [2, 2, 1]], ['port', 1, 6, [0, 1], [0], [6, 5]], ['refinery', 1, 1, [0, 1, 2], [0, 2], [1, 0, 1]],
+  ]) {
+    const v = VAULTS[map][grade - 1], says = [];
+    const w = pages(left.length, { map, seed: 419, calm: true, kit(p) { const it = newItem(v.key); it.q = q; assert.ok(autoPlace(p.loadout.backpack.g, it)); } });
+    const uses = () => w.pages.map((p) => keyFor(p.raid, v.id)?.q ?? 0), stay = () => { for (const p of w.pages) stand(p.raid, v, 3 + p.me * .15); };
+    try {
+      stay(); w.run(1.2); stay(); on('toast', ({ msg }) => { if (msg.includes('戻った')) says.push(msg); });
+      for (const p of w.pages) {
+        p.raid.player.sk.lock.keep = spare.includes(p.me) ? 1 : 0;
+        if (press.includes(p.me)) { w.page = p; assert.ok(p.raid.interact()); w.page = null; }
+      }
+      const spent = left.map((n, me) => (press.includes(me) && !spare.includes(me) ? q - 1 : q));
+      assert.deepEqual(uses(), spent); w.run(5);
+      assert.deepEqual(uses(), left, map + ' ' + grade);
+      assert.equal(says.length, left.filter((n, me) => n > spent[me]).length);
+      for (const p of w.pages) assert.ok(p.raid.map.doors[grade].open && !p.raid.picked[v.key] && p.raid.ground.length === w.pages[0].raid.ground.length, 'and it is no find');
+    } finally { clearAll(); }
+  }
 });
