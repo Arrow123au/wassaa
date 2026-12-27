@@ -172,10 +172,10 @@ export function search(items, query, reads = null) {
 }
 
 // ------------------------------------------------------------------ selling many at once
-/** Units to keep because somebody wants them: what jobs, collections and upgrades still need together, plus enough for the largest swap or recipe. */
+/** Units to keep because somebody wants them: what jobs, collections and upgrades still need together, plus enough for the largest swap or recipe. A use without a number (how a blade or a sealed box works) keeps nothing. */
 export function keepCount(p, id) {
   let sum = 0, most = 0;
-  for (const u of usesOf(p, id)) if (STRONG[u.kind]) sum += u.n || 1; else most = Math.max(most, u.n || 1);
+  for (const u of usesOf(p, id)) if (STRONG[u.kind]) sum += u.n || 1; else most = Math.max(most, u.n || 0);
   return sum + most;
 }
 /**

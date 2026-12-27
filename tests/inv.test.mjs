@@ -195,6 +195,18 @@ test('a bulk sale leaves what somebody wants, free-issue goods, filled bags and 
   assert.equal(s.n, s.sell.reduce((n, it) => n + (it.n || 1), 0));
 });
 
+test('a bulk sale takes the sealed boxes, blades, plates, launchers and charts nobody asks for: how a thing works is no reason to keep it', () => {
+  const p = newProfile(), said = (d) => { const u = usesOf(p, d.id); return u.length > 0 && u.every((x) => x.kind === 'find' || x.kind === 'map'); };
+  const goods = ['parcel', 'blade', 'plate', 'cast', 'points', 'survey'].map((k) => Object.values(ITEMS).find((d) => d[k] && d.rarity < 6 && said(d)));
+  assert.ok(goods.every(Boolean));
+  for (const d of goods) {
+    assert.equal(keepCount(p, d.id), 0, d.id);
+    assert.equal(bulkSale(p, [newItem(d.id), newItem(d.id)]).sell.length, 2, d.id);
+  }
+  // what is still needed for a swap, a recipe or a lesson stays as before
+  for (const d of Object.values(ITEMS)) for (const u of usesOf(p, d.id)) assert.ok(u.n > 0 || u.kind === 'find' || u.kind === 'map', d.id + ' ' + u.kind);
+});
+
 test('the best find: value per cell, rarity and what somebody wants; scrap is not worth a word', () => {
   const p = newProfile(), scrap = sortItems(everything().filter((it) => def(it).type === 'junk'), 'value').slice(-6);
   assert.equal(bestFind(scrap, p), null);
