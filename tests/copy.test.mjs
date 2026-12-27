@@ -18,7 +18,9 @@ import { gunDef, partFits } from '../js/game/gun.js';
 import { applyRaidResult, beginRaid, deployNotes, deployWarning, emptyLoadout, fixBagKind, freeKitState, hotCat, hotDemand, migrate, netWorth, newProfile, saveLine, sellPrice, shopOffers, slotAccepts, SLOTS } from '../js/game/profile.js';
 import { barterOf } from '../js/game/shop.js';
 import { bodyReport, clinicOffer, collectReturns, insuranceCost, returnsReady } from '../js/game/care.js';
-import { dexCount, setStates } from '../js/game/dex.js';
+import { dexCount, hasMarked, isMarked, setMarked, setStates } from '../js/game/dex.js';
+import { activeRelay, bookRelay, receipts } from '../js/game/relay.js';
+import { PARCELS } from '../js/data/relay.js';
 import { activeDive } from '../js/game/dive.js';
 import { commsIntel, nextRaid } from '../js/game/intel.js';
 import { collectAll, readyUpgrades } from '../js/game/hideout.js';
@@ -73,6 +75,17 @@ test('progress comes back exactly: new, one raid, forty raids, every kit, all sk
   Object.assign(p.settings, { padMap: cleanMap({ fire: 'r1', throw: 'r2' }), keyMap: cleanKeyMap({ heal: 'KeyZ' }), uiScale: 1.15, tune: 'capehorn', padDead: 0.30000000000000004, quality: 'low' });
   p.shop.sold = { 'yoichi/a9_fmj': 2 }; p.sets = { letters: ['g_dc_unsent'] };
   await comesBack(p, 'after the player has set this and that');
+  // his marks, singly and on whole pages, a parcel that is booked and the receipts of others
+  const ids = Object.keys(ITEMS);
+  for (const id of [ids[3], 'cs_carton_001', 'cs_hold_004']) setMarked(p, id, true);
+  p.flags.relay.done = PARCELS.filter((x, i) => i % 3 === 1).map((x) => x.id);
+  assert.ok(bookRelay(p, PARCELS[0].id));
+  const back = readCopy(await comesBack(p, 'marks and parcels')).p;
+  assert.deepEqual([ids.filter((id) => isMarked(back, id)).length, activeRelay(back)?.id, receipts(back).size], [3, PARCELS[0].id, 22]);
+  for (const id of ids) setMarked(p, id, true);
+  p.flags.relay = { id: null, done: PARCELS.map((x) => x.id) };
+  const most = readCopy(await comesBack(p, 'everything marked, every parcel home')).p;
+  assert.ok(ids.every((id) => ITEMS[id].issue || isMarked(most, id)) && receipts(most).size === PARCELS.length);
 });
 
 test('saves of older versions go through a code as through the game itself', async () => {
@@ -194,7 +207,7 @@ function usable(p, what, raids = true) {
     else if (x && typeof x === 'object') for (const k of Object.keys(x)) { assert.ok(/^[\w/.-]{1,40}$/.test(k), what + ': a field "' + k.slice(0, 40) + '" at ' + at); walk(x[k], at + '.' + k); }
   };
   walk(p, 'p');
-  for (const [at, s] of strings) assert.ok(at === 'p.flags.callsign' ? [...s].length <= 8 : at === 'p.dex' ? /^[\w!~-]*$/.test(s) : /^[\w.-]{0,40}$/.test(s), what + ': ' + at + ' = ' + s.slice(0, 60));
+  for (const [at, s] of strings) assert.ok(at === 'p.flags.callsign' ? [...s].length <= 8 : at === 'p.dex' || at === 'p.flags.marks' ? /^[\w!~-]{0,40000}$/.test(s) : /^[\w.-]{0,40}$/.test(s), what + ': ' + at + ' = ' + s.slice(0, 60));
   assert.equal(Object.getPrototypeOf(p), Object.prototype); assert.equal({}.evil, undefined);
   equal(carried(migrate(again(p))), carried(p), what + ': opened once more it is the same');
   const grids = [p.stash, p.loadout.pockets, p.loadout.pouch, ...['rig', 'backpack'].map((k) => p.loadout[k]?.g).filter(Boolean)], items = allItems(grids);
@@ -208,7 +221,8 @@ function usable(p, what, raids = true) {
   }
   saveLine(p); deployWarning(p); deployNotes(p); freeKitState(p); hotDemand(p); hotCat(p); netWorth(p); dexCount(p); setStates(p); activeDive(p); skillSet(p); readyUpgrades(p); bodyReport(p); clinicOffer(p); insuranceCost(p); returnsReady(p);
   for (const id of TRADER_IDS) { shopOffers(p, id); barterOf(p, id); }
-  commsIntel(p, p.flags.map);
+  commsIntel(p, p.flags.map); activeRelay(p); receipts(p);
+  for (const it of items) hasMarked(p, it);
   const q = again(p), next = nextRaid(q);
   collectReturns(q); collectAll(q);
   beginRaid(q);
@@ -243,6 +257,9 @@ test('hostile codes do nothing, or leave a save that can be played', () => {
     'a body of other parts': (p) => { p.body = { hp: { head: -5, chest: 1e9, evil: 1, [XSS]: 1 }, frac: [XSS, 'legL', 'legL', 'constructor'], w: -1e9, e: 1e9, fr: 1e99, at: 1e15 }; },
     'times to come': (p) => { p.savedAt = 9e15; p.resetAt = 9e15; p.cut = 9e15; p.inRaid = { at: 9e15, backup: {} }; p.sync = { cloud: { rev: 9e15, wid: XSS }, past: [XSS] }; p.rev = 9e15; p.wid = XSS; },
     'rounds without end': (p) => { p.flags.demand = 1e300; p.flags.outs = 1e300; p.shop = { round: 1e300, sold: { [XSS]: 1, 'minato/a9_fmj': 1e300, 'constructor/constructor': 1, __proto__: 1 }, lv: { minato: [99, 1e9], [XSS]: [1, 1], constructor: [1, 1], nagi: XSS } }; p.returns = [{ round: 1e300, items: [newItem(gun)] }]; },
+    'marks that are none': (p) => { p.flags.marks = XSS; }, 'marks on no page': (p) => { p.flags.marks = '!999~zzz' + '----'.repeat(9000); }, 'marks as something else': (p) => { p.flags.marks = [XSS]; p.flags.relay = XSS; }, 'marks cut in a letter': (p) => { p.flags.marks = 'AAAAA'; p.flags.relay = [XSS]; },
+    'parcels nobody sent': (p) => { p.flags.relay = { id: XSS, done: [XSS, 'constructor', '__proto__', null, {}, PARCELS[1].id, PARCELS[1].id], step: 2, [XSS]: 1 }; },
+    'a parcel that is home and booked again': (p) => { p.flags.relay = { id: PARCELS[0].id, done: Array(1e4).fill(PARCELS[0].id) }; },
     'skills and collections': (p) => { p.skills = { [XSS]: 5, constructor: 5, heal: 1e300, load: -1, run: XSS }; p.skillRound = [1e300, XSS]; p.sets = { [XSS]: true, letters: [XSS, 'g_dc_unsent', 'constructor'], constructor: true }; p.tasks = { [XSS]: { state: 'done' }, constructor: { state: 'done' }, first_run: { state: XSS, progress: 1e300 } }; p.hideout = { bench: 99, store: -1, safe: 1e300, evil: 1, tray: XSS }; },
   };
   for (const [what, f] of Object.entries(cases)) {
