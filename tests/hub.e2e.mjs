@@ -195,7 +195,7 @@ async function run(width, height, how) {
   const clean = () => look(() => { document.getElementById('toasts').innerHTML = ''; });
   /** What the large map shows, what lies on top of something there and which names it has not (yet). */
   const chart = () => look(async () => {
-    const { BigMap } = await import('./js/ui/bigmap.js'), T = window.__T, m = T.M.MAPS[window.__fog.G.profile.flags.map], frame = () => new Promise((r) => requestAnimationFrame(r));
+    const { BigMap } = await import('./js/ui/bigmap.js'), { VAULTS, vaultLabel } = await import('./js/data/vaults.js'), T = window.__T, m = T.M.MAPS[window.__fog.G.profile.flags.map], frame = () => new Promise((r) => requestAnimationFrame(r));
     for (let i = 0; i < 200 && document.querySelector('.bigmap') && !BigMap.now(); i++) await frame();
     await frame(); await frame();
     const n = BigMap.now();
@@ -203,7 +203,7 @@ async function run(width, height, how) {
     const box = (q) => [q.x - q.w / 2, q.y - q.h / 2, q.x + q.w / 2, q.y + q.h / 2], round = (q, r) => [q.x - r, q.y - r, q.x + r, q.y + r], hit = (a, b) => Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > 0.1 && Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > 0.1;
     const w = m.rows[0].length * n.s, h = m.rows.length * n.s, over = [], KIND = { always: '常時', chance: '不定期', paid: '有料', switch: '要起動' };
     n.names.forEach((a, i) => {
-      const q = box(a), on = [...n.names.slice(i + 1).map((b) => [b.text, box(b)]), ...n.exits.map((e) => ['exit ' + e.n, round(e, n.r)]), ...n.panels.map((p) => [p.name + '’s mark', round(p, n.d)]), ...(n.whole ? [['the scale', n.bar]] : [])].filter(([, b]) => hit(q, b)).map(([t]) => t);
+      const q = box(a), on = [...n.names.slice(i + 1).map((b) => [b.text, box(b)]), ...n.exits.map((e) => ['exit ' + e.n, round(e, n.r)]), ...n.panels.map((p) => [p.name + '’s mark', round(p, n.d)]), ...n.vaults.map((v) => [v.v.name + '’s mark', round(v, 7)]), ...(n.whole ? [['the scale', n.bar]] : [])].filter(([, b]) => hit(q, b)).map(([t]) => t);
       if (q[0] < 0 || q[1] < 0 || q[2] > w || q[3] > h) on.push('the edge');
       if (on.length) over.push(a.text + ' on ' + on.join());
     });
@@ -219,7 +219,7 @@ async function run(width, height, how) {
     const v = document.querySelector('.bm-view').getBoundingClientRect();
     return { s: n.s, whole: n.whole, most: n.most, x: n.ox, y: n.oy, w, h, bw: n.bw, bh: n.bh, over, colours: colours.size, px: Math.min(...n.names.map((q) => q.px)), left: v.left, top: v.top, z: v.width / n.bw, share: Math.max(v.width / innerWidth, v.height / innerHeight),
       noExit: m.extracts.filter((e) => !has('exit', e.name)).map((e) => e.name), noKind: m.extracts.filter((e) => !has('exit', e.name, KIND[e.kind])).map((e) => e.name),
-      none: [...m.switches.filter((e) => !has('panel', e.name)), ...m.zones.filter((e) => !has('zone', e.name))].map((e) => e.name), scale: document.querySelector('.bm-bar').textContent, bar: document.querySelector('.bm-bar i').getBoundingClientRect().width / n.s / (v.width / n.bw),
+      none: [...m.switches.filter((e) => !has('panel', e.name)), ...m.zones.filter((e) => !has('zone', e.name))].map((e) => e.name), noVault: (VAULTS[m.id] || []).map(vaultLabel).filter((t) => !has('vault', t)), scale: document.querySelector('.bm-bar').textContent, bar: document.querySelector('.bm-bar i').getBoundingClientRect().width / n.s / (v.width / n.bw),
       ends: ['out', 'in'].map((a) => document.querySelector('.bm-zoom [data-act="' + a + '"]').getAttribute('aria-disabled')).join() };
   });
   /** A press whose click has arrived: on a busy machine a finger's comes later than the tap is reported. One that the browser swallows changes nothing, and that is found. */
@@ -238,6 +238,7 @@ async function run(width, height, how) {
     const z = steps.at(-1), over = steps.flatMap((q) => q.over);
     check(N + 'every exit has its name at once, with its kind from the first step on; nothing lies on top of anything, at any step', !over.length && steps.every((q) => !q.noExit.length && q.px >= smallest) && steps.slice(1).every((q) => !q.noKind.length), { over: over.slice(0, 6), names: steps.map((q) => [q.px, q.noExit, q.noKind]) });
     check(N + 'one step with + brings every name that had no room, and at the end + says that it is the end', steps.length > 2 && steps.every((q, i) => !i || (q.s > steps[i - 1].s && !q.whole && !q.none.length)) && z.ends === 'false,true', steps.map((q) => [+q.s.toFixed(2), q.none.length, q.ends]).concat([z.none]));
+    check(N + 'nearer, every padlock on the water says which vault it is', !z.noVault.length, steps.map((q) => q.noVault));
     await rules('出撃 地図 ' + map + ' near', '#modal');
     if (hands) {
       await hit('.bm-zoom [data-act="whole"]');

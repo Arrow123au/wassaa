@@ -11,7 +11,7 @@ import { Pad } from '../core/pad.js';
 import { UI, lay, rectOf } from '../core/scale.js';
 import { clamp, esc } from '../core/util.js';
 import { MapView, mapGestures } from './mapview.js';
-import { VAULTS, vaultCells } from '../data/vaults.js';
+import { VAULTS, vaultCells, vaultLabel } from '../data/vaults.js';
 import { EX_COLOR, KINDS, TILE_RGB, vaultMark } from './mapui.js';
 import { sheet, svg } from './kitui.js';
 
@@ -37,7 +37,7 @@ const around = (x, y, hw, hh) => [x - hw, y - hh, x + hw, y + hh];
 /**
  * At `s` px a tile: { r, d, exits: [{ n, kind, x, y }], panels: [{ n, x, y }], names: [{ of, text, word, x, y, w, h, px … }] }, px of the chart, x and y the middle.
  * width(text, px, bold) measures. o.px, o.small: type of the exits and of the districts; o.taken: [x0, y0, x1, y1] that have to stay free (the scale).
- * Exits come first, those with the least room before the others, then the dangerous districts, the panels and the other districts. What has no room is left out until the chart is larger.
+ * Exits come first, those with the least room before the others, then the dangerous districts, the panels, the other districts and the vaults on the water. What has no room is left out until the chart is larger.
  */
 export function layNames(m, s, width, { px = 12, small = 11.5, taken = [] } = {}) {
   const W = m.rows[0].length * s, H = m.rows.length * s, r = clamp(Math.round(s * 1.9), 10, 14), d = clamp(Math.round(s * 1.3), 5, 9);
@@ -76,6 +76,7 @@ export function layNames(m, s, width, { px = 12, small = 11.5, taken = [] } = {}
   zones(3, 3);                                      // before the plates of the panels: one of those on a red district without a name would be taken for its name
   for (const q of panels) { const w = width(q.name, px, true) + (q.n ? h + 9 : 10), at = places(q, d, w)[0]; if (at) put({ of: 'panel', n: q.n, text: q.name, px, x: at[0], y: at[1], w, h }); }
   zones(2, 1);
+  for (const q of vaults) { const text = vaultLabel(q.v), w = width(text, px, true) + 10, at = places(q, 8, w)[0]; if (at) put({ of: 'vault', text, color: q.v.color, px, x: at[0], y: at[1], w, h }); }
   return { r, d, exits, panels, names, posts, vaults };
 }
 
@@ -154,7 +155,8 @@ function drawChart(c, m, s, L) {
     if (n.of === 'zone') continue;
     const x = n.x - n.w / 2;
     c.fillStyle = 'rgba(5,8,7,0.84)'; c.fillRect(x, n.y - n.h / 2, n.w, n.h);
-    c.font = '700 ' + n.px + JP; c.textAlign = 'left'; c.fillStyle = '#e8e4d8'; c.fillText(n.text, x + 5, n.y + 0.5);
+    c.font = '700 ' + n.px + JP; c.textAlign = 'left'; c.fillStyle = n.color || '#e8e4d8'; c.fillText(n.text, x + 5, n.y + 0.5);
+    if (n.of === 'vault') continue;
     if (n.of === 'panel') { if (n.n) ring(c, x + n.w - n.h / 2 - 1, n.y, n.h / 2 - 1, n.n, EX_COLOR.switch); continue; }
     c.textAlign = 'right'; c.fillStyle = EX_COLOR[n.kind]; c.fillText(n.word, x + n.w - 5, n.y + 0.5);
   }
