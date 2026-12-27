@@ -94,3 +94,32 @@ test('turn a revealed item in a loot box while searching, preserving the order a
   assert.ok(!s.turnItem(a));
   assert.equal(changed, 1);
 });
+
+test('touch and pen stay on the same edge for several frames before scrolling', () => {
+  const { edgeReady } = __invTest, bags = {}, loot = {};
+  for (const type of ['touch', 'pen']) {
+    const d = { type, x: 50, y: 40 };
+    const step = (t, sc = bags, down = true) => edgeReady(d, sc, down, t);
+    assert.equal(step(0), false);
+    assert.equal(step(700), false); // no frames in between
+    for (let ms = 730; ms <= 850; ms += 30) assert.equal(step(ms), false);
+    d.x += 3; d.y -= 4; // small drift
+    assert.equal(step(869), false);
+    assert.equal(step(870), true);
+    assert.equal(step(886), true);
+    d.y += 18;
+    assert.equal(step(900), false);
+    for (let ms = 920; ms <= 1100; ms += 20) assert.equal(step(ms), false);
+    assert.equal(step(1120), true);
+    assert.equal(step(1140, loot), false);
+    for (let ms = 1180; ms <= 1340; ms += 40) assert.equal(step(ms, loot), false);
+    assert.equal(step(1360, loot, false), false); // other edge
+    for (let ms = 1380; ms <= 1560; ms += 20) assert.equal(step(ms, loot, false), false);
+    assert.equal(step(1580, loot, false), true);
+  }
+  const mouse = { type: 'mouse', x: 90, y: 12 };
+  assert.equal(edgeReady(mouse, bags, false, 0), false);
+  mouse.x += 30;
+  assert.equal(edgeReady(mouse, bags, false, 219), false);
+  assert.equal(edgeReady(mouse, bags, false, 220), true);
+});

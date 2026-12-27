@@ -2556,6 +2556,21 @@ function findTarget(s, x, y) {
   return null;
 }
 
+// A long gap between frames does not tell us how long the finger was still.
+// Count up to 50 ms per frame for touch and pen. Mouse scrolling keeps its original timer.
+function edgeReady(d, sc, dir, now) {
+  const e = d.edge;
+  if (!e || e.sc !== sc || e.dir !== dir ||
+      (d.type !== 'mouse' && Math.hypot(d.x - e.x, d.y - e.y) > TOUCH_SLOP)) {
+    d.edge = { sc, dir, x: d.x, y: d.y, t: now, held: 0 };
+    return false;
+  }
+  if (d.type === 'mouse') return now - e.t >= EDGE_DWELL;
+  e.held += Math.min(now - e.t, 50);
+  e.t = now;
+  return e.held >= EDGE_DWELL;
+}
+
 /** Auto-scroll the column under the drag near its top/bottom edge. */
 function dragLoop() {
   const d = drag;
@@ -2570,7 +2585,9 @@ function dragLoop() {
   for (const sc of s.scrollers) {
     const r = sc && sc._r;
     if (!r || px < r.left || px >= r.right) continue;
-    if (py < r.top - 60 || py > r.bottom + 80) continue;
+    if (d.type === 'mouse') {
+      if (py < r.top - 60 || py > r.bottom + 80) continue;
+    } else if (py < r.top || py >= r.bottom) continue;   // the lifted item can reach a neighbouring pane before the finger
     over = sc;
     let v = 0;
     if (d.type === 'mouse') {
@@ -2585,10 +2602,7 @@ function dragLoop() {
     // scroll only after the pointer rests in the edge zone: a drag that merely passes an edge (loot pane →
     // my grids) must not scroll the target away under the finger
     if (!v) { d.edge = null; break; }
-    const now = performance.now();
-    const dir = v > 0;
-    if (!d.edge || d.edge.sc !== sc || d.edge.dir !== dir) { d.edge = { sc, dir, t: now }; break; }
-    if (now - d.edge.t < EDGE_DWELL) break;
+    if (!edgeReady(d, sc, v > 0, performance.now())) break;
     const before = sc.scrollTop;
     sc.scrollTop = before + v;
     if (sc.scrollTop !== before) { s.rectsDirty = true; hitTest(d); }
@@ -2873,4 +2887,4 @@ export const InvUI = {
 };
 
 /** Internals for headless tests (not part of the game API). */
-export const __invTest = { Session, gridSig, isValuable, look };
+export const __invTest = { Session, gridSig, isValuable, look, edgeReady };

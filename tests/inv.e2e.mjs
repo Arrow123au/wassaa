@@ -371,6 +371,41 @@ async function run(browser, W, H) {
     for (const [w, h] of [[H, W], [W, H]]) { await page.setViewportSize({ width: w, height: h }); await wait(200); let f = await look(() => window.__inv.fault()); if (f) { await wait(800); f = await look(() => window.__inv.fault()); } if (f) turned.push(w + 'x' + h + ' ' + id + ' ' + f); }
   }
   check(D + 'a card that is open when the screen is turned shows every value in full', !turned.length, turned);
+  // A tall, narrow phone stacks the two panes. Wait in the gap on the way up from the stash,
+  // then at each edge of the equipment pane. Only the pauses at the edges should scroll that pane.
+  if (W === 320 && H === 568) {
+    await page.reload(); await page.waitForFunction(() => window.__fog?.G.profile);
+    await look(setup);
+    await look(() => {
+      const T = window.__inv, s = T.L.__invTest.look;
+      s.query = T.ammo.name; s.list = false; T.L.InvUI.refresh();
+    });
+    await wait(350);
+    const from = await look(() => window.__inv.item(window.__inv.ammo.id));
+    const col = '.inv-hub .inv-self', r = await page.locator(col).boundingBox(), x = r.x + r.width / 2;
+    const before = await look(() => window.__inv.units());
+    await touch('touchStart', ...from); await page.waitForSelector('.inv-ghost.on');
+    await touch('touchMove', x, r.y + r.height + 60); await wait(500);
+    const gap = await look((sel) => {
+      const sc = document.querySelector(sel), g = document.querySelector('.inv-ghost.on').getBoundingClientRect();
+      return { outside: g.top > sc.getBoundingClientRect().bottom, moved: sc.scrollTop };
+    }, col);
+    check(D + 'holding an item between panes leaves the gun in place', gap.outside && !gap.moved, gap);
+    await touch('touchMove', x, r.y + r.height - 8);
+    await page.waitForFunction((sel) => document.querySelector(sel).scrollTop > 25, col, { timeout: 5000 });
+    await touch('touchMove', x, r.y + 4);
+    await page.waitForFunction((sel) => document.querySelector(sel).scrollTop === 0, col, { timeout: 5000 });
+    check(D + 'holding at the bottom and then the top scrolls both ways', await look(() => !!document.querySelector('.inv-ghost.on')));
+    // The preview now reaches the lowest row but the finger is still below the pane.
+    await touch('touchMove', x, r.y + r.height + 24); await wait(500);
+    const hover = await look((sel) => {
+      const sc = document.querySelector(sel), g = document.querySelector('.inv-ghost.on').getBoundingClientRect();
+      return { inside: g.top + g.height / 2 < sc.getBoundingClientRect().bottom, moved: sc.scrollTop };
+    }, col);
+    check(D + 'the lifted item alone cannot start a scroll', hover.inside && !hover.moved, hover);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] }); await wait(250);
+    check(D + 'cancelling after scrolling keeps every item', await look(() => window.__inv.units()) === before && !await look(() => !!document.querySelector('.inv-ghost.on')));
+  }
   check(D + 'no errors', !errors.length, errors.slice(0, 3));
   await ctx.close();
 }
