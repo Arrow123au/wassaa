@@ -156,7 +156,7 @@ test('tier-two shelf + exactly 1, 2 or 3 percentage points for rarity 4+, never 
   const rng = makeRng(9835);
   for (const vault of Object.values(VAULT_BY_ID)) for (let i = 0; i < 300; i++) {
     const { grid, total } = stockVault({ vault }, rng);
-    assert.equal(total, 3);
+    assert.equal(total, 3 * vault.each); assert.ok(grid.h <= 8, 'no taller than other boxes');
     for (const { x, y, it } of grid.items) {
       const d = ITEMS[it.id];
       assert.ok(d && d.rarity <= 5 && d.rarity >= 1 && !d.story && !d.issue);

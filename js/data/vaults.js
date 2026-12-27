@@ -1,9 +1,11 @@
 // Three floating vaults on each open coast. A door faces a walkable quay. The hull only occupies water.
 // The position in this list is also the permanent order of doors 1–3 after the old vault (door 0).
+// each: how many of every kind of its goods lie on the shelf. With one of each a vault held less than the open boxes on its quay,
+// and the golden card was worth as much at the counter as both of its openings.
 export const GRADES = [
-  { mark: '青', color: '#6ac8f8', points: 1, rate: .004, uses: 6 },
-  { mark: '紫', color: '#cc98ff', points: 2, rate: .0025, uses: 4 },
-  { mark: '金', color: '#f5c342', points: 3, rate: .0012, uses: 2 },
+  { mark: '青', color: '#6ac8f8', points: 1, rate: .004, uses: 6, each: 2 },
+  { mark: '紫', color: '#cc98ff', points: 2, rate: .0025, uses: 4, each: 3 },
+  { mark: '金', color: '#f5c342', points: 3, rate: .0012, uses: 2, each: 5 },
 ];
 
 const coast = {

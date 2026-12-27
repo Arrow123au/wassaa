@@ -20,7 +20,7 @@ export function vaultRarity(roll, v) {
 
 export function stockVault(dr, rng) {
   const v = dr.vault, grid = makeGrid(6, 4, 'loot');
-  for (const tag of v.goods) {
+  for (const tag of v.goods) for (let n = v.each; n > 0; n--) {
     const rarity = vaultRarity(rng(), v);
     const opts = { map: v.map, fit: [2, 2] };
     const id = pickTag(rng, '@' + tag + ':' + rarity + '-' + rarity, opts)

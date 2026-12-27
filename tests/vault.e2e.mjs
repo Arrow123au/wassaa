@@ -45,7 +45,7 @@ async function route(map, width, height) {
       const { G, App } = window.__fog, p = G.profile;
       p.flags.tutorial = false; p.flags.news = (await import('./js/ui/news.js')).NEWS.id;
       p.settings.fullscreen = p.settings.tips = false; p.stats.raids = 12; p.level = 10; p.xp = xp;
-      p.loadout.backpack = (await import('./js/game/itemutil.js')).newItem('bp_t_round');
+      p.loadout.backpack = (await import('./js/game/itemutil.js')).newItem('bp_whaleback');
       App.applySettings(); App.show('hub', 'deploy');
     }, XP.levels[9]);
     await tap('[data-map="' + map + '"]'); await tap('.dp-go');
@@ -75,7 +75,10 @@ async function route(map, width, height) {
       assert.equal(await ev(g => window.__fog.G.raid.map.doors[g].open, v.grade), false);
       if (v.grade === 1) await shot('locked');
       step = 'chart ' + v.id;
-      await ev(key => { window.current = window.give(key); }, v.key);
+      await ev(key => {      // the bag is emptied for each shelf: a golden one can take 30 cells
+        const bag = window.__fog.G.raid.player.inv.backpack.g;
+        bag.items = bag.items.filter(e => ['key_vault', 'x_key_master'].includes(e.it.id)); window.current = window.give(key);
+      }, v.key);
       await press('map'); await page.waitForSelector('.hm-vault');
       const rows = await page.locator('.hm-vault').evaluateAll(nodes => nodes.map(el => [el.innerText, el.scrollWidth <= el.clientWidth + 1]));
       assert.equal(rows.length, 3);
@@ -95,7 +98,7 @@ async function route(map, width, height) {
       await until(() => window.__fog.G.raid.looting && window.__fog.InvUI.isOpen());
       await ev(() => window.__fog.step(480));
       await until(() => window.__fog.G.raid.looting.obj.searched);
-      assert.equal(await ev(() => window.__fog.G.raid.looting.grid.items.length), 3);
+      assert.equal(await ev(() => window.__fog.G.raid.looting.grid.items.length), 3 * v.each);
       if (v.grade === 3) await shot('shelves');
       await tap('#inv-overlay [data-a="takeall"]');
       await until(() => window.__fog.G.raid.looting.grid.items.length === 0);
