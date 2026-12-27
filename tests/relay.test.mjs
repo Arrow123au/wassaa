@@ -11,7 +11,7 @@ import { activeRelay, bookRelay, receipts } from '../js/game/relay.js';
 import { pinDive, activeDive } from '../js/game/dive.js';
 import { newProfile, migrate, beginRaid, applyRaidResult, recoverInterruptedRaid } from '../js/game/profile.js';
 import { Raid } from '../js/raid/raid.js';
-import { guidePin, handleRelay, relayTarget } from '../js/raid/relay.js';
+import { guidePin, guidePins, handleRelay, relayTarget } from '../js/raid/relay.js';
 import { worldHash } from '../js/raid/party.js';
 import { diveRoute } from '../js/ui/signalnav.js';
 
@@ -198,8 +198,12 @@ test('an active investigation remains accessible, and a route does not change ro
   bookRelay(p, PARCELS[1].id);
   const r = start(p);
   assert.ok(r.dive && !r.dive.tracking);
-  act(r, 0); act(r, 1);
+  assert.deepEqual(guidePins(r), [r.relay, r.dive], 'both have a pin, the parcel first');
+  act(r, 0);
+  assert.deepEqual(guidePins(r), [r.relay, r.dive]);
+  act(r, 1);
   assert.equal(guidePin(r), r.dive);
+  assert.deepEqual(guidePins(r), [r.dive]);
   assert.ok(r.dive.tracking && diveRoute(r)?.pts.length);
   finish(r);
   assert.equal(activeDive(p).id, file.id);

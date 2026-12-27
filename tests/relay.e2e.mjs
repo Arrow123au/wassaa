@@ -8,6 +8,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { XP } from '../js/config.js';
 import { RELAYS, PARCELS } from '../js/data/relay.js';
+import { DIVES } from '../js/data/dives.js';
 
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -63,13 +64,14 @@ async function trip(width, height, number, slot) {
   try {
     await page.goto('http://localhost:' + port + '/?dev&scene=hub&god&fog=light&seed=1701');
     await hub();
-    await page.evaluate(async ({ map, xp, done }) => {
+    await page.evaluate(async ({ map, xp, done, file }) => {
       const { G, App } = window.__fog, p = G.profile;
       p.flags.tutorial = false; p.flags.map = map; p.flags.news = (await import('./js/ui/news.js')).NEWS.id;
       p.flags.relay.done = done; p.flags.trackSignal = false;
       p.settings.fullscreen = p.settings.tips = false; p.stats.raids = 9; p.level = 10; p.xp = xp;
+      if (!(await import('./js/game/dive.js')).pinDive(p, file)) throw Error('no investigation ' + file);
       App.applySettings(); App.show('hub', 'tasks');
-    }, { map: item.map, xp: XP.levels[9], done: row.parcels.filter(x => x !== item).map(x => x.id) });
+    }, { map: item.map, xp: XP.levels[9], done: row.parcels.filter(x => x !== item).map(x => x.id), file: DIVES.find(x => x.map === item.map && !x.need).id });
     await hit('.tks .rl-open'); await ledger();
     const seen = new Map();
     for (let i = 0; i < RELAYS.length; i++) {
@@ -121,9 +123,19 @@ async function trip(width, height, number, slot) {
       await page.waitForSelector('.hm-dive.st-relay[aria-pressed="true"]');
       assert.equal(await page.locator('.hm-dive b').textContent(), word);
       assert.ok((await page.locator('.hm-h.relay').textContent()).includes(item.name));
+      assert.equal(await page.locator('.hm-h.dive').count(), 1, 'the investigation beside it');
       if (step) await photo('map');
       if (touch) await hit('.hm-x'); else await act('map', 'm');
       await page.waitForSelector('.hm-dive', { state: 'hidden' });
+      if (!step) {
+        // the arrow goes on to the investigation, the button on the map comes back to the parcel
+        const g = await page.locator('.ht-guide').boundingBox();
+        if (touch) await page.touchscreen.tap(g.x + g.width / 2, g.y + g.height / 2); else await page.keyboard.press('n');
+        await page.waitForFunction(() => document.querySelector('.ht-name').textContent === '調査箱' && window.__fog.G.raid.dive.tracking);
+        await act('map', 'm');
+        await hit('.hm-dive.st-relay[aria-pressed="false"]');
+        await page.waitForFunction(w => document.querySelector('.ht-name').textContent === w, word);
+      }
       await page.evaluate(() => {
         const r = window.__fog.G.raid;
         Object.assign(r.player, r.relay.to);

@@ -15,7 +15,7 @@ import { RAID, PLAYER, VISION, TILE } from '../config.js';
 import { signalTarget, inSignalRange, listening } from '../raid/signal.js';
 import { supplyState } from '../raid/supply.js';
 import { onFoot } from '../world/ways.js';
-import { guidePin } from '../raid/relay.js';
+import { guidePin, guidePins } from '../raid/relay.js';
 import { diveTarget } from '../raid/dive.js';
 import { drawDiveOnMap, diveRoute, drawSignalOnMap, exitLeg, signalRoute } from './signalnav.js';
 import { def, WEAR_MAX } from '../game/itemutil.js';
@@ -1226,12 +1226,11 @@ function trackPoint(point) {
   try { Input.haptic('tick'); } catch (e) { /* ignore */ }
 }
 
-/** On to the next thing the arrow at the top can lead to: every way out, the radio trail, the investigation. */
+/** On to the next thing the arrow at the top can lead to: every way out, the radio trail, the parcel, the investigation. */
 function nextGuide() {
   if (!cur || !exInfo || !exInfo.length) return;
-  const pin = guidePin(cur);
-  if (pin?.tracking) trackPoint(null);
-  else if (cur.signal?.tracking) trackPoint(diveTarget(pin) ? pin : null);
+  const pins = guidePins(cur), at = pins.findIndex((d) => d.tracking);
+  if (at >= 0 || cur.signal?.tracking) trackPoint(pins[at + 1] || null);
   else cycleGuide();
 }
 
@@ -1245,8 +1244,8 @@ function cycleGuide() {
     if (off < least && !gRound.includes(i)) { least = off; next = i; }
   });
   if (next < 0 && signalTarget(cur.signal)) { trackPoint(cur.signal); return; }
-  const pin = guidePin(cur);
-  if (next < 0 && diveTarget(pin)) { trackPoint(pin); return; }
+  const [pin] = guidePins(cur);
+  if (next < 0 && pin) { trackPoint(pin); return; }
   gManual = next >= 0; gSel = next;
   if (gManual) gRound.push(next);
   gIdx = -1;
@@ -1311,8 +1310,8 @@ function pointGuide(route, p, here = null) {
 
 function updateGuide(raid, p) {
   if (raid.signal?.tracking && signalTarget(raid.signal)) { updateSignalGuide(raid, p); return; }
-  const pin = guidePin(raid);
-  if (pin?.tracking && diveTarget(pin)) { updateDiveGuide(raid, p, pin); return; }
+  const pin = guidePins(raid).find((d) => d.tracking);
+  if (pin) { updateDiveGuide(raid, p, pin); return; }
   if (gStatus === 'signal' || gStatus === 'dive') { gNone = null; gDist = -1; gInside = null; gLabel = null; }
   const guides = objectives || exInfo;
   if (raid.stations) {
@@ -2717,8 +2716,8 @@ function composeMap(raid) {
   const list = exInfo || [], sd = raid.supplyDrop, radio = signalTarget(raid.signal);
   const sr = Math.max(5, s * 1.7), dx = sd ? sd.x * k : 0, dy = sd ? sd.y * k : 0;
   for (const { ex } of list) keepClear((ex.x + ex.w / 2) * k, (ex.y + ex.h / 2) * k, Math.max(5, ex.w * k) / 2, Math.max(5, ex.h * k) / 2);
-  const pin = guidePin(raid);
-  if (diveTarget(pin)) keepClear(clamp(pin.box.x * k, 12, cw - 12), clamp(pin.box.y * k, 12, ch - 12), 13, 13);
+  const pins = guidePins(raid).sort((a, b) => a.tracking - b.tracking);      // the one that is followed lies on top
+  for (const { box } of pins) keepClear(clamp(box.x * k, 12, cw - 12), clamp(box.y * k, 12, ch - 12), 13, 13);
   if (radio) keepClear(clamp(radio.x * k, 11, cw - 11), clamp(radio.y * k, 11, ch - 11), 12, 12);
   if (sd) keepClear(dx, dy, sr + 2, sr + 2);
   if (mates) for (const q of Calls.spots(k, cw)) keepClear(q.x, q.y, 13, 13);
@@ -2758,7 +2757,7 @@ function composeMap(raid) {
     c.font = '700 12px "Big Shoulders Display", sans-serif'; c.textAlign = 'left'; c.fillStyle = 'rgba(232,228,216,0.85)';
     c.fillText('30m', b1 + 6, ch - 10);
   }
-  if (diveTarget(pin)) drawDiveOnMap(c, raid, k, cw, ch, know.keys.some((q) => q.x === pin.box.x && q.y === pin.box.y));
+  for (const pin of pins) drawDiveOnMap(c, raid, pin, k, cw, ch, know.keys.some((q) => q.x === pin.box.x && q.y === pin.box.y));
   drawPins(c, surveyed);
   for (const [q, x, y] of keyAt) keyMark(c, q, x, y);
   drawSignalOnMap(c, raid, k, cw, ch);
@@ -2789,8 +2788,7 @@ function mapSignature(raid) {
     sig += raid.signal.phase;
     if (raid.signal.tracking) sig += Math.floor(raid.player.x / TILE) + ',' + Math.floor(raid.player.y / TILE);
   }
-  const d = guidePin(raid);
-  if (diveTarget(d)) {
+  for (const d of guidePins(raid)) {
     sig += d.item ? 'r' + d.step : 'd';
     if (d.tracking) sig += Math.floor(raid.player.x / TILE) + ',' + Math.floor(raid.player.y / TILE);
   }
@@ -2846,9 +2844,10 @@ function updateMapList(raid) {
     const line = step === 2 ? '受取票を持って脱出' : step ? item.to + (item.disposal ? 'の|処分箱に入れる' : 'に|荷を届ける') : item.from + 'で|荷を受け取る';
     h += '<h4 class="hm-h relay">中継便・' + esc(item.name) + '</h4><p class="hm-p">' + phrase(line) + '</p>';
   }
-  if (d && !d.item) {
-    const label = d.copied ? '記録を持って脱出' : d.held ? '品を忘れずに脱出' : d.left ? '置いた品を拾い直す' : d.site.zone + 'の|' + d.site.box + 'を|' + (d.final ? '開けて回収' : '最後まで調べる');
-    h += '<h4 class="hm-h dive">調査・' + esc(d.title) + '</h4><p class="hm-p">' + phrase(label) + '</p>';
+  if (raid.dive) {
+    const { copied, held, left, final, site, title } = raid.dive;
+    const label = copied ? '記録を持って脱出' : held ? '品を忘れずに脱出' : left ? '置いた品を拾い直す' : site.zone + 'の|' + site.box + 'を|' + (final ? '開けて回収' : '最後まで調べる');
+    h += '<h4 class="hm-h dive">調査・' + esc(title) + '</h4><p class="hm-p">' + phrase(label) + '</p>';
   }
   if (posts) {
     h += '<h4 class="hm-h">頭目・' + posts.filter(e => e.status === 'cleared').length + '/4 撃破</h4>';

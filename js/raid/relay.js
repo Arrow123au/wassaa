@@ -3,6 +3,7 @@
 import { TILE } from '../config.js';
 import { emit } from '../core/events.js';
 import { activeRelay } from '../game/relay.js';
+import { diveTarget } from './dive.js';
 
 function site(raid, [tx, ty]) {
   const box = raid.containers.find((c) => c.tx === tx && c.ty === ty && !c.lock);
@@ -26,6 +27,8 @@ export function createRelay(raid) {
 // The route shares the investigation button until handoff. The investigation itself
 // stays live and its own box, discoveries, clue and reporting continue as before.
 export const guidePin = (raid) => raid?.relay?.box ? raid.relay : raid?.dive;
+/** What has a pin on the chart and can be followed: the parcel, and beside it the investigation. */
+export const guidePins = (raid) => [raid?.relay?.box && raid.relay, raid?.dive].filter((d) => diveTarget(d));
 
 /** The same lid is still under the player's hand for one search. A ground roll
  * or a second rack must not silently take its place between the two taps. */
