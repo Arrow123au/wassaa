@@ -40,7 +40,7 @@ export default [
     cs_scope_00d | 灰島の手のひら支援針 | 小支援針 | cs_scope.96 #5a704e #d9d5fe *snow | 3240 | 2 | 木箱の内側に届け先の地図がある。持つと38m以内の医療棚と工具箱が地図で分かる。 | kg=0.18 cat=elec 1x1 survey=aid radius=38
     cs_scope_00e | 水脈の手のひら装備針 | 小装備針 | cs_scope.107 #353b45 #fae59f *crane | 3360 | 3 | 新しい包み紙の端に潮の跡。持つと38m以内の武器ケースとロッカーが地図で分かる。 | kg=0.18 cat=elec 1x1 survey=gear radius=38
     cs_scope_00f | 岩戸の手のひら財貨針 | 小財貨針 | cs_scope.113 #6d7b92 #e5ae59 *mount | 3480 | 3 | 海霧の切れ間を縫って運び込んだ。持つと38m以内の金庫と書類棚が地図で分かる。 | kg=0.18 cat=elec 1x1 survey=case radius=38
-    cs_scope_00g | 検潮の手のひら補給針 | 小補給針 | cs_scope.127 #935632 #eae5ba *sun | 3600 | 3 | 油紙に包んで船で送る。持つと38m以内の補給物資が地図で分かる。 | kg=0.18 cat=elec 1x1 survey=supply radius=38
+    cs_scope_00g | 検潮の手のひら補給針 | 小補給針 | cs_scope.127 #935632 #eae5ba *sun | 3600 | 3 | 油紙に包んで船で送る。持つと38m以内の封鎖物資箱が地図で分かる。 | kg=0.18 cat=elec 1x1 survey=supply radius=38
     cs_scope_00h | 東浜の手のひら荷探し | 小荷探し | cs_scope.133 #655446 #c1e4be *ring | 3720 | 3 | 沖合の船団から届いた。持つと38m以内の残った箱が地図で分かる。 | kg=0.18 cat=elec 1x1 survey=any radius=38
     cs_scope_00i | 雨宿りの携帯文書針 | 中文書針 | cs_scope.1 #7e7261 #deadaf *bolt | 5250 | 3 | 入江の奥の工場で作られる。持つと68m以内の書類棚が地図で分かる。 | kg=0.48 cat=elec 1x1 survey=file radius=68
     cs_scope_00j | 潮待ちの携帯工具針 | 中工具針 | cs_scope.13 #5b7374 #c1e4be *crab | 5370 | 3 | 桟橋で拾った品書きにも載っていた。持つと68m以内の工具箱が地図で分かる。 | kg=0.48 cat=elec 1x1 survey=tool radius=68
@@ -57,7 +57,7 @@ export default [
     cs_scope_00u | 網倉の携帯支援針 | 中支援針 | cs_scope.96 #935632 #e9ce88 *helm | 6690 | 3 | 港の倉で整備した。持つと68m以内の医療棚と工具箱が地図で分かる。 | kg=0.48 cat=elec 1x1 survey=aid radius=68
     cs_scope_00v | 長浜の携帯装備針 | 中装備針 | cs_scope.109 #9c5549 #d4e9f7 *maple | 6810 | 3 | 係留索の切れ端で包んであった。持つと68m以内の武器ケースとロッカーが地図で分かる。 | kg=0.48 cat=elec 1x1 survey=gear radius=68
     cs_scope_00w | 岬風の携帯財貨針 | 中財貨針 | cs_scope.112 #596985 #d9d5fe *leaf | 6930 | 3 | 船の整備帳に受領の印がある。持つと68m以内の金庫と書類棚が地図で分かる。 | kg=0.48 cat=elec 1x1 survey=case radius=68
-    cs_scope_00x | 潮待ちの携帯補給針 | 中補給針 | cs_scope.125 #655446 #c1e4be *crab | 7050 | 3 | 桟橋で拾った品書きにも載っていた。持つと68m以内の補給物資が地図で分かる。 | kg=0.48 cat=elec 1x1 survey=supply radius=68
+    cs_scope_00x | 潮待ちの携帯補給針 | 中補給針 | cs_scope.125 #655446 #c1e4be *crab | 7050 | 3 | 桟橋で拾った品書きにも載っていた。持つと68m以内の封鎖物資箱が地図で分かる。 | kg=0.48 cat=elec 1x1 survey=supply radius=68
     cs_scope_00y | 渡り瀬の携帯荷探し | 中荷探し | cs_scope.128 #5a704e #eae5ba *flower | 7170 | 3 | 箱に出荷の日だけを打った。持つと68m以内の残った箱が地図で分かる。 | kg=0.48 cat=elec 1x1 survey=any radius=68
     cs_scope_00z | 灰島の船載文書針 | 大文書針 | cs_scope.7 #596985 #82d3d5 *snow | 12400 | 4 | 木箱の内側に届け先の地図がある。持つと105m以内の書類棚が地図で分かる。 | kg=0.76 cat=elec 2x1 survey=file radius=105
     cs_scope_010 | 検潮の船載工具針 | 大工具針 | cs_scope.12 #967f64 #79bdf1 *sun | 12520 | 4 | 油紙に包んで船で送る。持つと105m以内の工具箱が地図で分かる。 | kg=0.76 cat=elec 2x1 survey=tool radius=105
@@ -74,7 +74,7 @@ export default [
     cs_scope_01b | 砂舟の船載支援針 | 大支援針 | cs_scope.100 #6d7b92 #eb886b *crane | 13840 | 4 | 倉の床板の下から出てきた。持つと105m以内の医療棚と工具箱が地図で分かる。 | kg=0.76 cat=elec 2x1 survey=aid radius=105
     cs_scope_01c | 小潮の船載装備針 | 大装備針 | cs_scope.106 #967f64 #96d0d4 *shield | 13960 | 4 | 運び手は渡し賃をこれで払った。持つと105m以内の武器ケースとロッカーが地図で分かる。 | kg=0.76 cat=elec 2x1 survey=gear radius=105
     cs_scope_01d | 朝凪の船載財貨針 | 大財貨針 | cs_scope.117 #6e627d #eae5ba *fish | 14080 | 4 | 潮が引いた時だけ開く工房から来た。持つと105m以内の金庫と書類棚が地図で分かる。 | kg=0.76 cat=elec 2x1 survey=case radius=105
-    cs_scope_01e | 塩樽の船載補給針 | 大補給針 | cs_scope.125 #5b7374 #fae59f *maple | 14200 | 4 | 長旅の末に浜へ届いた。持つと105m以内の補給物資が地図で分かる。 | kg=0.76 cat=elec 2x1 survey=supply radius=105
+    cs_scope_01e | 塩樽の船載補給針 | 大補給針 | cs_scope.125 #5b7374 #fae59f *maple | 14200 | 4 | 長旅の末に浜へ届いた。持つと105m以内の封鎖物資箱が地図で分かる。 | kg=0.76 cat=elec 2x1 survey=supply radius=105
     cs_scope_01f | 検潮の船載荷探し | 大荷探し | cs_scope.135 #967f64 #a5d4ad *sun | 14320 | 4 | 油紙に包んで船で送る。持つと105m以内の残った箱が地図で分かる。 | kg=0.76 cat=elec 2x1 survey=any radius=105
   `),
 ];

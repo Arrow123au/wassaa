@@ -12,6 +12,7 @@ import { PAGES } from '../js/data/dexpages.js';
 import { MAPS } from '../js/data/maps.js';
 import { SIGNAL_TASKS } from '../js/data/tasks.js';
 import { LOCK_BY_ID } from '../js/data/locks.js';
+import { CONTAINERS, SUPPLY_CRATE } from '../js/data/loot.js';
 import { newProfile, buy } from '../js/game/profile.js';
 import { autoPlace, makeGrid, pouchRefuses } from '../js/game/inventory.js';
 import { def, newItem, itemWeight } from '../js/game/itemutil.js';
@@ -220,6 +221,9 @@ test('coastal marks point to real boxes on the right coast. Equipment has distin
       assert.equal(d.points.length, new Set(d.points).size);
       for (const id of d.points) assert.equal(LOCK_BY_ID[id].map, d.map);
     } else assert.ok(d.survey === 'near' || (d.survey && [38, 68, 105].includes(d.radius)));
+    // a gauge calls what it looks for by the name that stands on the thing itself
+    const thing = d.survey === 'supply' ? SUPPLY_CRATE.name : CONTAINERS[d.survey]?.name;
+    if (thing) assert.ok(d.desc.includes(thing), d.name + ' / ' + thing);
   }
   for (const d of group('blade')) assert.ok(d.blade && d.pick && d.uses > 1);
   for (const d of group('throw')) assert.ok(d.cast && d.thr >= 13);
