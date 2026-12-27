@@ -42,7 +42,7 @@ export function relayTarget(raid) {
   if (!r?.box || p.dead || p.down || raid.state !== 'play') return null;
   const c = r.box, d = Math.hypot(c.x - p.x, c.y - p.y);
   if (d > 1.35 * TILE || !raid.los(p.x, p.y, c.x, c.y)) return null;
-  return { type: r.step ? 'deliver' : 'collect', obj: c, d, label: r.step ? '荷を届ける' : '荷を受け取る' };
+  return { type: r.step ? 'deliver' : 'collect', obj: c, d, label: !r.step ? '荷を受け取る' : r.item.disposal ? '処分箱に入れる' : '荷を届ける' };
 }
 
 export function handleRelay(raid, it) {
@@ -56,7 +56,7 @@ export function handleRelay(raid, it) {
   } else {
     if (raid.dive && r.tracking && !raid.dive.copied && !raid.dive.held && !raid.dive.left) raid.dive.tracking = true;
     Object.assign(r, { step: 2, box: null, to: null, tracking: false });
-    emit('toast', { msg: '荷を届けた。脱出して受取票を持ち帰ろう', kind: 'good' });
+    emit('toast', { msg: (r.item.disposal ? '処分箱に入れた。' : '荷を届けた。') + '脱出して受取票を持ち帰ろう', kind: 'good' });
   }
   return true;
 }

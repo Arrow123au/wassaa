@@ -37,9 +37,11 @@ function card(p, item, sent, booked) {
 function manifest(p, row, done, current) {
   const count = row.parcels.filter((x) => done.has(x.id)).length;
   const letter = count === row.parcels.length ? '<div class="rl-letter"><b>届いた手紙</b><p>' + tx(row.letter) + '</p></div>' : '';
-  return '<div class="rl-caption"><span>' + ph('第' + row.number + '便　') + ph(row.title) + '</span><b>' + count + ' / ' + row.parcels.length + '</b></div>' +
-    '<div class="rl-goal"><small>届け先</small><b>' + nm(row.to) + '</b></div>' + letter +
-    (!done.size && !current ? '<p class="rl-start">' + ph('荷を1点選んで、|集荷先と届け先の|箱を回り、|脱出する。') + '</p>' : '') +
+  return '<div class="rl-caption"><span>' + ph((row.night ? '夜便 ' : '第') + row.number + (row.night ? '　' : '便　')) + ph(row.title) + '</span><b>' + count + ' / ' + row.parcels.length + '</b></div>' +
+    '<div class="rl-goal"><small>' + (row.parcels[0].disposal ? '処分箱' : '届け先') + '</small><b>' + nm(row.to) + '</b></div>' + letter +
+    (letter ? '' : row.night ? '<p class="rl-start">' + ph(row.parcels[0].disposal ?
+      '封を切らずに|処分箱へ。|受取票を持って脱出する。' : '夜便は昼でも運べる。|集荷して届け、|受取票を持って脱出する。') + '</p>' :
+      !done.size && !current ? '<p class="rl-start">' + ph('荷を1点選んで、|集荷先と届け先の|箱を回り、|脱出する。') + '</p>' : '') +
     row.parcels.map((x) => card(p, x, done.has(x.id), current?.id === x.id)).join('') +
     '<p class="rl-tip">' + tx('集荷先の箱で荷を受け取り、届け先に置く。受取票を持って脱出すると配達完了。3点で手紙が届く。') + '</p>' +
     '<p class="rl-tip">' + tx('1回の出撃で1点。専用の袋を使う。失敗しても集荷からやり直せる。配達中は調査より先に道を案内する。') + '</p>';
@@ -47,23 +49,28 @@ function manifest(p, row, done, current) {
 
 export function openRelay(ctx, highlight = null) {
   const p = G.profile, current = activeRelay(p), chosen = parcelById(highlight) || current, done = receipts(p);
-  function startAt(map) {
-    const first = RELAYS.findIndex((r) => r.map === map && r.parcels.some((x) => !done.has(x.id)));
-    return first >= 0 ? first : Math.max(0, RELAYS.findIndex((r) => r.map === map));
+  function startAt(map, night = null) {
+    const matches = (r) => r.map === map && (night == null || r.night === night);
+    const first = RELAYS.findIndex((r) => matches(r) && r.parcels.some((x) => !done.has(x.id)));
+    return first >= 0 ? first : Math.max(0, RELAYS.findIndex(matches));
   }
   let i = chosen ? RELAYS.findIndex((r) => r.number === chosen.number) : startAt(p.flags.map);
   const page = sheet('<header class="rl-head">' + svg('book') + '<h3>' + ph('中継便') + '</h3>' + progress(done.size) +
     '<button class="btn small ghost" type="button" data-close>閉じる</button></header>' +
-    '<nav class="rl-tabs" aria-label="地区">' + Object.entries(coasts).map(([map, name]) =>
-      '<button type="button" data-act="coast" data-map="' + map + '">' + ph(name) + '</button>').join('') + '</nav>' +
+    '<nav class="rl-tabs" aria-label="地区と便">' + Object.entries(coasts).map(([map, name]) =>
+      '<button type="button" data-act="coast" data-map="' + map + '">' + ph(name) + '</button>').join('') +
+    '<button type="button" class="rl-night" data-act="night" aria-pressed="false">夜便</button></nav>' +
     '<div class="rl-page scroll"></div><footer class="rl-nav">' +
     '<button type="button" data-act="prev">' + svg('back') + '前の便</button>' +
     '<span class="rl-position" aria-live="polite"></span><button type="button" data-act="next">次の便' + svg('chevron') + '</button></footer>', {
     label: '図書船の中継便', cls: 'rl-ledger',
     click(btn, sh) {
       const act = btn.dataset.act;
-      if (act === 'prev' || act === 'next' || act === 'coast') {
-        i = act === 'coast' ? startAt(btn.dataset.map) : (i + (act === 'prev' ? -1 : 1) + RELAYS.length) % RELAYS.length;
+      if (['prev', 'next', 'coast', 'night'].includes(act)) {
+        const row = RELAYS[i];
+        if (act === 'night') i = startAt(row.map, !row.night);
+        else if (act === 'coast') i = startAt(btn.dataset.map, row.night);
+        else i = (i + (act === 'prev' ? -1 : 1) + RELAYS.length) % RELAYS.length;
         App.sfx('ui.tab'); draw();
         return;
       }
@@ -78,7 +85,8 @@ export function openRelay(ctx, highlight = null) {
   function draw(focus) {
     const root = page.root, row = RELAYS[i];
     root.dataset.area = row.map;
-    for (const b of root.querySelectorAll('.rl-tabs button')) b.setAttribute('aria-pressed', String(b.dataset.map === row.map));
+    root.querySelector('.rl-night').setAttribute('aria-pressed', String(row.night));
+    for (const b of root.querySelectorAll('.rl-tabs [data-map]')) b.setAttribute('aria-pressed', String(b.dataset.map === row.map));
     root.querySelector('.rl-position').textContent = row.number + ' / ' + RELAYS.length;
     const content = root.querySelector('.rl-page');
     setHTML(content, manifest(p, row, done, current));

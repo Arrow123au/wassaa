@@ -47,6 +47,7 @@ function act(r, step) {
   const old = r.interactTarget;
   assert.equal(old.obj, c);
   assert.equal(old.type, step ? 'deliver' : 'collect');
+  assert.equal(old.label, !step ? '荷を受け取る' : item.disposal ? '処分箱に入れる' : '荷を届ける');
   assert.ok(r.interact());
   assert.equal(r.relay.step, step + 1);
   assert.ok(!handleRelay(r, old), 'a repeated tap cannot run the same action twice');
@@ -57,9 +58,19 @@ function act(r, step) {
   assert.equal(r.interactTarget.type, 'container');
 }
 
-test('14 letters and 42 distinct, non-trade parcels at 84 distinct lids', () => {
-  assert.equal(RELAYS.length, 14);
-  assert.equal(PARCELS.length, 42);
+test('the original 14 letters and 42 parcel ids stay in place before the night service', () => {
+  const regular = RELAYS.filter(r => !r.night);
+  assert.equal(regular.length, 14);
+  assert.equal(regular.flatMap(r => r.parcels).length, 42);
+  assert.deepEqual(PARCELS.slice(0, 42).map(x => x.id), Array.from({ length: 14 }, (_, i) =>
+    ['a', 'b', 'c'].map(k => 'relay_' + String(i + 1).padStart(2, '0') + k)).flat());
+  assert.deepEqual(PARCELS.filter(x => x.disposal).map(x => x.id), ['relay_22a', 'relay_22b', 'relay_22c']);
+  for (const map of Object.keys(MAPS)) assert.equal(RELAYS.filter(r => r.map === map && r.night).length, 2);
+});
+
+test('22 letters and 66 distinct, non-trade parcels at 132 distinct lids', () => {
+  assert.equal(RELAYS.length, 22);
+  assert.equal(PARCELS.length, 66);
   assert.deepEqual(new Set(RELAYS.map(x => x.map)), new Set(Object.keys(MAPS)));
   for (const k of ['letter', 'number', 'title']) assert.equal(new Set(RELAYS.map(x => x[k])).size, RELAYS.length);
   for (const k of ['id', 'name', 'note', 'art']) assert.equal(new Set(PARCELS.map(x => x[k])).size, PARCELS.length);
@@ -161,6 +172,24 @@ test('old saves, unknown values and the carry code preserve only real entries an
   assert.ok(got.ok);
   assert.deepEqual(got.p.flags.relay, p.flags.relay);
   assert.equal(activeRelay(got.p), PARCELS.at(-1));
+});
+
+test('all 42 earlier receipts still leave 24 new choices, with a route after copying', async () => {
+  const p = profile();
+  const prior = PARCELS.slice(0, 42).map(x => x.id);
+  p.flags.relay = { done: prior.slice(), id: null };
+  migrate(p);
+  assert.deepEqual([...receipts(p)], prior);
+  assert.ok(!bookRelay(p, prior.at(-1)));
+  assert.ok(bookRelay(p, 'relay_22b'));
+  const q = readCopy(await writeCopy(p));
+  assert.ok(q.ok);
+  assert.equal(activeRelay(q.p).id, 'relay_22b');
+  const r = start(q.p);
+  act(r, 0); act(r, 1);
+  assert.ok(finish(r).relay.stamped);
+  assert.deepEqual([...receipts(q.p)], [...prior, 'relay_22b']);
+  assert.equal(PARCELS.filter(x => !receipts(q.p).has(x.id)).length, 23);
 });
 
 test('an active investigation remains accessible, and a route does not change rolls or public state', () => {

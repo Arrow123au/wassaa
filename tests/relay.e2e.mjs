@@ -80,6 +80,12 @@ async function trip(width, height, number, slot) {
     }
     assert.equal(seen.size, PARCELS.length);
     assert.equal(new Set(seen.values()).size, PARCELS.length);
+    for (const pressed of [true, false]) {
+      await hit('.rl-night');
+      assert.equal(await page.locator('.rl-night').getAttribute('aria-pressed'), String(pressed));
+      assert.deepEqual((await page.evaluate(inspectPage)).issues, []);
+    }
+    if (row.night) await hit('.rl-night');
     await hit('.rl-tabs [data-map="port"]');
     await hit('.rl-tabs [data-map="' + item.map + '"]');
     for (let n = 0; n < RELAYS.length && !(await page.locator(chosen).count()); n++) {
@@ -109,7 +115,7 @@ async function trip(width, height, number, slot) {
     if (touch) await page.touchscreen.tap(width / 2, height / 2); else await page.keyboard.press('Enter');
     await page.waitForFunction(() => document.querySelector('.hud-intro').hidden);
     for (const step of [0, 1]) {
-      const word = step ? '届け先' : '集荷先';
+      const word = !step ? '集荷先' : item.disposal ? '処分箱' : '届け先';
       await page.waitForFunction(w => document.querySelector('.ht-name').textContent === w, word);
       await act('map', 'm');
       await page.waitForSelector('.hm-dive.st-relay[aria-pressed="true"]');
@@ -125,7 +131,12 @@ async function trip(width, height, number, slot) {
         r.updateInteract();
       });
       await page.waitForFunction(w => window.__fog.G.raid.interactTarget?.type === w, step ? 'deliver' : 'collect');
-      if (step) await photo('prompt');
+      if (step) {
+        const label = await page.evaluate(() => window.__fog.G.raid.interactTarget.label);
+        assert.equal(label, item.disposal ? '処分箱に入れる' : '荷を届ける');
+        if (touch) await page.waitForFunction(v => document.querySelector('.tc-layer.is-show:not(.is-off) .tc-btn-interact')?.textContent.includes(v), item.disposal ? '入れる' : '届ける');
+        await photo('prompt');
+      }
       await act('interact', 'f');
       await page.waitForFunction(n => window.__fog.G.raid.relay.step === n, step + 1);
     }
@@ -139,6 +150,7 @@ async function trip(width, height, number, slot) {
     assert.ok(body.includes(item.name) && body.includes(row.letter), body);
     await hit(note); await ledger();
     assert.equal(await page.locator('.rl-stamp').count(), row.parcels.length);
+    assert.equal(await page.locator('.rl-start').count(), 0);
     assert.deepEqual((await page.evaluate(inspectPage)).issues, []);
     await photo('letter');
     await page.reload(); await hub();
@@ -159,6 +171,8 @@ try {
   await trip(568, 320, 6, 1);
   await trip(390, 844, 10, 2);
   await trip(1280, 800, 14, 2);
+  await trip(844, 390, 15, 1);
+  await trip(360, 640, 22, 0);
 } finally {
   await browser?.close(); server.kill();
 }

@@ -184,9 +184,11 @@ Helpers in `js/game/itemutil.js` (core): `def(it|id)` (an unknown id gives a wor
 
 #### 図書船の中継便
 
-Each of the 14 runs in `js/data/relay.js` has three distinct parcels, all addressed to the same zone. Each parcel uses two separate existing container coordinates. The 42 IDs live outside the economy. A player may choose one for a regular raid on an unlocked map. Collect from the first lid, leave at the second, then extract. A subsequent interaction can open the box normally. Receipt progress and the selected ID belong to the local profile. Items and receipts occupy no cells and give no currency or XP. A letter is available once all three receipts have returned.
+Each of the 22 runs in `js/data/relay.js` has three distinct parcels, all addressed to the same zone. Each parcel uses two separate existing container coordinates. The 66 IDs live outside the economy. A player may choose one for a regular raid on an unlocked map. Collect from the first lid, leave at the second, then extract. A subsequent interaction can open the box normally. Receipt progress and the selected ID belong to the local profile. Items and receipts occupy no cells and give no currency or XP. A letter is available once all three receipts have returned.
 
-`js/raid/relay.js` never rolls, consumes loot, sends a network message or changes the map. No-trip, mismatched map, training and missing-site cases have no prompt. A death, timeout or abandoned run leaves the selection intact and resets this trip. `js/game/relay.js` rejects incomplete receipts, IDs outside the parcel list and duplicate credit. Profile migration and transfer codes allow a maximum of 42 distinct returned receipts.
+`js/raid/relay.js` never rolls, consumes loot, sends a network message or changes the map. No-trip, mismatched map, training and missing-site cases have no prompt. A death, timeout or abandoned run leaves the selection intact and resets this trip. `js/game/relay.js` rejects incomplete receipts, IDs outside the parcel list and duplicate credit. Profile migration and transfer codes allow a maximum of 66 distinct returned receipts.
+
+The original 42 parcel IDs keep their order, destinations and letters. Each of the four ordinary districts has two new runs. The night service is a second collection of letters independent of local time and raid light. The night button jumps to the first unfinished run of the chosen service in the current district. Previous and next still traverse the complete ledger. The last three parcels go into the disposal box. Only the prompt and guide label change. Their receipt still depends on extraction.
 
 ### 3.3 Grids (`js/game/inventory.js`, core)
 `Grid = { w, h, items: [ { it, x, y } ] }` (x,y = top-left cell). API:

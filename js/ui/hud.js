@@ -1287,7 +1287,7 @@ function updateDiveGuide(raid, p, d) {
     setText(E.gLbl, '');
   }
   E.guide.classList.toggle('st-relay', !!d.item);
-  setText(E.gName, d.item ? d.step ? '届け先' : '集荷先' : d.final ? '幻の品' : '調査箱');
+  setText(E.gName, d.item ? !d.step ? '集荷先' : d.item.disposal ? '処分箱' : '届け先' : d.final ? '幻の品' : '調査箱');
   const route = diveRoute(raid, d);
   pointGuide(route, p, raid.interactTarget?.obj === d.box ? d.box : null);
 }
@@ -1485,6 +1485,7 @@ function updateButtons(raid, p) {
   let label = null;
   if (work) label = '中止';
   else if (iWay) label = LOCK_VERB[iWay.way];
+  else if (t?.type === 'deliver' && raid.relay?.item.disposal) label = '入れる';
   else if (t) label = t.label.endsWith('（空）') ? '空' : VERB[t.type] || t.label;
   B_INT.label = label;
   B_INT.img = iWay ? iImg : null;
@@ -2792,7 +2793,7 @@ function updateMapList(raid) {
     const secured = !diveTarget(d);
     E.mDive.disabled = secured;
     E.mDive.setAttribute('aria-pressed', String(d.tracking));
-    setText(E.mFile, d.item ? d.step ? '届け先' : '集荷先' : d.copied ? '記録確保' : d.held ? '回収済み' : d.left ? '置いた品' : d.final ? '幻の品' : '調査箱');
+    setText(E.mFile, d.item ? !d.step ? '集荷先' : d.item.disposal ? '処分箱' : '届け先' : d.copied ? '記録確保' : d.held ? '回収済み' : d.left ? '置いた品' : d.final ? '幻の品' : '調査箱');
     setText(E.mFollow, d.left ? '拾い直す' : secured ? '脱出へ' : d.tracking ? '案内をやめる' : '案内する');
   }
   show(E.mSignal, !!s);
@@ -2818,7 +2819,7 @@ function updateMapList(raid) {
   h = '';
   if (raid.relay) {
     const { step, item } = raid.relay;
-    const line = step === 2 ? '受取票を持って脱出' : step ? item.to + 'に|荷を届ける' : item.from + 'で|荷を受け取る';
+    const line = step === 2 ? '受取票を持って脱出' : step ? item.to + (item.disposal ? 'の|処分箱に入れる' : 'に|荷を届ける') : item.from + 'で|荷を受け取る';
     h += '<h4 class="hm-h relay">中継便・' + esc(item.name) + '</h4><p class="hm-p">' + phrase(line) + '</p>';
   }
   if (d && !d.item) {

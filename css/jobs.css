@@ -149,6 +149,19 @@
 .rl-tabs button { flex: 1; font-size: 14px; color: var(--mist); border-bottom: 2px solid transparent; }
 .rl-tabs button[aria-pressed="true"] { color: var(--air); border-color: currentColor; background: var(--ink); }
 .rl-tabs button, .rl-nav button { min-height: 44px; padding: 4px 6px; font-weight: 700; }
+.rl-tabs .rl-night {
+  color: #efca89; display: flex; align-items: center; justify-content: center;
+  gap: 6px; border-left: 1px solid var(--line); white-space: nowrap;
+}
+.rl-tabs .rl-night::before {
+  content: ""; width: 13px; height: 13px; border-radius: 50%;
+  box-shadow: inset 4px -2px currentColor; transform: rotate(-20deg);
+}
+.rl-tabs .rl-night[aria-pressed="true"] { color: #ffe3ac; background: #423524; }
+@container (max-width: 330px) {
+  .rl-tabs .rl-night { padding-inline: 2px; gap: 2px; }
+  .rl-tabs .rl-night::before { width: 10px; height: 10px; }
+}
 .rl-nav { justify-content: space-between; padding: 1px 6px; }
 .rl-nav button { display: flex; gap: 4px; align-items: center; color: var(--bone-2); font-size: 14px; }
 .rl-position { font-size: 18px; }

@@ -3,12 +3,12 @@
 import { MAPS } from './maps.js';
 
 const zone = (map, id) => MAPS[map].zones.find((z) => z.id === id).name;
-function run(number, map, place, title, letter, parcels) {
+function run(number, map, place, title, letter, parcels, service = 'regular') {
   const to = zone(map, place);
   return {
-    number, map, title, letter, to,
+    number, map, title, letter, to, night: service !== 'regular',
     parcels: parcels.map(([id, name, art, note, from, ax, ay, bx, by]) => ({
-      id, name, art, note, map, number, from: zone(map, from), to, pick: [ax, ay], drop: [bx, by],
+      id, name, art, note, map, number, disposal: service === 'disposal', from: zone(map, from), to, pick: [ax, ay], drop: [bx, by],
     })),
   };
 }
@@ -98,6 +98,54 @@ export const RELAYS = [
       ['relay_14b', '岩場の目盛り棒', 'rule', '海水に浸かった所だけ、青く光る。', 'gullrocks', 60, 110, 97, 148],
       ['relay_14c', '防潮堤の潮見盤', 'dial', '向かい合う二本の針で、明日の潮時を読む。', 'seawall', 81, 57, 83, 149],
     ]),
+  run('15', 'port', 'roundhouse', '車庫の音読会',
+    '最後の一行を読むと天井が低く鳴った。うちわを振る役も、雷を鳴らす役も、すっかり眠っていた。', [
+      ['relay_15a', '荷札の雨筒', 'rainpipe', '細い筒に丸めた荷札。傾けると、砂が一晩の雨を降らせる。', 'railyard', 117, 25, 157, 28],
+      ['relay_15b', '夕立の鳴り板', 'ripple', '波打つ薄い板。真ん中を揺すると遠雷になる。', 'hq', 52, 5, 121, 5],
+      ['relay_15c', '雲形のうちわ', 'paperfan', '船室の天井から外した古い海図が、今夜の風を起こす。', 'crewhouse', 56, 103, 128, 29],
+    ], 'night'),
+  run('16', 'port', 'linerpier', '一番船の前に',
+    '始発まであと二時間。桟橋で本を読む人の手元だけ、夜が小さく丸く抜けていた。', [
+      ['relay_16a', '車窓の読書灯', 'readinglight', '窓に吸い付く丸い台。光の輪に本が一冊収まる。', 'exportcars', 144, 107, 127, 144],
+      ['relay_16b', '白い指掛け', 'thumb', '細く開いた線の間に頁を通す。片手で読める。', 'clinic', 14, 33, 77, 145],
+      ['relay_16c', '流木の枕台', 'pillowstand', '二つ折りの足を開くと、小さな机になる。', 'eastquay', 99, 77, 127, 158],
+    ], 'night'),
+  run('17', 'refinery', 'oldhomes', '誰かの台所',
+    '湯気で曇った窓に、指で書いた分量が浮き出た。書き手の分だけ、いつも一皿多い。', [
+      ['relay_17a', '当直の味見皿', 'taster', '持ち手が二つ。手袋をしたまま両側から持てる。', 'foam', 77, 135, 37, 133],
+      ['relay_17b', '丸底の量りさじ', 'spoon', '底の刻みは一人分。皿の縁に引っ掛けて使う。', 'tanks', 9, 27, 8, 124],
+      ['relay_17c', '冷やしあめの型', 'fishmold', '魚の形の浅い型。目に小さな黒い豆を置く。', 'cooling', 74, 46, 32, 125],
+    ], 'night'),
+  run('18', 'refinery', 'control', '逆回りの時計',
+    '針を左に回して当直の声を聞いた。最後まで巻き戻すと、出勤前に口ずさんだ歌が一節だけ残った。', [
+      ['relay_18a', '赤針の録音盤', 'sounddisc', '黒い盤の上に、言葉の数だけ細い溝がある。', 'flare', 78, 14, 39, 26],
+      ['relay_18b', '夜勤の送り車', 'crank', '回す方向を間違えないよう、赤い矢印が彫ってある。', 'cracker', 153, 25, 58, 45],
+      ['relay_18c', '船底の声の帯', 'soundstrip', '海の響きと声を別々に拾った、二列の古い帯。', 'sunken', 156, 87, 55, 38],
+    ], 'night'),
+  run('19', 'shipyard', 'subshed', '窓の向こうの海',
+    '海に出られなくても、丸窓の前には行列ができた。今夜の魚は、みんな古い船のかけらだ。', [
+      ['relay_19a', '銅の小魚', 'copperfish', '尾の付け根を細くした。水の流れで小さく首を振る。', 'scrap', 106, 123, 152, 119],
+      ['relay_19b', '水底の走り車', 'paddlewheel', '水に沈んだまま、窓の魚をゆっくり動かす。', 'drydock', 90, 41, 157, 119],
+      ['relay_19c', '青い泡の管', 'bubble', '光を通す管に、泡がいつまでも一列で昇っていく。', 'foundry', 88, 22, 163, 117],
+    ], 'night'),
+  run('20', 'shipyard', 'bascule', '橋が開く音',
+    '橋を上げると三つの音が鳴る。対岸の人が手を振るより一呼吸早く、図書船が返事をした。', [
+      ['relay_20a', '軌道の鳴り木', 'chimes', '細い木片を長さ順に並べた。引くと低い音から鳴る。', 'cranes', 24, 49, 131, 116],
+      ['relay_20b', '鎖の打ち子', 'striker', '布を巻いた小さな鉄球。音の角が丸くなる。', 'chainworks', 148, 56, 135, 124],
+      ['relay_20c', '荷受けの合図鐘', 'signalbell', '口の欠けた小ぶりの鐘。よく通る長い音がする。', 'gate', 62, 12, 136, 119],
+    ], 'night'),
+  run('21', 'cape', 'lighthouse', '月を貸す夜',
+    '病室から、月を借りたいと手紙が来た。灯台の壁で試してから、車に積んで岬を下った。', [
+      ['relay_21a', '月の切り抜き', 'mooncut', '丸い板を少しずつずらすと、好きな夜の月ができる。', 'battery', 172, 14, 96, 23],
+      ['relay_21b', '波紋の映し皿', 'wavepan', '浅い水を張って光を返す。天井で波が揺れる。', 'cistern', 40, 67, 84, 16],
+      ['relay_21c', '貝殻の星座板', 'starplate', '拾った小さな貝殻で、海からしか見えない星を並べた。', 'cove', 17, 59, 93, 19],
+    ], 'night'),
+  run('22', 'cape', 'furnace', '残さない手紙',
+    '燃え残ったのは、名も日付もない表紙だけ。誰が何を読んだかは、その人だけが覚えていればいい。', [
+      ['relay_22a', '封をした返却簿', 'sealedbook', '借り手の印を閉じ込めた。開かず、焼却場の処分箱へ。', 'depot', 8, 44, 14, 132],
+      ['relay_22b', '病室の貸出札', 'roomtags', 'もう部屋のない番号が並ぶ。束をほどかず処分する。', 'pavilion', 48, 41, 46, 133],
+      ['relay_22c', '差し戻しの封筒', 'closedmail', '届かなかった理由は裏にある。読まずに処分箱へ。', 'farward', 137, 91, 50, 141],
+    ], 'disposal'),
 ];
 
 export const PARCELS = RELAYS.flatMap((r) => r.parcels);
