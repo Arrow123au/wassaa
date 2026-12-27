@@ -221,6 +221,14 @@ test('coastal marks point to real boxes on the right coast. Equipment has distin
   for (const d of group('band')) assert.ok(d.band && Object.values(d.fx).some(v => v > 0));
 });
 
+test('nothing from the market takes more off every hit than the best older gear of its rarities', () => {
+  const res = d => d.fx?.res || 0, top = Math.max(...all.filter(d => !d.coast && !d.issue && d.rarity <= 5).map(res));
+  assert.equal(top, 4);
+  const strong = COAST.filter(d => res(d) > top).map(d => d.id + ' ' + res(d));
+  assert.deepEqual(strong, [], 'an armband for 2,000 CR must not outdo a 幻 vest');
+  assert.ok(COAST.filter(d => res(d) > 0).length >= 27);
+});
+
 test('the ten market categories are available as one discovery chapter, without giving away unknown names', async () => {
   const { dexRows, dexTally } = await import('../js/ui/dexui.js');
   const { MARKET_GROUPS } = await import('../js/game/coastshop.js');
