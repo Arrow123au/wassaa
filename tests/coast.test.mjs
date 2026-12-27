@@ -267,6 +267,13 @@ test('the drawing of a close-combat tool shows the shape its name speaks of', ()
   assert.equal(seen, 80);   // the rest are wedges and one awl
 });
 
+test('a mount is drawn with a lamp exactly when it brings an aiming light', () => {
+  for (const d of group('tac')) {
+    assert.equal(d.iv >= 32, !!d.laser, d.name);
+    assert.equal(/光点/.test(d.desc), !!d.laser, d.name);
+  }
+});
+
 test('the winter crossing keeps the first 3,279 entries and adds exactly three choices per new use reference', () => {
   const old = COAST.slice(0, 3279);
   const totals = (list) => Object.fromEntries([...new Set(list.map(marketGroup))].map(k => [k, list.filter(d => marketGroup(d) === k).length]));

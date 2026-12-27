@@ -3,55 +3,55 @@ import { coastTable } from '../coastrow.js';
 
 export default [
   ...coastTable('part', `
-    cs_tac_0s4 | 霜降りの平座金具 | 霜平金具 | cs_tac.53 #5b607f #f2ce91 *gale | 1250 | 1 | 薄い霜を手袋のまま払える。薄い台で長い銃に固定。狙いが早く戻る。素早く構えられるが、弾は散りやすい。 | slot=tac fits=long kg=0.24 han=10 stl=3 acc=-4 mount
-    cs_tac_0s5 | 霜降りの折れ足金具 | 霜折金具 | cs_tac.60 #74536b #b7d9eb *spire | 1350 | 2 | 薄い霜を手袋のまま払える。二本の足で短い銃に固定。狙いが早く戻る。素早く構えられるが、不調は出やすい。 | slot=tac fits=hand kg=0.26 han=10 stl=6 rel=-8 mount
-    cs_tac_0s6 | 霜降りの小窓金具 | 霜窓金具 | cs_tac.40 #526079 #fdb590 *rime | 320 | 1 | 薄い霜を手袋のまま払える。小窓の付いた台で長い銃に固定。狙いが早く戻る。素早く構えられるが、弾は散りやすい。 | slot=tac fits=long kg=0.22 han=7 stl=5 acc=-11 mount
-    cs_tac_0s7 | 雪囲いの平座金具 | 囲平金具 | cs_tac.40 #814945 #f7ba74 *floe | 3000 | 2 | ねじを守る縁がある。薄い台で短い銃に固定。狙いが早く戻る。歩き撃ちに強いが、不調は出やすい。 | slot=tac fits=hand kg=0.21 mov=11 stl=7 rel=-6 mount
-    cs_tac_0s8 | 雪囲いの折れ足金具 | 囲折金具 | cs_tac.56 #676951 #f2ce91 *skiff | 1700 | 2 | ねじを守る縁がある。二本の足で長い銃に固定。弾がまとまる。歩き撃ちに強いが、構えは遅い。 | slot=tac fits=long kg=0.04 mov=10 acc=7 han=-10 mount
+    cs_tac_0s4 | 霜降りの平座金具 | 霜平金具 | cs_tac.21 #5b607f #f2ce91 *gale | 1250 | 1 | 薄い霜を手袋のまま払える。薄い台で長い銃に固定。狙いが早く戻る。素早く構えられるが、弾は散りやすい。 | slot=tac fits=long kg=0.24 han=10 stl=3 acc=-4 mount
+    cs_tac_0s5 | 霜降りの折れ足金具 | 霜折金具 | cs_tac.28 #74536b #b7d9eb *spire | 1350 | 2 | 薄い霜を手袋のまま払える。二本の足で短い銃に固定。狙いが早く戻る。素早く構えられるが、不調は出やすい。 | slot=tac fits=hand kg=0.26 han=10 stl=6 rel=-8 mount
+    cs_tac_0s6 | 霜降りの小窓金具 | 霜窓金具 | cs_tac.8 #526079 #fdb590 *rime | 320 | 1 | 薄い霜を手袋のまま払える。小窓の付いた台で長い銃に固定。狙いが早く戻る。素早く構えられるが、弾は散りやすい。 | slot=tac fits=long kg=0.22 han=7 stl=5 acc=-11 mount
+    cs_tac_0s7 | 雪囲いの平座金具 | 囲平金具 | cs_tac.8 #814945 #f7ba74 *floe | 3000 | 2 | ねじを守る縁がある。薄い台で短い銃に固定。狙いが早く戻る。歩き撃ちに強いが、不調は出やすい。 | slot=tac fits=hand kg=0.21 mov=11 stl=7 rel=-6 mount
+    cs_tac_0s8 | 雪囲いの折れ足金具 | 囲折金具 | cs_tac.24 #676951 #f2ce91 *skiff | 1700 | 2 | ねじを守る縁がある。二本の足で長い銃に固定。弾がまとまる。歩き撃ちに強いが、構えは遅い。 | slot=tac fits=long kg=0.04 mov=10 acc=7 han=-10 mount
     cs_tac_0s9 | 雪囲いの小窓金具 | 囲窓金具 | cs_tac.21 #3e6c65 #d4c6f4 *skiff | 2150 | 2 | ねじを守る縁がある。小窓の付いた台で短い銃に固定。反動が小さい。歩き撃ちに強いが、不調は出やすい。 | slot=tac fits=hand kg=0.28 mov=12 rec=-7 rel=-11 mount
-    cs_tac_0sa | 冬日の平座金具 | 日平金具 | cs_tac.34 #526079 #f7ba74 *petrel | 1900 | 2 | 寒い朝も素手で触れる木張り。薄い台で長い銃に固定。弾がまとまる。狙いが早く戻るが、歩き撃ちは苦手だ。 | slot=tac fits=long kg=0.12 stl=9 acc=7 mov=-6 mount
+    cs_tac_0sa | 冬日の平座金具 | 日平金具 | cs_tac.2 #526079 #f7ba74 *petrel | 1900 | 2 | 寒い朝も素手で触れる木張り。薄い台で長い銃に固定。弾がまとまる。狙いが早く戻るが、歩き撃ちは苦手だ。 | slot=tac fits=long kg=0.12 stl=9 acc=7 mov=-6 mount
     cs_tac_0sb | 冬日の折れ足金具 | 日折金具 | cs_tac.2 #634458 #9fcff5 *gale | 1500 | 2 | 寒い朝も素手で触れる木張り。二本の足で短い銃に固定。不調が出にくい。狙いが早く戻るが、構えは遅い。 | slot=tac fits=hand kg=0.22 stl=11 rel=3 han=-5 mount
     cs_tac_0sc | 冬日の小窓金具 | 日窓金具 | cs_tac.12 #74536b #e3917a *skiff | 550 | 1 | 寒い朝も素手で触れる木張り。小窓の付いた台で長い銃に固定。弾がまとまる。狙いが早く戻るが、構えは遅い。 | slot=tac fits=long kg=0.11 stl=10 acc=3 han=-11 mount
-    cs_tac_0sd | 冴え月の平座金具 | 冴平金具 | cs_tac.42 #5b607f #b7d9eb *gale | 6000 | 3 | 月を映さないつや消し仕上げ。薄い台で短い銃に固定。弾がまとまる。反動が小さいが、歩き撃ちは苦手だ。 | slot=tac fits=hand kg=0.28 rec=-13 acc=7 mov=-6 mount
+    cs_tac_0sd | 冴え月の平座金具 | 冴平金具 | cs_tac.10 #5b607f #b7d9eb *gale | 6000 | 3 | 月を映さないつや消し仕上げ。薄い台で短い銃に固定。弾がまとまる。反動が小さいが、歩き撃ちは苦手だ。 | slot=tac fits=hand kg=0.28 rec=-13 acc=7 mov=-6 mount
     cs_tac_0se | 冴え月の折れ足金具 | 冴折金具 | cs_tac.27 #74536b #d7e9f5 *rime | 4400 | 3 | 月を映さないつや消し仕上げ。二本の足で長い銃に固定。不調が出にくい。反動が小さいが、歩き撃ちは苦手だ。 | slot=tac fits=long kg=0.21 rec=-13 rel=7 mov=-6 mount
-    cs_tac_0sf | 冴え月の小窓金具 | 冴窓金具 | cs_tac.49 #74536b #a5e1fa *floe | 3850 | 3 | 月を映さないつや消し仕上げ。小窓の付いた台で短い銃に固定。素早く構えられる。反動が小さいが、歩き撃ちは苦手だ。 | slot=tac fits=hand kg=0.12 rec=-12 han=6 mov=-5 mount
-    cs_tac_0sg | 氷見台の平座金具 | 台平金具 | cs_tac.59 #556b79 #e3917a *spire | 1550 | 2 | 厚手の布で巻いてある。薄い台で長い銃に固定。不調が出にくい。弾がまとまるが、反動は強めだ。 | slot=tac fits=long kg=0.05 acc=13 rel=6 rec=10 mount
+    cs_tac_0sf | 冴え月の小窓金具 | 冴窓金具 | cs_tac.17 #74536b #a5e1fa *floe | 3850 | 3 | 月を映さないつや消し仕上げ。小窓の付いた台で短い銃に固定。素早く構えられる。反動が小さいが、歩き撃ちは苦手だ。 | slot=tac fits=hand kg=0.12 rec=-12 han=6 mov=-5 mount
+    cs_tac_0sg | 氷見台の平座金具 | 台平金具 | cs_tac.27 #556b79 #e3917a *spire | 1550 | 2 | 厚手の布で巻いてある。薄い台で長い銃に固定。不調が出にくい。弾がまとまるが、反動は強めだ。 | slot=tac fits=long kg=0.05 acc=13 rel=6 rec=10 mount
     cs_tac_0sh | 氷見台の折れ足金具 | 台折金具 | cs_tac.15 #556b79 #e3917a *spire | 4050 | 3 | 厚手の布で巻いてある。二本の足で短い銃に固定。不調が出にくい。弾がまとまるが、狙いの戻りは遅い。 | slot=tac fits=hand kg=0.14 acc=12 rel=5 stl=-4 mount
-    cs_tac_0si | 氷見台の小窓金具 | 台窓金具 | cs_tac.57 #254c63 #b7d9eb *rime | 5500 | 3 | 厚手の布で巻いてある。小窓の付いた台で長い銃に固定。歩き撃ちに強い。弾がまとまるが、狙いの戻りは遅い。 | slot=tac fits=long kg=0.25 acc=10 mov=8 stl=-4 mount
+    cs_tac_0si | 氷見台の小窓金具 | 台窓金具 | cs_tac.25 #254c63 #b7d9eb *rime | 5500 | 3 | 厚手の布で巻いてある。小窓の付いた台で長い銃に固定。歩き撃ちに強い。弾がまとまるが、狙いの戻りは遅い。 | slot=tac fits=long kg=0.25 acc=10 mov=8 stl=-4 mount
     cs_tac_0sj | 白息の平座金具 | 息平金具 | cs_tac.2 #526079 #fdb590 *petrel | 1850 | 2 | 息を逃がす切れ込みがある。薄い台で短い銃に固定。歩き撃ちに強い。不調が出にくいが、弾は散りやすい。 | slot=tac fits=hand kg=0.16 rel=10 mov=5 acc=-4 mount
     cs_tac_0sk | 白息の折れ足金具 | 息折金具 | cs_tac.8 #3f516d #f2ce91 *floe | 1400 | 2 | 息を逃がす切れ込みがある。二本の足で長い銃に固定。狙いが早く戻る。不調が出にくいが、反動は強めだ。 | slot=tac fits=long kg=0.1 rel=10 stl=4 rec=4 mount
     cs_tac_0sl | 白息の小窓金具 | 息窓金具 | cs_tac.6 #254c63 #f7ba74 *floe | 710 | 1 | 息を逃がす切れ込みがある。小窓の付いた台で短い銃に固定。狙いが早く戻る。不調が出にくいが、反動は強めだ。 | slot=tac fits=hand kg=0.24 rel=10 stl=8 rec=11 mount
     cs_tac_0sm | 星凍りの平座金具 | 星平金具 | cs_tac.2 #254c63 #f7ba74 *floe | 330 | 1 | 目盛りに白い樹脂を埋めた。薄い台で長い銃に固定。狙いが早く戻る。素早く構えられるが、不調は出やすい。 | slot=tac fits=long kg=0.17 han=8 stl=2 rel=-11 mount
-    cs_tac_0sn | 星凍りの折れ足金具 | 星折金具 | cs_tac.52 #634458 #f7ba74 *floe | 340 | 1 | 目盛りに白い樹脂を埋めた。二本の足で短い銃に固定。反動が小さい。素早く構えられるが、弾は散りやすい。 | slot=tac fits=hand kg=0.08 han=7 rec=-3 acc=-9 mount
+    cs_tac_0sn | 星凍りの折れ足金具 | 星折金具 | cs_tac.20 #634458 #f7ba74 *floe | 340 | 1 | 目盛りに白い樹脂を埋めた。二本の足で短い銃に固定。反動が小さい。素早く構えられるが、弾は散りやすい。 | slot=tac fits=hand kg=0.08 han=7 rec=-3 acc=-9 mount
     cs_tac_0so | 星凍りの小窓金具 | 星窓金具 | cs_tac.0 #3e6c65 #b7d9eb *skiff | 800 | 1 | 目盛りに白い樹脂を埋めた。小窓の付いた台で長い銃に固定。歩き撃ちに強い。素早く構えられるが、弾は散りやすい。 | slot=tac fits=long kg=0.25 han=8 mov=5 acc=-7 mount
     cs_tac_0sp | 北波の平座金具 | 北平金具 | cs_tac.4 #526079 #d4c6f4 *petrel | 2800 | 2 | 波しぶきに強い塗りを施した。薄い台で短い銃に固定。弾がまとまる。歩き撃ちに強いが、構えは遅い。 | slot=tac fits=hand kg=0.24 mov=11 acc=8 han=-9 mount
-    cs_tac_0sq | 北波の折れ足金具 | 北折金具 | cs_tac.57 #556b79 #d7e9f5 *petrel | 1350 | 2 | 波しぶきに強い塗りを施した。二本の足で長い銃に固定。反動が小さい。歩き撃ちに強いが、構えは遅い。 | slot=tac fits=long kg=0.15 mov=12 rec=-5 han=-11 mount
+    cs_tac_0sq | 北波の折れ足金具 | 北折金具 | cs_tac.25 #556b79 #d7e9f5 *petrel | 1350 | 2 | 波しぶきに強い塗りを施した。二本の足で長い銃に固定。反動が小さい。歩き撃ちに強いが、構えは遅い。 | slot=tac fits=long kg=0.15 mov=12 rec=-5 han=-11 mount
     cs_tac_0sr | 北波の小窓金具 | 北窓金具 | cs_tac.22 #74536b #a5e1fa *rime | 5900 | 3 | 波しぶきに強い塗りを施した。小窓の付いた台で短い銃に固定。反動が小さい。歩き撃ちに強いが、不調は出やすい。 | slot=tac fits=hand kg=0.11 mov=11 rec=-8 rel=-4 mount
-    cs_tac_0ss | 浜雪の平座金具 | 浜平金具 | cs_tac.57 #3a545d #f2ce91 *spire | 780 | 1 | 浜の整備士が磨いた。薄い台で長い銃に固定。不調が出にくい。狙いが早く戻るが、構えは遅い。 | slot=tac fits=long kg=0.07 stl=9 rel=3 han=-7 mount
+    cs_tac_0ss | 浜雪の平座金具 | 浜平金具 | cs_tac.25 #3a545d #f2ce91 *spire | 780 | 1 | 浜の整備士が磨いた。薄い台で長い銃に固定。不調が出にくい。狙いが早く戻るが、構えは遅い。 | slot=tac fits=long kg=0.07 stl=9 rel=3 han=-7 mount
     cs_tac_0st | 浜雪の折れ足金具 | 浜折金具 | cs_tac.13 #74536b #fdb590 *gale | 940 | 1 | 浜の整備士が磨いた。二本の足で短い銃に固定。不調が出にくい。狙いが早く戻るが、歩き撃ちは苦手だ。 | slot=tac fits=hand kg=0.18 stl=10 rel=5 mov=-8 mount
-    cs_tac_0su | 浜雪の小窓金具 | 浜窓金具 | cs_tac.48 #526079 #e3917a *skiff | 320 | 1 | 浜の整備士が磨いた。小窓の付いた台で長い銃に固定。弾がまとまる。狙いが早く戻るが、歩き撃ちは苦手だ。 | slot=tac fits=long kg=0.05 stl=8 acc=3 mov=-11 mount
-    cs_tac_0sv | 寒つばきの平座金具 | 花平金具 | cs_tac.37 #634458 #e3917a *floe | 2450 | 2 | 赤い花の刻印が底にある。薄い台で短い銃に固定。弾がまとまる。反動が小さいが、狙いの戻りは遅い。 | slot=tac fits=hand kg=0.15 rec=-10 acc=7 stl=-9 mount
+    cs_tac_0su | 浜雪の小窓金具 | 浜窓金具 | cs_tac.16 #526079 #e3917a *skiff | 320 | 1 | 浜の整備士が磨いた。小窓の付いた台で長い銃に固定。弾がまとまる。狙いが早く戻るが、歩き撃ちは苦手だ。 | slot=tac fits=long kg=0.05 stl=8 acc=3 mov=-11 mount
+    cs_tac_0sv | 寒つばきの平座金具 | 花平金具 | cs_tac.5 #634458 #e3917a *floe | 2450 | 2 | 赤い花の刻印が底にある。薄い台で短い銃に固定。弾がまとまる。反動が小さいが、狙いの戻りは遅い。 | slot=tac fits=hand kg=0.15 rec=-10 acc=7 stl=-9 mount
     cs_tac_0sw | 寒つばきの折れ足金具 | 花折金具 | cs_tac.1 #74536b #f7ba74 *skiff | 1350 | 2 | 赤い花の刻印が底にある。二本の足で長い銃に固定。弾がまとまる。反動が小さいが、歩き撃ちは苦手だ。 | slot=tac fits=long kg=0.26 rec=-9 acc=4 mov=-7 mount
     cs_tac_0sx | 寒つばきの小窓金具 | 花窓金具 | cs_tac.8 #556b79 #9fcff5 *rime | 1000 | 1 | 赤い花の刻印が底にある。小窓の付いた台で短い銃に固定。素早く構えられる。反動が小さいが、狙いの戻りは遅い。 | slot=tac fits=hand kg=0.24 rec=-11 han=5 stl=-12 mount
     cs_tac_0sy | 吹雪原の平座金具 | 吹平金具 | cs_tac.0 #355873 #fdb590 *skiff | 780 | 1 | 雪が中に残りにくい形をしている。薄い台で長い銃に固定。不調が出にくい。弾がまとまるが、狙いの戻りは遅い。 | slot=tac fits=long kg=0.1 acc=8 rel=6 stl=-11 mount
-    cs_tac_0sz | 吹雪原の折れ足金具 | 吹折金具 | cs_tac.42 #556b79 #e3917a *floe | 1150 | 1 | 雪が中に残りにくい形をしている。二本の足で短い銃に固定。素早く構えられる。弾がまとまるが、狙いの戻りは遅い。 | slot=tac fits=hand kg=0.09 acc=9 han=6 stl=-10 mount
-    cs_tac_0t0 | 吹雪原の小窓金具 | 吹窓金具 | cs_tac.58 #526079 #d4c6f4 *gale | 780 | 1 | 雪が中に残りにくい形をしている。小窓の付いた台で長い銃に固定。歩き撃ちに強い。弾がまとまるが、反動は強めだ。 | slot=tac fits=long kg=0.26 acc=9 mov=4 rec=9 mount
-    cs_tac_0t1 | 波氷の平座金具 | 波平金具 | cs_tac.52 #3a545d #9ae1da *spire | 2350 | 2 | 氷を割る船の工房で作った。薄い台で短い銃に固定。歩き撃ちに強い。不調が出にくいが、反動は強めだ。 | slot=tac fits=hand kg=0.18 rel=11 mov=9 rec=7 mount
+    cs_tac_0sz | 吹雪原の折れ足金具 | 吹折金具 | cs_tac.10 #556b79 #e3917a *floe | 1150 | 1 | 雪が中に残りにくい形をしている。二本の足で短い銃に固定。素早く構えられる。弾がまとまるが、狙いの戻りは遅い。 | slot=tac fits=hand kg=0.09 acc=9 han=6 stl=-10 mount
+    cs_tac_0t0 | 吹雪原の小窓金具 | 吹窓金具 | cs_tac.26 #526079 #d4c6f4 *gale | 780 | 1 | 雪が中に残りにくい形をしている。小窓の付いた台で長い銃に固定。歩き撃ちに強い。弾がまとまるが、反動は強めだ。 | slot=tac fits=long kg=0.26 acc=9 mov=4 rec=9 mount
+    cs_tac_0t1 | 波氷の平座金具 | 波平金具 | cs_tac.20 #3a545d #9ae1da *spire | 2350 | 2 | 氷を割る船の工房で作った。薄い台で短い銃に固定。歩き撃ちに強い。不調が出にくいが、反動は強めだ。 | slot=tac fits=hand kg=0.18 rel=11 mov=9 rec=7 mount
     cs_tac_0t2 | 波氷の折れ足金具 | 波折金具 | cs_tac.24 #254c63 #9fcff5 *floe | 1450 | 2 | 氷を割る船の工房で作った。二本の足で長い銃に固定。歩き撃ちに強い。不調が出にくいが、弾は散りやすい。 | slot=tac fits=long kg=0.06 rel=14 mov=8 acc=-11 mount
     cs_tac_0t3 | 波氷の小窓金具 | 波窓金具 | cs_tac.14 #3f516d #d4c6f4 *rime | 4700 | 3 | 氷を割る船の工房で作った。小窓の付いた台で短い銃に固定。狙いが早く戻る。不調が出にくいが、弾は散りやすい。 | slot=tac fits=hand kg=0.19 rel=13 stl=9 acc=-4 mount
     cs_tac_0t4 | 浮き氷の平座金具 | 浮平金具 | cs_tac.19 #5b607f #f7ba74 *floe | 4350 | 3 | 海が閉じる前の最後の荷。薄い台で長い銃に固定。歩き撃ちに強い。素早く構えられるが、不調は出やすい。 | slot=tac fits=long kg=0.24 han=13 mov=7 rel=-5 mount
     cs_tac_0t5 | 浮き氷の折れ足金具 | 浮折金具 | cs_tac.4 #5b607f #b7d9eb *rime | 4100 | 3 | 海が閉じる前の最後の荷。二本の足で短い銃に固定。狙いが早く戻る。素早く構えられるが、弾は散りやすい。 | slot=tac fits=hand kg=0.11 han=13 stl=8 acc=-4 mount
     cs_tac_0t6 | 浮き氷の小窓金具 | 浮窓金具 | cs_tac.26 #254c63 #d4c6f4 *gale | 1800 | 2 | 海が閉じる前の最後の荷。小窓の付いた台で長い銃に固定。狙いが早く戻る。素早く構えられるが、不調は出やすい。 | slot=tac fits=long kg=0.21 han=13 stl=9 rel=-12 mount
-    cs_tac_0t7 | 雪解けの平座金具 | 解平金具 | cs_tac.47 #634458 #fdb590 *floe | 480 | 1 | 流氷とともに漂着した箱にあった。薄い台で短い銃に固定。反動が小さい。歩き撃ちに強いが、構えは遅い。 | slot=tac fits=hand kg=0.09 mov=9 rec=-2 han=-11 mount
+    cs_tac_0t7 | 雪解けの平座金具 | 解平金具 | cs_tac.15 #634458 #fdb590 *floe | 480 | 1 | 流氷とともに漂着した箱にあった。薄い台で短い銃に固定。反動が小さい。歩き撃ちに強いが、構えは遅い。 | slot=tac fits=hand kg=0.09 mov=9 rec=-2 han=-11 mount
     cs_tac_0t8 | 雪解けの折れ足金具 | 解折金具 | cs_tac.20 #634458 #fbe6b9 *skiff | 1050 | 1 | 流氷とともに漂着した箱にあった。二本の足で長い銃に固定。弾がまとまる。歩き撃ちに強いが、不調は出やすい。 | slot=tac fits=long kg=0.28 mov=8 acc=2 rel=-5 mount
     cs_tac_0t9 | 雪解けの小窓金具 | 解窓金具 | cs_tac.25 #556b79 #b7d9eb *skiff | 870 | 1 | 流氷とともに漂着した箱にあった。小窓の付いた台で短い銃に固定。弾がまとまる。歩き撃ちに強いが、不調は出やすい。 | slot=tac fits=hand kg=0.1 mov=8 acc=2 rel=-6 mount
     cs_tac_0ta | 沖時雨の平座金具 | 沖平金具 | cs_tac.15 #814945 #f2ce91 *gale | 1300 | 2 | 雨の筋に沿って水が落ちる。薄い台で長い銃に固定。反動が小さい。狙いが早く戻るが、構えは遅い。 | slot=tac fits=long kg=0.27 stl=9 rec=-8 han=-11 mount
     cs_tac_0tb | 沖時雨の折れ足金具 | 沖折金具 | cs_tac.18 #5b607f #f7ba74 *rime | 3200 | 2 | 雨の筋に沿って水が落ちる。二本の足で短い銃に固定。弾がまとまる。狙いが早く戻るが、歩き撃ちは苦手だ。 | slot=tac fits=hand kg=0.11 stl=12 acc=8 mov=-7 mount
     cs_tac_0tc | 沖時雨の小窓金具 | 沖窓金具 | cs_tac.5 #7f5e51 #e3917a *petrel | 3600 | 2 | 雨の筋に沿って水が落ちる。小窓の付いた台で長い銃に固定。弾がまとまる。狙いが早く戻るが、構えは遅い。 | slot=tac fits=long kg=0.27 stl=10 acc=7 han=-4 mount
     cs_tac_0td | 雲雀岬の平座金具 | 雀平金具 | cs_tac.6 #3e6c65 #9ae1da *spire | 2350 | 2 | 崖の上の見張りが注文した。薄い台で短い銃に固定。不調が出にくい。反動が小さいが、歩き撃ちは苦手だ。 | slot=tac fits=hand kg=0.15 rec=-11 rel=3 mov=-4 mount
-    cs_tac_0te | 雲雀岬の折れ足金具 | 雀折金具 | cs_tac.32 #814945 #e3917a *rime | 770 | 1 | 崖の上の見張りが注文した。二本の足で長い銃に固定。不調が出にくい。反動が小さいが、歩き撃ちは苦手だ。 | slot=tac fits=long kg=0.19 rec=-8 rel=5 mov=-9 mount
-    cs_tac_0tf | 雲雀岬の小窓金具 | 雀窓金具 | cs_tac.57 #556b79 #fdb590 *skiff | 390 | 1 | 崖の上の見張りが注文した。小窓の付いた台で短い銃に固定。不調が出にくい。反動が小さいが、歩き撃ちは苦手だ。 | slot=tac fits=hand kg=0.23 rec=-8 rel=3 mov=-11 mount
-    cs_tac_0tg | 冬晴れの平座金具 | 晴平金具 | cs_tac.46 #5b607f #fbe6b9 *spire | 2650 | 2 | よく晴れた日に乾かした。薄い台で長い銃に固定。素早く構えられる。弾がまとまるが、狙いの戻りは遅い。 | slot=tac fits=long kg=0.11 acc=11 han=5 stl=-6 mount
+    cs_tac_0te | 雲雀岬の折れ足金具 | 雀折金具 | cs_tac.0 #814945 #e3917a *rime | 770 | 1 | 崖の上の見張りが注文した。二本の足で長い銃に固定。不調が出にくい。反動が小さいが、歩き撃ちは苦手だ。 | slot=tac fits=long kg=0.19 rec=-8 rel=5 mov=-9 mount
+    cs_tac_0tf | 雲雀岬の小窓金具 | 雀窓金具 | cs_tac.25 #556b79 #fdb590 *skiff | 390 | 1 | 崖の上の見張りが注文した。小窓の付いた台で短い銃に固定。不調が出にくい。反動が小さいが、歩き撃ちは苦手だ。 | slot=tac fits=hand kg=0.23 rec=-8 rel=3 mov=-11 mount
+    cs_tac_0tg | 冬晴れの平座金具 | 晴平金具 | cs_tac.14 #5b607f #fbe6b9 *spire | 2650 | 2 | よく晴れた日に乾かした。薄い台で長い銃に固定。素早く構えられる。弾がまとまるが、狙いの戻りは遅い。 | slot=tac fits=long kg=0.11 acc=11 han=5 stl=-6 mount
     cs_tac_0th | 冬晴れの折れ足金具 | 晴折金具 | cs_tac.29 #526079 #9fcff5 *rime | 1500 | 2 | よく晴れた日に乾かした。二本の足で短い銃に固定。歩き撃ちに強い。弾がまとまるが、反動は強めだ。 | slot=tac fits=hand kg=0.24 acc=11 mov=8 rec=11 mount
     cs_tac_0ti | 冬晴れの小窓金具 | 晴窓金具 | cs_tac.15 #3f516d #f7ba74 *petrel | 1600 | 2 | よく晴れた日に乾かした。小窓の付いた台で長い銃に固定。歩き撃ちに強い。弾がまとまるが、狙いの戻りは遅い。 | slot=tac fits=long kg=0.04 acc=11 mov=7 stl=-12 mount
   `),
