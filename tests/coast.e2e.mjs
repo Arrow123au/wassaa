@@ -207,6 +207,16 @@ async function visit(width, height, full) {
       }
       await verify();
     }
+    // five of that box: the sum is read in full beside 買う
+    await click('.cm-row'); await page.waitForSelector('.card-do [data-act="more"]'); await page.waitForTimeout(380);
+    for (let i = 0; i < 4; i++) await click('.card-do [data-act="more"]');
+    const [sum, buy] = await page.evaluate(() => {
+      const r = document.createRange();
+      r.selectNodeContents(document.querySelector('.card-sum'));
+      return [r, document.querySelector('.card-do .btn.primary')].map(x => { const b = x.getBoundingClientRect(); return [b.left, b.right]; });
+    });
+    assert.ok(sum[1] <= buy[0] && buy[1] <= width, 'the sum lies under 買う: ' + [sum, buy]);
+    await click('#modal [data-close]'); await page.waitForSelector('#modal [role="dialog"]', { state: 'detached' });
     const kit = COAST.find(d => d.parcel && ITEMS[d.parcel[0].id].type === 'weapon' && d.name.length <= 12);
     await search(kit.name); await page.waitForSelector('.cm-row[data-k="' + kit.id + '"]');
     assert.equal(await count(), 1);
