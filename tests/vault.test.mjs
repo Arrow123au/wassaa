@@ -182,6 +182,7 @@ for (const n of [2, 3, 4]) test(n + ' pages: guest opens a floating vault, every
       assert.ok(r.map.reachable(v.cx, v.cy));
       assert.equal(r.map.doors.filter(d => d.open).length, 1);
       assert.equal(keyFor(r, v.id)?.q, p === guest ? v.uses - 1 : undefined);
+      assert.deepEqual(w.log.filter(l => l.me === p.me && l.phase === 'vault').map(l => [l.a.seat, l.d]), p === guest ? [] : [[n - 1, r.map.doors[grade]]], 'and is told which one');
     }
   } finally { clearAll(); }
 });

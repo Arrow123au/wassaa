@@ -285,13 +285,13 @@ async function all(page, size) {
 async function lines(page, size) {
   const n = (s) => size + ': ' + s, run = (f, a) => page.evaluate(f, a);
   const WORDS = [['down', {}, 'が倒れた'], ['up', {}, 'が起き上がった'], ['away', {}, 'が離席した'], ['back', {}, 'が戻った'], ['lost', {}, 'との通信が切れた'], ['found', {}, 'との通信が戻った'], ['switch', { s: '' }, 'が信号所の制御盤を起動した'], ['switch', {}, 'が制御盤を起動した'], ['pay', {}, 'が通過料を支払った'],
-    ['vault', {}, 'が保管庫を開けた'], ['lock', {}, 'が鍵を開けた'], ['out', { exit: '' }, 'が脱出した'], ['out', { exit: 'ex' }, 'が脱出した（給水塔）'], ['out', { exit: '<i>ここ</i>' }, 'が脱出した'], ['dead', {}, 'が力尽きた'], ['quit', {}, 'が途中で抜けた']];
+    ['vault', {}, 'が保管庫を開けた'], ['vault', { d: 0 }, 'が保管庫を開けた'], ['vault', { d: 1 }, 'が青・網元保管庫を開けた'], ['vault', { d: 3 }, 'が金・一等船室保管庫を開けた'], ['lock', {}, 'が鍵を開けた'], ['out', { exit: '' }, 'が脱出した'], ['out', { exit: 'ex' }, 'が脱出した（給水塔）'], ['out', { exit: '<i>ここ</i>' }, 'が脱出した'], ['dead', {}, 'が力尽きた'], ['quit', {}, 'が途中で抜けた']];
   const got = await run((WORDS) => {
     const T = window.__t, out = [], z = +getComputedStyle(document.documentElement).getPropertyValue('--z') || 1;
     WORDS.forEach(([phase, more, text], k) => {
       for (const name of ['しろくまの友だち', '<b>{ok}|', '']) {
         const i = k % 3; T.begin(); T.M[i].name = name; T.run(0.1);
-        const e = { ...more }; if (e.s === '') e.s = T.r.switches[0]; if (e.exit === 'ex') e.exit = T.r.extracts[0].name;
+        const e = { ...more }; if (e.s === '') e.s = T.r.switches[0]; if (e.d >= 0) e.d = T.r.map.doors[e.d]; if (e.exit === 'ex') e.exit = T.r.extracts[0].name;
         T.emit(phase, i, e); T.emit(phase, i, e); T.run(0.1);
         const want = (name || '同業者' + (i + 2)) + (phase === 'out' && e.exit === T.r.extracts[0].name ? 'が脱出した（' + e.exit + '）' : phase === 'switch' && e.s ? 'が' + e.s.name + 'を起動した' : text), l = T.lines(), box = document.querySelector('#hud .ln.mt-ln'), b = box?.getBoundingClientRect();
         if (l.length !== 1 || l[0] !== want || !box || +box.querySelector('.mt-n').textContent !== i + 2 || box.querySelector('.ln-t :is(b, svg, i)')) out.push([phase, l, want]);
@@ -301,6 +301,11 @@ async function lines(page, size) {
     return out;
   }, WORDS);
   ok(n('a line for everything that happens to them, told once, the name as it was typed'), !got.length, got);
+  const doors = await run(() => {
+    const T = window.__t; T.begin(1);
+    return T.r.map.doors.map((d) => { T.emit('vault', 0, { d }); T.emit('vault', 0, { d }); T.run(0.1); return T.lines().filter((s) => s === 'ナギサが' + (d.vault ? d.vault.mark + '・' + d.vault.name : '保管庫') + 'を開けた').length; });
+  });
+  ok(n('each vault that he opens is told, and which one it is'), doors.join() === '1,1,1,1', doors);
   const line = await run(() => {
     const T = window.__t, { r } = T, net = () => { const e = document.querySelector('#hud .mt-net'); return e.hidden ? '' : e.className.replace('mt-net ', ''); }, cut = () => !document.querySelector('#hud .mt-cut').hidden, out = {};
     T.begin(); T.run(0.1); out.none = [net(), cut()];

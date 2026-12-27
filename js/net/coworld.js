@@ -101,7 +101,7 @@ export function packWorld(raid) {
 function things(raid) {
   const { map, switches, extracts, locks, signal } = raid, out = [];
   const add = (type, n, o, x, y, r, mate, does) => { if (n < ROOM[type]) out.push({ type, n, o, x, y, r, mate, ...does, known: false, odd: null, claim: null, paid: false }); };
-  map.doors.forEach((d, n) => add('door', n, d, (d.tx + 0.5) * T, (d.ty + 0.5) * T, 0, { phase: 'vault' }, { is: () => d.open, open: (by) => raid.openVault(d, by), said: (w) => w.doors[n] }));
+  map.doors.forEach((d, n) => add('door', n, d, (d.tx + 0.5) * T, (d.ty + 0.5) * T, 0, { phase: 'vault', d }, { is: () => d.open, open: (by) => raid.openVault(d, by), said: (w) => w.doors[n] }));
   extracts.forEach((ex, n) => {
     if (ex.kind === 'paid') add('pay', n, ex, ex.x + ex.w / 2, ex.y + ex.h / 2, Math.hypot(ex.w, ex.h) / 2, { phase: 'pay', ex }, { is: () => ex.paid, open: (by) => raid.payFor(ex, by), said: (w) => w.exits[n] === 2 });
     // Which a panel has called, and it is there. Whoever leads may have slept, and then he does not know it: he believes those who insist, wherever they stand.
