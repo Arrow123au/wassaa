@@ -10,6 +10,7 @@ import { shopRound } from '../game/shop.js';
 import { DEED, skillSet, train } from '../game/skills.js';
 import { partsOf, sockets } from '../game/gun.js';
 import { SETS, dexCount, inDex, setStates } from '../game/dex.js';
+import { VAULT_BY_ID } from '../data/vaults.js';
 import { LOCK_BY_ID } from '../data/locks.js';
 import { MAPS } from '../data/maps.js';
 import { TRADERS } from '../data/traders.js';
@@ -129,7 +130,7 @@ function toolsHTML(p) {
   const guns = ['primary', 'secondary'].map((k) => p.loadout[k]).filter(Boolean);
   const parts = guns.map((g) => { const n = Object.keys(sockets(g)).length, have = partsOf(g).length; return row(g, 'mendsee', '<span class="of-meta">部品 <b class="num">' + have + '/' + n + '</b>' + (have < n ? '<span>空き ' + (n - have) + '</span>' : '') + '</span>', '<button class="btn of-buy one" type="button" data-act="tostash">付け替え</button>'); }).join('');
   const keys = all.filter((it) => def(it).type === 'key').sort((a, b) => def(a).id.localeCompare(def(b).id));
-  const keyRows = keys.map((it) => { const d = def(it), l = LOCK_BY_ID[d.lock]; return '<div class="key-r r' + d.rarity + '"><span class="of-ic">' + itemImg(d, false, '', 34) + '</span><span class="key-n">' + itemName(d) + '<small>' + ph(d.entry ? '遠凪環礁への渡航・|1枚で1回' : l ? MAPS[l.map].name + '・' + l.zone + 'の' + l.box : d.lock === 'any' ? 'どの錠も開く' : 'どの港の保管庫も開く') + '</small></span>' + ((l || d.lock === 'any') && d.uses ? '<span class="key-q">あと<b class="num">' + usesLeft(it) + '</b>回</span>' : '') + '</div>'; });
+  const keyRows = keys.map((it) => { const d = def(it), v = VAULT_BY_ID[d.vault], l = LOCK_BY_ID[d.lock]; return '<div class="key-r r' + d.rarity + '"><span class="of-ic">' + itemImg(d, false, '', 34) + '</span><span class="key-n">' + itemName(d) + '<small>' + ph(d.entry ? '遠凪環礁への渡航・|1枚で1回' : v ? MAPS[v.map].name + '・|' + v.zone + 'の水際・|' + v.mark + 'の保管庫' : l ? MAPS[l.map].name + '・' + l.zone + 'の' + l.box : d.lock === 'any' ? '陸の保管庫と箱を開く' : '陸の保管庫を開く') + '</small></span>' + ((l || v || d.lock === 'any') && d.uses ? '<span class="key-q">あと<b class="num">' + usesLeft(it) + '</b>回</span>' : '') + '</div>'; });
   return hintHTML('tools', ph('道具があれば自分で直せる。|店に頼むより上限が下がりにくい')) + sec('自分で手入れ') + mend + (parts ? sec('銃の部品') + parts + link('togoods', 'wrench', '部品を見る', ' data-v="part"') : '') +
     sec('手持ちの鍵', keys.length ? keys.length + '本' : '') + (keys.length ? '<div class="keys">' + folded(keyRows, 'keys', 'ほかの鍵') + '</div>' : none('鍵がなくても箱は壊せるが、|音が遠くまで響く。鍵はユラが扱う'));
 }

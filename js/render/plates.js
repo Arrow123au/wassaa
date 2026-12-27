@@ -15,3 +15,4 @@ import './ico_tiderare.js';
 import './ico_atoll.js';
 import './ico_capedive.js';
 import './ico_shore.js';
+import './ico_quay.js';

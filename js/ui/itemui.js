@@ -14,6 +14,7 @@ import { levelData, MODULE_IDS, moduleLevel } from '../game/hideout.js';
 import { CALIBER_NAMES, CAT_NAMES, RARITY_NAMES, TYPE_NAMES } from '../data/items.js';
 import { WCLASS } from '../data/gunsys.js';
 import { CONTAINERS, LOOT_TABLES, TAG_TABLES } from '../data/loot.js';
+import { VAULT_BY_ID } from '../data/vaults.js';
 import { LOCK_BY_ID } from '../data/locks.js';
 import { DESTINATIONS } from '../data/maps.js';
 import { PASS_HINT } from '../game/atoll.js';
@@ -80,6 +81,11 @@ export function sourcesOf(id, p = null) {
   const lock = d.type === 'key' && LOCK_BY_ID[d.lock], where = d.map || (lock && lock.map);
   if (DIVE_BY_ID[id]) out.push({ kind: 'dive', id, text: '調査「' + DIVE_BY_ID[id].title + '」' });
   if (d.entry) return [{ kind: 'find', text: PASS_HINT }];
+  if (d.vault) {
+    const v = VAULT_BY_ID[d.vault];
+    return [{ kind: 'find', text: DESTINATIONS[v.map].name + 'の鍵のかかっていない箱' },
+      { kind: 'map', text: v.zone + 'の水際。' + v.name + 'だけを開けられる' }];
+  }
   if (d.shore) out.push({ kind: 'find', text: '霧浜・潮見・黒崎・鴎崎の箱で、ごくまれに見つかる' });
   else if (d.rarity === 7) {
     const s = DESTINATIONS.atoll.sectors.find(s => 'relic_' + s.id === d.id);

@@ -1,6 +1,7 @@
 // Maps on the hub screens (hub): the painted thumbnail with its numbered extracts, the exits by kind, the districts by danger, and what a new level opens.
 import { esc, fmt } from '../core/util.js';
 import { UI } from '../core/scale.js';
+import { VAULTS } from '../data/vaults.js';
 import { MAPS } from '../data/maps.js';
 import { levelUpNote } from '../game/profile.js';
 
@@ -21,6 +22,20 @@ export function levelNotice(before, after) {
 
 /** Survey map with numbered extracts, twice as fine where the page is drawn larger. Cache each destination separately. Discs, diamonds and dashes are a share
  *  of the picture (k), however wide the map is: the thumbnail is never larger for a larger map. */
+// One, two or three strokes match the lock and the key. The open shackle is independent of colour.
+export function vaultMark(c, v, x, y, r, open = false) {
+  c.save(); c.translate(x, y); c.scale(r / 10, r / 10);
+  c.fillStyle = '#0b151b'; c.fillRect(-9, -9, 18, 18);
+  c.strokeStyle = v.color; c.fillStyle = v.color; c.lineWidth = 2;
+  c.beginPath(); c.arc(open ? 0 : -.1, -3, 4.1, Math.PI, 2 * Math.PI);
+  c.lineTo(4, 1); c.stroke();
+  if (!open) c.fillRect(-5, -4, 2, 5);
+  c.fillRect(-7, 0, 14, 8); c.fillStyle = '#172531';
+  for (let i = 0; i < v.grade; i++) c.fillRect(-1 - 2 * (v.grade - 1) + 4 * i, 2, 2, 4);
+  if (open) { c.fillStyle = '#0b151b'; c.fillRect(-6, -4, 5, 4); }
+  c.restore();
+}
+
 export function minimapURL(m = MAPS.port) {
   const wide = m.rows?.[0]?.length || 0, fine = UI.z > 1 && wide < 150 ? 2 : 1, k = Math.max(1, wide / 100), key = m.id + fine;
   if (mapURLs.has(key)) return mapURLs.get(key);
@@ -88,6 +103,7 @@ export function minimapURL(m = MAPS.port) {
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText(String(i + 1), cx, cy + 1);
     });
+    for (const v of VAULTS[m.id] || []) vaultMark(ctx, v, (v.cx + .5) * T, (v.cy + .5) * T, 7 * k);
     mapURLs.set(key, c.toDataURL('image/png'));
     c.width = c.height = 1;
   } catch (e) { console.error('[screens] minimap', e); return ''; }

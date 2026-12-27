@@ -7,6 +7,7 @@
 //   usesOf(p, id)    [{ kind: 'set'|'barter'|'task'|'craft'|'upgrade'|'read', text, id, n }] what somebody wants the item for
 import { CALIBER_NAMES, CAT_NAMES, ITEMS, TYPE_NAMES } from '../data/items.js';
 import { FAMILIES, PART_SLOTS, PART_STATS, WCLASS } from '../data/gunsys.js';
+import { VAULT_BY_ID } from '../data/vaults.js';
 import { LOCK_BY_ID } from '../data/locks.js';
 import { DESTINATIONS as MAPS } from '../data/maps.js';
 import { WARD } from '../game/atoll.js';
@@ -81,9 +82,9 @@ const senses = (d) => [...['hear', 'sight'].filter((k) => d[k]).map((k) => pctRo
   ...['fog', 'flash', 'aim'].filter((k) => d[k]).map((k) => pctRow(k === 'flash' ? '閃光への備え' : FX_NAMES[k], d[k])), ...heatRow(d)];
 /** 「第二倉庫 三番棚」: where the lock of a key is. */
 export function lockPlace(lock) {
-  if (lock === 'any') return 'どの錠でも';
+  if (lock === 'any') return '陸の保管庫と箱';
   const l = LOCK_BY_ID[lock];
-  return l ? (MAPS[l.map] ? MAPS[l.map].name : '') : '保管庫の扉';
+  return l ? (MAPS[l.map] ? MAPS[l.map].name : '') : '陸の保管庫の扉';
 }
 
 /** How well the player knows guns of this kind (腕前). The numbers of the gun stay those of the gun. */
@@ -140,7 +141,13 @@ const ROWS = {
     ...(d.fix ? [row('手入れ', d.fix === 'gun' ? '銃' : '防具'), row('直る量', '+' + d.amt), ...(d.loss ? [pctRow('上限の減り', -d.loss)] : [])] : []),
     ...(d.pick ? [row('解錠', d.t + '秒'), row('音', (d.noi ?? 50) + '%')] : []), ...(d.uses > 1 ? [row('残り', (it.q ?? d.uses) + '/' + d.uses + '回')] : []),
   ],
-  key: (it, d) => d.entry ? [row('行き先', MAPS[d.entry].name), row('出撃時', '1枚消費')] : [row('開く場所', lockPlace(d.lock || ''), { wide: true }), ...(d.uses > 1 ? [row('残り', (it.q ?? d.uses) + '/' + d.uses + '回')] : [])],
+  key: (it, d) => d.vault ? [
+    row('地区', MAPS[VAULT_BY_ID[d.vault].map].name),
+    row('水際', VAULT_BY_ID[d.vault].zone),
+    row('開く場所', VAULT_BY_ID[d.vault].mark + '・' + VAULT_BY_ID[d.vault].name, { wide: true }),
+    row('貴重以上', '+' + VAULT_BY_ID[d.vault].points + 'ポイント'),
+    row('残り', (it.q ?? d.uses) + '/' + d.uses + '回'),
+  ] : d.entry ? [row('行き先', MAPS[d.entry].name), row('出撃時', '1枚消費')] : [row('開く場所', lockPlace(d.lock || ''), { wide: true }), ...(d.uses > 1 ? [row('残り', (it.q ?? d.uses) + '/' + d.uses + '回')] : [])],
 };
 /** What reading a handbook brings this player: 「手当て Lv 6 → 9」, 「手当て +30」 where that is less than a level. */
 export function teachText(p, t) {
@@ -204,7 +211,7 @@ export function factLine(x) {
     }
     case 'throw': return join(THROW[d.kind], d.kind === 'decoy' ? metres(decoyReach(d)) + ' m 先まで聞こえる' : d.rad ? '半径 ' + d.rad + ' m' : '');
     case 'tool': return join(d.fix ? (d.fix === 'gun' ? '銃の手入れ' : '防具の手入れ') : d.pick ? '解錠 ' + d.t + '秒' : TYPE_NAMES.tool, d.uses > 1 ? d.uses + '回' : '');
-    case 'key': return join(TYPE_NAMES.key, d.entry ? MAPS[d.entry].name + 'への渡航' : lockPlace(d.lock || ''));
+    case 'key': return join(TYPE_NAMES.key, d.vault ? VAULT_BY_ID[d.vault].name : d.entry ? MAPS[d.entry].name + 'への渡航' : lockPlace(d.lock || ''));
     default: return join(CAT_NAMES[d.cat] || TYPE_NAMES[d.type] || '', d.teach ? SKILLS[d.teach.id].n : '');
   }
 }

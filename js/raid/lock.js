@@ -3,6 +3,7 @@
 //   container.lock  { id, open, share } share: how much of the work is done (it stays when somebody walks away)
 //   raid.unlocking  { c, way: 'key'|'pick'|'force', it, t, need } while the player works at one
 // Events: unlock { phase: 'start'|'tick'|'done'|'cancel', way, c }
+import { VAULT_BY_ID } from '../data/vaults.js';
 import { LOCKS } from '../data/locks.js';
 import { NOISE, TILE } from '../config.js';
 import { def } from '../game/itemutil.js';
@@ -21,9 +22,10 @@ export function lockAt(mapId, tx, ty) {
 }
 export const isLocked = (c) => !!(c && c.lock && !c.lock.open);
 
-/** Does this key open that lock ('vault' for the vault doors)? A master key opens everything. */
+/** Does this key open that lock ('vault' for the vault doors)? Floating vaults require their own key. */
 export function opens(it, lock) {
   const d = def(it);
+  if (d.vault || VAULT_BY_ID[lock]) return !!d.vault && d.vault === lock && (it.q ?? d.uses) > 0;
   return d.type === 'key' && !d.entry && (d.lock === 'any' || (lock === 'vault' ? !d.lock : d.lock === lock));
 }
 /** The key in the player's bags for a lock: his own before a master key. */
@@ -80,7 +82,7 @@ export function wearOut(raid, it) {
   if (it.q > 1) { it.q--; return; }
   raid.player.removeCarried(it);
   raid.carried?.set(it.id, Math.max(0, (raid.carried.get(it.id) || 0) - 1));
-  emit('toast', { msg: def(it).name + (def(it).type === 'key' ? 'が折れた' : 'を使い切った'), kind: 'info' });
+  emit('toast', { msg: def(it).name + (def(it).type === 'key' && !VAULT_BY_ID[def(it).vault]?.card ? 'が折れた' : 'を使い切った'), kind: 'info' });
   raid.onInventoryChanged();
 }
 

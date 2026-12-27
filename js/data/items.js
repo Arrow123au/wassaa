@@ -23,6 +23,7 @@ import { TREK } from './trek.js';
 import ATOLL from './cat/atoll.js';
 import CAPE_DIVE from './cat/capedive.js';
 import { SHORE } from './cat/shore.js';
+import QUAY from './cat/quay.js';
 
 /** Icon keys of the hand-written items below (SPEC §6.1). Kept here so data tests can validate without the renderer. */
 export const ICON_VOCAB = [
@@ -410,7 +411,7 @@ export const ITEMS = {
   // ───────────────────────────── keys ─────────────────────────────
   key_vault: {
     id: 'key_vault', name: '保管庫カードキー', short: '保管庫', type: 'key', w: 1, h: 1, weight: 0.02, value: 15000,
-    rarity: 5, icon: 'keycard', desc: '各地の保管庫を開く共通カード。鉄面、残火、鯨骨、霧角が持っている。',
+    rarity: 5, icon: 'keycard', desc: '陸の保管庫を開く共通カード。鉄面、残火、鯨骨、霧角が持っている。',
     opens: 'vault',
   },
 
@@ -462,7 +463,7 @@ Object.assign(ITEMS.surgkit.use, { bl: 2, sg: 42 });
 Object.assign(ITEMS.adrenaline.use, { pk: 60, b: [{ id: 'stam', v: 40, s: 60 }, { id: 'run', v: 6, s: 60 }], a: [{ id: 'stam', v: -20, s: 60 }] });
 Object.assign(ITEMS.antidote.use, { b: [{ id: 'fog', v: 45, s: 90 }] });
 
-for (const list of [GUNS, PARTS_A, PARTS_B, ARMOR, BAGS, MEDS, GOODS_A, GOODS_B, RARE, TIDE, TREK, ATOLL, CAPE_DIVE, SHORE]) {
+for (const list of [GUNS, PARTS_A, PARTS_B, ARMOR, BAGS, MEDS, GOODS_A, GOODS_B, RARE, TIDE, TREK, ATOLL, CAPE_DIVE, SHORE, QUAY]) {
   for (const d of list) {
     if (Object.hasOwn(ITEMS, d.id)) console.error('[items] defined twice: ' + d.id);
     else ITEMS[d.id] = d;

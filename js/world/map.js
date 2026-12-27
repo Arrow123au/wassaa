@@ -1,4 +1,5 @@
 // GameMap: parses the ASCII map format (SPEC §3.7) and answers tile, collision and ray queries (core).
+import { vaultCells } from '../data/vaults.js';
 import { TILE, COMBAT } from '../config.js';
 import { clamp } from '../core/util.js';
 
@@ -52,6 +53,12 @@ export class GameMap {
         else if (ch === 'D') this.doors.push({ tx: x, ty: y, open: false });
       }
     }
+    // Append after the scan: existing door 0 and all container numbers are stable.
+    vaultCells(mdef, (tx, ty, ch, vault) => {
+      this.tiles[ty * this.w + tx] = c(ch);
+      if (ch === 'D') this.doors.push({ tx, ty, open: false, vault });
+      if (ch === 'K') this.containers.push({ ch, tx, ty, vault });
+    });
     // floor under special chars
     this.floor = new Uint8Array(this.w * this.h);
     for (let y = 0; y < this.h; y++) for (let x = 0; x < this.w; x++) {

@@ -1,4 +1,4 @@
-# FOGLINE カタログ — how the 4,330 items are written and drawn
+# FOGLINE カタログ — how the 4,342 items are written and drawn
 
 The 1,670 additions of BETA 0.8, the 36 keys of the cape, the 1,500 of 潮の記憶, the 1,000 of 渡りの支度, the five of 遠凪環礁 and the 16 investigation finds of 鴎崎 live in `js/data/cat/*.js` (one line of text per item) and `js/render/ico_*.js` (their drawings).
 `js/data/items.js` holds the 70 older ones and the other three of the cape (`ar_gannet`, `v_lens`, `v_logbook`), and merges everything into `ITEMS`.
@@ -64,6 +64,10 @@ Only locked containers in the cape can yield them. See `rollRare` in `js/data/po
 ### 海岸の秘宝 (30)
 
 `js/data/cat/shore.js` and `js/render/ico_shore.js` use the `shore_` and `sh_` prefixes. One original drawing per collectible. The price is the base value, from 1,260,000 to 2,380,000 CR. Keep the definitions in the order of discovery page `!018`. No entry is available from a recipe, a shop, a rumour or the usual loot index. Their only drop is the separate `leaveTreasure` roll.
+
+### 浮き保管庫 (12)
+
+The twelve `key_quay_` ids and their drawings belong to `js/data/cat/quay.js` and `js/render/ico_quay.js`. Page `!019` fixes discovery order. Their `vault` fields point to the matching door in `js/data/vaults.js`. The first two grades use metal keys and the third uses a card. Use counts are 6, 4 and 2. These twelve entries are excluded from shops, recipes and the old lock table.
 
 ### Registration
 

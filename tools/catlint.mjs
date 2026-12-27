@@ -5,11 +5,12 @@ import { readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { CALIBERS, WCLASS, FAMILIES, PART_SLOTS, PART_STATS } from '../js/data/gunsys.js';
+import { VAULT_BY_ID } from '../js/data/vaults.js';
 import { LOCK_BY_ID } from '../js/data/locks.js';
 import { TRAITS } from '../js/data/traits.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-export const MODULES = ['guns', 'parts_a', 'parts_b', 'armor', 'bags', 'meds', 'goods_a', 'goods_b', 'rare', 'tideguns', 'tideparts', 'tidegear', 'tidefield', 'tideworks', 'tidetown', 'tiderare', 'trekbook', 'trekfield', 'trekwear', 'trekguns', 'trekparts', 'atoll', 'capedive', 'shore'];
+export const MODULES = ['guns', 'parts_a', 'parts_b', 'armor', 'bags', 'meds', 'goods_a', 'goods_b', 'rare', 'tideguns', 'tideparts', 'tidegear', 'tidefield', 'tideworks', 'tidetown', 'tiderare', 'trekbook', 'trekfield', 'trekwear', 'trekguns', 'trekparts', 'atoll', 'capedive', 'shore', 'quay'];
 export const GOODS = ['elec', 'tool', 'hard', 'ind', 'chem', 'build', 'house', 'cloth', 'office', 'medsup', 'jewel', 'art', 'doc', 'coll', 'toy', 'sport', 'souv', 'sea', 'book'];
 export const BUFFS = ['stam', 'run', 'aim', 'carry', 'reg', 'res', 'hear', 'sight', 'nv', 'fog', 'search', 'quiet', 'thirst', 'hunger', 'med', 'blast', 'clot', 'swap', 'toss'];
 const MATS = ['aramid', 'poly', 'steel', 'alu', 'ceramic', 'titan', 'comp'];
@@ -137,7 +138,13 @@ const TYPE = {
     if (!within(d.rad, 1, d.kind === 'decoy' ? 13 : 9) || !within(d.thr, 4, 18) || !within(d.fuse, 0.2, 8)) bad('rad/thr/fuse');
   },
   tool(d, bad) { if (!d.fix && !d.pick) bad('a tool repairs (fix=armor|gun) or opens locks (pick=1)'); if (d.uses > 1 && !d.desc.includes(d.uses + '回使える')) bad('desc must say 「' + d.uses + '回使える」'); },
-  key(d, bad) { if (!LOCK_BY_ID[d.lock] && d.lock !== 'any' && !(d.entry === 'atoll' && !d.lock && d.story && d.id === 'key_atoll')) bad('lock ' + d.lock); if (!within(d.uses, 1, 40)) bad('n'); },
+  key(d, bad) {
+    if (d.vault) {
+      const v = VAULT_BY_ID[d.vault];
+      if (!v || v.key !== d.id || !d.story || d.entry || d.lock || d.uses !== v.uses || d.rarity !== v.grade + 2) bad('wrong floating vault');
+      return;
+    }
+    if (!LOCK_BY_ID[d.lock] && d.lock !== 'any' && !(d.entry === 'atoll' && !d.lock && d.story && d.id === 'key_atoll')) bad('lock ' + d.lock); if (!within(d.uses, 1, 40)) bad('n'); },
   valuable(d, bad) { if (!GOODS.includes(d.cat)) bad('cat ' + d.cat); },
   junk(d, bad) { if (!GOODS.includes(d.cat)) bad('cat ' + d.cat); },
 };

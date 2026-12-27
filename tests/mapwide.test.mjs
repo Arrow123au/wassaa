@@ -183,7 +183,10 @@ for (const [id, spec] of Object.entries(plans)) {
     const map = new GameMap(m), center = i => (i + .5) * TILE;
     const goals = m.extracts.map(({ rect: [x, y, w, h] }) => [x + Math.floor(w / 2), y + Math.floor(h / 2)]);
     goals.push(...m.switches.map(s => [s.x, s.y]));
-    assert.equal(map.doors.length, 1);
+    assert.equal(map.doors.length, 4);
+    assert.equal(map.doors.filter(dr => !dr.vault).length, 1);
+    assert.ok(!map.doors[0].vault);
+    assert.deepEqual(map.doors.slice(1).map(dr => dr.vault.grade), [1, 2, 3]);
     const [{ tx, ty }] = map.doors;
     const outside = [[tx - 1, ty], [tx + 1, ty], [tx, ty - 1], [tx, ty + 1]].find(([x, y]) => map.reachable(x, y));
     assert.ok(outside, 'the vault door must be approachable from outside');
@@ -197,6 +200,12 @@ for (const [id, spec] of Object.entries(plans)) {
     [...goals, outside].forEach(visit);
     assert.ok(map.setDoorOpen(tx, ty));
     visit([tx, ty]);
+    for (const { tx: x, ty: y, vault: v } of map.doors.slice(1)) {
+      visit([x + v.dx, y + v.dy]);
+      assert.equal(map.reachable(v.cx, v.cy), false);
+      assert.ok(map.setDoorOpen(x, y));
+      visit([v.cx, v.cy]);
+    }
   });
 
   // A shortest path alone can miss a blocked side entrance or a one-tile bottleneck.

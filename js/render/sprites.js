@@ -845,6 +845,15 @@ function pVaultDoor(tx, ty) {
   g.fillStyle = rgba(FLARE, 0.12); g.beginPath(); g.arc(kx + 5.3, ky + 2.5, 5, 0, TAU); g.fill();
   g.fillStyle = rgba(FLARE, 0.25); g.beginPath(); g.arc(kx + 5.3, ky + 2.5, 2.8, 0, TAU); g.fill();
   fillCirc(g, kx + 5.3, ky + 2.5, 1.3, FLARE);
+  const v = M.doors?.find(d => d.tx === tx && d.ty === ty)?.vault;
+  if (v) {
+    // Number of bars and the shape of the reader identify the grade even in monochrome.
+    g.fillStyle = '#0e1920'; g.fillRect(x + 4, y + 4, 23, 17);
+    g.fillStyle = v.color;
+    for (let i = 0; i < v.grade; i++) g.fillRect(x + 6 + i * 4, y + 7, 2.4, 11);
+    if (v.card) { g.fillRect(x + 19, y + 9, 7, 6); g.fillStyle = '#13242b'; g.fillRect(x + 19, y + 10, 7, 1.6); }
+    else { fillCirc(g, x + 22, y + 10, 3); g.fillRect(x + 21, y + 12, 2, 5); }
+  }
 }
 
 /* ------------------------------------------------------------- shipping containers */

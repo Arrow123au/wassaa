@@ -8,6 +8,7 @@ import { def } from '../game/itemutil.js';
 import { inDex, handIn, perksOf, SETS, setState, setStates } from '../game/dex.js';
 import { CAT_NAMES, ITEMS, RARITY_NAMES, TYPE_NAMES } from '../data/items.js';
 import { CALIBERS, PART_SLOTS, WCLASS } from '../data/gunsys.js';
+import { VAULT_BY_ID } from '../data/vaults.js';
 import { LOCK_BY_ID } from '../data/locks.js';
 import { DESTINATIONS } from '../data/maps.js';
 import { DIVE_BY_ID } from '../data/dives.js';
@@ -26,7 +27,7 @@ const names = (t) => Object.entries(t).map(([k, v]) => [k, v.name || v]);
 /** The classes inside a type: [key of an item, [[id, name]]] */
 const SUBS = {
   weapon: [(d) => d.wclass, names(WCLASS)], part: [(d) => d.slot, names(PART_SLOTS)], ammo: [(d) => d.caliber, names(CALIBERS)],
-  key: [(d) => d.entry || LOCK_BY_ID[d.lock]?.map || 'all', [...names(DESTINATIONS), ['all', '共通の鍵']]],
+  key: [(d) => d.entry || VAULT_BY_ID[d.vault]?.map || LOCK_BY_ID[d.lock]?.map || 'all', [...names(DESTINATIONS), ['all', '共通の鍵']]],
   valuable: [(d) => d.cat, names(CAT_NAMES)], junk: [(d) => d.cat, names(CAT_NAMES)],
 };
 const ALL = Object.values(ITEMS).filter((d) => !d.issue).map((d, i) => ({ d, i, r: kindRank(d), sub: SUBS[d.type] ? SUBS[d.type][0](d) : '' }))

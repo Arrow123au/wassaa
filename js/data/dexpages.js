@@ -279,4 +279,8 @@ export const PAGES = Object.freeze({
     FUEX AjBu YkPl zt4Y wjGc bdv- uxs3 ra8l n8H0 LJyO 4H21 cR6F 7Pqh cqej tbjY jDhq y2cQ mvHo
     8uFq crcK Jpd_ MY-P MKgc bZv6 nmN1 mec9 8pI0 1fBj t_eM Ipoo
   `),
+  // 浮き保管庫: 12 items
+  '!019': table(`
+    fK3B DWb8 irCw 27EE RMYO LoDx cZB5 q1le MvNt r4JK NgKC TUtZ
+  `),
 });

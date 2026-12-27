@@ -172,6 +172,10 @@ Required ids (other modules reference them; the data agent may add more but must
 
 The 30 coastal discoveries (`SHORE`) have `type: 'valuable'`, `rarity: 7` and `shore: true`. Draw once per player on entry to one of the four ordinary maps. No draws on a trial or the atoll. The extra item occupies a real cell and cannot be secured in the pouch. Atoll equipment and its ward remain exclusive to their chiefs. The existing item instance and discovery formats suffice.
 
+#### 専用の鍵とカードで開く浮き保管庫12室
+
+Each ordinary coast has three extra 5×5 floating vaults in water. The old map data, entry points, locks and original door stay in place. `VAULTS[map]` fixes the order of new doors and the position of each shelf. The same overlay applies to both maps and raids. A `key` with a `vault` id grants access only to its own door. No substitute card or lockpick works. The existing door message opens the shared room, whose shelf cannot be searched through the wall.
+
 ### 3.2 Item instances (saved in profile; plain JSON)
 ```
 { u: 'uid', id: 'defId', n?: count (stackables), r?: 0|1 (rotated 90°), d?: durability (armor/helmet),
