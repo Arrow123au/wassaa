@@ -10,10 +10,11 @@ import { COAST } from '../js/data/coast.js';
 import { ITEMS } from '../js/data/items.js';
 import { PAGES } from '../js/data/dexpages.js';
 import { MAPS } from '../js/data/maps.js';
-import { SIGNAL_TASKS } from '../js/data/tasks.js';
+import { ALL_TASKS, SIGNAL_TASKS } from '../js/data/tasks.js';
+import { BROKER } from '../js/data/traders.js';
 import { LOCK_BY_ID } from '../js/data/locks.js';
 import { CONTAINERS, SUPPLY_CRATE } from '../js/data/loot.js';
-import { newProfile, buy } from '../js/game/profile.js';
+import { newProfile, buy, handoverList, isHotItem } from '../js/game/profile.js';
 import { autoPlace, makeGrid, pouchRefuses } from '../js/game/inventory.js';
 import { def, newItem, itemWeight } from '../js/game/itemutil.js';
 import { dexAdd, dexCode, inDex } from '../js/game/dex.js';
@@ -21,6 +22,9 @@ import { gunDef, partFits } from '../js/game/gun.js';
 import { CALIBERS } from '../js/data/gunsys.js';
 import { contentsOf, unseal } from '../js/game/unseal.js';
 import { fitsOwned, marketGroup, marketOffer, marketLevel } from '../js/game/coastshop.js';
+import { factRows, usesOf } from '../js/ui/itemfacts.js';
+import { facets } from '../js/ui/invlist.js';
+import { kindName } from '../js/ui/itemui.js';
 
 const all = Object.values(ITEMS);
 const boxes = COAST.filter(d => d.parcel);
@@ -113,6 +117,27 @@ test('a carton names its calibre as the guns and the rounds in it do', () => {
     const cal = CALIBERS[def(d.parcel[0].id).caliber].name;
     assert.ok(d.name.startsWith(cal + '・'), d.name + ' / ' + cal);
   }
+});
+
+test('what is still sealed counts as no kind of goods: the card says so, and no job for parts, no demand and no filter takes it', () => {
+  const p = newProfile(), lunch = boxes.find(d => marketGroup(d) === 'kits' && d.rarity < 5), rounds = group('rounds')[0];
+  for (const d of boxes) {
+    const word = marketGroup(d) === 'rounds' ? '弾薬箱' : '封入品';
+    assert.equal(kindName(d), word, d.id);
+    assert.deepEqual(factRows(newItem(d.id)).filter(r => r.k === '種類').map(r => r.v), [word], d.id);
+  }
+  const jobs = ALL_TASKS.filter(t => t.goal.cat);
+  assert.ok(jobs.some(t => t.goal.cat === lunch.cat));
+  for (const t of jobs) {
+    const real = all.find(d => !d.coast && d.cat === t.goal.cat && d.rarity < 5);
+    p.stash.items = [];
+    for (const d of [lunch, rounds, real]) assert.ok(autoPlace(p.stash, newItem(d.id)));
+    p.tasks[t.id] = { state: 'active', progress: 0 };
+    assert.deepEqual(handoverList(p, t), [real.id], t.id);
+    assert.ok(usesOf(p, real.id).some(u => u.id === t.id) && !usesOf(p, lunch.id).some(u => u.kind === 'task'), t.id);
+  }
+  for (p.flags.demand = 0; p.flags.demand < BROKER.hotCats.length * 3; p.flags.demand += 3) assert.ok(!isHotItem(p, lunch.id) && !isHotItem(p, rounds.id));
+  assert.ok(facets([newItem(lunch.id), newItem(rounds.id)]).cats.every(r => r[2] === 0));
 });
 
 test('open all 1,887 boxes, including split stacks. Each item lands in the warehouse once and is discovered', () => {

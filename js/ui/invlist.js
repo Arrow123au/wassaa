@@ -6,7 +6,7 @@ import { CAT_NAMES, RARITY_NAMES, TYPE_NAMES } from '../data/items.js';
 import { VAULT_BY_ID } from '../data/vaults.js';
 import { LOCK_BY_ID } from '../data/locks.js';
 import { DESTINATIONS } from '../data/maps.js';
-import { def, itemSize, itemValue, wear } from '../game/itemutil.js';
+import { def, goodsOf, itemSize, itemValue, wear } from '../game/itemutil.js';
 import { autoPlace } from '../game/inventory.js';
 import { hasMarked, isMarked } from '../game/dex.js';
 import { hasIssued, sellPrice } from '../game/profile.js';
@@ -31,7 +31,7 @@ export function keeps(filter, p = null) {
   const v = String(filter).slice(2);
   if (filter === 'want') { const known = new Map(); return (it) => { if (!known.has(it.id)) known.set(it.id, isWanted(p, it.id)); return known.get(it.id); }; }
   if (String(filter).startsWith('t:')) return (it) => def(it).type === v;
-  if (String(filter).startsWith('c:')) return (it) => def(it).cat === v;
+  if (String(filter).startsWith('c:')) return (it) => goodsOf(def(it)) === v;
   return () => true;
 }
 /** Name of a filter for its button. */
@@ -41,7 +41,7 @@ export const filterName = (f) => (f === 'all' ? 'すべて' : f === 'want' ? '�
 export function facets(items, p = null) {
   const t = {}, c = {}, want = keeps('want', p);
   let w = 0;
-  for (const it of items) { const d = def(it); t[d.type] = (t[d.type] || 0) + 1; if (d.cat) c[d.cat] = (c[d.cat] || 0) + 1; if (p && want(it)) w++; }
+  for (const it of items) { const d = def(it); t[d.type] = (t[d.type] || 0) + 1; if (goodsOf(d)) c[d.cat] = (c[d.cat] || 0) + 1; if (p && want(it)) w++; }
   const rows = (names, n, k) => Object.keys(names).map((id) => [k + id, names[id], n[id] || 0]);
   return { all: items.length, want: w, types: rows(TYPE_NAMES, t, 't:'), cats: rows(CAT_NAMES, c, 'c:') };
 }
@@ -119,7 +119,7 @@ function words(d) {
   let w = hay.get(d.id);
   if (!w) {
     const name = [d.name, d.short];
-    const kind = [TYPE_NAMES[d.type], CAT_NAMES[d.cat], WCLASS[d.wclass] && WCLASS[d.wclass].name, PART_SLOTS[d.slot] && PART_SLOTS[d.slot].name, traitOf(d) && traitOf(d).name, rarOf(d) >= 6 ? RARITY_NAMES[rarOf(d)] : ''].filter(Boolean);
+    const kind = [TYPE_NAMES[d.type], CAT_NAMES[goodsOf(d)], WCLASS[d.wclass] && WCLASS[d.wclass].name, PART_SLOTS[d.slot] && PART_SLOTS[d.slot].name, traitOf(d) && traitOf(d).name, rarOf(d) >= 6 ? RARITY_NAMES[rarOf(d)] : ''].filter(Boolean);
     if (d.coast) kind.push('沿岸市');
     if (d.parcel) {
       kind.push('開封', d.parcel.every((a) => def(a.id).type === 'ammo') ? '弾薬箱' : '封入品 セット');

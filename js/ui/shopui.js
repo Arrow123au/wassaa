@@ -3,7 +3,7 @@
 import { App } from '../core/app.js';
 import { G } from '../core/state.js';
 import { esc, fmt } from '../core/util.js';
-import { def } from '../game/itemutil.js';
+import { def, goodsOf } from '../game/itemutil.js';
 import { buy, buyerOf, handoverWarning, hasIssued, hotCat, hotDemand, hotLeft, isHotItem, ownedItems, packedLoot, sell, sellEach, sellPrice, shopOffers, stowLoot } from '../game/profile.js';
 import { hasMarked, isMarked } from '../game/dex.js';
 import { barter, barterOf, nextTrust, trustLevel } from '../game/shop.js';
@@ -177,7 +177,7 @@ const keptText = (kept) => kept.map(([id, n]) => def(id).name + ' ×' + n).join(
 /** The rows of 売る: the wanted goods first, then by price. Everything a row shows is worked out once. */
 function sellRows(p, W, keep) {
   const wanted = new Set(hotDemand(p)), cat = hotCat(p), kept = new Set(keep);
-  return p.stash.items.map((e) => { const it = e.it, d = def(it); return { e, it, d, price: sellPrice(it, p), hot: !it.issued && (wanted.has(d.id) || d.cat === cat), kept: kept.has(e) }; })
+  return p.stash.items.map((e) => { const it = e.it, d = def(it); return { e, it, d, price: sellPrice(it, p), hot: !it.issued && (wanted.has(d.id) || goodsOf(d) === cat), kept: kept.has(e) }; })
     .filter((r) => trade.scat === 'all' || sellCat(r.d) === trade.scat).sort((a, b) => b.hot - a.hot || b.price - a.price);
 }
 /** slim: hardly 130 px beside the picture and the price: two marks, and the face alone says who pays. */

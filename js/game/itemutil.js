@@ -20,6 +20,8 @@ export function def(x) {
   const id = typeof x === 'string' ? x : x && x.id;
   return ITEMS[id] || { id, missing: true, name: '不明なアイテム', short: '?', type: 'junk', w: 1, h: 1, weight: 0.1, value: 0, rarity: 2, icon: 'bolts' };
 }
+/** The kind of goods (CAT_NAMES) a definition counts as: for jobs, demands and filters. A box still sealed counts as none; a meal in it is no 産業部品. */
+export const goodsOf = (d) => (d.parcel ? '' : d.cat);
 
 /**
  * Create a new item instance.

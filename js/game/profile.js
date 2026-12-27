@@ -1,6 +1,6 @@
 // Profile, economy, tasks and raid bookkeeping (core). Pure data logic — no DOM.
 import { ECON, XP, GRIDS } from '../config.js';
-import { newItem, def, itemSize, itemValue, ownValue, issuedRounds, magOf } from './itemutil.js';
+import { newItem, def, goodsOf, itemSize, itemValue, ownValue, issuedRounds, magOf } from './itemutil.js';
 import { overfull } from './gun.js';
 import { makeGrid, autoPlace, removeItem, allItems, takeItems, countItem, findItem, moveUnits, roomFor, addRounds, loadRounds } from './inventory.js';
 import { BROKER, TRADERS, payRate } from '../data/traders.js';
@@ -273,7 +273,7 @@ export function hotCat(p) {
 
 /** Does Minato pay +35% for this item at the moment: one of hotDemand, or of the kind hotCat? */
 export function isHotItem(p, id) {
-  return !!(p && typeof id === 'string' && (hotDemand(p).includes(id) || def(id).cat === hotCat(p)));
+  return !!(p && typeof id === 'string' && (hotDemand(p).includes(id) || goodsOf(def(id)) === hotCat(p)));
 }
 
 /** Who buys `it`: the trader of its trade, for wanted goods Minato. Returns a trader id. */
@@ -303,7 +303,7 @@ export function hasIssued(it) {
 }
 
 /** Does a delivery take the item: the one it asks for, or any of its kind of goods but the finest (rarity 5 and 6). */
-const takes = (g, it) => (g.cat ? def(it).cat === g.cat && def(it).rarity < 5 : it.id === g.item);
+const takes = (g, it) => (g.cat ? goodsOf(def(it)) === g.cat && def(it).rarity < 5 : it.id === g.item);
 
 /** A delivery can unlock as soon as the player collects an outstanding reward. Warn in both sale screens. */
 export function handoverWarning(p, it) {
