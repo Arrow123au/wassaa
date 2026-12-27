@@ -79,7 +79,7 @@
   | 対象 | コマンド |
   |---|---|
   | 単体テスト（データ・体・銃の部品・投げ物・鍵・店・治療と保険・図鑑・持ち物・人の絵・効果音・経路・視界・マップ・経済・補充・古いセーブ・戦闘・隠れ家・霧中通信・封鎖物資箱・拠点の画面・フォント・使わない語・持ち味と装備の効果・品物の釣り合い・天候と視界・予報と通信室・鴎崎・調査・漂着物の交換・詰め直し・広いマップの土台・腕前） | `node --test tests/*.test.mjs` |
-  | アイテムの検査（`js/data/cat/` の4,227点の書き方・値段・重さ・絵） | `node tools/catlint.mjs`、`node tools/mkbarter.mjs --check`、`node tools/stockcheck.mjs` |
+  | アイテムの検査（`js/data/cat/` の7,827点の書き方・値段・重さ・絵） | `node tools/catlint.mjs`、`node tools/mkbarter.mjs --check`、`node tools/stockcheck.mjs` |
   | 調査（案内、記録3枚、回収、後日談） | `node tests/dive.e2e.mjs --shots` |
   | 更新案内、作業台、納品、調査への移動、図鑑、再読み込み | `node tests/release.e2e.mjs --shots` |
   | 漂着物と材料の交換、無料の回収、製作・収集への移動 | `node tests/salvage.e2e.mjs --shots` |
@@ -134,7 +134,7 @@
 | レイド中の任意の目標 | `js/raid/signal.js`（受信機と通信箱）, `supply.js`（封鎖物資箱）, `container.js`（漁る処理の共通部分） |
 | 演出の接着 | `js/raid/present.js`（イベント→音・エフェクト・振動・HUD） |
 | 描画 | `js/render/render.js`（カメラ・霧・視界）, `folk.js`（人物。装備と銃の部品が見た目に出る）, `sprites.js`, `fx.js`, `thrown.js`・`soft.js`・`haze.js`（投げた物・煙・霧）, `refinery.js`・`shipyard.js`・`cape.js`（マップ専用の設備）, `signal.js`（受信機） |
-| アイテムの絵 | `js/render/plates.js`（全品の入口）, `icons.js`（元の70品と鴎崎の3点）, `iconkit.js`（共通の描画道具）, `ico_*.js`（残りの4,227点） |
+| アイテムの絵 | `js/render/plates.js`（全品の入口）, `icons.js`（元の70品と鴎崎の3点）, `iconkit.js`（共通の描画道具）, `ico_*.js`（残りの7,827点） |
 | レイドの UI | `js/ui/hud.js`, `bodyview.js`（体の図）, `signalnav.js`（受信機と脱出地点への案内。道のりは `js/world/ways.js`）, `coach.js`（ヒント）、CSS は `css/hud.css`・`input.css` |
 | コントローラー | `js/core/pad.js`（ボタンとスティック）, `awake.js`（画面を消さない）, `js/ui/padnav.js`（メニューの枠）, `padplaces.js`（持ち物・地図）, `padglyph.js`（ボタンの絵）, `css/pad.css` |
 | キーボードとマウス | `js/core/keys.js`（キーと割り当て）, `js/ui/hover.js`（品物の要点）, `invkeys.js`（持ち物の中の移動）, `css/keys.css` |
@@ -144,7 +144,7 @@
 | 友達に渡す | `js/ui/inviteui.js`（友達を誘う）, `homeui.js`（ホーム画面に追加、保存を消さない頼み）, `css/invite.css`、`js/core/copy.js`（引き継ぎコードを作る・読む）, `js/ui/copyui.js`（その画面）、`manifest.webmanifest`・`.nojekyll`（ふつうのサイト用） |
 | 持ち物の UI | `js/ui/invui.js`（全体）, `invgrid.js`（格子）, `invcard.js`（品物の札）, `invlist.js`・`kana.js`（一覧と検索）, `invpane.js`（絞り込み・並べ替え・まとめ売り・重さ）, `modui.js`（銃の改造）, `itemfacts.js`（品物の数字の言い方） |
 | 拠点の UI | `js/ui/screens.js`（枠・タイトル）, `hubparts.js`（共通の部品）, `resultui.js`（結果）, `deployui.js`（出撃）, `kitui.js`・`careui.js`（装備と体の具合）, `mapui.js`, `shopui.js`・`faceui.js`・`itemui.js`（取引・商人・品物の札）, `jobsui.js`（依頼）, `hideoutui.js`（隠れ家）, `recordsui.js`・`dexui.js`・`signals.js`（図鑑・収集・戦績・無線記録）, `settingsui.js`, `news.js`（更新のお知らせ）, `dialog.js` |
-| データ | `js/data/items.js`（全品をまとめる）, `cat/*.js`（残りの4,227点）, `gunsys.js`（部品の合う・合わない）, `traits.js`（持ち味）, `loot.js`・`pools.js`・`wanted.js`（どこから何が出るか、頼まれる品の重み）, `locks.js`（鍵のかかった箱）, `traders.js`・`barter.js`（商人と物々交換）, `tasks.js`・`jobs.js`（依頼）, `sets.js`（収集）, `signals.js`（局と記録）, `hideout.js`（設備・レシピ・漂着網の表）, `maps.js`（4マップを登録） |
+| データ | `js/data/items.js`（全品をまとめる）, `cat/*.js`（残りの7,827点）, `gunsys.js`（部品の合う・合わない）, `traits.js`（持ち味）, `loot.js`・`pools.js`・`wanted.js`（どこから何が出るか、頼まれる品の重み）, `locks.js`（鍵のかかった箱）, `traders.js`・`barter.js`（商人と物々交換）, `tasks.js`・`jobs.js`（依頼）, `sets.js`（収集）, `signals.js`（局と記録）, `hideout.js`（設備・レシピ・漂着網の表）, `maps.js`（4マップを登録） |
 | ゲームロジック（DOMなし） | `js/game/profile.js`（プロフィール・レイド結果・補充・特需）, `inventory.js`, `itemutil.js`, `gun.js`（部品と詰まり）, `shop.js`（信頼・品ぞろえ・交換）, `care.js`（家での手当て・診療所・修理・保険）, `dex.js`（図鑑・収集・噂）, `hideout.js`（強化・製作・漂着網）, `intel.js`（出撃前シード・天候予報・通信室傍受） |
 | 仕様 | `docs/SPEC.md`（API契約。§9 = UIモジュール、§12 = 隠れ家、§13 = 霧中通信、§14 = 造船所・封鎖物資箱・補充・特需、§15〜19 = 0.9 の追加）, `docs/SYSTEMS.md`（仕組み。§15・16 = 0.9）, `docs/CATALOG.md`（アイテム）, `docs/SOUNDS.md`（音）, `docs/research/brief.md` |
 

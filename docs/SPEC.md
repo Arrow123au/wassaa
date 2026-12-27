@@ -1253,7 +1253,7 @@ Tests: `tests/hub.test.mjs`, `tests/hub.e2e.mjs` (thirteen window sizes from 320
 - A rumour prefers an unknown find from an unlocked map. A locked box expands to fit the promised item when needed.
   Bringing it home clears the rumour even before the two-minute threshold for a shop turn.
 - Discovery page `!009` holds 1,500 flags in 84 four-character chunks, in addition to `!008`; `!010` holds the 39 goods of the cape, `!011` to `!015` those of 渡りの支度 (24 handbooks, then 216, 275, 230 and 255). The atoll adds five on `!016`.
-  The cape’s 16 investigation finds are on `!017`, so a complete 4,300-item index uses 1,016 characters.
+  The cape’s 16 investigation finds are on `!017`, so a complete index of the 4,300 items up to that page uses 1,016 characters. With `!018` (海岸の秘宝), `!019` (the keys of the vaults), `!020` and `!021` (沿岸市) all 7,900 items take 1,840.
   The save transport is unchanged. Upgrade all clients before syncing compressed pages.
 - Actor rendering reads the weapon family, built-in suppressor and headgear traits from the definition. A drink is identified
   by its data, independently of its icon or id. Ranges for the supply crate and the warning window are in SYSTEMS §14.
