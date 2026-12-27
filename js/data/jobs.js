@@ -192,7 +192,7 @@ export const TRADER_TASKS = [
   },
   {
     id: 'yu_pilot', name: '毎晩の一行', giver: 'yura',
-    desc: '最後に返事があった日を知りたいの。新客船ターミナルの書類棚に、水先人の手帳がないかしら。',
+    desc: '最後に返事があった日を知りたいの。水先人の手帳が、霧浜のどこかの書類棚に残ってないかしら。',
     goal: { type: 'handover', map: 'port', item: 'g_dc_pilot', n: 1 },
     reward: { cr: 18000, xp: 1350, items: [['key_port_20', 1], ['th_smoke_green', 2]] }, requires: ['yu_ferry'], minLevel: 5,
   },
@@ -242,7 +242,7 @@ export const TRADER_TASKS = [
   },
   {
     id: 'yu_launch', name: '写真の裏側', giver: 'yura',
-    desc: '十三番船の進水式の写真にも、あの杭が写ってるはず。現図場の書類棚を探して。裏の字も読みたいの。',
+    desc: '十三番船の進水式の写真にも、あの杭が写ってるはず。黒崎の書類棚を当たってみて。裏の字も読みたいの。',
     goal: { type: 'handover', map: 'shipyard', item: 'g_dc_launch', n: 1 },
     reward: { cr: 31000, xp: 2200, items: [['key_shipyard_24', 1]] }, requires: ['yo_mooring'], minLevel: 8,
   },

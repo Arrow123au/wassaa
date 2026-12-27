@@ -80,6 +80,7 @@ test('the first 64 jobs keep their ids, order and conditions. Four per shore fol
         assert.equal(ITEMS[g.item].map, map);
         assert.ok(ITEMS[g.item].rarity < 6 && !ITEMS[g.item].story);
         assert.equal(wantedWeight(g.item), 1, 'no change to ordinary loot weights');
+        assert.ok(!m.zones.some((z) => t.desc.includes(z.name)), t.id + ': it lies on any shelf of the map, in a given district in one raid of six');
       }
       for (const [id] of t.reward.items) assert.ok(!ITEMS[id].story && ITEMS[id].rarity < 6, id);
     }
