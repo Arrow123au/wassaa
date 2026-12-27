@@ -1,6 +1,6 @@
 // A consignment hangs on the outside of a lid. Personal, like an investigation
 // record. Neither lifting it nor leaving it opens the box or draws from the RNG.
-import { TILE } from '../config.js';
+import { RAID, TILE } from '../config.js';
 import { emit } from '../core/events.js';
 import { activeRelay } from '../game/relay.js';
 import { diveTarget } from './dive.js';
@@ -30,22 +30,26 @@ export const guidePin = (raid) => raid?.relay?.box ? raid.relay : raid?.dive;
 /** What has a pin on the chart and can be followed: the parcel, and beside it the investigation. */
 export const guidePins = (raid) => [raid?.relay?.box && raid.relay, raid?.dive].filter((d) => diveTarget(d));
 
+/** As far as the box itself can be reached (updateInteract): the first prompt at the lid is the one for the parcel. */
+function atLid(raid, c) {
+  const p = raid.player, x = Math.max(0, Math.abs(c.x - p.x) - TILE / 2), y = Math.max(0, Math.abs(c.y - p.y) - TILE / 2);
+  return !p.dead && !p.down && Math.hypot(x, y) < RAID.interactRange - 8 && raid.los(p.x, p.y, c.x, c.y);
+}
+
 /** The same lid is still under the player's hand for one search. A ground roll
  * or a second rack must not silently take its place between the two taps. */
 export function afterHandoff(raid) {
   const r = raid.relay, c = r.lid, p = raid.player;
   if (!c) return null;
-  const d = Math.hypot(c.x - p.x, c.y - p.y);
-  if (p.down || p.dead || d > 1.35 * TILE || !raid.los(p.x, p.y, c.x, c.y)) { r.lid = null; return null; }
-  return { type: 'container', obj: c, d, label: c.name + 'を調べる' };
+  if (!atLid(raid, c)) { r.lid = null; return null; }
+  return { type: 'container', obj: c, d: Math.hypot(c.x - p.x, c.y - p.y), label: c.name + 'を調べる' };
 }
 
 export function relayTarget(raid) {
   const r = raid.relay, p = raid.player;
-  if (!r?.box || p.dead || p.down || raid.state !== 'play') return null;
-  const c = r.box, d = Math.hypot(c.x - p.x, c.y - p.y);
-  if (d > 1.35 * TILE || !raid.los(p.x, p.y, c.x, c.y)) return null;
-  return { type: r.step ? 'deliver' : 'collect', obj: c, d, label: !r.step ? '荷を受け取る' : r.item.disposal ? '処分箱に入れる' : '荷を届ける' };
+  if (!r?.box || raid.state !== 'play' || !atLid(raid, r.box)) return null;
+  const c = r.box;
+  return { type: r.step ? 'deliver' : 'collect', obj: c, d: Math.hypot(c.x - p.x, c.y - p.y), label: !r.step ? '荷を受け取る' : r.item.disposal ? '処分箱に入れる' : '荷を届ける' };
 }
 
 export function handleRelay(raid, it) {
