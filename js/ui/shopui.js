@@ -5,6 +5,7 @@ import { G } from '../core/state.js';
 import { esc, fmt } from '../core/util.js';
 import { def } from '../game/itemutil.js';
 import { buy, buyerOf, handoverWarning, hasIssued, hotCat, hotDemand, hotLeft, isHotItem, ownedItems, packedLoot, sell, sellEach, sellPrice, shopOffers, stowLoot } from '../game/profile.js';
+import { hasMarked, isMarked } from '../game/dex.js';
 import { barter, barterOf, nextTrust, trustLevel } from '../game/shop.js';
 import { reserveForUpgrades } from '../game/hideout.js';
 import { BROKER, TRADERS, TRADER_IDS, TRUST } from '../data/traders.js';
@@ -166,7 +167,7 @@ function junkEntries(p) { return p.stash.items.filter((e) => isJunk(def(e.it)));
  * @returns {{ list: object[], keep: object[], kept: [string, number][], ask: boolean }}
  */
 function junkPlan(p, W) {
-  const junk = junkEntries(p).filter((e) => !W.task.has(e.it.id) && !W.set.has(e.it.id));
+  const junk = junkEntries(p).filter((e) => !isMarked(p, e.it.id) && !W.task.has(e.it.id) && !W.set.has(e.it.id));
   const r = safe(() => reserveForUpgrades(p, junk), null) || { sell: junk, keep: [], kept: [] };
   const ask = !r.sell.length && r.keep.length > 0;
   return { list: ask ? r.keep : r.sell, keep: r.keep, kept: r.kept, ask };
@@ -182,6 +183,7 @@ function sellRows(p, W, keep) {
 /** slim: hardly 130 px beside the picture and the price: two marks, and the face alone says who pays. */
 function sellRow(r, p, W, slim) {
   const { it, d } = r, n = d.stack ? it.n || 1 : 1, on = trade.picked && trade.picked.has(it.u), u = esc(it.u), who = it.issued ? '' : buyerOf(it, p), tags = [];
+  if (hasMarked(p, it)) tags.push('<span class="tag good">' + (isMarked(p, d.id) ? '印' : '印あり') + '</span>');
   if (r.hot) tags.push('<span class="tag red">特需</span>');
   if (W.task.has(d.id)) tags.push('<span class="tag good">依頼の品</span>');
   if (W.set.has(d.id)) tags.push('<span class="tag set">収集</span>');
@@ -444,9 +446,10 @@ async function sellPicked(p, ctx) {
   if (!list.length) return;
   let v = 0;
   for (const e of list) v += sellPrice(e.it, p);
+  const marked = list.some((e) => hasMarked(p, e.it));
   const dear = list.filter((e) => W.task.has(e.it.id) || W.set.has(e.it.id)), full = list.some((e) => e.it.g && e.it.g.items.length);
   App.sfx('ui_click');
-  const ok = await App.confirm(list.length + '点を ' + fmt(v) + ' CR で売りますか？' + (full ? '\n中に入っている物もまとめて売却されます。' : '') + (dear.length ? '\n依頼や収集で求められている品が' + dear.length + '点あります。' : ''), '売る', 'やめる');
+  const ok = await App.confirm(list.length + '点を ' + fmt(v) + ' CR で売りますか？' + (full ? '\n中に入っている物もまとめて売却されます。' : '') + (marked ? '\n印を付けた品があります。' : '') + (dear.length ? '\n依頼や収集で求められている品が' + dear.length + '点あります。' : ''), '売る', 'やめる');
   if (!ok || G.profile !== p) return;
   const r = sellAll(p, list.filter((e) => p.stash.items.includes(e)));
   trade.picked = null;
@@ -460,12 +463,14 @@ async function sellOne(p, u, ctx) {
   const it = e.it, d = def(it), price = sellPrice(it, p), n = d.stack ? it.n || 1 : 1;
   const set = p.stash.items.filter((x) => x.it.id === d.id).length < 2 ? wantsOf(p).set.get(d.id) : '';
   const task = handoverWarning(p, it) || (wantsOf(p).task.has(d.id) ? '依頼「' + wantsOf(p).task.get(d.id) + '」に必要な品です。' : ''), full = it.g && it.g.items.length > 0;
-  if (price >= 5000 || (d.rarity || 1) >= 4 || full || task || set || hasIssued(it)) {
+  const marked = hasMarked(p, it);
+  if (marked || price >= 5000 || (d.rarity || 1) >= 4 || full || task || set || hasIssued(it)) {
     App.sfx('ui_click');
     let msg = it.issued ? 'ミナトは支給品を買い取りません。\n' + d.name + ' を ' + fmt(price) + ' CR で手放しますか？'
       : d.name + (n > 1 ? ' ×' + n : '') + ' を ' + fmt(price) + ' CR で売りますか？';
     if (!it.issued && hasIssued(it)) msg += '\n中の支給品は買い取られません。';
     if (full) msg += '\n中に入っている物もまとめて売却されます。';
+    if (marked) msg += isMarked(p, d.id) ? '\n印を付けた品です。' : '\n印を付けた品も含まれます。';
     if (task) msg += '\n' + task;
     if (set) msg += '\n収集「' + set + '」にまだ必要な品です。';
     const ok = await App.confirm(msg, it.issued ? '手放す' : '売る', 'やめる');

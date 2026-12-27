@@ -102,6 +102,9 @@ button.card-l { min-height: 44px; color: var(--bone); cursor: pointer; touch-act
 button.card-l:hover { background: rgba(159, 179, 171, 0.07); }
 .card-l > span { flex: 1 1 auto; min-width: 0; }
 .card-l .ic { width: 16px; height: 16px; color: var(--mist); }
+button.card-mark { margin: 6px 0; padding: 6px 10px; font-weight: 700; border: 1px solid var(--line); border-radius: 7px; }
+button.card-mark[aria-pressed="true"] { background: #d8c07a12; color: var(--warn); border-color: #d8c07a88; }
+button.card-mark[aria-pressed="true"] .ic { color: var(--warn); }
 .card-foot { flex: none; padding: 8px 14px 10px; border-top: 1px solid var(--line); background: rgba(8, 13, 12, 0.35); }
 .card-foot > p { margin: 0 0 6px; color: var(--mist); font-size: 12.5px; line-height: 1.45; }
 .card-foot > p.warn { color: var(--warn); }

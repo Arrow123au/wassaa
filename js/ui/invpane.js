@@ -71,7 +71,7 @@ export function filterPane(s, look) {
   block('', [['all', 'すべて', f.all], ['want', '必要な品', f.want]]);
   block('種類', f.types);
   block('品物の分野', f.cats);
-  const p = h('p', 'fp-n'); p.innerHTML = tx('必要な品：依頼・収集・隠れ家の強化で求められている物'); el.appendChild(p);
+  const p = h('p', 'fp-n'); p.innerHTML = tx('「必要な品」には印を付けた品と、依頼・収集・隠れ家の強化に使う物が並ぶ'); el.appendChild(p);
   return { kind: 'filter', title: '絞り込み', el, act: (a, b) => { if (a === 'set') s.setFilter(b.dataset.f); } };
 }
 const SORT_SAY = { kind: '銃、弾、部品の順。同じ口径や部位を隣に', value: '高い物から', rarity: '珍しい物から', cell: '場所のわりに高い物から' };
@@ -116,7 +116,7 @@ export function salePane(s, items, name) {
   const box = h('div', 'sp-s'), none = h('p', 'sp-none', '売る物は残っていない');
   box.append(list.el, none);
   const stay = h('p', 'fp-n'), kept = all.keep.reduce((n, it) => n + (it.n || 1), 0);
-  stay.innerHTML = tx('依頼・収集・強化で使う物、支給品、中身の入ったバッグ、幻・秘宝級の品はいつも残る' + (kept ? '（いま' + kept + '点）' : ''));
+  stay.innerHTML = tx('印を付けた品、依頼・収集・強化に使う物、支給品、中身入りのバッグ、幻・秘宝級は残る' + (kept ? '（いま' + kept + '点）' : ''));
   el.append(intro, opts, box);
   const foot = h('div', 'sp-f'), go = button('btn primary', '', 'p-go');
   foot.append(stay, go);

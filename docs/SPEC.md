@@ -180,6 +180,10 @@ Each ordinary coast has three extra 5×5 floating vaults in water. The old map d
 
 `COAST` is the 3,558-item catalogue for the dock market. Definitions reuse existing item types and carry `coast` and `story`. They extend the ordinary gear and loot interfaces with mount, band, cast, plate, blade, cradle, parcel, points or survey fields. Item instances still use the existing q, p, n and g fields. Unsealing in the hub is atomic. Close strikes use the existing interact action, check the target again and defer to reviving a teammate. A player's own rig protects worn armour one charge per impact. Protocol 4 carries an 8-bit throwable number, strike in ME.act and bit 8 of hit.flags. Item numbers still use 13 bits. The winter delivery appends 279 definitions on page `!021`. Its `return` and `sealed` gauges pool two kinds of landmarks each before applying their range and three-pin cap. A locked safe counts once. No item behind a vault door is disclosed.
 
+#### 集めたい品の印
+
+The optional `flags.marks` string uses the same immutable four-character codes and compact pages as `dex`, with an independent cache. Missing marks default to the empty string. `setMarked(p, id, on)` acts on a kind at the hub and is idempotent. Never derive a discovery, a reward, or a search result for an unknown name from a mark. The marked chapter groups known and unknown entries and counts rarities within that list. Marks participate in the stash's needed filter. Automatic bulk sales omit marked goods. Intentional sales warn about marked goods, including loaded ammunition, attached parts and the contents of bags.
+
 ### 3.2 Item instances (saved in profile; plain JSON)
 ```
 { u: 'uid', id: 'defId', n?: count (stackables), r?: 0|1 (rotated 90°), d?: durability (armor/helmet),

@@ -110,6 +110,7 @@
 }
 #scr-hub .dx-c:focus-visible { outline-offset: -3px; }
 .dx-p { position: relative; flex: 1 1 auto; display: grid; place-items: center; width: 100%; min-height: 0; }
+.dx-p .dx-pin { position: absolute; top: 0; left: 0; width: 17px; height: 17px; color: var(--warn); border-radius: 50%; background: var(--slate-0); padding: 2px; }
 .dx-p .it-img { width: auto; height: auto; max-width: 66px; max-height: 54px; }
 .dx-n { max-width: 100%; white-space: nowrap; }
 .dx-c.dark { background: rgba(8, 13, 12, 0.45); border-bottom-color: color-mix(in srgb, var(--rc) 45%, transparent); }

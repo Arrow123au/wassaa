@@ -8,7 +8,7 @@ import { App } from '../core/app.js';
 import { esc, fmt } from '../core/util.js';
 import { def, itemWeight } from '../game/itemutil.js';
 import { handoverList, ownedItems } from '../game/profile.js';
-import { setStates } from '../game/dex.js';
+import { isMarked, setMarked, setStates } from '../game/dex.js';
 import { findTags } from '../game/shop.js';
 import { levelData, MODULE_IDS, moduleLevel } from '../game/hideout.js';
 import { CALIBER_NAMES, CAT_NAMES, RARITY_NAMES, TYPE_NAMES } from '../data/items.js';
@@ -47,10 +47,10 @@ export function wantsOf(p) {
   for (const t of ALL_TASKS) if (t.goal.type === 'handover' && p.tasks[t.id]?.state === 'active') for (const id of t.goal.item ? [t.goal.item] : handoverList(p, t)) task.set(id, t.name);
   for (const st of setStates(p)) if (!st.done) for (const i of st.items) if (!i.given && !set.has(i.id)) set.set(i.id, st.set.name);
   for (const m of MODULE_IDS) for (const [id] of levelData(m, moduleLevel(p, m) + 1)?.items || []) up.set(id, m);
-  return { task, set, up };
+  return { task, set, up, marked: (id) => isMarked(p, id) };
 }
 /** The tags of an item on a list: 「依頼の品」 「収集」 */
-export const wantTags = (w, id) => (w.task.has(id) ? '<span class="tag good">依頼の品</span>' : '') + (w.set.has(id) ? '<span class="tag set">収集</span>' : '');
+export const wantTags = (w, id) => (w.marked?.(id) ? '<span class="tag good">印</span>' : '') + (w.task.has(id) ? '<span class="tag good">依頼の品</span>' : '') + (w.set.has(id) ? '<span class="tag set">収集</span>' : '');
 
 // ------------------------------------------------------------------ where it comes from
 const inTag = (spec, d) => {
@@ -153,6 +153,21 @@ function fitHTML(p, d) {
     (to ? '<small>' + ph('対応：' + to) + '</small>' : '') + '</span></p>';
 }
 
+const markText = (on) => svg('star') + '<span>' + (on ? '印を外す' : '印を付ける') + '</span>';
+/** The control on a known item and on a silhouette is identical. No name in the label. */
+export function markButton(p, id) {
+  const on = isMarked(p, id);
+  return '<button type="button" class="card-l card-mark" data-act="pin-kind" aria-pressed="' + on + '">' + markText(on) + '</button>';
+}
+export function pressMark(b, p, id) {
+  const on = b.getAttribute('aria-pressed') !== 'true';
+  if (p !== G.profile || !setMarked(p, id, on)) return;
+  b.setAttribute('aria-pressed', String(on));
+  b.innerHTML = markText(on);
+  App.sfx('ui_click'); App.save();
+  App.toast(on ? '印を付けた。同じ品はまとめ売りに含まれない' : '印を外した', 'good');
+}
+
 /**
  * Open the card of an item. Resolves with { act, n } of the button pressed, or null.
  * @param {string|object} x id, definition or instance
@@ -162,6 +177,7 @@ function fitHTML(p, d) {
  */
 export async function itemCard(x, ctx, o = {}) {
   const p = G.profile, it = typeof x === 'string' ? { id: x } : x.type ? { id: x.id } : x, d = def(it);
+  const marked = isMarked(p, d.id);
   const uses = safe(() => usesOf(p, d.id), []) || [], from = safe(() => sourcesOf(d.id, p), []) || [], have = safe(() => ownedCount(p, d.id), 0);
   let n = 1;
   const amount = () => (o.max > 1 ? '<div class="qty" role="group" aria-label="数量" data-padrep><button class="qb" type="button" data-act="less" aria-label="減らす"' + (n <= 1 ? ' disabled' : '') + '>' + svg('minus') + '</button><b class="num" aria-live="polite">' + n +
@@ -172,10 +188,11 @@ export async function itemCard(x, ctx, o = {}) {
   const s = sheet('<header class="card-top r' + d.rarity + '"><span class="card-pic">' + itemImg(d, false, '', 96) + '</span><div class="card-id"><h3>' + nm(d.name) + '</h3><p>' + rarityTag(d) + '<span>' + esc(kind) + '</span><span class="num">' + itemWeight(it.n ? it : { id: d.id }).toFixed(2).replace(/0$/, '') + ' kg</span></p>' + (o.head || '') + '</div>' +
       '<button type="button" class="st-x" data-close aria-label="閉じる">' + svg('x') + '</button></header>' +
     '<div class="card-body scroll"><div class="card-a"><p class="card-desc">' + tx(d.desc) + '</p>' + bars + '<dl class="card-rows">' + rows.map(factHTML).join('') + '</dl>' + fitHTML(p, d) + '</div>' +
-      '<div class="card-b">' + '<p class="card-own">' + svg('stash') + (have ? '所持 <b class="num">' + fmt(have) + '</b>' + (d.stack ? '発' : '点') : '持っていない') + '</p>' + (uses.length || goods ? list('使い道', uses, '売る以外の使い道は、いまはない') : '') + list('手に入れる', from, '店にも棚にも並ばない', 6) + '</div></div>' +
+      '<div class="card-b">' + '<p class="card-own">' + svg('stash') + (have ? '所持 <b class="num">' + fmt(have) + '</b>' + (d.stack ? '発' : '点') : '持っていない') + '</p>' + (ctx && !o.plain && !d.issue && !d.missing && !it.issued ? markButton(p, d.id) : '') + (uses.length || goods ? list('使い道', uses, '売る以外の使い道は、いまはない') : '') + list('手に入れる', from, '店にも棚にも並ばない', 6) + '</div></div>' +
     (o.acts || o.note ? '<footer class="card-foot">' + (o.note || '') + '<div class="card-do"><div class="card-n">' + amount() + '</div>' + (o.acts || []).map((a) => '<button type="button" class="btn' + (a.primary ? ' primary' : '') + '" data-act="do" data-v="' + a.act + '"' + (a.off ? ' aria-disabled="true"' : '') + '>' + a.label + '</button>').join('') + '</div></footer>' : ''),
   { cls: 'card' + (o.cls ? ' ' + o.cls : ''), label: d.name, click(b, sh) {
     const act = b.dataset.act;
+    if (act === 'pin-kind') { pressMark(b, p, d.id); return; }
     if (act === 'less' || act === 'more') {
       n = Math.max(1, Math.min(o.max, n + (act === 'more' ? 1 : -1)));
       App.sfx('ui_click');
@@ -186,6 +203,7 @@ export async function itemCard(x, ctx, o = {}) {
     else if (act === 'to' && ctx) sh.close({ act: 'to', kind: b.dataset.k, id: b.dataset.id, view: b.dataset.v });
   } });
   const r = await s.done;
+  if (p === G.profile && marked !== isMarked(p, d.id)) ctx?.rerender?.();
   if (r && r.act === 'to') { follow(ctx, r.kind, r.id, { view: r.view, item: d.id }); return null; }
   return r;
 }
