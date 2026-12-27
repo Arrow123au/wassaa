@@ -261,10 +261,10 @@ test('short names are whole words: they label the strike button in a raid and th
 
 test('the drawing of a close-combat tool shows the shape its name speaks of', () => {
   // js/render/ico_coastkit.js draws by iv >> 3: 0, 1 and 3 a slim blade, 2 a broad one, 4 an axe head, 5 and up a hook or bar
-  const shapes = [[/斧|おの/, [4]], [/なた$/, [2]], [/切り$|小刀$|包丁$/, [0, 1, 3]], [/かぎ$|鉤$|かき$|棒$/, [5, 6, 7, 8]]];
+  const shapes = [[/斧|おの/, [4]], [/なた$/, [2]], [/切り$|小刀$|包丁$/, [0, 1, 3]], [/かぎ$|鉤$|かき$|棒$|くぎ抜き$/, [5, 6, 7, 8]]];
   let seen = 0;
   for (const d of group('blade')) for (const [word, forms] of shapes) if (word.test(d.name)) { seen++; assert.ok(forms.includes(d.iv >> 3), d.name + ' .' + d.iv); }
-  assert.equal(seen, 80);   // the rest are wedges and one awl
+  assert.equal(seen, 81);   // the rest are wedges
 });
 
 test('a mount is drawn with a lamp exactly when it brings an aiming light', () => {

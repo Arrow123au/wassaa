@@ -59,7 +59,7 @@ export default [
     cs_blade_02a | 氷魚の小かぎ | 氷かぎ | cs_blade.45 #254c63 #9ae1da *rime | 1000 | 1 | 細い柄が手の内に収まる。近くの敵に使える。箱を開けるなら6.3秒。7回使える。 | pick=1 t=6.3 noi=77 n=7 kg=1.19 1x1 blade=29,1.05,0.65
     cs_blade_02b | 冬網の綱切り | 網切り | cs_blade.2 #526079 #b7d9eb *gale | 3400 | 2 | 水を含んだ綱を断つ道具。近くの敵に使える。箱を開けるなら2.2秒。12回使える。 | pick=1 t=2.2 noi=74 n=12 kg=0.45 1x1 blade=34,1.14,0.79
     cs_blade_02c | 薪割りの角なた | 角なた | cs_blade.22 #3f516d #fbe6b9 *petrel | 1950 | 2 | 重みを利用して振るう。近くの敵に使える。箱を開けるなら6.8秒。5回使える。 | pick=1 t=6.8 noi=10 n=5 kg=0.25 1x2 blade=42,1.33,1.12
-    cs_blade_02d | 雪国のくじり | くじり | cs_blade.13 #7f5e51 #d4c6f4 *floe | 7300 | 3 | 古い木箱のくぎを抜く道具。近くの敵に使える。箱を開けるなら2.2秒。6回使える。 | pick=1 t=2.2 noi=11 n=6 kg=1.26 2x1 blade=36,1.17,0.71
+    cs_blade_02d | 雪国のくぎ抜き | くぎ抜き | cs_blade.61 #7f5e51 #d4c6f4 *floe | 7300 | 3 | 古い木箱のくぎを抜く道具。近くの敵に使える。箱を開けるなら2.2秒。6回使える。 | pick=1 t=2.2 noi=11 n=6 kg=1.26 2x1 blade=36,1.17,0.71
     cs_blade_02e | 白波の手おの | 手おの | cs_blade.38 #634458 #9ae1da *floe | 6800 | 3 | 刃の背に白い線を刻んだ。近くの敵に使える。箱を開けるなら2.2秒。12回使える。 | pick=1 t=2.2 noi=55 n=12 kg=1.23 1x1 blade=43,1.1,0.89
     cs_blade_02f | 浜番の氷割り棒 | 氷割棒 | cs_blade.53 #3f516d #b7d9eb *petrel | 8400 | 3 | 手袋が滑らない革巻きの柄。近くの敵に使える。箱を開けるなら2.2秒。20回使える。 | pick=1 t=2.2 noi=54 n=20 kg=0.61 1x3 blade=38,1.48,1.07
     cs_blade_02g | 寒凪の帆切り | 帆切り | cs_blade.27 #526079 #9ae1da *rime | 1550 | 2 | 船上で手入れを重ねた短い刃。近くの敵に使える。箱を開けるなら3.5秒。9回使える。 | pick=1 t=3.5 noi=78 n=9 kg=0.42 1x1 blade=43,1.24,0.82
@@ -136,7 +136,7 @@ export default [
     cs_parcel_0sz | 氷柱の越冬補修箱 | 柱冬補箱 | cs_parcel.35 #634458 #9fcff5 *skiff | 15460 | 3 | 夜の波止場で仕分けた。氷魚の小かぎ、刺し子屋の糸巻き袋、千鳥の投索手腕章。拠点で開ける。 | cat=ind kg=1.82 2x1 parcel=cs_blade_02a,kit_tk_fine,cs_band_01t
     cs_parcel_0t0 | 雪道の越冬補修箱 | 道冬補箱 | cs_parcel.43 #634458 #fdb590 *skiff | 19220 | 3 | 夜の波止場で仕分けた。冬網の綱切り、刺し子屋の糸巻き袋、東浜の乗組員腕章。拠点で開ける。 | cat=ind kg=1.22 2x1 parcel=cs_blade_02b,kit_tk_fine,cs_band_00p
     cs_parcel_0t1 | 朝星の越冬補修箱 | 星冬補箱 | cs_parcel.47 #3a545d #9fcff5 *skiff | 7230 | 2 | 夜の波止場で仕分けた。薪割りの角なた、水鏡の継ぎ板、舟番の退避係腕章。拠点で開ける。 | cat=ind kg=1.36 2x1 parcel=cs_blade_02c,cs_tile_02d,cs_band_010
-    cs_parcel_0t2 | 北窓の越冬補修箱 | 北冬補箱 | cs_parcel.44 #355873 #9fcff5 *skiff | 9930 | 3 | 夜の波止場で仕分けた。雪国のくじり、長浜の綿入り板、藍島の手当番腕章。拠点で開ける。 | cat=ind kg=1.85 2x2 parcel=cs_blade_02d,cs_tile_02z,cs_band_00b
+    cs_parcel_0t2 | 北窓の越冬補修箱 | 北冬補箱 | cs_parcel.44 #355873 #9fcff5 *skiff | 9930 | 3 | 夜の波止場で仕分けた。雪国のくぎ抜き、長浜の綿入り板、藍島の手当番腕章。拠点で開ける。 | cat=ind kg=1.85 2x2 parcel=cs_blade_02d,cs_tile_02z,cs_band_00b
     cs_parcel_0t3 | 寒月の越冬補修箱 | 寒冬補箱 | cs_parcel.34 #5b607f #f7ba74 *skiff | 14430 | 3 | 夜の波止場で仕分けた。白波の手おの、漁り火の段差板、千鳥の投索手腕章。拠点で開ける。 | cat=ind kg=2.37 2x1 parcel=cs_blade_02e,cs_tile_00y,cs_band_01t
     cs_parcel_0t4 | 白雲の越冬補修箱 | 雲冬補箱 | cs_parcel.44 #3a545d #b7d9eb *skiff | 16370 | 3 | 夜の波止場で仕分けた。浜番の氷割り棒、漁り火の段差板、渡り瀬の給水係腕章。拠点で開ける。 | cat=ind kg=1.82 2x2 parcel=cs_blade_02f,cs_tile_00y,cs_band_007
     cs_parcel_0t5 | 早氷の越冬補修箱 | 早冬補箱 | cs_parcel.42 #3f516d #fdb590 *skiff | 14740 | 3 | 夜の波止場で仕分けた。寒凪の帆切り、砂舟の継ぎ板、造船台の投索手腕章。拠点で開ける。 | cat=ind kg=1.57 2x1 parcel=cs_blade_02g,cs_tile_00d,cs_band_013
@@ -145,7 +145,7 @@ export default [
     cs_parcel_0t8 | 網代の越冬補修箱 | 網冬補箱 | cs_parcel.36 #355873 #9fcff5 *skiff | 6680 | 2 | 夜の波止場で仕分けた。氷魚の小かぎ、検潮の替え板、造船台の給水係腕章。拠点で開ける。 | cat=ind kg=1.57 2x1 parcel=cs_blade_02a,cs_tile_010,cs_band_020
     cs_parcel_0t9 | 風見の越冬補修箱 | 見冬補箱 | cs_parcel.32 #556b79 #f2ce91 *skiff | 27990 | 4 | 夜の波止場で仕分けた。冬網の綱切り、夕貝の当て板、波頭の風待ち腕章。拠点で開ける。 | cat=ind kg=1.17 2x1 parcel=cs_blade_02b,cs_tile_02f,cs_band_006
     cs_parcel_0ta | 淡雪の越冬補修箱 | 淡冬補箱 | cs_parcel.38 #526079 #f2ce91 *skiff | 9870 | 3 | 夜の波止場で仕分けた。薪割りの角なた、麦舟の継ぎ板、小舟の休憩番腕章。拠点で開ける。 | cat=ind kg=1.46 2x2 parcel=cs_blade_02c,cs_tile_017,cs_band_027
-    cs_parcel_0tb | 寝待の越冬補修箱 | 寝冬補箱 | cs_parcel.34 #74536b #f7ba74 *skiff | 11640 | 3 | 夜の波止場で仕分けた。雪国のくじり、千鳥の綿入り板、小舟の休憩番腕章。拠点で開ける。 | cat=ind kg=2.04 2x2 parcel=cs_blade_02d,cs_tile_02t,cs_band_027
+    cs_parcel_0tb | 寝待の越冬補修箱 | 寝冬補箱 | cs_parcel.34 #74536b #f7ba74 *skiff | 11640 | 3 | 夜の波止場で仕分けた。雪国のくぎ抜き、千鳥の綿入り板、小舟の休憩番腕章。拠点で開ける。 | cat=ind kg=2.04 2x2 parcel=cs_blade_02d,cs_tile_02t,cs_band_027
     cs_parcel_0tc | 浜屋の越冬補修箱 | 浜冬補箱 | cs_parcel.40 #526079 #b7d9eb *skiff | 17300 | 3 | 夜の波止場で仕分けた。白波の手おの、浜影の継ぎ板、浮き橋の警備係腕章。拠点で開ける。 | cat=ind kg=2.15 2x1 parcel=cs_blade_02e,cs_tile_01j,cs_band_01x
     cs_parcel_0td | 外灯の越冬補修箱 | 外冬補箱 | cs_parcel.39 #3f516d #fdb590 *skiff | 12160 | 3 | 夜の波止場で仕分けた。浜番の氷割り棒、水脈の綿入り板、名残浦の警備係腕章。拠点で開ける。 | cat=ind kg=1.1 3x2 parcel=cs_blade_02f,cs_tile_015,cs_band_017
     cs_parcel_0te | 霞橋の越冬補修箱 | 霞冬補箱 | cs_parcel.34 #3e6c65 #d4c6f4 *skiff | 6080 | 2 | 夜の波止場で仕分けた。寒凪の帆切り、霧明けの綿入り板、朝凪の投索手腕章。拠点で開ける。 | cat=ind kg=1.37 2x2 parcel=cs_blade_02g,cs_tile_02n,cs_band_026
@@ -154,7 +154,7 @@ export default [
     cs_parcel_0th | 塩釜の越冬補修箱 | 塩冬補箱 | cs_parcel.36 #556b79 #fdb590 *skiff | 13370 | 3 | 夜の波止場で仕分けた。氷魚の小かぎ、銀笛の段差板、沖針の捜索員腕章。拠点で開ける。 | cat=ind kg=1.56 2x1 parcel=cs_blade_02a,cs_tile_00s,cs_band_031
     cs_parcel_0ti | 晴間の越冬補修箱 | 晴冬補箱 | cs_parcel.44 #676951 #fdb590 *skiff | 9030 | 3 | 夜の波止場で仕分けた。冬網の綱切り、飛沫の継ぎ板、小舟の炊事番腕章。拠点で開ける。 | cat=ind kg=1.49 2x1 parcel=cs_blade_02b,cs_tile_031,cs_band_008
     cs_parcel_0tj | 蜜柑の越冬補修箱 | 蜜冬補箱 | cs_parcel.39 #676951 #d7e9f5 *skiff | 6270 | 2 | 夜の波止場で仕分けた。薪割りの角なた、浮き橋の継ぎ板、雲間の捜索員腕章。拠点で開ける。 | cat=ind kg=0.92 2x2 parcel=cs_blade_02c,cs_tile_00j,cs_band_01y
-    cs_parcel_0tk | 雪輪の越冬補修箱 | 輪冬補箱 | cs_parcel.47 #676951 #a5e1fa *skiff | 13990 | 3 | 夜の波止場で仕分けた。雪国のくじり、明け浜の重ね板、東浜の乗組員腕章。拠点で開ける。 | cat=ind kg=2.26 2x2 parcel=cs_blade_02d,cs_tile_008,cs_band_00p
+    cs_parcel_0tk | 雪輪の越冬補修箱 | 輪冬補箱 | cs_parcel.47 #676951 #a5e1fa *skiff | 13990 | 3 | 夜の波止場で仕分けた。雪国のくぎ抜き、明け浜の重ね板、東浜の乗組員腕章。拠点で開ける。 | cat=ind kg=2.26 2x2 parcel=cs_blade_02d,cs_tile_008,cs_band_00p
     cs_parcel_0tl | 灰鷺の越冬補修箱 | 鷺冬補箱 | cs_parcel.42 #526079 #a5e1fa *skiff | 15530 | 3 | 夜の波止場で仕分けた。白波の手おの、岩戸の重ね板、夕映の捜索員腕章。拠点で開ける。 | cat=ind kg=1.7 2x1 parcel=cs_blade_02e,cs_tile_01e,cs_band_018
     cs_parcel_0tm | 松風の越冬補修箱 | 松冬補箱 | cs_parcel.36 #3f516d #9ae1da *skiff | 11490 | 3 | 夜の波止場で仕分けた。浜番の氷割り棒、漁り火の当て板、銀笛の記録手腕章。拠点で開ける。 | cat=ind kg=1.86 3x2 parcel=cs_blade_02f,cs_tile_029,cs_band_01i
     cs_parcel_0tn | 入江の越冬補修箱 | 江冬補箱 | cs_parcel.46 #3f516d #f7ba74 *skiff | 13760 | 3 | 夜の波止場で仕分けた。寒凪の帆切り、藻浜の重ね板、朝凪の投索手腕章。拠点で開ける。 | cat=ind kg=1.07 2x2 parcel=cs_blade_02g,cs_tile_012,cs_band_026
@@ -163,7 +163,7 @@ export default [
     cs_parcel_0tq | 縁側の越冬補修箱 | 縁冬補箱 | cs_parcel.43 #676951 #9fcff5 *skiff | 9260 | 3 | 夜の波止場で仕分けた。氷魚の小かぎ、麦舟の継ぎ板、塩樽の投索手腕章。拠点で開ける。 | cat=ind kg=2.39 2x1 parcel=cs_blade_02a,cs_tile_017,cs_band_02j
     cs_parcel_0tr | 船雪の越冬補修箱 | 船冬補箱 | cs_parcel.35 #7f5e51 #b7d9eb *skiff | 33650 | 4 | 夜の波止場で仕分けた。冬網の綱切り、渡り瀬の重ね板、浮き橋の警備係腕章。拠点で開ける。 | cat=ind kg=1.57 2x1 parcel=cs_blade_02b,cs_tile_02q,cs_band_01x
     cs_parcel_0ts | 冬鳥の越冬補修箱 | 鳥冬補箱 | cs_parcel.34 #3f516d #d4c6f4 *skiff | 23190 | 4 | 夜の波止場で仕分けた。薪割りの角なた、甲板班の張り直し台、浜影の退避係腕章。拠点で開ける。 | cat=ind kg=1.27 2x2 parcel=cs_blade_02c,kit_tk_guard,cs_band_01q
-    cs_parcel_0tt | 春待の越冬補修箱 | 春冬補箱 | cs_parcel.36 #3f516d #a5e1fa *skiff | 20600 | 3 | 夜の波止場で仕分けた。雪国のくじり、舟渡しの替え板、片帆の記録手腕章。拠点で開ける。 | cat=ind kg=1.9 2x2 parcel=cs_blade_02d,cs_tile_01i,cs_band_002
+    cs_parcel_0tt | 春待の越冬補修箱 | 春冬補箱 | cs_parcel.36 #3f516d #a5e1fa *skiff | 20600 | 3 | 夜の波止場で仕分けた。雪国のくぎ抜き、舟渡しの替え板、片帆の記録手腕章。拠点で開ける。 | cat=ind kg=1.9 2x2 parcel=cs_blade_02d,cs_tile_01i,cs_band_002
     cs_parcel_0tu | 氷柱の越冬測量袋 | 柱冬測箱 | cs_parcel.55 #3e6c65 #f7ba74 *spire | 50350 | 5 | 浜のたき火のそばで手渡された。帰り潮の手のひら針、節の内のくず湯、夜行船の音なし鍵。拠点で開ける。 | cat=ind kg=0.91 2x1 parcel=cs_scope_01g,dr_tk_armor,kit_tk_quiet
     cs_parcel_0tv | 雪道の越冬測量袋 | 道冬測箱 | cs_parcel.58 #676951 #f2ce91 *spire | 33460 | 4 | 浜のたき火のそばで手渡された。帰り潮の腰下げ針、島渡りの背負い水、金庫係の回し工具。拠点で開ける。 | cat=ind kg=3.26 2x2 parcel=cs_scope_01h,dr_tk_hike,kit_tk_rack
     cs_parcel_0tw | 朝星の越冬測量袋 | 星冬測箱 | cs_parcel.49 #676951 #f7ba74 *spire | 39430 | 4 | 浜のたき火のそばで手渡された。帰り潮の船載針、給水所の運動飲料、金庫係の回し工具。拠点で開ける。 | cat=ind kg=1.99 2x2 parcel=cs_scope_01i,drink_sports,kit_tk_rack
