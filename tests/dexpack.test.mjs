@@ -21,17 +21,35 @@ test('published bit positions stay fixed if the catalogue is sorted or expanded'
   for (const code of all) assert.ok(present.has(code), code);
 });
 
-test('every item has its place: the page of the cape stands beside the 1,740 and the 1,500, and a full index is 748 characters', () => {
+test('every item has its place: the original cape page stands beside the 1,740 and the 1,500, and the new finds keep a separate page', () => {
   const cape = PAGES['!010'], own = (id) => ['ar_gannet', 'v_lens', 'v_logbook'].includes(id) || /^key_cape_\d\d$/.test(id);
   assert.deepEqual(Object.entries(PAGES).slice(0, 3).map(([tag, list]) => [tag, list.length]), [['!008', 1740], ['!009', 1500], ['!010', 39]]);
   assert.equal(sum(cape), 'aa754c586028a911d4adb29d375ecc41a043e66fde79b3eadd9d6bf164b3e76f', 'its order is published too');
   assert.deepEqual(new Set(cape.map((code) => present.get(code))), new Set(Object.keys(ITEMS).filter(own)));
+  const atoll = PAGES['!016'], finds = PAGES['!017'];
+  assert.equal(atoll.length, 5);
+  assert.equal(sum(atoll), '78ddeeec4eef36198e1c8bec4d1f26f302c7497680c7423632859a3a61a48ce5');
+  assert.equal(finds.length, 16);
+  assert.equal(sum(finds), '2758d7ec946b4ebfb4e06b3d8ab3b4aa805911e8965604a0c5d27459ebb4a601');
+  assert.deepEqual(new Set(finds.map((code) => present.get(code))),
+    new Set(Object.keys(ITEMS).filter((id) => ITEMS[id].map === 'cape' && ITEMS[id].rarity === 6)));
   // an item that comes later may stand in the index with its own four characters; put it on a new page, never on these
   const paged = new Set(Object.values(PAGES).flat()), late = [...present.keys()].filter((code) => !paged.has(code));
   assert.deepEqual(late.map((code) => present.get(code)), []);
   const full = writeIndex(new Set([...present.keys()].reverse()));
   assert.equal(full.length, 392 + 340 + 16 + Object.values(PAGES).slice(3).reduce((n, l) => n + 4 + 4 * Math.ceil(l.length / 18), 0));   // the pages of 渡りの支度: tests/trek.test.mjs
   assert.equal(readIndex(full).size, present.size);
+  assert.equal(full.length, 1016);
+  const beta16 = writeIndex(new Set(Object.values(PAGES).slice(0, 9).flat()));
+  assert.equal(beta16.length, 1008);
+  const p = newProfile();
+  p.dex = beta16;
+  const q = migrate(structuredClone(p));
+  assert.equal(q.dex, beta16);
+  for (const code of finds) assert.ok(!inDex(q, present.get(code)), code);
+  dexAdd(q, finds.map((c) => present.get(c)));
+  assert.equal(q.dex.length, 1016);
+  assert.deepEqual(readIndex(q.dex), new Set(present.keys()));
   // someone who has everything but the cape keeps a short index, and one who finds its first things writes them out singly
   const before = [...PAGES['!008'], ...PAGES['!009']];
   assert.equal(writeIndex(new Set(before)).length, 732);

@@ -1,17 +1,18 @@
 // 潮の記憶: the new catalogue goes through the same selectors, damage, inventory and save paths as the first 1,740 items.
-// Its map-bound goods belong to the first three shores; the cape came in the same version and has 39 items of its own.
+// The original three shores keep their chapter. The cape's 16 finds occupy a new, separate page.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { makeRng } from '../js/core/util.js';
 import { TIDE } from '../js/data/tide.js';
+import CAPE from '../js/data/cat/capedive.js';
 import { TREK } from '../js/data/trek.js';
 import { ITEMS } from '../js/data/items.js';
 import { PAGES } from '../js/data/dexpages.js';
 import { BARTER } from '../js/data/barter.js';
 import { LOCKS } from '../js/data/locks.js';
 import { MAPS } from '../js/data/maps.js';
-import { CONTAINERS, TAG_TABLES } from '../js/data/loot.js';
+import { CONTAINERS, TAG_TABLES, rollContainerGrid } from '../js/data/loot.js';
 import { RARES, parseTag, pickTag, rollRare, tagged } from '../js/data/pools.js';
 import { wantedWeight } from '../js/data/wanted.js';
 import { TRAITS } from '../js/data/traits.js';
@@ -29,6 +30,7 @@ import { forms } from '../js/render/plates.js';
 
 const all = Object.values(ITEMS), fresh = new Set(TIDE.map((d) => d.id));
 const rare = TIDE.filter((d) => d.rarity === 6);
+const capeIds = new Set(CAPE.map((d) => d.id));
 const count = (ds, key) => ds.reduce((n, d) => { n[d[key]] = (n[d[key]] || 0) + 1; return n; }, {});
 const type = (t) => TIDE.filter((d) => d.type === t);
 const start = (map, p = newProfile()) => new Raid({ mapDef: MAPS[map], inv: p.loadout, profile: p, seed: 9821 });
@@ -36,7 +38,7 @@ const start = (map, p = newProfile()) => new Raid({ mapDef: MAPS[map], inv: p.lo
 test('1,500 additions are distinct and illustrated, including 16 幻 on each of the first three shores', () => {
   assert.equal(TIDE.length, 1500);
   assert.equal(fresh.size, TIDE.length);
-  assert.equal(all.length, 1740 + 1500 + 39 + TREK.length + 5);   // one card and four pieces of equipment in 遠凪環礁
+  assert.equal(all.length, 1740 + 1500 + 39 + TREK.length + 5 + 16);   // 遠凪環礁 and the later cape finds
   assert.equal(new Set(all.map((d) => d.name)).size, all.length);
   assert.equal(new Set(TIDE.map((d) => d.desc)).size, TIDE.length);
   const drawings = new Set(forms());
@@ -52,7 +54,8 @@ test('1,500 additions are distinct and illustrated, including 16 幻 on each of 
   assert.equal(Object.keys(count(type('part'), 'slot')).length, 8);
   assert.equal(Object.keys(count(type('ammo'), 'caliber')).length, 14);
   assert.equal(Object.keys(count(type('throw'), 'kind')).length, 7);
-  assert.equal(RARES.filter((id) => !fresh.has(id)).length, 36);
+  assert.equal(RARES.filter((id) => !fresh.has(id) && !capeIds.has(id)).length, 36);
+  assert.equal(RARES.length, 100);
   assert.equal(rare.length, 48);
   assert.equal(new Set(rare.map((d) => d.icon)).size, 48);
   assert.equal(rare.filter((d) => d.value >= 1e6).length, 3);
@@ -64,19 +67,82 @@ test('1,500 additions are distinct and illustrated, including 16 幻 on each of 
   }
 });
 
-test('幻 by map: the 36 that lie anywhere and 16 of the shore itself; the cape has no own ones but every one of the 36', () => {
+test('16 illustrated cape finds with unique names, readings, effects and clues; none offered in trades', () => {
+  assert.equal(CAPE.length, 16);
+  assert.equal(capeIds.size, 16);
+  assert.deepEqual(count(CAPE, 'type'), { valuable: 10, weapon: 2, helmet: 1, aux: 1, rig: 1, backpack: 1 });
+  assert.equal(CAPE.filter((d) => d.value >= 1e6).length, 1);
+  const drawings = new Set(forms());
+  const reading = [
+    'うぶぎのあおいいとまき', 'はなれびょうとうのぎんのみずさし', 'さくどうのおうふくきっぷ', 'なみでねむるからくりぶね',
+    'げっぱくのそくしんえん', 'かもめざきのすいろとう', 'けんえきさんばしのたちばさみ', 'しょうきゃくじょうのひうちいし',
+    'しおまちのふじのみみかざり', 'むてきばんのあしぶみふいご', 'みゆびしぎしのびじお', 'つのめどりがけもり',
+    'さくどうきゅうじょたいのしょうめいかぶと', 'そっこうじょのちょうふうき', 'とうちょくいのおうしんたい', 'せんすいふのにじゅうはいのう',
+  ];
+  for (const [i, d] of CAPE.entries()) {
+    assert.equal(ITEMS[d.id], d);
+    assert.equal(d.map, 'cape');
+    assert.equal(d.rarity, 6);
+    assert.ok(RARES.includes(d.id) && !fresh.has(d.id) && drawings.has(d.icon));
+    assert.equal(all.filter((o) => o.icon === d.icon || o.desc === d.desc).length, 1, d.id);
+    assert.ok(reads(d.name, reading[i]), d.name);
+    if (d.type === 'weapon') assert.ok(TRAITS[d.tr]);
+    else if (d.type !== 'valuable') assert.ok(Object.keys(d.fx).length);
+    assert.ok(sourcesOf(d.id).some((s) => s.kind === 'dive' && s.id === d.id));
+    assert.ok(!BARTER.some((b) => b.get[0] === d.id || b.give.some(([id]) => id === d.id)));
+  }
+});
+
+test('幻 by map: 36 common plus 16 local; the cape\'s own finds only in locked boxes', () => {
   const found = {};
   for (const map of Object.keys(MAPS)) {
-    const r = start(map), got = new Set();
+    const r = start(map), got = new Set(), open = new Set();
     assert.equal(r.map.def.id, map);
-    for (const kind of new Set(r.containers.map((c) => c.kind))) for (let i = 0; i < RARES.length; i++) {
-      const id = rollRare(() => i / RARES.length, kind, { map, fit: CONTAINERS[kind].grid });
-      if (id) got.add(id);
+    for (const locked of [true, false]) {
+      const kinds = new Set(r.containers.filter((c) => !!c.lock === locked).map((c) => c.kind));
+      for (const kind of kinds) for (let i = 0; i < RARES.length; i++) {
+        const id = rollRare(() => i / RARES.length, kind, { map, locked, fit: CONTAINERS[kind].grid });
+        if (id) (locked ? got : open).add(id);
+      }
     }
-    for (const id of RARES) assert.equal(got.has(id), !ITEMS[id].map || ITEMS[id].map === map, id + ' in ' + map);
-    found[map] = got.size;
+    for (const id of RARES) {
+      const local = !ITEMS[id].map || ITEMS[id].map === map;
+      assert.equal(got.has(id) || open.has(id), local, id + ' in ' + map);
+      // The original 4×4 sailcloth pack fits a body, but none of the 36 locks on any shore.
+      assert.equal(got.has(id), local && id !== 'x_bp_sail', id + ' locked in ' + map);
+      assert.equal(open.has(id), local && !capeIds.has(id), id + ' open in ' + map);
+    }
+    if (map === 'cape') {
+      assert.equal(open.size, 36);
+      const locks = r.containers.filter((c) => c.lock).map((c) => c.lock.id).sort();
+      assert.deepEqual(locks, Array.from({ length: 36 }, (_, i) => 'cape_' + String(i + 1).padStart(2, '0')));
+      for (let i = 0; i < RARES.length; i++) {
+        const choose = () => i / RARES.length;
+        assert.ok(!capeIds.has(rollRare(choose, null, { map, fit: [2, 2] })));
+        assert.ok(!capeIds.has(rollRare(choose, 'crate', { map })));
+      }
+    }
+    found[map] = new Set([...got, ...open]).size;
   }
-  assert.deepEqual(found, { port: 52, refinery: 52, shipyard: 52, cape: 36 });
+  assert.deepEqual(found, { port: 52, refinery: 52, shipyard: 52, cape: 52 });
+});
+
+test('the actual cape container roll packs every local find in a locked grid and none in an open one', () => {
+  const r = start('cape'), ids = new Set();
+  for (const locked of [false, true]) {
+    const kinds = new Set(r.containers.filter((c) => !!c.lock === locked).map((c) => c.kind));
+    for (const kind of kinds) for (let i = 0; i < RARES.length; i++) {
+      // Select the rare branch and sweep its candidates. Let the normal packing code fill the rest.
+      const rng = makeRng(9600 + i);
+      let turn = 0;
+      const grid = rollContainerGrid(kind, 3, () => ++turn === 1 ? 0 : turn === 2 ? i / RARES.length : rng(), { map: 'cape', locked });
+      for (const { it } of grid.items) if (capeIds.has(it.id)) {
+        assert.ok(locked, kind + ' ' + it.id);
+        ids.add(it.id);
+      }
+    }
+  }
+  assert.deepEqual(ids, capeIds);
 });
 
 test('the 0.9 page retains its published bit positions across full saves and sparse 0.8 imports', () => {
@@ -99,6 +165,7 @@ test('all new items can fit and be drawn in a reachable container on every eligi
     const r = start(map);
     const open = (c) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([x, y]) => r.map.reachable(c.tx + x, c.ty + y));
     const kinds = new Set(r.containers.filter(open).map((c) => c.kind));
+    const locks = new Set(r.containers.filter((c) => c.lock && open(c)).map((c) => c.kind));
     const found = new Set();
     for (const kind of kinds) {
       const fit = CONTAINERS[kind].grid;
@@ -123,10 +190,15 @@ test('all new items can fit and be drawn in a reachable container on every eligi
         const choose = () => i / RARES.length;
         const id = rollRare(choose, kind, { map, fit });
         if (id) found.add(id);
+        if (locks.has(kind)) {
+          const inside = rollRare(choose, kind, { map, fit, locked: true });
+          if (inside) found.add(inside);
+        }
         assert.ok(!ITEMS[rollRare(choose, kind, { fit })]?.map);
+        assert.ok(!ITEMS[rollRare(choose, kind, { fit, locked: true })]?.map);
       }
     }
-    for (const d of TIDE) assert.equal(found.has(d.id), !d.map || d.map === map, d.id + ' in ' + map);
+    for (const d of [...TIDE, ...CAPE]) assert.equal(found.has(d.id), !d.map || d.map === map, d.id + ' in ' + map);
   }
 });
 
@@ -145,10 +217,10 @@ test('all 452 new trade goods have a use. No new deal trades 幻 or hands out a 
   assert.deepEqual(wanted, new Set(TIDE.filter((d) => d.cat && d.rarity !== 6).map((d) => d.id)));
 });
 
-test('load and fire the 120 new weapons with all four added loads of the matching caliber', () => {
+test('load and fire the 120 original tide weapons and two from the cape with all four added loads of the matching caliber', () => {
   const r = start('port'), p = r.player;
   let n = 0;
-  for (const gun of type('weapon')) {
+  for (const gun of [...type('weapon'), ...CAPE.filter((d) => d.type === 'weapon')]) {
     const rounds = type('ammo').filter((d) => d.caliber === gun.caliber);
     assert.equal(rounds.length, 4, gun.id);
     for (const ammo of rounds) {
@@ -173,7 +245,7 @@ test('load and fire the 120 new weapons with all four added loads of the matchin
       n++;
     }
   }
-  assert.equal(n, 480);
+  assert.equal(n, 480 + 8);
   assert.equal(r.stats.shots, n);
 });
 
@@ -194,7 +266,7 @@ test('fit each new part and recover it at the same value. Gear fits the slots it
   const p = start('port').player;
   p.inv.armor = p.inv.helmet = p.inv.rig = p.inv.aux = null;
   for (const slot of ['armor', 'helmet', 'aux', 'backpack', 'rig']) {
-    for (const d of type(slot)) {
+    for (const d of [...type(slot), ...CAPE.filter((d) => d.type === slot)]) {
       const it = newItem(d.id);
       p.inv[slot] = it;
       p.syncFromInv();
@@ -209,9 +281,9 @@ test('fit each new part and recover it at the same value. Gear fits the slots it
 
 test('a last undiscovered 幻 is located at a reachable level and present even when it is bulky', () => {
   const R = makeRng(904);
-  for (const d of rare) {
+  for (const d of [...rare, ...CAPE]) {
     const p = newProfile();
-    p.level = 5;
+    p.level = Math.max(5, MAPS[d.map].minLevel || 1);
     dexAdd(p, RARES.filter((id) => id !== d.id));
     const hint = rollRumor(p, R, { force: true });
     assert.equal(hint.id, d.id);
@@ -271,7 +343,7 @@ test('kana search and the action shown on every meal and drink are independent o
 });
 
 test('each new item offers a clue. The map is always right and hints do not promise unavailable stock', () => {
-  for (const d of TIDE) {
+  for (const d of [...TIDE, ...CAPE]) {
     const clues = sourcesOf(d.id);
     assert.ok(clues.length > 0, d.id);
     if (d.map) {

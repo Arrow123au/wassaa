@@ -31,6 +31,8 @@
   padding: 22px 26px; min-height: 175px; display: flex; align-items: center;
   background: #112027; border: 1px solid #516568ad;
 }
+/* Leave the dark lantern room and the lower channel light in frame on a wide journal. */
+.dv-cape .dv-cover { width: 100%; aspect-ratio: 5.25; }
 .dv-bay { position: absolute; right: 0; top: 0; height: 100%; width: 100%; z-index: -2; }
 .dv-cover::before {
   content: ''; position: absolute; z-index: -1; inset: 0;
@@ -155,7 +157,8 @@
   .dv-head { margin: -5px 0 6px; }
 }
 @media (max-width: 620px) {
-  .dv-shores button { gap: 6px; }
+  .dv-shores button { flex-wrap: wrap; gap: 0 4px; }
+  .dv-shores .dv-count { flex-basis: 100%; justify-content: center; line-height: 1.15; }
   .dv-cover { padding: 13px 14px; }
   .dv-cover > div { max-width: 54%; font-size: 13px; }
   .dv-cover::before { background: linear-gradient(to right, #0b151afb, #0b151abf 34%, transparent 83%); }
@@ -178,7 +181,7 @@
   .dv-sort div { flex: 1 0 100%; }
   .dv-sort button { flex: 1 0 auto; }
   .dv-shores { gap: 4px; }
-  .dv-shores button { gap: 4px; font-size: 13px; }
+  .dv-shores button { font-size: 13px; }
   .dv-shores .dv-count { font-size: 14px; }
   .dv-shores .dv-count b { font-size: 17px; }
   .dv-shores .ic { width: 13px; height: 13px; }
@@ -196,7 +199,7 @@
 }
 @media (max-width: 370px) {
   .sub.rc-tabs button { padding: 0 3px; font-size: 12px; }
-  .dv-shores button { gap: 3px; padding: 4px 1px; }
+  .dv-shores button { padding: 4px 1px; }
   .dv-cover > div { max-width: 56%; font-size: 12px; }
   .dv-case > b { font-size: 13px; }
   .dv-head, .dv-head > span, .dv-head button { gap: 4px; }

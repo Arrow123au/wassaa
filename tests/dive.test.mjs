@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { XP, TILE } from '../js/config.js';
 import { ITEMS } from '../js/data/items.js';
 import { DIVES, DIVE_BY_ID } from '../js/data/dives.js';
-import { MAPS } from '../js/data/maps.js';
+import { MAPS, DESTINATIONS } from '../js/data/maps.js';
+import { readCopy, writeCopy } from '../js/core/copy.js';
 import { LOCK_BY_ID } from '../js/data/locks.js';
 import { newItem } from '../js/game/itemutil.js';
 import { autoPlace, removeItem } from '../js/game/inventory.js';
@@ -18,7 +19,7 @@ import { diveRoute } from '../js/ui/signalnav.js';
 import { clearAll } from '../js/core/events.js';
 
 const comet = 'x_t_comet', keel = 'x_t_keel';
-const SHORES = ['port', 'refinery', 'shipyard'];   // the districts with files; the cape has none yet
+const SHORES = ['port', 'refinery', 'shipyard', 'cape'];
 const leads = (f) => DIVES.filter((k) => k.map === f.map && !k.need).slice(0, f.need).map((k) => k.id);
 function player(id = comet, n = 0, level = 7) {
   const p = newProfile();
@@ -63,10 +64,10 @@ function end(p, r, state = 'extracted') {
 }
 const reload = (p) => migrate(JSON.parse(JSON.stringify(p)));
 
-test('48 unique files, 144 distinct scraps of writing and four separate zones per case', () => {
-  assert.equal(DIVES.length, 48);
-  assert.equal(new Set(DIVES.map((f) => f.title)).size, 48);
-  assert.equal(new Set(DIVES.flatMap((f) => f.notes)).size, 144);
+test('64 unique files, 192 distinct scraps of writing and four separate zones per case', () => {
+  assert.equal(DIVES.length, 64);
+  assert.equal(new Set(DIVES.map((f) => f.title)).size, 64);
+  assert.equal(new Set(DIVES.flatMap((f) => f.notes)).size, 192);
   assert.deepEqual(Object.keys(DIVE_BY_ID).sort(), Object.keys(ITEMS).filter((id) => id.startsWith('x_t_')).sort());
   assert.deepEqual(new Set(DIVES.flatMap((f) => f.locks)), new Set(Object.keys(LOCK_BY_ID).filter((id) => SHORES.includes(LOCK_BY_ID[id].map))));
   assert.deepEqual([...new Set(DIVES.map((f) => f.map))], SHORES);
@@ -82,7 +83,7 @@ test('48 unique files, 144 distinct scraps of writing and four separate zones pe
   }
 });
 
-test('each of the 192 steps has a walkable route, a working prompt and a searchable target', () => {
+test('each of the 256 steps has a walkable route, a working prompt and a searchable target', () => {
   for (const f of DIVES) for (let n = 0; n <= 3; n++) {
     const p = player(f.id, n);
     const r = start(p, f.map, 300 + n * 16 + f.number);
@@ -118,7 +119,7 @@ test('each of the 192 steps has a walkable route, a working prompt and a searcha
 test('where no files lie the deploy screen does not promise any; a file of another district stays in sight', async () => {
   const { diveBanner } = await import('../js/ui/diveui.js'), p = newProfile();
   p.level = 9; p.xp = XP.levels[8];
-  assert.equal(diveBanner(p, MAPS.cape), '');
+  assert.equal(diveBanner(p, DESTINATIONS.atoll), '');
   for (const id of SHORES) assert.match(diveBanner(p, MAPS[id]), /data-act="dives"/);
   assert.ok(pinDive(p, 'x_t_rollcall'));
   assert.match(diveBanner(p, MAPS.cape), /小さな足跡/);
@@ -127,6 +128,8 @@ test('where no files lie the deploy screen does not promise any; a file of anoth
 test('each district has two leads after one find and one after four, only guided recovery needs them', () => {
   for (const map of SHORES) {
     const files = DIVES.filter((f) => f.map === map);
+    assert.equal(files.length, 16);
+    assert.equal(files.filter((f) => !f.need).length, 13);
     assert.deepEqual(files.map((f) => f.need).filter(Boolean).sort(), [1, 1, 4]);
     for (const f of files.filter((f) => f.need)) {
       const p = newProfile();
@@ -289,4 +292,47 @@ test('no surprise retries for an existing discovery, and the receiver and chart 
   assert.ok(r.signal.tracking && !r.dive.tracking);
   dexAdd(p, [comet]);
   assert.equal(createDive(r), null);
+});
+
+test('the cape opens with its map; a transfer preserves partial files on both shores and the active lead', async () => {
+  const level = MAPS.cape.minLevel, id = 'x_t_bobbin', p = player('x_t_rollcall', 2, level - 1);
+  p.stats.raids = 7;
+  assert.equal(diveState(p, id).site, null);
+  assert.equal(pinDive(p, id), false);
+  assert.equal(activeDive(p).n, 2);
+  p.level = level; p.xp = XP.levels[level - 1];
+  assert.ok(pinDive(p, id));
+  p.flags.dive.pages[id] = 3;
+  dexAdd(p, ['x_t_ewer', 'x_t_puffin']);
+  const copy = readCopy(await writeCopy(p));
+  assert.ok(copy.ok, copy.why);
+  const q = reload(copy.p);
+  assert.equal(activeDive(q).site.id, DIVE_BY_ID[id].locks[3]);
+  assert.equal(diveState(q, 'x_t_rollcall').n, 2);
+  assert.equal(diveState(q, 'x_t_lilac').can, true);
+  assert.equal(diveState(q, 'x_t_fairway').need, 2);
+  assert.equal(recoveredAt(q, 'cape'), 2);
+  assert.equal(diveState(q, 'x_t_puffin').done, true);
+  assert.equal(diveState(q, id).done, false);
+  const r = start(q);
+  search(r); take(r); end(q, r);
+  assert.equal(recoveredAt(reload(q), 'cape'), 3);
+  assert.equal(diveState(q, 'x_t_rollcall').n, 2);
+});
+
+test('the cape afterword opens only at 1, 4, 12 and 16 local recoveries; no other shore contributes', async () => {
+  const { diveHTML, openDive, resetDives } = await import('../js/ui/diveui.js');
+  const p = newProfile();
+  const files = DIVES.filter((f) => f.map === 'cape');
+  dexAdd(p, DIVES.filter((f) => f.map !== 'cape').map((f) => f.id));
+  try {
+    for (const [n, chapters] of [[0, 0], [1, 1], [3, 1], [4, 2], [11, 2], [12, 3], [15, 3], [16, 4]]) {
+      dexAdd(p, files.slice(0, n).map((f) => f.id));
+      openDive({ area: 'cape' });
+      const html = diveHTML(p), story = html.match(/<details class="dv-after">([\s\S]+?)<\/details>/)?.[1] || '';
+      assert.equal((story.match(/<p>/g) || []).length, chapters, 'at ' + n);
+      assert.equal((html.match(/class="dv-case done/g) || []).length, n);
+      assert.ok(html.includes('<b>' + (48 + n) + '</b> / 64'));
+    }
+  } finally { resetDives(); }
 });

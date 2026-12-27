@@ -7,8 +7,8 @@
 |---|---|
 | [SPEC.md](SPEC.md) | 仕様と API 契約（英語） |
 | [SYSTEMS.md](SYSTEMS.md) | ゲームの仕組み：体、銃の部品と持ち味、投げ物、鍵、商人、治療、保険、図鑑、天候と夜、通信室、品物の釣り合い、コントローラー・広い画面・キーボードとマウス、腕前、友達に渡す（保存先と引き継ぎコード） |
-| [CODEX_NEXT.md](CODEX_NEXT.md) | **Codex の次の仕事と、主担当の引き継ぎ書**（いまは、Google の案から合うものを選ぶこと、鴎崎の調査16件と幻16点、広げた地区の依頼16件） |
-| [CATALOG.md](CATALOG.md) | アイテム4,284点の書き方と、絵の描き方 |
+| [CODEX_NEXT.md](CODEX_NEXT.md) | **Codex の次の仕事と、主担当の引き継ぎ書**（いまは、Google の案から合うものを選ぶことと、広げた地区の依頼16件） |
+| [CATALOG.md](CATALOG.md) | アイテム4,300点の書き方と、絵の描き方 |
 | [SOUNDS.md](SOUNDS.md) | 効果音の一覧、出どころ、足し方 |
 
 ---
@@ -79,7 +79,7 @@
   | 対象 | コマンド |
   |---|---|
   | 単体テスト（データ・体・銃の部品・投げ物・鍵・店・治療と保険・図鑑・持ち物・人の絵・効果音・経路・視界・マップ・経済・補充・古いセーブ・戦闘・隠れ家・霧中通信・封鎖物資箱・拠点の画面・フォント・使わない語・持ち味と装備の効果・品物の釣り合い・天候と視界・予報と通信室・鴎崎・調査・漂着物の交換・詰め直し・広いマップの土台・腕前） | `node --test tests/*.test.mjs` |
-  | アイテムの検査（`js/data/cat/` の4,206点の書き方・値段・重さ・絵） | `node tools/catlint.mjs`、`node tools/mkbarter.mjs --check`、`node tools/stockcheck.mjs` |
+  | アイテムの検査（`js/data/cat/` の4,227点の書き方・値段・重さ・絵） | `node tools/catlint.mjs`、`node tools/mkbarter.mjs --check`、`node tools/stockcheck.mjs` |
   | 調査（案内、記録3枚、回収、後日談） | `node tests/dive.e2e.mjs --shots` |
   | 更新案内、作業台、納品、調査への移動、図鑑、再読み込み | `node tests/release.e2e.mjs --shots` |
   | 漂着物と材料の交換、無料の回収、製作・収集への移動 | `node tests/salvage.e2e.mjs --shots` |
@@ -134,7 +134,7 @@
 | レイド中の任意の目標 | `js/raid/signal.js`（受信機と通信箱）, `supply.js`（封鎖物資箱）, `container.js`（漁る処理の共通部分） |
 | 演出の接着 | `js/raid/present.js`（イベント→音・エフェクト・振動・HUD） |
 | 描画 | `js/render/render.js`（カメラ・霧・視界）, `folk.js`（人物。装備と銃の部品が見た目に出る）, `sprites.js`, `fx.js`, `thrown.js`・`soft.js`・`haze.js`（投げた物・煙・霧）, `refinery.js`・`shipyard.js`・`cape.js`（マップ専用の設備）, `signal.js`（受信機） |
-| アイテムの絵 | `js/render/plates.js`（全品の入口）, `icons.js`（元の70品と鴎崎の3点）, `iconkit.js`（共通の描画道具）, `ico_*.js`（残りの4,211点） |
+| アイテムの絵 | `js/render/plates.js`（全品の入口）, `icons.js`（元の70品と鴎崎の3点）, `iconkit.js`（共通の描画道具）, `ico_*.js`（残りの4,227点） |
 | レイドの UI | `js/ui/hud.js`, `bodyview.js`（体の図）, `signalnav.js`（受信機と脱出地点への案内。道のりは `js/world/ways.js`）, `coach.js`（ヒント）、CSS は `css/hud.css`・`input.css` |
 | コントローラー | `js/core/pad.js`（ボタンとスティック）, `awake.js`（画面を消さない）, `js/ui/padnav.js`（メニューの枠）, `padplaces.js`（持ち物・地図）, `padglyph.js`（ボタンの絵）, `css/pad.css` |
 | キーボードとマウス | `js/core/keys.js`（キーと割り当て）, `js/ui/hover.js`（品物の要点）, `invkeys.js`（持ち物の中の移動）, `css/keys.css` |
@@ -144,7 +144,7 @@
 | 友達に渡す | `js/ui/inviteui.js`（友達を誘う）, `homeui.js`（ホーム画面に追加、保存を消さない頼み）, `css/invite.css`、`js/core/copy.js`（引き継ぎコードを作る・読む）, `js/ui/copyui.js`（その画面）、`manifest.webmanifest`・`.nojekyll`（ふつうのサイト用） |
 | 持ち物の UI | `js/ui/invui.js`（全体）, `invgrid.js`（格子）, `invcard.js`（品物の札）, `invlist.js`・`kana.js`（一覧と検索）, `invpane.js`（絞り込み・並べ替え・まとめ売り・重さ）, `modui.js`（銃の改造）, `itemfacts.js`（品物の数字の言い方） |
 | 拠点の UI | `js/ui/screens.js`（枠・タイトル）, `hubparts.js`（共通の部品）, `resultui.js`（結果）, `deployui.js`（出撃）, `kitui.js`・`careui.js`（装備と体の具合）, `mapui.js`, `shopui.js`・`faceui.js`・`itemui.js`（取引・商人・品物の札）, `jobsui.js`（依頼）, `hideoutui.js`（隠れ家）, `recordsui.js`・`dexui.js`・`signals.js`（図鑑・収集・戦績・無線記録）, `settingsui.js`, `news.js`（更新のお知らせ）, `dialog.js` |
-| データ | `js/data/items.js`（全品をまとめる）, `cat/*.js`（残りの4,206点）, `gunsys.js`（部品の合う・合わない）, `traits.js`（持ち味）, `loot.js`・`pools.js`・`wanted.js`（どこから何が出るか、頼まれる品の重み）, `locks.js`（鍵のかかった箱）, `traders.js`・`barter.js`（商人と物々交換）, `tasks.js`・`jobs.js`（依頼）, `sets.js`（収集）, `signals.js`（局と記録）, `hideout.js`（設備・レシピ・漂着網の表）, `maps.js`（4マップを登録） |
+| データ | `js/data/items.js`（全品をまとめる）, `cat/*.js`（残りの4,227点）, `gunsys.js`（部品の合う・合わない）, `traits.js`（持ち味）, `loot.js`・`pools.js`・`wanted.js`（どこから何が出るか、頼まれる品の重み）, `locks.js`（鍵のかかった箱）, `traders.js`・`barter.js`（商人と物々交換）, `tasks.js`・`jobs.js`（依頼）, `sets.js`（収集）, `signals.js`（局と記録）, `hideout.js`（設備・レシピ・漂着網の表）, `maps.js`（4マップを登録） |
 | ゲームロジック（DOMなし） | `js/game/profile.js`（プロフィール・レイド結果・補充・特需）, `inventory.js`, `itemutil.js`, `gun.js`（部品と詰まり）, `shop.js`（信頼・品ぞろえ・交換）, `care.js`（家での手当て・診療所・修理・保険）, `dex.js`（図鑑・収集・噂）, `hideout.js`（強化・製作・漂着網）, `intel.js`（出撃前シード・天候予報・通信室傍受） |
 | 仕様 | `docs/SPEC.md`（API契約。§9 = UIモジュール、§12 = 隠れ家、§13 = 霧中通信、§14 = 造船所・封鎖物資箱・補充・特需、§15〜19 = 0.9 の追加）, `docs/SYSTEMS.md`（仕組み。§15・16 = 0.9）, `docs/CATALOG.md`（アイテム）, `docs/SOUNDS.md`（音）, `docs/research/brief.md` |
 
@@ -474,16 +474,16 @@ Codex が作った品物976点を入れ、点検して、釣り合いを直し�
 
 ### そのあとの仕事
 - **N1. 実機での確認（iPhone / Android / iPad / パソコン）**：Chromium のエミュレーションとパソコン版の WebKit でしか確かめていない。見る点は、スティックと投げるボタンの反応、コントローラー（接続、振動、L2・R2 の重さ、画面が消えないか）、射撃とエイム補助、文字の読みやすさ（屋外）、発熱と電池、録音の音量と音切れ（マナーモード、Bluetooth）、難度、途中で電話が来たときの復帰、「戻る」の操作（課題2）。
-- **N2. 鴎崎の調査と幻**：「調査」は霧浜・潮見・黒崎に16件ずつあり、鴎崎にはまだない。鴎崎だけで見つかる幻16点と、調査16件（記録48枚、後日談4節）を加える。箱36か所（`cape_01`〜`cape_36`）は、もうある。品の足し方は [CATALOG.md](CATALOG.md) と CODEX_ITEMS.md。物語は、十三番船・ミナト・検疫桟橋の記録（`js/data/signals.js`）と食い違わないこと。完了条件は `tests/dive.test.mjs`・`tests/dive.e2e.mjs`・`tests/tide.test.mjs` を鴎崎まで広げ、ページと点数を数えるテスト（`tests/dexpack.test.mjs`・`tests/hub.test.mjs`・`tests/hub.e2e.mjs`）も合わせて緑。**Codex のいまの仕事（細かい決まりは [CODEX_NEXT.md](CODEX_NEXT.md)）。**
+- **N2. 鴎崎の調査と幻（実装済み）**　Lv 7 から[調査16件](qa/cape-files.webp)と[幻16点](qa/cape-finds.webp)。記録48枚、後日談4節。`cape_01`〜`cape_36` の鍵付き箱を使う。品は `js/data/cat/capedive.js`、図鑑は `!017`、記録は `js/data/dives.js`。詳細は [SYSTEMS.md](SYSTEMS.md) §6・§10。
 - **N3. 手触りの調整**：持ち味と装備の効果は、自動プレイと射撃の試験でしか測っていない。人が遊んで「違いが分からない」「強すぎる」と感じた品を、1点ずつ直す。直したら `node tools/balance.mjs` をもう一度。
-- **N4. 新しい地区の依頼16件**：広げた4マップの新しい地区へ人が行く理由を作る。N2 のあと（[CODEX_NEXT.md](CODEX_NEXT.md) の2）。
+- **N4. 新しい地区の依頼16件**：広げた4マップの新しい地区へ人が行く理由を作る。詳細は [CODEX_NEXT.md](CODEX_NEXT.md) §3。
 - 遠凪環礁（オーナーの追加依頼で Codex が作った、通常の4地区とは別の出撃先）は、BETA 1.6 で main に入った（§2）。
 
 ### Codex への依頼文テンプレート（コピペ用）
 Codex はリポジトリの `AGENTS.md` を自動で読み、そこから [CODEX_NEXT.md](CODEX_NEXT.md)（次の仕事）に進みます。だから「最新の main から、docs/CODEX_NEXT.md の仕事を進めてください」だけで足ります。別の仕事を頼むときは、次の文を使います。
 ```
 main の最新から始めてください。AGENTS.md、docs/HANDOFF.md、docs/SPEC.md、docs/SYSTEMS.md を読んでから、次の作業をしてください。
-（ここに作業の内容。例：HANDOFF.md の「N2. 鴎崎の調査と幻」を実装する）
+（ここに作業の内容。例：HANDOFF.md の「N4. 新しい地区の依頼16件」を実装する）
 AGENTS.md のテストをすべて実行してから、プルリクエストを作ってください。説明欄には、変更点の要約と各テストの結果を書いてください。
 ```
 
@@ -492,8 +492,8 @@ AGENTS.md のテストをすべて実行してから、プルリクエストを�
 番号は Drive の `00_はじめに` と同じ。字数や出す形は、そちらに書いてある。
 
 - **始める前に**：Drive の `fogline-src.zip` と `00_はじめに` を必ず最新のものに読み直す（古い ZIP から作ると、あとで他の人の変更とぶつかる）。
-- **G1. 鴎崎の調査の下書き**：§3 の N2 で使う物語と、品の名前・説明。
-- **G2. 名前と説明の校正**：`js/data/cat/*.js`・`js/data/items.js`（アイテム4,284点）を、自然で短い表現に直す提案。文体と用語は AGENTS.md「画面の文言」。
+- **G1. 鴎崎の調査の下書き**　N2 で物語と品名、説明を実装済み。
+- **G2. 名前と説明の校正**：`js/data/cat/*.js`・`js/data/items.js`（アイテム4,300点）を、自然で短い表現に直す提案。文体と用語は AGENTS.md「画面の文言」。
 - **G3. 広げる区域の見どころ**：[CODEX_MAPS.md](CODEX_MAPS.md) にある新しい区域ごとに、目印になる建物、拾える物、そこで起きた出来事を2〜3行ずつ。既存ゲームの場所に似せない。
 - **G4. 商人の台詞**：`js/data/traders.js`。
 - **G5. 難易度と報酬の見直し**：[SYSTEMS.md](SYSTEMS.md) §14・§16 とオーナーの感想をもとに、変更案を表で出す。

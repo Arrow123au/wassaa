@@ -20,7 +20,7 @@ export const RARITY_LOCKED = [
 
 /**
  * The farther a map, the better its goods: weight of the rarities 3 to 5 in what lies there (containers and ground). The cape has no
- * goods of its own (`map:`), which make a plain find dearer at the shipyard by itself, so it needs more.
+ * regional goods in the rarity 1–5 pool, so it needs a greater boost to ordinary finds than the shipyard.
  */
 export const MAP_RICH = { port: 1, refinery: 1.05, shipyard: 1.3, cape: 2.5 };
 
@@ -114,6 +114,8 @@ export function rollRare(R, kind, o = {}) {
     const d = ITEMS[id];
     if (want && !want.includes(d.type) && !want.includes(d.cat)) return false;
     if (d.map && d.map !== o.map) return false;
+    // The cape's own 幻 are kept at its 36 locks. Open crates and enemy pockets still draw the common pool.
+    if (d.map === 'cape' && !o.locked) return false;
     if (d.lock && o.map && d.lock !== 'any' && !String(d.lock).startsWith(o.map)) return false;
     return !o.fit || (d.w <= o.fit[0] && d.h <= o.fit[1]) || (d.h <= o.fit[0] && d.w <= o.fit[1]);
   });
