@@ -76,39 +76,47 @@ const plain = (s) => {
   for (const c of s.replace(/ゔぁ/g, 'ば').replace(/ゔぃ/g, 'び').replace(/ゔぇ/g, 'べ').replace(/ゔぉ/g, 'ぼ').replace(/ゔ/g, 'ぶ')) { const i = VOICED.indexOf(c); out += i >= 0 ? PLAIN[i] : c; }
   return out;
 };
+const HIRA = (c) => String.fromCharCode(c.charCodeAt(0) - 0x60);
 let table = null;
+/** How a character is read: a kanji → the list of its readings, a kana → the plain one. The texts share these, so that they need no strings of their own. */
 function readings() {
   if (!table) {
     table = new Map();
+    for (let i = 0x3041; i <= 0x3096; i++) { const c = String.fromCharCode(i), k = plain(c); table.set(c, k); table.set(String.fromCharCode(i + 0x60), k); }
     for (const e of READ.split(/\s+/)) {
       const all = new Set(e.slice(1).split(',').filter(Boolean).map(plain));
       for (const r of [...all]) if (r.length > 1 && /[くきつち]$/.test(r)) all.add(r.slice(0, -1) + 'つ');   // やく + きょう = やっきょう
-      table.set(e[0], [...all]);
+      if (all.size) table.set(e[0], [...all]);
     }
   }
   return table;
 }
-const HIRA = (c) => String.fromCharCode(c.charCodeAt(0) - 0x60);
 const cache = new Map();
-/** The text as a list of steps: a string (kana and signs) or a list of readings. */
+/** The text as a list of steps: a string (kana and signs) or a list of readings. The first letter of a search does this for every item there is. */
 function steps(text) {
-  const entry = cache.get(text);
-  if (entry) return entry;
-  const l = [];
-  const t = readings(), s = text.normalize('NFKC').toLowerCase().replace(/[ァ-ヶ]/g, HIRA);
-  let run = '';
-  const flush = () => { for (const c of plain(run)) l.push(c); run = ''; };
-  for (const c of s) { const r = t.get(c); if (r && r.length) { flush(); l.push(r); } else if (c === '々') { flush(); l.push(l[l.length - 1] || c); } else run += c; }
-  flush();
-  // A match can only begin at a character boundary or the start of a reading.
-  let initials = '';
-  for (const step of l) {
-    if (typeof step === 'string') initials += step;
-    else for (const reading of step) initials += reading[0];
-  }
-  const value = { list: l, initials };
-  cache.set(text, value);
-  return value;
+  let l = cache.get(text);
+  if (l) return l;
+  const t = readings();
+  let s = text.normalize('NFKC').toLowerCase();
+  if (/[ヴゔ]/.test(s)) s = s.replace(/[ァ-ヶ]/g, HIRA).replace(/ゔ[ぁぃぇぉ]?/g, plain);   // two signs, one sound
+  l = [];
+  for (const c of s) l.push(c === '々' && l.length ? l[l.length - 1] : t.get(c) || c);
+  cache.set(text, l);
+  return l;
+}
+/** Can the steps l from i on be read as the query q from its k-th kana on? */
+function go(l, q, i, k) {
+  if (k >= q.length) return true;
+  if (i >= l.length) return false;
+  const s = l[i];
+  if (typeof s === 'string') return s === q[k] ? go(l, q, i + 1, k + 1) : ' 　・「」'.includes(s) ? k > 0 && go(l, q, i + 1, k) : false;
+  for (const r of s) if (q.startsWith(r, k) ? go(l, q, i + 1, k + r.length) || (r.length > 1 && l[i + 1] === r.at(-1) && go(l, q, i + 2, k + r.length)) : r.startsWith(q.slice(k))) return true;   // 包み: the reading つつみ already holds the み
+  return false;
+}
+/** Does one of the readings begin with this character? Hardly any place of a text does, and only those are worth a closer look. */
+function begins(l, code) {
+  for (let i = 0; i < l.length; i++) if (l[i].charCodeAt(0) === code) return true;
+  return false;
 }
 // A single keystroke compares the same query with every item. Keep just that query.
 let lastQuery = '', queryKana = '';
@@ -119,17 +127,12 @@ export function reads(text, query) {
     queryKana = plain(key.normalize('NFKC').replace(/[ァ-ヶ]/g, HIRA));
     lastQuery = key;
   }
-  const q = queryKana, { list: l, initials } = steps(text);
-  if (!q || !initials.includes(q[0])) return false;
-  const go = (i, k) => {
-    if (k >= q.length) return true;
-    if (i >= l.length) return false;
+  const q = queryKana, l = steps(text), first = q.charCodeAt(0);
+  if (!q) return false;
+  for (let i = 0; i < l.length; i++) {
     const s = l[i];
-    if (typeof s === 'string') return s === q[k] ? go(i + 1, k + 1) : ' 　・「」'.includes(s) ? k > 0 && go(i + 1, k) : false;
-    for (const r of s) if (q.startsWith(r, k) ? go(i + 1, k + r.length) || (r.length > 1 && l[i + 1] === r.at(-1) && go(i + 2, k + r.length)) : r.startsWith(q.slice(k))) return true;   // 包み: the reading つつみ already holds the み
-    return false;
-  };
-  for (let i = 0; i < l.length; i++) if (go(i, 0)) return true;
+    if ((typeof s === 'string' ? s.charCodeAt(0) === first : begins(s, first)) && go(l, q, i, 0)) return true;
+  }
   return false;
 }
 /** Kanji of a text the table does not know (tests/inv.test.mjs). */

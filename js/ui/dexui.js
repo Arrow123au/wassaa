@@ -21,7 +21,7 @@ import { TRADERS } from '../data/traders.js';
 import { confirmDialog, nm, ph, tx } from './dialog.js';
 import { foldHTML, itemImg, longList, safe, sheet, svg, toggleFold } from './kitui.js';
 import { follow, itemCard, markButton, pressMark, kindName, rarityTag, said, sourcesOf, wantsOf } from './itemui.js';
-import { finder, kindRank } from './invlist.js';
+import { finder, kindRank, readAhead } from './invlist.js';
 import { face } from './faceui.js';
 import { trustNews } from './shopui.js';
 
@@ -157,6 +157,7 @@ export function dexMount(pane) {
       if (look.q && !reads) import('./kana.js').then((m) => { reads = m.reads; }).catch(() => { /* names only */ }).then(go); else go();
     }, 120);
   });
+  q.addEventListener('focus', () => import('./kana.js').then((m) => { reads = m.reads; readAhead(everything().map((e) => e.d), reads); }).catch(() => { /* names only */ }), { once: true });
   q.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !converting(e)) q.blur(); });
 }
 

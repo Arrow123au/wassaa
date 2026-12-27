@@ -111,31 +111,54 @@ export function sortKinds(items, mode = 'kind') {
 }
 
 // ------------------------------------------------------------------ search
-const HIRA = (c) => String.fromCharCode(c.charCodeAt(0) - 0x60);
+const HIRA = (s) => { let out = ''; for (let i = 0; i < s.length; i++) out += String.fromCharCode(s.charCodeAt(i) - 0x60); return out; };
 /** Full and half width, capitals, katakana and hiragana count alike; spaces and marks between words do not count. */
-export const fold = (s) => String(s ?? '').normalize('NFKC').toLowerCase().replace(/[ァ-ヶ]/g, HIRA).replace(/[\s・「」『』()（）,、。_]/g, '').replace(/[-‐−–—]/g, 'ー');
+export const fold = (s) => String(s ?? '').normalize('NFKC').toLowerCase().replace(/[ァ-ヶ]+/g, HIRA).replace(/[\s・「」『』()（）,、。_]+/g, '').replace(/[-‐−–—]/g, 'ー');
 const hay = new Map(), SAID = Object.values(CALIBERS).filter((c) => c.say).map((c) => [fold(c.name), fold(c.say)]);   // 12ga is 12ゲージ, too
+/** What a query is compared with: the names of a thing, and later (about) what kind of thing it is. */
 function words(d) {
   let w = hay.get(d.id);
-  if (!w) {
-    const name = [d.name, d.short];
-    const kind = [TYPE_NAMES[d.type], CAT_NAMES[d.cat], WCLASS[d.wclass] && WCLASS[d.wclass].name, PART_SLOTS[d.slot] && PART_SLOTS[d.slot].name, traitOf(d) && traitOf(d).name, rarOf(d) >= 6 ? RARITY_NAMES[rarOf(d)] : ''].filter(Boolean);
-    if (d.coast) kind.push('沿岸市');
-    if (d.parcel) {
-      kind.push('開封', d.parcel.every((a) => def(a.id).type === 'ammo') ? '弾薬箱' : '封入品 セット');
-      for (const a of d.parcel) if (def(a.id).type === 'ammo') kind.push(CALIBERS[def(a.id).caliber]?.name);
-    }
-    if (d.mount) kind.push('取付金具', '照準器');
-    if (d.cast) kind.push('発射装置');
-    if (d.plate) kind.push('防護板');
-    if (d.blade) kind.push('近接');
-    if (d.points) kind.push(...d.points.map((id) => LOCK_BY_ID[id].zone));
-    if (d.survey || d.points) kind.push(d.radius ? '測量器具' : '地図');
-    if (d.cradle) kind.push('収納', TYPE_NAMES[d.cradle]);
-    const more = fold(kind.concat(d.type === 'ammo' ? d.name : '', d.parcel ? '' : factLine(d), fitsText(d)).join(' '));
-    hay.set(d.id, w = { name: fold(name[0]), short: fold(name[1]), more: more + SAID.filter(([n]) => more.includes(n)).map((c) => c[1]).join(' '), say: name[0] + '|' + (name[1] || ''), sayKind: kind.join('|') });
-  }
+  if (!w) hay.set(d.id, w = { name: fold(d.name), short: fold(d.short), say: d.name + '|' + (d.short || ''), more: null, sayKind: '' });
   return w;
+}
+/** The rest is only written out for things whose name has not matched: the first letter of a search asks for all 7,900 of them at once. */
+function about(w, d) {
+  if (w.more !== null) return w;
+  const kind = [TYPE_NAMES[d.type], CAT_NAMES[d.cat], WCLASS[d.wclass] && WCLASS[d.wclass].name, PART_SLOTS[d.slot] && PART_SLOTS[d.slot].name, traitOf(d) && traitOf(d).name, rarOf(d) >= 6 ? RARITY_NAMES[rarOf(d)] : ''].filter(Boolean);
+  if (d.coast) kind.push('沿岸市');
+  if (d.parcel) {
+    const rounds = d.parcel.map((a) => def(a.id)).filter((a) => a.type === 'ammo');
+    kind.push('開封', rounds.length === d.parcel.length ? '弾薬箱' : '封入品 セット');
+    for (const a of rounds) kind.push(CALIBERS[a.caliber]?.name);
+  }
+  if (d.mount) kind.push('取付金具', '照準器');
+  if (d.cast) kind.push('発射装置');
+  if (d.plate) kind.push('防護板');
+  if (d.blade) kind.push('近接');
+  if (d.points) kind.push(...d.points.map((id) => LOCK_BY_ID[id].zone));
+  if (d.survey || d.points) kind.push(d.radius ? '測量器具' : '地図');
+  if (d.cradle) kind.push('収納', TYPE_NAMES[d.cradle]);
+  const more = fold(kind.concat(d.type === 'ammo' ? d.name : '', d.parcel ? '' : factLine(d), fitsText(d)).join(' '));
+  w.more = more + SAID.filter(([n]) => more.includes(n)).map((c) => c[1]).join(' ');
+  w.sayKind = kind.join('|');
+  return w;
+}
+let ahead = 0;
+/**
+ * Write all of that out before the first letter comes, in bites of a few milliseconds: a search field calls this when it is opened.
+ * A letter that comes sooner takes what is missing at once.
+ */
+export function readAhead(list, reads) {
+  const mine = ++ahead;
+  let i = 0;
+  const bite = () => {
+    for (const end = performance.now() + 8; mine === ahead && i < list.length;) {
+      const d = list[i++], w = about(words(d), d);
+      reads(w.say, ''); reads(w.sayKind, '');
+      if (i % 16 === 0 && performance.now() > end) { setTimeout(bite, 4); return; }
+    }
+  };
+  setTimeout(bite, 4);
 }
 /**
  * A search: function(definition) → rank, 0 = no match (4 the name begins with it, 3 it is in the name, 2 the name is read like
@@ -151,7 +174,7 @@ export function finder(query, reads = null) {
     for (let i = 0; i < parts.length; i++) {
       const q = parts[i];
       const r = w.name.startsWith(q) || w.short.startsWith(q) ? 4 : w.name.includes(q) || w.short.includes(q) ? 3 : kana[i] && reads && reads(w.say, q) ? 2
-        : w.more.includes(q) || (kana[i] && reads && q.length > 1 && reads(w.sayKind, q)) ? 1 : 0;
+        : about(w, d).more.includes(q) || (kana[i] && reads && q.length > 1 && reads(w.sayKind, q)) ? 1 : 0;
       if (!r) return 0;
       rank = Math.min(rank, r);
     }
