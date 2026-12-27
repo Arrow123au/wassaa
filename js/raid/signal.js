@@ -108,6 +108,7 @@ export function tuneIn(raid, by) {
   if (raid.isMe(by)) {
     s.tracking = true;
     if (raid.dive) raid.dive.tracking = false;
+    if (raid.relay) raid.relay.tracking = false;
   }
   s.phase = 'receiving';
   pulse(raid, by);

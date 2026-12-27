@@ -502,7 +502,7 @@ async function keep(P) {
 // ------------------------------------------------------------------ reach
 const T = (i) => ({ all: '[role="tab"]:not(.hub-tab)', i }), who = (i) => ({ all: '[data-act="who"]', i }), mod = (i) => ({ all: '[data-act="mod"]', i });
 const mode = (v) => '[data-act="mode"][data-v="' + v + '"]', view = (v) => '[data-act="view"][data-v="' + v + '"]';
-/** name, tab, what is pressed there ({ until }: what it waits for; { sheet }: a card that only another device brings up, module and function); `?` before the name: a screen that this size has not. */
+/** name, tab, what is pressed there ({ until }: what it waits for; { sheet }: a card that only another device brings up, module and function; { pad }: follow the ring and confirm, also inside an open dialog); `?` before the name: a screen that this size has not. */
 const SCENES = [
   ['出撃', 'deploy'], ['出撃: 状態', 'deploy', '.dp-state'], ['出撃: 別の地図', 'deploy', { all: '[data-act="map"]', i: 2 }], ['出撃: 知らせ', 'deploy', '.nw:not(.dp-coop)'], ['出撃: 仲間と出撃', 'deploy', '.dp-coop'],
   ['出撃: 地図を広げる', 'deploy', '.dp-mapimg', { until: '.bigmap .bm-bar b:not(:empty)' }],
@@ -517,6 +517,8 @@ const SCENES = [
   ['取引: 売る', 'trade', mode('sell')], ['取引: 売る品', 'trade', '[data-act="look"]'], ['取引: 選んで売る', 'trade', '[data-act="pickon"]'], ['取引: また買う', 'trade', '[data-act="pickoff"]', mode('buy')],
   ['取引: 沿岸市', 'trade', mode('coast'), { until: '.cm-row' }],
   ['取引: 沿岸市で注文', 'trade', mode('coast'), { until: '.cm-row' }, '[data-act="coastoffer"]'],
+  ['依頼・中継便', 'tasks', '.rl-open'],
+  ['依頼・夜便', 'tasks', { pad: '.rl-open' }, { pad: '#modal.on .rl-ledger .rl-night[aria-pressed="false"]' }, { until: '#modal.on .rl-ledger .rl-night[aria-pressed="true"]' }],
   ['依頼', 'tasks'], ['依頼: 品', 'tasks', '[data-act="item"]'], ['?依頼: 納品', 'tasks', '[data-act="hand"]'],
   ['記録', 'records', T(0)], ['記録: 戦績', 'records', T(1)], ['記録: 腕前', 'records', T(2)], ['記録: 腕前の詳細', 'records', T(2), '[data-act="skill"]'], ['記録: 図鑑', 'records', T(3)], ['記録: 図鑑の品', 'records', T(3), '[data-act="thing"]'], ['?記録: 図鑑の分類', 'records', T(3), '[data-act="kinds"]'], ['記録: 収集', 'records', T(4)], ['?記録: 収集の品', 'records', T(4), '[data-act="piece"]'], ['記録: 調査', 'records', T(5)],
   // The selected file stays open across tabs. Visit the fourth shore while the list is still on screen.
@@ -536,6 +538,12 @@ async function reach(P) {
     let miss = null;
     for (const then of thens) {
       if (then.until) { if (await P.until((q) => !!document.querySelector(q), then.until)) continue; miss = then; break; }
+      if (then.pad) {
+        // Open the ledger with the controller too. A DOM click would make it an unsolicited dialog.
+        await P.frames(3);
+        if (await P.press(then.pad, 330)) continue;
+        miss = then; break;
+      }
       if (then.sheet) { await ev(async ([f, fn]) => { (await import('./js/ui/' + f + '.js'))[fn](); }, then.sheet); await wait(330); continue; }
       const ok = await ev((q) => {
         const pane = document.querySelector('.hub-pane:not([hidden])');
@@ -587,7 +595,18 @@ async function reach(P) {
     check(name + ': the ring gets to all ' + r.n + ' things', r.shown && !r.left.length, { shown: r.shown, start: r.start, left: r.left.slice(0, 6) });
     check(name + ': and lies over no writing beside them', !r.over.length, r.over.slice(0, 8));
     check(name + ': into a row of choices it comes to the one that is chosen', !r.odd.length, r.odd.slice(0, 6));
+    // The preceding visit through a DOM click has PadNav's 700 ms unexpected-dialog and repeat-press guards.
+    // Use the normal ○ once and verify the return to tasks before the controller visit. Keep every input deadline.
+    const ledger = name === '依頼・中継便';
+    if (ledger) {
+      await wait(750);
+      check(name + ': the ordinary ledger is open before ○', await ev(() => !!document.querySelector('#modal.on .rl-ledger .rl-night[aria-pressed="false"]')));
+    }
     await hit('circle', 60);
+    if (ledger) {
+      check(name + ': ○ closes the ledger and returns to tasks', await ev(() => !document.querySelector('#modal.on') && window.__fog.PadNav.things().some((e) => e.matches('.rl-open'))));
+      await wait(700);
+    }
   }
   // the large map of 出撃: L2, R2 and the right stick do what they do on the map of a raid, ○ closes it and the ring is on the picture again
   await ev(() => { const m = document.getElementById('modal'); m.classList.remove('on'); m.innerHTML = ''; window.__fog.Screens.show('hub', {}); document.querySelector('.hub-tab[data-tab="deploy"]').click(); }); await P.frames(3); await wait(340); await P.quiet();      // (what has just come up takes no press for 280 ms: padnav.js)

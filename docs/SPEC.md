@@ -202,6 +202,14 @@ Helpers in `js/game/itemutil.js` (core): `def(it|id)` (an unknown id gives a wor
 
 `carrySelection(profile, fromStash, selected, preview?)` in `js/game/carry.js` plans placement across the equipped rig, pockets, and backpack in that order. The opposite direction uses the stash. Only loose instances in the displayed source can be selected in `js/ui/carryui.js`. Select a range with Shift or tap individual entries. Before committing, the plan runs a second time and checks the profile, direction, source, quantities and target grids. One entire entry fits, including all stack merges, or it stays in its original cell. The safe pouch, equipped slots and items outside the displayed filter are excluded. No additional profile fields.
 
+#### 図書船の中継便
+
+Each of the 22 runs in `js/data/relay.js` has three distinct parcels, all addressed to the same zone. Each parcel uses two separate existing container coordinates. The 66 IDs live outside the economy. A player may choose one for a regular raid on an unlocked map. Collect from the first lid, leave at the second, then extract. A subsequent interaction can open the box normally. Receipt progress and the selected ID belong to the local profile. Items and receipts occupy no cells and give no currency or XP. A letter is available once all three receipts have returned.
+
+`js/raid/relay.js` never rolls, consumes loot, sends a network message or changes the map. No-trip, mismatched map, training and missing-site cases have no prompt. A death, timeout or abandoned run leaves the selection intact and resets this trip. `js/game/relay.js` rejects incomplete receipts, IDs outside the parcel list and duplicate credit. Profile migration and transfer codes allow a maximum of 66 distinct returned receipts.
+
+The original 42 parcel IDs keep their order, destinations and letters. Each of the four ordinary districts has two new runs. The night service is a second collection of letters independent of local time and raid light. The night button jumps to the first unfinished run of the chosen service in the current district. Previous and next still traverse the complete ledger. The last three parcels go into the disposal box. Only the prompt and guide label change. Their receipt still depends on extraction.
+
 ### 3.3 Grids (`js/game/inventory.js`, core)
 `Grid = { w, h, items: [ { it, x, y } ] }` (x,y = top-left cell). API:
 `makeGrid(w,h)`, `canPlace(grid,it,x,y,ignore?)`, `place(grid,it,x,y)`, `removeItem(grid,it)`,

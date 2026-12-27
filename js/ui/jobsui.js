@@ -1,5 +1,6 @@
 // 依頼 (hub): the jobs of the six traders. What pays now stands first, then what is running, then what is still shut (folded, one
 // group per giver) and what is done. A card says who asks, where, how far it is, what is missing, what it pays and what it opens.
+import { openRelay, relayBanner } from './relayui.js';
 import { App } from '../core/app.js';
 import { G } from '../core/state.js';
 import { esc, fmt } from '../core/util.js';
@@ -117,16 +118,18 @@ function placeChips(p, list) {
   return '<div class="tr-cats" role="group" aria-label="場所で絞る">' + l.map(([k, name]) => '<button class="chip-btn' + (place === k ? ' on' : '') + '" type="button" data-act="place" data-v="' + k + '" aria-pressed="' + (place === k) + '">' + esc(name) + '</button>').join('') + '</div>';
 }
 
+let parcel = null;
 export const Tasks = {
   /** Come here from another screen: { task } */
   open(o) {
+    parcel = o.relay || null;
     const t = taskDef(o.task);
     if (!t || !G.profile) return;
     found = t.id; place = 'all';
     const st = stateOf(G.profile, t);
     if (st === 'locked') folds[giverOf(t)] = true; else if (st === 'claimed') folds.claimed = true;
   },
-  render(el) {
+  render(el, ctx) {
     const p = G.profile;
     if (!p) return;
     const groups = { done: [], active: [], locked: [], claimed: [] };
@@ -145,11 +148,13 @@ export const Tasks = {
     setHTML(el, '<div class="tks">' +
       (claimed || groups.done.length ? '' : hintHTML('jobs', ph('依頼をこなすと報酬が出て、|頼んだ商人の信頼も上がる。|信頼が上がると店の品がよくなる'))) +
       (groups.done.length ? head('報酬あり', groups.done.length) + cards(groups.done) : '') +
+      relayBanner(p) +
       (groups.active.length ? head('進行中', groups.active.length) + placeChips(p, groups.active) + cards(place === 'all' ? groups.active : groups.active.filter((t) => isAt(t, place))) : '') +
       (groups.done.length + groups.active.length ? '' : '<p class="tk-none">' + ph(noTasksText(p, groups.locked)) + '</p>') +
       (shut ? head('未解放', groups.locked.length, '商人ごと') + '<div class="tk-folds">' + shut + '</div>' : '') +
       (claimed ? '<div class="tk-folds">' + fold('claimed', '<b>完了</b>', groups.claimed, total + '件のうち') + '</div>' : '') +
       '</div>');
+    if (parcel && ctx) { const id = parcel; parcel = null; openRelay(ctx, id); }
     if (found) {
       const card = el.querySelector('[data-task="' + CSS.escape(found) + '"]');
       found = null;
@@ -160,6 +165,7 @@ export const Tasks = {
     const p = G.profile, id = btn.dataset.id;
     if (!p) return;
     switch (act) {
+      case 'relay': openRelay(ctx); return;
       case 'hint': hintRead(btn); App.sfx('ui_click'); return;
       case 'fold': toggleFold(folds, btn, e, '.tk'); App.sfx('ui_click'); return;
       case 'place': place = btn.dataset.v; App.sfx('ui.tab'); ctx.rerender(); return;
@@ -274,4 +280,4 @@ export function claimableCount(p) {
 }
 
 /** Forget what the tab remembers for this session only (new profile). */
-export function resetTasks() { for (const k in folds) delete folds[k]; fresh.clear(); found = null; place = 'all'; }
+export function resetTasks() { parcel = null; for (const k in folds) delete folds[k]; fresh.clear(); found = null; place = 'all'; }

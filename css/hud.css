@@ -224,6 +224,9 @@
 .ht-guide.st-open { color: var(--st-open); }
 .ht-guide.st-signal { color: #ffce76; border-color: #dba653b3; background: #151d19ef; }
 .ht-guide.st-dive { color: #d2bdff; border-color: #ad90e1b3; background: #151524ef; }
+.ht-guide.st-dive.st-relay, .hm-dive.st-relay { color: #80eed3; border-color: #4c9c91; background: #0e2424f5; }
+.hm-h.relay { color: #80eed3; }
+.hm-dive.st-relay i { transform: none; box-shadow: inset 0 3px currentColor; }
 .st-dive .ht-dots, .st-signal .ht-dots { display: none; }
 .ht-guide.st-signal.away { color: #ff9279; border-color: currentColor; }
 .ht-guide.st-signal.receiving {

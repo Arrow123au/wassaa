@@ -4,12 +4,13 @@ import { TAU } from '../core/util.js';
 import { findPath, smoothPath } from '../world/path.js';
 import { firstLeg } from '../world/ways.js';
 import { signalTarget } from '../raid/signal.js';
+import { guidePin } from '../raid/relay.js';
 import { diveTarget } from '../raid/dive.js';
 
 const routes = new WeakMap();
 
 export const signalRoute = (raid) => routeTo(raid, raid.signal, signalTarget(raid.signal));
-export const diveRoute = (raid) => routeTo(raid, raid.dive, diveTarget(raid.dive));
+export const diveRoute = (raid, pin = guidePin(raid)) => routeTo(raid, pin, diveTarget(pin));
 
 function routeTo(raid, s, to) {
   const { player: p, map } = raid;
@@ -48,9 +49,9 @@ function trail(c, raid, pts, k, color) {
 
 /** A hollow diamond leaves a coincident key number readable. */
 export function drawDiveOnMap(c, raid, k, width, height, keyed) {
-  const d = raid.dive;
+  const d = guidePin(raid);
   if (!diveTarget(d)) return;
-  const color = '#cbb3fa', r = d.tracking || keyed ? 12 : 10;
+  const color = d.item ? '#80eed3' : '#cbb3fa', r = d.tracking || keyed ? 12 : 10;
   const x = Math.max(r, Math.min(width - r, d.box.x * k));
   const y = Math.max(r, Math.min(height - r, d.box.y * k));
   c.save();
@@ -61,7 +62,14 @@ export function drawDiveOnMap(c, raid, k, width, height, keyed) {
   if (!keyed) { c.fillStyle = '#221d33'; c.fill(); }
   c.strokeStyle = '#100d1b'; c.lineWidth = 4; c.stroke();
   c.strokeStyle = color; c.lineWidth = 2; c.stroke();
-  if (!keyed) { c.fillStyle = color; c.fillRect(-3, -3, 6, 6); }
+  if (!keyed) {
+    c.fillStyle = color;
+    if (d.item) {
+      c.rotate(-Math.PI / 4);
+      c.fillRect(-5, -4, 10, 8);
+      c.fillStyle = '#173b3d'; c.fillRect(-1, -4, 2, 4);
+    } else c.fillRect(-3, -3, 6, 6);
+  }
   c.restore();
 }
 

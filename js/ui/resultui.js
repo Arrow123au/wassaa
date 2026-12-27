@@ -121,6 +121,13 @@ function render(root, arg) {
 
   const list = agg(r), fresh = new Set(ap.fresh || []), rares = (r.rares || []).map(def);
   let news = '';
+  if (ap.relay) {
+    const { item, stamped, step, letter } = ap.relay;
+    const hint = stamped ? letter || '受取票を持ち帰った。同じ宛先の荷を3点届けると、手紙が届く。' :
+      step === 2 ? '受取票を失った。次の出撃で、もう一度集荷できる。' : '次の出撃で、' + item.from + 'からやり直せる。';
+    news += note(stamped ? 'rs-done' : 'rs-net off', svg('book'), ph((stamped ? '配達完了' : '中継便の続き') + '|「' + item.name + '」'),
+      tx(hint), ['tasks', { relay: item.id }]);
+  }
   if (r.chiefs) news += note('rs-done', svg('eye'), ph('環礁の頭目　' + r.chiefs.length + '/4'), ph(r.chiefs.length ? r.chiefs.join('・') + 'を撃破' : '撃破なし'));
   // A find from a normal search or a rumour also unlocks the story, even with another file pinned.
   const reports = [...fresh].filter((id) => DIVE_BY_ID[id] && id !== ap.dive?.id).map((id) => ({ id, phase: 'found' }));
