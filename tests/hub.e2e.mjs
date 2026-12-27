@@ -1465,6 +1465,15 @@ async function phoneBack() {
   await page.waitForTimeout(400);
   const steps = [await at()]; for (let i = 0; i < 2; i++) { await back(); steps.push(await at()); }
   check('Android: back closes the card, then goes to 出撃', steps.join(' ') === 'hub,trade,true hub,trade,false hub,deploy,false', steps);
+  // 沿岸市: the list of kinds and the search field keep the focus. The step back must be seen, and must not be the last one before the game is gone
+  const market = [];
+  for (const [field, use] of [['select', (f) => f.focus().then(() => f.selectOption('winter'))], ['input', (f) => f.tap().then(() => page.keyboard.type('5.56'))]]) {
+    await page.locator('.hub-tab[data-tab="trade"]').tap(); await page.waitForTimeout(400);
+    await page.locator('.tr-mode [data-v="coast"]').tap(); await page.waitForTimeout(300);
+    await use(page.locator('.cm-search ' + field)); await page.waitForTimeout(200);
+    for (let i = 0; i < 2; i++) { await back(); market.push(page.url().includes('index.html') ? (await at()).split(',')[1] : 'out of the game'); }
+  }
+  check('Android: back leads from the list of kinds and the search field of 沿岸市 to 出撃', market.join() === 'deploy,deploy,trade,deploy', market);
   await page.evaluate(() => { window.__fog.App.startRaid(); });
   await page.waitForFunction(() => window.__fog.G.raid?.state === 'play' && window.__fog.G.screen === 'raid');
   const raid = []; for (let i = 0; i < 3; i++) { await back(); raid.push(await page.evaluate(() => !!window.__fog.G.raid?.paused)); }
