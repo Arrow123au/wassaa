@@ -157,6 +157,18 @@ async function visit(width, height, full) {
     await page.waitForSelector('.cm-row');
     await page.evaluate(() => document.fonts.ready); await settled();
     await shot('market'); await verify();
+    // the text beside the shelf breaks between words
+    const lines = await page.evaluate(() => {
+      const p = document.querySelector('.cm-side p'), w = document.createTreeWalker(p, NodeFilter.SHOW_TEXT), r = document.createRange(), out = new Map();
+      if (!p.checkVisibility()) return null;
+      while (w.nextNode()) for (let i = 0; i < w.currentNode.length; i++) {
+        r.setStart(w.currentNode, i); r.setEnd(w.currentNode, i + 1);
+        const y = Math.round(r.getBoundingClientRect().top);
+        out.set(y, (out.get(y) || '') + r);
+      }
+      return [...out.values()];
+    });
+    assert.ok(!lines || ['倉庫に', '中身を', '開けよう。'].every(word => lines.some(l => l.includes(word))), JSON.stringify(lines));
     assert.equal(await count(), 3558);
     const n = await page.locator('.cm-row').count();
     assert.ok(n > 1 && n < 120);
