@@ -115,6 +115,15 @@ test('every item in every state: rounds, parts, uses, wear, turned, issued, pack
   assert.ok(longest < 40e3, longest + ' letters for a full stash');
 });
 
+test('the fullest stash there can be: the packs that hold most for their size, each full of small things', async () => {
+  const p = played(), room = (d) => (d.type === 'backpack' ? d.grid[0] * d.grid[1] / (d.w * d.h) : 0), pack = Object.values(ITEMS).reduce((a, b) => (room(b) > room(a) ? b : a));
+  const full = () => { const it = newItem(pack.id); while (autoPlace(it.g, newItem('bandage'))); return it; };
+  p.hideout.store = 3; p.stash = makeGrid(10, 80, 'stash'); p.loadout.backpack = full();
+  while (autoPlace(p.stash, full()));
+  while (autoPlace(p.stash, newItem('bandage')));
+  await comesBack(p, allItems([p.stash]).length + ' things');
+});
+
 test('a code is found in whatever is pasted, and what is wrong with it is told', async () => {
   const p = played(), text = await writeCopy(p), want = opened(p);
   const ok = (s, what) => { const r = readCopy(s); assert.ok(r.ok, what + ': ' + r.why); equal(carried(r.p), want, what); };

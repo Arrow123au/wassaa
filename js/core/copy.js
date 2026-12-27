@@ -34,7 +34,7 @@ import { HUB_TUNES } from './music.js';
 import { OWN_MAX, OWN_MIN } from './scale.js';
 
 const TEXT = 400e3, JSON_MOST = 2e6;             // letters that are looked at, bytes that are unpacked. A real code has 2,000 to 10,000 letters
-const ITEMS_MOST = 5000, DEEP = 12, ASTRAY = 1000;   // items in all, bags in bags, things without a place of their own (a newer version may have made them larger)
+const ITEMS_MOST = 5900, DEEP = 12, ASTRAY = 1000;   // items in all (a stash full of packs that are full holds 5,500), bags in bags, things without a place of their own (a newer version may have made them larger)
 
 // ------------------------------------------------------------------ the kinds of values: each takes what stands there and returns it, or undefined
 const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
