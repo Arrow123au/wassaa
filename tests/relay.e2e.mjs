@@ -22,7 +22,7 @@ function inspectPage() {
   const issues = [];
   for (const el of [root, ...root.querySelectorAll('button, .rl-piece, .rl-details, .rl-where, .rl-action, h4, p, .rl-goal, .rl-caption, .rl-page')]) {
     const r = el.getBoundingClientRect();
-    if (r.left < -1 || r.right > innerWidth + 1 || el.scrollWidth > el.clientWidth + 1 || (el.matches('button') && (r.width < 35 || r.height < 35))) {
+    if (r.left < -1 || r.right > innerWidth + 1 || el.scrollWidth > el.clientWidth + 1 || (el.matches('button') && (r.width < 44 || r.height < 44))) {
       issues.push([el.className, el.textContent.slice(0, 30), r.width, r.height, el.clientWidth, el.scrollWidth]);
     }
   }
