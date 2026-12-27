@@ -2,6 +2,7 @@
 // It stays on the target during recovery so a second tap cannot open a nearby crate.
 // Nor does loading hide it: that is when he comes close. The strike breaks it off, as changing guns does.
 import { TILE } from '../config.js';
+import { emit } from '../core/events.js';
 import { def } from '../game/itemutil.js';
 import { allItems } from '../game/inventory.js';
 
@@ -50,7 +51,7 @@ export function strike(raid, prompt) {
 function useCharge(raid, it) {
   const left = (it.q ?? def(it).uses) - 1;
   if (left) it.q = left;
-  else { raid.player.removeCarried(it); raid.onInventoryChanged(); }
+  else { raid.player.removeCarried(it); emit('toast', { msg: def(it).name + 'を使い切った', kind: 'info' }); raid.onInventoryChanged(); }
 }
 
 /** The first fitted insert in a worn rig takes one fifth of a body armour impact.

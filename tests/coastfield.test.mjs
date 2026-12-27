@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { TILE as T } from '../js/config.js';
-import { clearAll } from '../js/core/events.js';
+import { clearAll, on } from '../js/core/events.js';
 import { makeRng } from '../js/core/util.js';
 import { COAST } from '../js/data/coast.js';
 import { ITEMS } from '../js/data/items.js';
@@ -175,8 +175,10 @@ test('the second tap waits for recovery. The last use is removed and only real d
   r.updateInteract(); assert.equal(r.interactTarget.type, 'strike');
   assert.equal(r.interact(), false); assert.equal(b.q, 1);
   for (let j = 0; j < 100; j++) p.tick(r, 1 / 60);
+  const said = []; on('toast', t => said.push(t.msg));
   r.updateInteract(); assert.ok(r.interact());
   assert.ok(!allItems(p.carriedGrids()).includes(b));
+  assert.deepEqual(said, [def(b).name + 'を使い切った']);
   r.updateInteract(); assert.notEqual(r.interactTarget?.type, 'strike');
 });
 
