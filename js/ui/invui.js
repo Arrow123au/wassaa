@@ -15,7 +15,7 @@ import { App } from '../core/app.js';
 import { UI, lay, rectOf } from '../core/scale.js';
 import { healSoundOf, itemSoundOf } from '../core/samples.js';
 import { def, gearEffects, newItem, itemSize, itemValue, itemWeight, magOf, wear } from '../game/itemutil.js';
-import { canPlace, place, findSpace, stacksWith, mergeStack, splitStack, sortGrid, allowedIn, cellOwner, usedCells, pouchRefuses, addRounds, countItem, loadRounds, removeItem, unloadRounds } from '../game/inventory.js';
+import { canPlace, place, rotateItem, findSpace, stacksWith, mergeStack, splitStack, sortGrid, allowedIn, cellOwner, usedCells, pouchRefuses, addRounds, countItem, loadRounds, removeItem, unloadRounds } from '../game/inventory.js';
 import { SLOTS, SLOT_NAMES, slotAccepts, fixBagKind, sell, sellEach, sellPrice, hasIssued, handoverWarning, packedLoot, stowLoot } from '../game/profile.js';
 import { FIELD_SLOTS, fitPart, partFits, stripPart } from '../game/gun.js';
 import { mendWith, readBook, toolFits, useAtHome } from '../game/care.js';
@@ -543,6 +543,24 @@ class Session {
       if (m.r0) m.x.r = 1; else delete m.x.r;
       old.g.items.splice(Math.min(m.i, old.g.items.length), 0, { it: m.x, x: m.ex, y: m.ey });
     }
+  }
+
+  /** A tap on the card also works with only one finger. Never reinsert an item in a box being searched. */
+  turnItem(it) {
+    const loc = this.locate(it);
+    if (loc?.kind !== 'grid' || this.lockedWhy(it)) return false;
+    const g = loc.grid;
+    if (loc.index >= this.visibleCount(g) || g.items[loc.index]?.it !== it) return false;
+    if (!rotateItem(g, it)) {
+      App.sfx('ui_error');
+      this.msg('回転する空きがない', 'warn');
+      return false;
+    }
+    this.touched.add(g);
+    this.moveSound(it);
+    this.changed();
+    if (this.root) this.elOf(it)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    return true;
   }
 
   /** Move to an exact cell (same or another grid). */
@@ -2011,6 +2029,7 @@ class Session {
     switch (a) {
       case 'quick': if (this.quickMove(it)) this.closeCard(); break;
       case 'repack': this.repackLoot(it, b._dest); break;
+      case 'rotate': this.closeCard(); this.turnItem(it); break;
       case 'use': this.use(it); break;
       case 'read': this.read(it); break;
       case 'equip': this.equipAction(it); break;
@@ -2537,6 +2556,21 @@ function findTarget(s, x, y) {
   return null;
 }
 
+// A long gap between frames does not tell us how long the finger was still.
+// Count up to 50 ms per frame for touch and pen. Mouse scrolling keeps its original timer.
+function edgeReady(d, sc, dir, now) {
+  const e = d.edge;
+  if (!e || e.sc !== sc || e.dir !== dir ||
+      (d.type !== 'mouse' && Math.hypot(d.x - e.x, d.y - e.y) > TOUCH_SLOP)) {
+    d.edge = { sc, dir, x: d.x, y: d.y, t: now, held: 0 };
+    return false;
+  }
+  if (d.type === 'mouse') return now - e.t >= EDGE_DWELL;
+  e.held += Math.min(now - e.t, 50);
+  e.t = now;
+  return e.held >= EDGE_DWELL;
+}
+
 /** Auto-scroll the column under the drag near its top/bottom edge. */
 function dragLoop() {
   const d = drag;
@@ -2551,7 +2585,9 @@ function dragLoop() {
   for (const sc of s.scrollers) {
     const r = sc && sc._r;
     if (!r || px < r.left || px >= r.right) continue;
-    if (py < r.top - 60 || py > r.bottom + 80) continue;
+    if (d.type === 'mouse') {
+      if (py < r.top - 60 || py > r.bottom + 80) continue;
+    } else if (py < r.top || py >= r.bottom) continue;   // the lifted item can reach a neighbouring pane before the finger
     over = sc;
     let v = 0;
     if (d.type === 'mouse') {
@@ -2566,10 +2602,7 @@ function dragLoop() {
     // scroll only after the pointer rests in the edge zone: a drag that merely passes an edge (loot pane →
     // my grids) must not scroll the target away under the finger
     if (!v) { d.edge = null; break; }
-    const now = performance.now();
-    const dir = v > 0;
-    if (!d.edge || d.edge.sc !== sc || d.edge.dir !== dir) { d.edge = { sc, dir, t: now }; break; }
-    if (now - d.edge.t < EDGE_DWELL) break;
+    if (!edgeReady(d, sc, v > 0, performance.now())) break;
     const before = sc.scrollTop;
     sc.scrollTop = before + v;
     if (sc.scrollTop !== before) { s.rectsDirty = true; hitTest(d); }
@@ -2854,4 +2887,4 @@ export const InvUI = {
 };
 
 /** Internals for headless tests (not part of the game API). */
-export const __invTest = { Session, gridSig, isValuable, look };
+export const __invTest = { Session, gridSig, isValuable, look, edgeReady };

@@ -58,6 +58,30 @@ export function canPlace(grid, it, x, y, ignore = null, rot = it && it.r ? 1 : 0
   return true;
 }
 
+/** A quarter turn in one grid. Try the old corner, then the nearest legal one
+ * (ties go to the upper, then leftmost cell). Keep search order and every other item intact. */
+export function rotateItem(grid, it) {
+  const entry = grid?.items.find((e) => e.it === it);
+  if (!entry) return false;
+  const r = it.r ? 0 : 1, [w, h] = sizeFor(it, r);
+  if (w === h || w > grid.w || h > grid.h) return false;
+  // A turn near the bottom of a tall stash should also cost just one try when it fits.
+  for (let dist = 0; dist < grid.w + grid.h; dist++) {
+    for (let y = Math.max(0, entry.y - dist); y <= Math.min(grid.h - h, entry.y + dist); y++) {
+      const dx = dist - Math.abs(y - entry.y);
+      let x = entry.x - dx;
+      if (!canPlace(grid, it, x, y, it, r)) {
+        x = entry.x + dx;
+        if (!dx || !canPlace(grid, it, x, y, it, r)) continue;
+      }
+      entry.x = x; entry.y = y;
+      if (r) it.r = 1; else delete it.r;
+      return true;
+    }
+  }
+  return false;
+}
+
 /** Place without checks (call canPlace first). Sets rotation. */
 export function place(grid, it, x, y, rot = it.r ? 1 : 0) {
   if (rot) it.r = 1; else delete it.r;
