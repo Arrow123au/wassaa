@@ -1,5 +1,6 @@
 // Content & balance tests for js/data/{items,loot,traders,tasks}.js — run: node --test tests/*.test.mjs
 import { test } from 'node:test';
+import { table } from '../js/data/cat/row.js';
 import { SHORE } from '../js/data/cat/shore.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -703,6 +704,20 @@ test('BETA 0.8: the jobs of the six traders', () => {
   assert.equal(goalPlace({ type: 'extract', n: 1 }), '霧浜港湾地区');
   assert.equal(goalText({ type: 'kill', map: 'any', wclass: 'pistol', head: true, n: 3 }), '拳銃で敵の頭を撃って3人倒す');
   assert.equal(goalText({ type: 'handover', cat: 'elec', n: 5 }), '電子部品を5点納品する');
+});
+
+test('a line of a table becomes a definition: defaults, size, numbers, lists and marks in the picture; a typo never ships', () => {
+  const base = (id, more) => ({ id, name: '品 ' + id, short: '品', desc: '説明。', ...more }), line = (id, rest) => `    ${id} | 品 ${id} | 品 | ${rest}\n`;
+  const goods = table('valuable', '\n    // a remark | with a stroke\n    @ cat=hard kg=0.5\n' + line('t_a', 'ring.3 #aabbcc #112233 *moon | 120 | 2 | 説明。 |') + line('t_b', 'can|  30 | 1 | 説明。 | 2x1   kg=.25 map=port') +
+    '    @ cat=doc\n' + line('t_c', 'v_docs #010203 | 5 | 1 | 説明。 | kg=1 teach=med:5:3'));
+  assert.deepEqual(goods, [
+    base('t_a', { value: 120, rarity: 2, icon: 'ring', iv: 3, tint: '#aabbcc', tint2: '#112233', mark: 'moon', type: 'valuable', w: 1, h: 1, weight: 0.5, cat: 'hard' }),
+    base('t_b', { value: 30, rarity: 1, icon: 'can', type: 'valuable', w: 2, h: 1, weight: 0.25, cat: 'hard', map: 'port' }),
+    base('t_c', { value: 5, rarity: 1, icon: 'v_docs', tint: '#010203', type: 'valuable', w: 1, h: 1, weight: 1, cat: 'doc', teach: { id: 'med', pt: 5, to: 3 } }),
+  ]);
+  const [part] = table('part', line('t_p', 'rail | 9 | 1 | 説明。 | slot=tac kg=0.07 fits=12g,S,long acc=-7 rec=+5 mount'), (x) => ({ mount: x.mount }));
+  assert.deepEqual([part.fits, part.mod, part.mount], [['12g', 'S', 'long'], { acc: -7, rec: 5 }, 1]);
+  assert.throws(() => table('junk', line('t_x', 'can | 5 | 1')), /6 columns/);
 });
 
 test('the catalogue: over 3,200 items, one name each, one code each in the 図鑑, all to be found', () => {
