@@ -25,9 +25,10 @@ const coast = {
     ['model', '試験水槽', '試作船', 122, 100, 1, 0, 'sea coll elec'],
     ['loft', '現図場', '原図', 114, 36, 1, 0, 'doc tool art'],
   ],
+  // Tools on two of its shelves: the card of the map names them among what lies there often, and the shelves of the other coasts are full of them.
   cape: [
-    ['staff', '検潮所', '潮位', 112, 139, -1, 0, 'elec doc sea'],
-    ['flotsam', '座礁した検疫船', '船荷', 199, 57, -1, 0, 'coll cloth jewel'],
+    ['staff', '検潮所', '潮位', 112, 139, -1, 0, 'elec tool sea'],
+    ['flotsam', '座礁した検疫船', '船荷', 199, 57, -1, 0, 'coll tool jewel'],
     ['ward', '離れ病棟', '診療録', 127, 58, 1, 0, 'medsup doc elec'],
   ],
 };
