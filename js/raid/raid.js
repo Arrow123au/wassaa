@@ -26,6 +26,7 @@ import { smoked, updateThrown } from './throw.js';
 import { Deeds } from './deeds.js';
 import { goDown, helpTarget, startHelp, updateDown } from './down.js';
 import { busy, counts, entryPlaces, partOf, stillIn } from './party.js';
+import { leaveTreasure } from './shore.js';
 import { armChief, leaveCards, moreWatch, remaining, spoils, standWatch, updateStations } from './atoll.js';
 
 const T = TILE;
@@ -211,6 +212,7 @@ export class Raid {
     this.dive = createDive(this);
     scheduleSupply(this, !this.stations && o.supply !== false);
     leaveCards(this, o.cardSeed ?? this.seed);
+    leaveTreasure(this, o.cardSeed ?? this.seed);
   }
 
   /**

@@ -7,6 +7,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { expedition } from '../tools/atollplay.mjs';
 import { takePass } from '../js/game/atoll.js';
+import { SHORE } from '../js/data/cat/shore.js';
 import { dragLands, tools } from './screens.e2e.mjs';
 
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
@@ -320,8 +321,17 @@ async function cross(width, height) {
     stage = 'dex and interruption';
     await press('.hub-tab[data-tab="records"]'); await press('.rc-tabs [data-act="dex"]');
     await press('.dx-r.r7');
-    await has(() => document.querySelectorAll('.dx-c.r7').length === 4);
+    // Both collections share one rarity. The crossing must still reveal exactly the chain.
+    await has(() => document.querySelectorAll('.dx-c.r7').length === 34);
+    const relics = page.locator('.dx-c.r7[data-id^="relic_"]');
+    assert.equal(await relics.count(), 4);
+    assert.deepEqual(await relics.evaluateAll(es => es.map(e => e.dataset.id).sort()),
+      ['relic_chain', 'relic_glass', 'relic_well', 'relic_wire']);
+    assert.equal(SHORE.length, 30);
+    assert.deepEqual(await page.locator('.dx-c.r7.dark[data-id^="shore_"]').evaluateAll(es => es.map(e => e.dataset.id).sort()),
+      SHORE.map(d => d.id).sort());
     assert.equal(await page.locator('.dx-c.r7:not(.dark)').count(), 1);
+    assert.equal(await page.locator('.dx-c.r7:not(.dark)').getAttribute('data-id'), 'relic_chain');
     await shot('dex');
     await ev(() => {
       const f = window.__fog;

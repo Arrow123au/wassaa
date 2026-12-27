@@ -138,7 +138,7 @@ function render(root, arg) {
     for (const rar of [7, 6]) for (const got of [true, false]) {
       const group = rares.filter((d) => d.rarity === rar && kept.has(d.id) === got);
       if (!group.length) continue;
-      const label = rar === 7 ? '秘宝級の装備' : '幻の品';
+      const label = rar === 7 ? (group.some(d => d.shore) ? '秘宝級の品' : '秘宝級の装備') : '幻の品';
       const title = got ? (kind === 'ok' ? label + 'を持ち帰った' : 'ポーチに残った' + label) : '持ち帰れなかった' + label;
       news += note('rs-rare' + (rar === 7 ? ' r7' : '') + (got ? '' : ' off'), svg('eye'), ph(title), ph(group.map((d) => '「' + d.name + '」').join('|')), got ? ['records', { view: 'dex', rar }] : null);
     }

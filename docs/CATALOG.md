@@ -1,4 +1,4 @@
-# FOGLINE カタログ — how the 4,300 items are written and drawn
+# FOGLINE カタログ — how the 4,330 items are written and drawn
 
 The 1,670 additions of BETA 0.8, the 36 keys of the cape, the 1,500 of 潮の記憶, the 1,000 of 渡りの支度, the five of 遠凪環礁 and the 16 investigation finds of 鴎崎 live in `js/data/cat/*.js` (one line of text per item) and `js/render/ico_*.js` (their drawings).
 `js/data/items.js` holds the 70 older ones and the other three of the cape (`ar_gannet`, `v_lens`, `v_logbook`), and merges everything into `ITEMS`.
@@ -61,6 +61,10 @@ a rig and a backpack. Each uses `map=cape`, rarity 6, an `x_t_*` id matching a f
 a unique `cd_*` form. Keep page `!017` separate from the original `TIDE` chapter and the 39 items on `!010`.
 Only locked containers in the cape can yield them. See `rollRare` in `js/data/pools.js` and SPEC §16.
 
+### 海岸の秘宝 (30)
+
+`js/data/cat/shore.js` and `js/render/ico_shore.js` use the `shore_` and `sh_` prefixes. One original drawing per collectible. The price is the base value, from 1,260,000 to 2,380,000 CR. Keep the definitions in the order of discovery page `!018`. No entry is available from a recipe, a shop, a rumour or the usual loot index. Their only drop is the separate `leaveTreasure` roll.
+
 ### Registration
 
 - Import icons from `js/render/plates.js` to register every drawing. It re-exports the original API. Some variants use existing forms. Shared details live in `tidepaint.js`. [All 48 new rarities](qa/tide-rare.webp).
@@ -108,7 +112,7 @@ export default [
 - **extras** `2x1` = size in cells (default 1x1; a long thing lies: width first), `kg=` weight (required), then the keys of the type.
 - Only characters of 常用漢字 and common ones; the fonts are subsets that are rebuilt from two Japanese fonts.
 
-**Rarity** 1 ありふれた · 2 やや希少 · 3 希少 · 4 貴重 · 5 伝説級 · 6 幻 · 7 秘宝級 (reserved for the four relics). The five ordinary rarities make up about 25 / 30 / 25 / 14 / 6 %.
+**Rarity** 1 ありふれた · 2 やや希少 · 3 希少 · 4 貴重 · 5 伝説級 · 6 幻 · 7 秘宝級 (four pieces of atoll gear and 30 coastal keepsakes). The five ordinary rarities make up about 25 / 30 / 25 / 14 / 6 %.
 Value in CR; traders sell at ×1.2–1.3 (rarity 3, 4, 5: ×1.05, ×1.25, ×1.7 on top) and pay ×0.5 at most (+35 % for a 特需). For goods and medicine the range is fixed:
 r1 20–3,000 · r2 80–9,000 · r3 300–24,000 · r4 1,200–60,000 · r5 6,000–180,000 · r6 90,000–1,200,000.
 Usual finds: r1 ~400, r2 ~1,900, r3 ~7,000, r4 ~19,000, r5 ~48,000. Value per cell matters: a big thing has to be worth its room.

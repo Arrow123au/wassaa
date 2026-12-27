@@ -80,7 +80,8 @@ export function sourcesOf(id, p = null) {
   const lock = d.type === 'key' && LOCK_BY_ID[d.lock], where = d.map || (lock && lock.map);
   if (DIVE_BY_ID[id]) out.push({ kind: 'dive', id, text: '調査「' + DIVE_BY_ID[id].title + '」' });
   if (d.entry) return [{ kind: 'find', text: PASS_HINT }];
-  if (d.rarity === 7) {
+  if (d.shore) out.push({ kind: 'find', text: '霧浜・潮見・黒崎・鴎崎の箱で、ごくまれに見つかる' });
+  else if (d.rarity === 7) {
     const s = DESTINATIONS.atoll.sectors.find(s => 'relic_' + s.id === d.id);
     out.push({ kind: 'find', text: s.name + 'の頭目「' + s.boss + '」がまれに持っている' });
   } else if (d.rarity === 6) out.push({ kind: 'find', text: '施錠された箱の奥に、ごくまれに' }, { kind: 'shop', id: 'yura', view: 'service', text: 'ありかの噂はユラが聞いてくる' });

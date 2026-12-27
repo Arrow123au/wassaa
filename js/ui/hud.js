@@ -1699,7 +1699,7 @@ function addRare(text, life) {
   const d = rareId ? def(rareId) : null, el = document.createElement('div');
   rareId = null;
   el.className = 'ln rare' + (d?.rarity === 7 ? ' r7' : '');
-  el.innerHTML = '<i class="rr-pic"></i><span class="rr-t"><b>' + (d?.rarity === 7 ? '秘宝級の装備' : '幻の品') + '</b><span class="ln-t"></span></span><i class="rr-sheen"></i>';
+  el.innerHTML = '<i class="rr-pic"></i><span class="rr-t"><b>' + (d?.shore ? '秘宝級の品' : d?.rarity === 7 ? '秘宝級の装備' : '幻の品') + '</b><span class="ln-t"></span></span><i class="rr-sheen"></i>';
   if (d) el.firstChild.style.backgroundImage = 'url("' + (iconURL(d, 44, 2) || '') + '")';
   el.querySelector('.ln-t').innerHTML = textHTML(d ? d.name : text);
   E.toasts.prepend(el);
