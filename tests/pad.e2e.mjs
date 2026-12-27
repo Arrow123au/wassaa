@@ -588,7 +588,18 @@ async function reach(P) {
     check(name + ': the ring gets to all ' + r.n + ' things', r.shown && !r.left.length, { shown: r.shown, start: r.start, left: r.left.slice(0, 6) });
     check(name + ': and lies over no writing beside them', !r.over.length, r.over.slice(0, 8));
     check(name + ': into a row of choices it comes to the one that is chosen', !r.odd.length, r.odd.slice(0, 6));
+    // The preceding visit through a DOM click has PadNav's 700 ms unexpected-dialog and repeat-press guards.
+    // Use the normal ○ once and verify the return to tasks before the controller visit. Keep every input deadline.
+    const ledger = name === '依頼・中継便';
+    if (ledger) {
+      await wait(750);
+      check(name + ': the ordinary ledger is open before ○', await ev(() => !!document.querySelector('#modal.on .rl-ledger .rl-night[aria-pressed="false"]')));
+    }
     await hit('circle', 60);
+    if (ledger) {
+      check(name + ': ○ closes the ledger and returns to tasks', await ev(() => !document.querySelector('#modal.on') && window.__fog.PadNav.things().some((e) => e.matches('.rl-open'))));
+      await wait(700);
+    }
   }
   // the large map of 出撃: L2, R2 and the right stick do what they do on the map of a raid, ○ closes it and the ring is on the picture again
   await ev(() => { const m = document.getElementById('modal'); m.classList.remove('on'); m.innerHTML = ''; window.__fog.Screens.show('hub', {}); document.querySelector('.hub-tab[data-tab="deploy"]').click(); }); await P.frames(3); await wait(340); await P.quiet();      // (what has just come up takes no press for 280 ms: padnav.js)
