@@ -28,7 +28,7 @@ const CHECKS = [
   ...each('coop.e2e', 'part', ['touch', 'line', 'keys', 'pad', 'looks', 'guest', 'real', 'bar', 'gate']), ...each('coraidend.e2e', 'part', ['ends', 'room', 'cross', 'four']),
   ...e2e('line', 'walk', 'mates', 'down', 'calls', 'together', 'devices'), ...each('screens.e2e', 'group', ['ipad', 'split', 'pc', 'wide']),
   ['hudlayout', 'tests/hudlayout.mjs'], ['hudlayout-mates', 'tests/hudlayout.mjs', '--mates=1'], ...each('pad.e2e', 'size', ['844x390', '390x844', '1371x771']),
-  ...each('hub.e2e', 'size', ['844x390', '667x375', '640x360', '568x320', '390x844', '360x640', '320x568', '841x701', '1124x781', '713x1026', '1280x800', '1371x771', '1600x812']), ...e2e('webkit'),
+  ...each('hub.e2e', 'size', ['844x390', '667x375', '640x360', '568x320', '390x844', '360x640', '320x568', '841x701', '1124x781', '713x1026', '1280x800', '1371x771', '1600x812']), ...e2e('carry', 'webkit'),
 ];
 const PORTS = 9500, todo = CHECKS.filter(([n]) => !only.length || only.some((o) => n.includes(o)));
 if (process.argv.includes('--list')) { console.log(todo.map(([n, ...a]) => n.padEnd(18) + 'node ' + (a.length > 6 ? a.slice(0, 2).join(' ') + ' … (' + (a.length - 2) + ' files)' : a.join(' '))).join('\n')); process.exit(0); }
