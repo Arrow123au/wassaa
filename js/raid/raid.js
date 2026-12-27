@@ -957,7 +957,11 @@ export class Raid {
    */
   kill(a, killer, quiet = false, helped = null) {
     if (a.dead && !a.fallen) {                                                // (whose work it was may be heard later than that he is dead: js/net/coworld.js)
-      if (this.co && a.kind === 'ai' && !a.slayer && killer?.kind === 'player') this.credit(a, killer, helped, true);
+      if (this.co && a.kind === 'ai' && killer?.kind === 'player') {
+        if (!a.slayer) this.credit(a, killer, helped, true);
+        // On a handoff we may have settled the hit before the old host's report of our part.
+        else if (helped && killer === a.slayer && !this.isMe(killer)) this.share(a, true, true);
+      }
       return;
     }
     if (this.co && this.isMe(a) && goDown(this, killer)) return;
@@ -1003,8 +1007,16 @@ export class Raid {
   share(a, helped, quiet) {
     const p = this.player, { stats } = this, f = a.faction;
     if (this.state !== 'play') return;
-    if (helped && a.lastHit) { if (this.once(a)) stats.assists[f] = (stats.assists[f] || 0) + 1; }
-    else if (!quiet && counts(p) && dist2(p.x, p.y, a.x, a.y) < (COOP.metres * T) ** 2 && this.once(a, 1)) stats.near[f] = (stats.near[f] || 0) + 1;
+    if (helped && a.lastHit) {
+      if (a.nearCredit) {                   // change this enemy's credit in place, leaving once() spent
+        a.nearCredit = false;
+        if (--stats.near[f] === 0) delete stats.near[f];
+      } else if (!this.once(a)) return;
+      stats.assists[f] = (stats.assists[f] || 0) + 1;
+    } else if (!quiet && counts(p) && dist2(p.x, p.y, a.x, a.y) < (COOP.metres * T) ** 2 && this.once(a, 1)) {
+      a.nearCredit = true;
+      stats.near[f] = (stats.near[f] || 0) + 1;
+    }
   }
   /**
    * Nobody counts twice for me. After a break of the line he may stand up again, because he still lives where the host is (js/net/coworld.js), and die once more.
