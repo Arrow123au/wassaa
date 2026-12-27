@@ -124,6 +124,11 @@
 .rl-open svg, .rl-head svg, .rl-nav svg { width: 20px; height: 20px; flex: none; }
 .rl-intro { flex: auto; min-width: 0; color: var(--bone); font-size: 15px; line-height: 1.42; }
 .rl-intro > span { display: block; color: var(--bone-2); font-size: 12px; }
+@media (orientation: portrait) { .dp-left > .rl-open { order: -2; } }   /* with the active investigation above the map (dive.css) */
+@media (orientation: landscape) and (max-width: 730px) {
+  .dp-left > .rl-open { padding: 7px; gap: 6px; }
+  .dp-left > .rl-open .rl-intro { font-size: 13px; }
+}
 .rl-count { font-size: 13px; line-height: 1; white-space: nowrap; color: var(--air); }
 .rl-count .num, .rl-position { font: 700 22px/1 var(--f-num); }
 .rl-ledger[data-area="refinery"] { --air: #f2b975; --ink: #2b2017; }

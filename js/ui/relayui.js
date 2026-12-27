@@ -18,7 +18,7 @@ export function relayBanner(p, map = null) {
   const line = current ? nm(current.from) + ' → ' + nm(current.to) :
     ph(count === PARCELS.length ? 'すべて配達済み。|手紙を読み返す' : '荷を運んで|港からの手紙を集める');
   return '<button type="button" class="rl-open" data-act="relay">' + svg('book') +
-    '<span class="rl-intro"><b>' + text + '</b><span>' + line + '</span></span>' + progress(count) + svg('chevron') + '</button>';
+    '<span class="rl-intro"><b>' + text + '</b><span>' + line + '</span></span>' + (map ? '' : progress(count)) + svg('chevron') + '</button>';
 }
 
 function card(p, item, sent, booked) {
@@ -79,7 +79,7 @@ export function openRelay(ctx, highlight = null) {
       if (p !== G.profile || !bookRelay(p, off ? null : btn.dataset.id)) { sh.close(); return; }
       sh.close(); App.save(); App.sfx('ui_click');
       if (off) { ctx.rerender(); App.toast('中継便の案内を解除した。受取票は残る', 'info'); }
-      else { ctx.goTab('deploy'); App.toast(activeRelay(p).from + 'で集荷。地図に目印が出る', 'good'); }
+      else { ctx.goTab('deploy', { relay: true }); App.toast(activeRelay(p).from + 'で集荷。地図に目印が出る', 'good'); }
     },
   });
   function draw(focus) {
