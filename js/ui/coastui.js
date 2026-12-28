@@ -79,11 +79,11 @@ export function coastHTML(p, guns) {
   const option = ([key, title]) => '<option value="' + key + '"' + (key === query.group ? ' selected' : '') + '>' + title + '</option>';
   const toggle = (k, t) => '<button class="btn small" type="button" data-cm="' + k + '" aria-pressed="' + query[k] + '">' + t + '</button>';
   // on a phone there is no room for the text at the side (.cm-side in trade.css): said once above the first row
-  const hint = matchMedia('(max-width: 610px) and (orientation: portrait), (max-height: 410px)').matches ? hintHTML('coast', ph('注文した品は|倉庫に届く。|箱は倉庫で開けて|中身を取り出す')) : '';
+  const hint = matchMedia('(max-width: 610px) and (orientation: portrait), (max-height: 440px)').matches ? hintHTML('coast', ph('注文した品は|倉庫に届く。|箱は倉庫で開けて|中身を取り出す')) : '';
   const main = '<div class="cm-search">' +
     '<input type="search" aria-label="沿岸市で探す" enterkeyhint="search" placeholder="品名・口径・効果" maxlength="48" value="' + esc(query.text) + '">' +
     '<select aria-label="品の種類">' + groups.map(option).join('') + '</select></div>' +
-    '<div class="cm-filters">' + toggle('ready', '買える品') + toggle('fit', '手持ちの銃に合う') + '<span aria-live="polite"></span></div>' +
+    '<div class="cm-filters">' + toggle('ready', '買える品') + toggle('fit', '手持ちの<wbr>銃に合う') + '<span aria-live="polite"></span></div>' +
     '<div class="tr-list scroll cm-list" data-sk="coast">' + hint + '<div class="tr-win"></div><p class="empty" hidden>' + ph('合う品がない。|条件を減らしてみよう') + '</p></div>';
   const side = '<div class="cm-side"><b>沿岸市</b><span>港に届く ' + fmt(COAST.length) +
     ' 点</span><p>' + tx('品を選んで注文すると倉庫に届く。箱は倉庫で中身を確かめてから開けよう。') + '</p></div>';

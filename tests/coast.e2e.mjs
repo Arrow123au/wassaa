@@ -132,11 +132,13 @@ async function visit(width, height, full) {
       const root = document.querySelector('.tr.coast');
       for (const el of root.querySelectorAll('.tr-broker, .tr-main, .tr-mode, .cm-search, .cm-filters, .cm-list, select, input, button')) {
         const b = el.getBoundingClientRect();
+        if (getComputedStyle(el).display === 'contents') continue;      // on a phone lying down the main column hands its parts to the page's grid
         if (!b.width || el.scrollWidth > el.clientWidth + 2 || b.left < -1 || b.right > innerWidth + 1) errors.push([el.className, b.width, el.scrollWidth, b.left, b.right]);
         if (el.matches('button, input, select') && (b.height < 44 || b.width < 44)) errors.push(['touch', el.className, b.width, b.height]);
       }
       const view = root.querySelector('.cm-list').getBoundingClientRect();
-      if (view.height < 76 || view.bottom > innerHeight + 1) errors.push(['shelf', view.top, view.height, innerHeight]);
+      // lying down the goods have the whole height beside the search: three rows even on the lowest phone
+      if (view.height < (innerHeight < 441 && innerWidth > innerHeight ? 240 : 76) || view.bottom > innerHeight + 1) errors.push(['shelf', view.top, view.height, innerHeight]);
       return errors.slice(0, 8);
     });
     assert.deepEqual(bad, []);
