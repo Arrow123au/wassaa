@@ -21,7 +21,7 @@ import { TRADERS } from '../data/traders.js';
 import { confirmDialog, nm, ph, tx } from './dialog.js';
 import { foldHTML, itemImg, longList, safe, sheet, svg, toggleFold } from './kitui.js';
 import { follow, itemCard, markButton, pressMark, kindName, rarityTag, said, sourcesOf, wantsOf } from './itemui.js';
-import { finder, kindRank } from './invlist.js';
+import { finder, kindRank, readAhead } from './invlist.js';
 import { face } from './faceui.js';
 import { trustNews } from './shopui.js';
 
@@ -32,8 +32,10 @@ const SUBS = {
   key: [(d) => d.entry || VAULT_BY_ID[d.vault]?.map || LOCK_BY_ID[d.lock]?.map || 'all', [...names(DESTINATIONS), ['all', '共通の鍵']]],
   valuable: [(d) => d.cat, names(CAT_NAMES)], junk: [(d) => d.cat, names(CAT_NAMES)],
 };
-const ALL = Object.values(ITEMS).filter((d) => !d.issue).map((d, i) => ({ d, i, r: kindRank(d), sub: SUBS[d.type] ? SUBS[d.type][0](d) : '' }))
-  .sort((a, b) => a.r - b.r || a.d.rarity - b.d.rarity || a.i - b.i);
+let all = null;
+/** Everything the wall can show, in its order: made when the book is opened for the first time, not while the game starts. */
+const everything = () => all || (all = Object.values(ITEMS).filter((d) => !d.issue).map((d, i) => ({ d, i, r: kindRank(d), sub: SUBS[d.type] ? SUBS[d.type][0](d) : '' }))
+  .sort((a, b) => a.r - b.r || a.d.rarity - b.d.rarity || a.i - b.i));
 const RARITIES = [1, 2, 3, 4, 5, 6, 7];
 
 // A second way into the same catalogue: what came together in one update. A regional piece counts once in its family and once in
@@ -60,9 +62,9 @@ export function resetDex() { Object.assign(look, { type: 'all', sub: '', rar: 0,
 
 /** All counters in one pass: { have, of, type: { id: [have, of] }, sub: { 'type:sub': … }, rar: { n: … } } */
 export function dexTally(p, scope = look) {
-  const t = { have: 0, of: ALL.length, marked: [0, 0], type: {}, sub: {}, rar: {}, tide: {}, trek: {}, market: {}, localRar: {} };
+  const l = everything(), t = { have: 0, of: l.length, marked: [0, 0], type: {}, sub: {}, rar: {}, tide: {}, trek: {}, market: {}, localRar: {} };
   const add = (o, k, n) => { const c = o[k] || (o[k] = [0, 0]); c[0] += n; c[1]++; };
-  for (const { d, sub } of ALL) {
+  for (const { d, sub } of l) {
     const n = inDex(p, d.id) ? 1 : 0;
     t.have += n;
     if (isMarked(p, d.id)) {
@@ -84,7 +86,7 @@ export function dexTally(p, scope = look) {
 /** What the wall shows: [{ d, known }]. The search never gives away the name of a thing the player does not know. */
 export function dexRows(p, o = look) {
   const f = o.q.trim() ? finder(o.q, reads) : null, out = [];
-  for (const e of ALL) {
+  for (const e of everything()) {
     if (o.rar && e.d.rarity !== o.rar) continue;
     if (o.type === 'marked') { if (!isMarked(p, e.d.id)) continue; }
     else if (CHAPTERS[o.type]) { if (!inGroup(CHAPTERS[o.type], e.d, o.sub)) continue; }
@@ -155,6 +157,7 @@ export function dexMount(pane) {
       if (look.q && !reads) import('./kana.js').then((m) => { reads = m.reads; }).catch(() => { /* names only */ }).then(go); else go();
     }, 120);
   });
+  q.addEventListener('focus', () => import('./kana.js').then((m) => { reads = m.reads; readAhead(everything().map((e) => e.d), reads); }).catch(() => { /* names only */ }), { once: true });
   q.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !converting(e)) q.blur(); });
 }
 

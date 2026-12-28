@@ -8,47 +8,50 @@
 import { CALIBERS, WCLASS, mkWeapon } from '../gunsys.js';
 
 const LISTS = new Set(['fits', 'no', 'cov', 'b', 'a', 'grid', 'fx']);
-const num = (v) => (/^[+-]?\d*\.?\d+$/.test(v) ? +v : v);
+const num = (v) => (v.charCodeAt(0) < 58 && /^[+-]?\d*\.?\d+$/.test(v) ? +v : v);   // 58: behind the digits
 
-/** 'k=v 2x1 k2=a,b' → { size: [2, 1], k: v, k2: [a, b] } */
-export function extras(text) {
-  const o = {};
-  for (const t of text.split(/\s+/)) {
+// All 7,900 lines are read before the title comes up, by code that has never run before. There a counted loop and an index cost
+// a fraction of for…of and [a, b] = …, which make an object for every step.
+
+/** 'k=v 2x1 k2=a,b' → { size: [2, 1], k: v, k2: [a, b] }, on top of what o holds */
+function extras(text, o) {
+  const l = text.split(/\s+/);
+  for (let i = 0; i < l.length; i++) {
+    const t = l[i];
     if (!t) continue;
-    const m = /^(\d)x(\d)$/.exec(t);
-    if (m) { o.size = [+m[1], +m[2]]; continue; }
-    const i = t.indexOf('=');
-    const k = i < 0 ? t : t.slice(0, i), v = i < 0 ? '1' : t.slice(i + 1);
+    if (t.length === 3 && /^\dx\d$/.test(t)) { o.size = [+t[0], +t[2]]; continue; }
+    const e = t.indexOf('=');
+    const k = e < 0 ? t : t.slice(0, e), v = e < 0 ? '1' : t.slice(e + 1);
     o[k] = LISTS.has(k) ? (k === 'grid' ? v.split('x') : v.split(',')).map(num) : num(v);
   }
   return o;
 }
 
-/** The lines of a table: [{ base fields, x: extras }]. Throws on a malformed line, so that a typo never ships. */
-export function lines(text) {
-  const out = [];
+/** f(base fields, extras) for each line of a table. Throws on a malformed line, so that a typo never ships. */
+function each(text, f) {
+  const all = text.split('\n');
   let dflt = {};
-  for (const raw of text.split('\n')) {
-    const s = raw.trim();
+  for (let i = 0; i < all.length; i++) {
+    const s = all[i].trim();
     if (!s || s.startsWith('//')) continue;
-    if (s[0] === '@') { dflt = extras(s.slice(1)); continue; }
-    const c = s.split('|').map((v) => v.trim());
+    if (s[0] === '@') { dflt = extras(s.slice(1), {}); continue; }
+    const c = s.split('|');
     if (c.length < 7 || c.length > 8) throw new Error('catalogue: ' + c.length + ' columns in: ' + s);
-    const [id, name, short, pic, value, rarity, desc, ex = ''] = c;
-    const p = { id, name, short, desc, value: +value, rarity: +rarity };
-    for (const t of pic.split(/\s+/)) {
+    const p = { id: c[0].trim(), name: c[1].trim(), short: c[2].trim(), desc: c[6].trim(), value: +c[4], rarity: +c[5] };
+    const pic = c[3].trim().split(/\s+/);
+    for (let j = 0; j < pic.length; j++) {
+      const t = pic[j];
       if (t[0] === '#') { if (p.tint) p.tint2 = t; else p.tint = t; } else if (t[0] === '*') p.mark = t.slice(1);
-      else { const [k, v] = t.split('.'); p.icon = k; if (v) p.iv = +v; }
+      else { const v = t.split('.'); p.icon = v[0]; if (v[1]) p.iv = +v[1]; }
     }
-    out.push({ ...p, x: { ...dflt, ...extras(ex) } });
+    f(p, extras(c[7] || '', { ...dflt }));
   }
-  return out;
 }
 
 /** fx=quiet:12,stam:-8 on worn gear → { quiet: 12, stam: -8 } (effects as in js/raid/body.js FX_NAMES, plus is good) */
 const worn = (x) => (x.fx ? { fx: Object.fromEntries(x.fx.map((t) => { const [id, v] = String(t).split(':'); return [id, +v]; })) } : null);
 const buffs = (list) => (list || []).map((t) => { const [id, v, s] = String(t).split(':'); return { id, v: +v, s: +s }; });
-const pick = (x, keys) => { const o = {}; for (const k of keys) if (x[k] !== undefined) o[k] = x[k]; return o; };
+const pick = (x, keys) => { const o = {}; for (let i = 0; i < keys.length; i++) { const v = x[keys[i]]; if (v !== undefined) o[keys[i]] = v; } return o; };
 
 /** The part of a definition that depends on its type, from the extras x. */
 const BUILD = {
@@ -86,8 +89,13 @@ const SIZE = { weapon: (x) => [WCLASS[x.cls].w, WCLASS[x.cls].h] };
 
 /** A table of one type → item definitions. */
 export function table(type, text, extend) {
-  return lines(text).map(({ x, ...p }) => {
-    const [w, h] = x.size || (SIZE[type] ? SIZE[type](x) : [1, 1]);
-    return { ...p, type, w, h, weight: x.kg, ...(x.cat ? { cat: x.cat } : null), ...(x.map ? { map: x.map } : null), ...BUILD[type](x), ...(extend ? extend(x) : null) };
+  const out = [], build = BUILD[type], size = SIZE[type];
+  each(text, (d, x) => {
+    const s = x.size || (size && size(x));
+    d.type = type; d.w = s ? s[0] : 1; d.h = s ? s[1] : 1; d.weight = x.kg;
+    if (x.cat) d.cat = x.cat;
+    if (x.map) d.map = x.map;
+    out.push({ ...d, ...build(x), ...(extend ? extend(x) : null) });   // not Object.assign: V8 would keep one definition in seven as a slow hash table
   });
+  return out;
 }

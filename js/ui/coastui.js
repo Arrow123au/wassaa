@@ -6,7 +6,7 @@ import { COAST } from '../data/coast.js';
 import { ITEMS, TYPE_NAMES } from '../data/items.js';
 import { ph } from './dialog.js';
 import { MARKET_GROUPS, marketOffer, marketGroup, marketLevel, fitsOwned } from '../game/coastshop.js';
-import { finder } from './invlist.js';
+import { finder, readAhead } from './invlist.js';
 import { reads } from './kana.js';
 import { longList, itemImg, itemName } from './kitui.js';
 import { factLine } from './itemfacts.js';
@@ -108,6 +108,7 @@ export function coastHTML(p, guns) {
     group.onchange = () => { query.group = group.value; draw(); };
     input.oninput = (e) => { if (!e.isComposing) search(); };
     input.oncompositionend = search;
+    input.addEventListener('focus', () => readAhead(COAST, reads), { once: true });
     input.onkeydown = (e) => {
       if (e.key === 'Enter' && !e.isComposing) { clearTimeout(later); query.text = input.value.trim(); draw(); input.blur(); }
     };

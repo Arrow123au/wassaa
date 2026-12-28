@@ -154,6 +154,7 @@ test('search by reading: kana find the kanji, however far they are typed', () =>
   assert.ok(find('ほう').length >= find('ほうたい').length, 'a word can be typed half');
   assert.ok(reads('止血帯', 'しけつたい') && reads('薬莢の箱'.replace('莢', '量'), 'やく'));
   assert.ok(!reads('止血帯', 'ほうたい'));
+  assert.ok(reads('日々の糧', 'ひびの') && reads('ヴァルチャーの銃床', 'ばるちゃ') && !reads('日々の糧', 'ひびび'));
   // the readings people type first, also where one of them already holds the kana behind the kanji (包み)
   for (const [q, re] of [['ふなやど', /舟宿/], ['とあみ', /投網/], ['たび', /足袋/], ['じゃり', /砂利/], ['まくあけ', /幕開け/], ['にあげ', /荷上げ/], ['きっぷ', /切符/], ['とんや', /問屋/], ['つらら', /氷柱/], ['いさりび', /漁火/],
     ['しけ', /時化/], ['ざぶとん', /座布団/], ['さしもの', /指物/], ['あんどん', /行灯/], ['つつみ', /包み/],
@@ -179,6 +180,18 @@ test('a search over the whole catalogue takes no time a player would notice', ()
   for (const q of ['だ', 'だん', 'だんや', 'だんやく', '弾薬', '5.56']) search(all, q, reads);
   const u = process.cpuUsage(t), ms = (u.user + u.system) / 6000;
   assert.ok(ms < 60, 'ms per letter: ' + ms.toFixed(1));
+});
+
+test('an opened search field reads ahead in bites, and finds the same as without', async () => {
+  const L = await import('../js/ui/invlist.js?ahead'), K = await import('../js/ui/kana.js?ahead'), all = Object.values(ITEMS);
+  let n = 0, old = 0, turns = 0;
+  L.readAhead(all, () => { old++; });
+  L.readAhead(all, (t, q) => { n++; return K.reads(t, q); });
+  assert.equal(n, 0, 'the tap on the field comes first');
+  while (n < all.length * 2) { await new Promise((r) => setTimeout(r, 1)); turns++; }
+  assert.ok(turns > 2, 'everything else gets its turn in between');
+  assert.equal(old, 0, 'only for the field that was opened last');
+  for (const q of ['し', 'しょうおん', '弾倉', '9mm', 'ケストレル 弾倉']) { const f = L.finder(q, K.reads), g = finder(q, reads); assert.ok(all.every((d) => f(d) === g(d)), q); }
 });
 
 test('a bulk sale leaves what somebody wants, free-issue goods, filled bags and 幻 things', () => {
