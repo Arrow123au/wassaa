@@ -21,7 +21,7 @@ import { gunDef } from '../game/gun.js';
 import { def } from '../game/itemutil.js';
 import { canMark, mark } from '../raid/atoll.js';
 import { aiTake, bearing, boltCue, medFor, pocketBest, radioCall, rummage, stepCue } from '../raid/ai.js';
-import { unlockedBy } from '../raid/lock.js';
+import { unlockedBy, wornInVain } from '../raid/lock.js';
 import { counts, partOf } from '../raid/party.js';
 import { showSignal, tuneIn } from '../raid/signal.js';
 import { callOn, land, lift } from '../raid/supply.js';
@@ -94,14 +94,14 @@ export function packWorld(raid) {
 // ------------------------------------------------------------------ what is opened for all
 /**
  * Every single thing that the people open for each other. type, n: what an event calls it; o: the thing; x, y, r: where one stands to open it;
- * mate: how the HUD is told whose work it was (core/events.js); paid: have I paid for it, and not had it back; is(): is it open? open(by, ago): the same as if he had done it here, null: nobody
+ * mate: how the HUD is told whose work it was (core/events.js); paid: have I paid for it, and not had it back (of a door: the key that has lost a use); is(): is it open? open(by, ago): the same as if he had done it here, null: nobody
  * knows who; said(w): is it open where the host is? since(w): and since when, by the clock of the raid? null: that he does not say. Of a panel: left() s until what it calls is there, and
  * gone(left): how long ago it was pressed, then.
  */
 function things(raid) {
   const { map, switches, extracts, locks, signal } = raid, out = [];
   const add = (type, n, o, x, y, r, mate, does) => { if (n < ROOM[type]) out.push({ type, n, o, x, y, r, mate, ...does, known: false, odd: null, claim: null, paid: false }); };
-  map.doors.forEach((d, n) => add('door', n, d, (d.tx + 0.5) * T, (d.ty + 0.5) * T, 0, { phase: 'vault' }, { is: () => d.open, open: (by) => raid.openVault(d, by), said: (w) => w.doors[n] }));
+  map.doors.forEach((d, n) => add('door', n, d, (d.tx + 0.5) * T, (d.ty + 0.5) * T, 0, { phase: 'vault', d }, { is: () => d.open, open: (by) => raid.openVault(d, by), said: (w) => w.doors[n] }));
   extracts.forEach((ex, n) => {
     if (ex.kind === 'paid') add('pay', n, ex, ex.x + ex.w / 2, ex.y + ex.h / 2, Math.hypot(ex.w, ex.h) / 2, { phase: 'pay', ex }, { is: () => ex.paid, open: (by) => raid.payFor(ex, by), said: (w) => w.exits[n] === 2 });
     // Which a panel has called, and it is there. Whoever leads may have slept, and then he does not know it: he believes those who insist, wherever they stand.
@@ -160,7 +160,7 @@ export class World {
     const did = (o) => { const x = this.things.find((k) => k.o === o); if (x) { x.known = true; this.tell(x); } return x; };
     const me = (a) => a === raid.player, voice = (a, line) => { const foe = this.foe(a); if (foe >= 0) co.tell('voice', { foe, line }); };
     this.offs = [
-      on('door', (e) => { if (me(e.a)) did(raid.map.doors.find((d) => d.tx === e.tx && d.ty === e.ty)); }),
+      on('door', (e) => { const x = me(e.a) && this.things.find(({ type, o }) => type === 'door' && o.tx === e.tx && o.ty === e.ty); if (x) { x.paid = e.key || false; did(x.o); } }),
       on('switch', (e) => {
         if (!me(e.a)) return;
         // My page may have slept until just now, and my clock is set only in a moment (coraid.js follow): what I have called comes so long after the press all the same.
@@ -214,7 +214,7 @@ export class World {
   foe(a) { const { raid } = this, i = a?.kind === 'ai' ? a.n - 1 : -1; return i >= 0 && i < FOES && raid.enemies[i] === a && raid.world === 'own' && this.co.leads() ? i : -1; }
   /** I have opened this; or I say once more that it is open. own: I have paid for it, and still have not got it back. */
   tell(x) {
-    const o = x.type === 'pay' ? { exit: x.n, own: x.paid } : { n: x.n, open: true };
+    const o = x.type === 'pay' ? { exit: x.n, own: x.paid } : x.type === 'door' ? { n: x.n, open: true, own: !!x.paid } : { n: x.n, open: true };
     if (x.left) o.left = Math.max(0, x.left() + Math.min(0, this.ago(0)));                     // (by the clock of him who leads: mine may be behind)
     this.co.tell(x.type, o);
   }
@@ -421,8 +421,11 @@ export class World {
     const his = Math.hypot(by.x - x.x, by.y - x.y) < x.r + RAID.interactRange + T + TOP * (0.5 + Math.min(2, e.ago));
     if (!x.is() && (his || t - (x.claim ??= t) >= INSIST)) x.open(his ? by : null, this.ago(e.ago) + (x.gone?.(e.left) || 0));      // (a panel: he may say it once more long after he has pressed it)
     // Both of us have paid before either had heard of the other: the toll is his who sits lower, and I have mine back. (A line may hang for long, and by then he may be out.)
+    // So it is with two keys to one door.
     if (e.own && x.paid && e.seat < this.raid.player.seat) {
-      x.paid = false; this.raid.profile.credits += x.o.cost || 0; emit('toast', { msg: `仲間も払っていた。${fmt(x.o.cost || 0)} CR が戻った`, kind: 'info' });
+      if (x.type === 'door') wornInVain(this.raid, x.paid);
+      else { this.raid.profile.credits += x.o.cost || 0; emit('toast', { msg: `仲間も払っていた。${fmt(x.o.cost || 0)} CR が戻った`, kind: 'info' }); }
+      x.paid = false;
     }
     if (!his || x.known) return;
     x.known = true;

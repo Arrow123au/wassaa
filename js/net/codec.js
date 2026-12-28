@@ -118,7 +118,7 @@ const TYPES = Object.entries({
   // flags: 1 a bleeding wound, 2 the armour has stopped it, 4 it leaves behind what the 持ち味 of the gun or the round does (raid/traits.js leave)
   // 8 a close strike, for which neither range nor wear comes from the gun in hand
   hit: { foe: must(foe), dmg: num(12, 0.5), part: num(3), flags: num(4) },
-  door: { n: num(3), open: flag },
+  door: { n: num(3), open: flag, own: flag },                                       // own: it has cost him a use of his key (as with pay)
   switch: { n: num(2), left: num(7, 0.5) },                                      // left: s until what it calls is there, as in the world (until)
   pay: { exit: must(exit), own: flag },                                          // own: he has paid for it himself, and does not only say once more that it is open
   lock: { n: num(6) },                                                           // counted like the locks of the world, not like the boxes

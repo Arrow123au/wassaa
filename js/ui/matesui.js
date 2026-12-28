@@ -15,6 +15,7 @@ import { Input } from '../core/input.js';
 import { UI } from '../core/scale.js';
 import { clamp, esc } from '../core/util.js';
 import { TILE } from '../config.js';
+import { vaultLabel } from '../data/vaults.js';
 import { GOOD } from '../net/linetest.js';
 import { canCome, downShare, LAST as LATE } from '../raid/down.js';
 import { Render } from '../render/render.js';
@@ -120,12 +121,12 @@ const SAY = table({
   down: ['が倒れた', 'bad'], up: ['が起き上がった', 'good'], dead: ['が力尽きた', 'bad'], quit: ['が途中で抜けた', 'info'],
   out: [(e) => 'が脱出した' + (raid.extracts?.some((x) => x.name === e.exit) ? '（' + e.exit + '）' : ''), 'good'],
   away: ['が離席した', 'info'], back: ['が戻った', 'info'], lost: ['との通信が切れた', 'warn'], found: ['との通信が戻った', 'info'],
-  switch: [(e) => 'が' + (e.s?.name || '制御盤') + 'を起動した', 'info'], pay: ['が通過料を支払った', 'info'], vault: ['が保管庫を開けた', 'info'], lock: ['が鍵を開けた', 'info'],
+  switch: [(e) => 'が' + (e.s?.name || '制御盤') + 'を起動した', 'info'], pay: ['が通過料を支払った', 'info'], vault: [(e) => 'が' + (e.d?.vault ? vaultLabel(e.d.vault) : '保管庫') + 'を開けた', 'info'], lock: ['が鍵を開けた', 'info'],
 });
 const HARD = new Set(['down', 'dead', 'lost']);           // these stand under the clock, the others in the quiet feed
 
 /** What he opened, set going or paid for: the thing itself where there is one. */
-const thingOf = (e) => { const t = e.phase === 'switch' ? e.s : e.phase === 'pay' ? e.ex : e.phase === 'lock' ? e.c : null; return t && typeof t === 'object' ? t : e.phase + ':' + t; };
+const thingOf = (e) => { const t = e.phase === 'switch' ? e.s : e.phase === 'pay' ? e.ex : e.phase === 'lock' ? e.c : e.phase === 'vault' ? e.d : null; return t && typeof t === 'object' ? t : e.phase + ':' + t; };
 
 function happened(e) {
   if (!raid || !e) return;

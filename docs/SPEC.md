@@ -174,7 +174,7 @@ The 30 coastal discoveries (`SHORE`) have `type: 'valuable'`, `rarity: 7` and `s
 
 #### 専用の鍵とカードで開く浮き保管庫12室
 
-Each ordinary coast has three extra 5×5 floating vaults in water. The old map data, entry points, locks and original door stay in place. `VAULTS[map]` fixes the order of new doors and the position of each shelf. The same overlay applies to both maps and raids. A `key` with a `vault` id grants access only to its own door. No substitute card or lockpick works. The existing door message opens the shared room, whose shelf cannot be searched through the wall. `GRADES[].each` says how many of each of its three kinds of goods lie there (2, 3 or 5).
+Each ordinary coast has three extra 5×5 floating vaults in water. The old map data, entry points, locks and original door stay in place. `VAULTS[map]` fixes the order of new doors and the position of each shelf. The same overlay applies to both maps and raids. A `key` with a `vault` id grants access only to its own door. No substitute card or lockpick works. The existing door message opens the shared room, whose shelf cannot be searched through the wall. `GRADES[].each` says how many of each of its three kinds of goods lie there (2, 3 or 5). Its `own` flag says that a key has lost a use on it: if several people open one door before they hear of each other, only the lowest seat pays that use (`wornInVain`).
 
 #### 沿岸市の10用途、3,558点
 

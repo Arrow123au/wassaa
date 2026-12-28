@@ -643,8 +643,8 @@ export class Raid {
           emit('dry', { a: p, door: dr });
           return false;
         }
-        if (dr.vault || def(key).lock) wearOut(this, key);   // the common card stays
-        return this.openVault(dr, p);
+        const worn = (dr.vault || def(key).lock) && wearOut(this, key);   // the common card stays
+        return this.openVault(dr, p, worn ? key : null);
       }
       case 'pay': {
         const ex = it.obj;
@@ -675,11 +675,12 @@ export class Raid {
     return true;
   }
 
-  openVault(dr, by) {
+  /** key: mine, which has lost a use on it. */
+  openVault(dr, by, key = null) {
     if (dr.open) return false;
     this.map.setDoorOpen(dr.tx, dr.ty);
     if (by) this.emitNoise(dr.tx * T, dr.ty * T, NOISE.door, 'door', by);
-    emit('door', { a: by, tx: dr.tx, ty: dr.ty });
+    emit('door', { a: by, tx: dr.tx, ty: dr.ty, key });
     if (this.isMe(by)) emit('toast', { msg: (dr.vault ? vaultLabel(dr.vault) : '保管庫の扉') + 'が開いた', kind: 'good' });
     return true;
   }
