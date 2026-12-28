@@ -23,7 +23,7 @@ function inspectPage() {
   const issues = [];
   for (const el of [root, ...root.querySelectorAll('button, .rl-piece, .rl-details, .rl-where, .rl-action, h4, p, .rl-goal, .rl-caption, .rl-page')]) {
     const r = el.getBoundingClientRect();
-    if (r.left < -1 || r.right > innerWidth + 1 || el.scrollWidth > el.clientWidth + 1 || (el.matches('button') && (r.width < 35 || r.height < 35))) {
+    if (r.left < -1 || r.right > innerWidth + 1 || el.scrollWidth > el.clientWidth + 1 || (el.matches('button') && (r.width < 44 || r.height < 44))) {
       issues.push([el.className, el.textContent.slice(0, 30), r.width, r.height, el.clientWidth, el.scrollWidth]);
     }
   }
@@ -61,6 +61,18 @@ async function trip(width, height, number, slot) {
     await page.waitForTimeout(320);
   };
   const chosen = '[data-parcel="' + item.id + '"]';
+  // booked: the parcel lies in the visible part of 出撃, above the map where that comes first and wherever the pane had been scrolled to
+  const ready = async () => {
+    await page.waitForSelector('.dp .rl-open');
+    const [top, bottom, from, to] = await page.evaluate(() => {
+      const el = document.querySelector('.dp .rl-open'), r = el.getBoundingClientRect();
+      let box = el.parentElement;
+      while (!box.clientHeight) box = box.parentElement;
+      const b = box.getBoundingClientRect();
+      return [r.top, r.bottom, b.top, b.bottom];
+    });
+    assert.ok(top >= from - 1 && bottom <= to + 1, tag + ' the booked parcel is out of sight: ' + [top, bottom, from, to]);
+  };
   try {
     await page.goto('http://localhost:' + port + '/?dev&scene=hub&god&fog=light&seed=1701');
     await hub();
@@ -96,15 +108,16 @@ async function trip(width, height, number, slot) {
     }
     await photo('ledger');
     await hit(chosen + ' [data-act="book"]');
-    await page.waitForSelector('.dp .rl-open');
+    await ready();
     await hit('.dp .rl-open'); await ledger();
     assert.deepEqual((await page.evaluate(inspectPage)).issues, []);
     await hit(chosen + ' [data-act="cancel"]');
     assert.equal(await page.evaluate(() => window.__fog.G.profile.flags.relay.id), null);
+    await page.evaluate(() => { for (const e of document.querySelectorAll('.dp-scroll, .dp-left')) e.scrollTop = 400; });
     await hit('.hub-tab[data-tab="tasks"]'); await hit('.tks .rl-open'); await ledger();
     for (let n = 0; n < RELAYS.length && !(await page.locator(chosen).count()); n++) await hit('.rl-nav [data-act="next"]');
     await hit(chosen + ' [data-act="book"]');
-    await page.waitForSelector('.dp .rl-open');
+    await ready();
     await page.reload(); await hub();
     assert.equal(await page.evaluate(() => window.__fog.G.profile.flags.relay.id), item.id);
     await hit('.dp-go');

@@ -319,7 +319,7 @@ function stepBack() {
   if (raid && settingsOpen) { App.raidBack(); return true; }
   const at = document.activeElement || document.body;
   const key = (type) => at.dispatchEvent(new KeyboardEvent(type, { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }));
-  const taken = !key('keydown');
+  const taken = !key('keydown') || document.activeElement !== at;            // out of a field is a step, too
   key('keyup');
   return taken || raid;
 }
@@ -331,7 +331,7 @@ function onKey(e) {
   const t = e.target;
   const tag = t && t.tagName;
   if (tag === 'INPUT' && e.key === 'Escape' && !converting(e)) { t.blur(); return; }     // out of the field first
-  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || (tag === 'SELECT' && e.key !== 'Escape')) return;      // a list that is open keeps its Escape itself
   if (G.screen === 'title' && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); startFromTitle(); }
   else if (G.screen === 'result' && (e.key === 'Escape' || (e.key === 'Enter' && !(t && t.closest && t.closest('button'))))) {
     e.preventDefault();

@@ -157,6 +157,22 @@ async function visit(width, height, full) {
     await page.waitForSelector('.cm-row');
     await page.evaluate(() => document.fonts.ready); await settled();
     await shot('market'); await verify();
+    // the text beside the shelf breaks between words
+    const lines = await page.evaluate(() => {
+      const p = document.querySelector('.cm-side p'), w = document.createTreeWalker(p, NodeFilter.SHOW_TEXT), r = document.createRange(), out = new Map();
+      if (!p.checkVisibility()) return null;
+      while (w.nextNode()) for (let i = 0; i < w.currentNode.length; i++) {
+        r.setStart(w.currentNode, i); r.setEnd(w.currentNode, i + 1);
+        const y = Math.round(r.getBoundingClientRect().top);
+        out.set(y, (out.get(y) || '') + r);
+      }
+      return [...out.values()];
+    });
+    assert.ok(!lines || ['倉庫に', '中身を', '開けよう。'].every(word => lines.some(l => l.includes(word))), JSON.stringify(lines));
+    // where that text has no room, a hint says it once
+    const hint = page.locator('.cm-list .hint');
+    assert.equal(await hint.isVisible(), !lines);
+    if (!lines) { await click('.cm-list .hint'); await hint.waitFor({ state: 'detached' }); await settled(); await verify(); }
     assert.equal(await count(), 3558);
     const n = await page.locator('.cm-row').count();
     assert.ok(n > 1 && n < 120);
@@ -207,6 +223,16 @@ async function visit(width, height, full) {
       }
       await verify();
     }
+    // five of that box: the sum is read in full beside 買う
+    await click('.cm-row'); await page.waitForSelector('.card-do [data-act="more"]'); await page.waitForTimeout(380);
+    for (let i = 0; i < 4; i++) await click('.card-do [data-act="more"]');
+    const [sum, buy] = await page.evaluate(() => {
+      const r = document.createRange();
+      r.selectNodeContents(document.querySelector('.card-sum'));
+      return [r, document.querySelector('.card-do .btn.primary')].map(x => { const b = x.getBoundingClientRect(); return [b.left, b.right]; });
+    });
+    assert.ok(sum[1] <= buy[0] && buy[1] <= width, 'the sum lies under 買う: ' + [sum, buy]);
+    await click('#modal [data-close]'); await page.waitForSelector('#modal [role="dialog"]', { state: 'detached' });
     const kit = COAST.find(d => d.parcel && ITEMS[d.parcel[0].id].type === 'weapon' && d.name.length <= 12);
     await search(kit.name); await page.waitForSelector('.cm-row[data-k="' + kit.id + '"]');
     assert.equal(await count(), 1);

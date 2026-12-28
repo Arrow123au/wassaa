@@ -350,10 +350,10 @@ function openMap(m) {
   }).catch((e) => { console.error('[deploy] map', e); App.toast('地図を開けなかった', 'warn'); });
 }
 
-let deploying = false, focusDive = false;
+let deploying = false, focusTop = false;
 
 export const Deploy = {
-  open(o) { focusDive = !!o?.dive; },
+  open(o) { focusTop = !!(o?.dive || o?.relay); },
   render(el) {
     const p = G.profile;
     if (!p) return;
@@ -401,9 +401,9 @@ export const Deploy = {
     setHTML(el, html);
     this.room(el);
     softEnd(el.querySelector('.dp'));
-    // The entry for an active file moves up above the kit. Don't leave it offscreen at the old scroll position.
-    if (focusDive) {
-      focusDive = false;
+    // The entry for an active file or a parcel stands above the kit. Don't leave it offscreen at the old scroll position.
+    if (focusTop) {
+      focusTop = false;
       for (const box of el.querySelectorAll('.dp-scroll, .dp-left, .dp-right')) box.scrollTop = 0;
     }
   },

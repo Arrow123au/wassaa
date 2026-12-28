@@ -124,6 +124,11 @@
 .rl-open svg, .rl-head svg, .rl-nav svg { width: 20px; height: 20px; flex: none; }
 .rl-intro { flex: auto; min-width: 0; color: var(--bone); font-size: 15px; line-height: 1.42; }
 .rl-intro > span { display: block; color: var(--bone-2); font-size: 12px; }
+@media (orientation: portrait) { .dp-left > .rl-open { order: -2; } }   /* with the active investigation above the map (dive.css) */
+@media (orientation: landscape) and (max-width: 730px) {
+  .dp-left > .rl-open { padding: 7px; gap: 6px; }
+  .dp-left > .rl-open .rl-intro { font-size: 13px; }
+}
 .rl-count { font-size: 13px; line-height: 1; white-space: nowrap; color: var(--air); }
 .rl-count .num, .rl-position { font: 700 22px/1 var(--f-num); }
 .rl-ledger[data-area="refinery"] { --air: #f2b975; --ink: #2b2017; }
@@ -140,7 +145,7 @@
 }
 .rl-head { padding: 4px 12px 4px 15px; gap: 10px; }
 .rl-head h3 { flex: auto; color: var(--bone); font: 400 20px/1.3 var(--f-head); }
-.rl-head .btn { margin-left: 2px; min-height: 40px; }
+.rl-head .btn { margin-left: 2px; min-height: 44px; }
 .rl-tabs { background: #10191a; border-bottom: 1px solid var(--line); }
 .rl-tabs button, .rl-nav button {
   appearance: none; cursor: pointer; border: 0; background: transparent; font-family: inherit;
@@ -188,7 +193,7 @@
 .rl-where { font-size: 13px; font-weight: 700; }
 .rl-where small { display: block; }
 .rl-action { display: flex; gap: 6px; flex-wrap: wrap; justify-content: end; }
-.rl-action .btn { padding: 7px 13px; min-height: 42px; }
+.rl-action .btn { padding: 7px 13px; min-height: 44px; }
 .rl-level { color: var(--mist); font-size: 13px; }
 .rl-stamp { transform: rotate(-4deg); border: 2px solid currentColor; border-radius: 6px; color: var(--air); font-size: 14px; padding: 3px 7px; }
 .rl-start { font-size: 13px; padding: 0 0 10px; color: var(--bone-2); }
