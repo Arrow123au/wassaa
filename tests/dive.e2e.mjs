@@ -47,7 +47,10 @@ async function play(width, height, id) {
     return touch ? b.tap() : b.click();
   };
   const action = async (name, key) => {
-    if (!touch) return page.keyboard.press(key);
+    if (!touch) {
+      await has(() => window.__fog.Input.state.on);     // as the buttons, the keys of the raid count from the first frame after the map has closed: on a slow machine that is a while
+      return page.keyboard.press(key);
+    }
     await page.waitForSelector('.tc-layer.is-show:not(.is-off) .tc-btn-' + name + ':not(.is-hide)');
     const { x, y } = await page.evaluate((n) => window.__fog.Input.getLayout().buttons[n], name);
     await page.touchscreen.tap(x, y);
