@@ -127,6 +127,17 @@ test('portable gauges cap their reach and never name the contents of a box', () 
   assert.deepEqual(surveyMarks({ ...r, stations: [{}] }, [newItem(g.id)]), []);
 });
 
+test('a gauge that finds more than three things marks the nearest three and says so', () => {
+  const r = build('port', 77), p = r.player;
+  const reach = d => r.containers.filter(c => c.kind === d.survey && !c.vault && Math.hypot(c.x - p.x, c.y - p.y) <= d.radius * T).length;
+  for (const d of COAST.filter(d => d.survey && d.radius)) {
+    const marks = surveyMarks(r, [newItem(d.id)]).length;
+    assert.ok(marks <= 3, d.name);
+    if (reach(d) > 3) assert.equal(marks, 3, d.name);
+    if (d.survey !== 'supply') assert.match(d.desc, /近い順に三つまで/, d.name);   // there is one 封鎖物資箱 in a raid
+  }
+});
+
 const tool = COAST.find(d => d.blade);
 function setup() {
   clearAll();

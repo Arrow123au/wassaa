@@ -4,7 +4,7 @@ import { coastTable } from '../coastrow.js';
 export default [
   ...coastTable('valuable', `
     cs_carton_001 | 9mm・FMJ弾の試し包 | 試21発 | cs_carton.8 #497264 #94cbc3 *moon | 480 | 1 | 船台の職人が選んだ。9mm FMJ弾を21発。拠点で開ける。 | cat=hard kg=0.23 1x1 parcel=a9_fmj:21
-    cs_carton_002 | 9mm・FMJ弾の常用箱 | 常60発 | cs_carton.24 #935632 #eae5ba *dot | 1350 | 2 | 箱に出荷の日だけを打った。9mm FMJ弾を60発。拠点で開ける。 | cat=hard kg=0.54 1x1 parcel=a9_fmj:60
+    cs_carton_002 | 9mm・FMJ弾の常用箱 | 常60発 | cs_carton.24 #935632 #eae5ba *dot | 1350 | 2 | 箱には出荷の日付しかない。9mm FMJ弾を60発。拠点で開ける。 | cat=hard kg=0.54 1x1 parcel=a9_fmj:60
     cs_carton_003 | 9mm・FMJ弾の補給箱 | 補102発 | cs_carton.33 #9c5549 #fae59f *snow | 2290 | 2 | 桟橋の朝市に並ぶ品。9mm FMJ弾を102発。拠点で開ける。 | cat=hard kg=0.88 2x1 parcel=a9_fmj:102
     cs_carton_004 | 9mm・AP弾の試し包 | 試21発 | cs_carton.13 #7e7261 #d9d5fe *fish | 1180 | 2 | 古い作業日誌の図案を起こした。9mm AP弾を21発。拠点で開ける。 | cat=hard kg=0.23 1x1 parcel=a9_ap:21
     cs_carton_005 | 9mm・AP弾の常用箱 | 常60発 | cs_carton.16 #657348 #c1e4be *leaf | 3370 | 3 | 渡し舟で島から届く。9mm AP弾を60発。拠点で開ける。 | cat=hard kg=0.54 1x1 parcel=a9_ap:60
@@ -16,17 +16,17 @@ export default [
     cs_carton_00b | 5.56mm・AP弾の常用箱 | 常60発 | cs_carton.21 #6d7b92 #e5ae59 *mount | 5510 | 3 | 海霧の切れ間を縫って運び込んだ。5.56mm AP弾を60発。拠点で開ける。 | cat=hard kg=0.78 1x1 parcel=a556_ap:60
     cs_carton_00c | 5.56mm・AP弾の補給箱 | 補102発 | cs_carton.46 #7c5853 #c1e4be *maple | 9370 | 3 | 波をかぶる職場からの注文品。5.56mm AP弾を102発。拠点で開ける。 | cat=hard kg=1.29 2x1 parcel=a556_ap:102
     cs_carton_00d | 7.62mm・FMJ弾の試し包 | 試14発 | cs_carton.2 #5a704e #c1e4be *arrow | 750 | 2 | 船の整備帳に受領の印がある。7.62mm FMJ弾を14発。拠点で開ける。 | cat=hard kg=0.34 1x1 parcel=a762_fmj:14
-    cs_carton_00e | 7.62mm・FMJ弾の常用箱 | 常40発 | cs_carton.17 #477476 #fae59f *fish | 2130 | 2 | 係留索の切れ端で包んであった。7.62mm FMJ弾を40発。拠点で開ける。 | cat=hard kg=0.87 1x1 parcel=a762_fmj:40
+    cs_carton_00e | 7.62mm・FMJ弾の常用箱 | 常40発 | cs_carton.17 #477476 #fae59f *fish | 2130 | 2 | 係留索の切れ端で縛ってあった。7.62mm FMJ弾を40発。拠点で開ける。 | cat=hard kg=0.87 1x1 parcel=a762_fmj:40
     cs_carton_00f | 7.62mm・FMJ弾の補給箱 | 補68発 | cs_carton.47 #9c5549 #e9ce88 *flower | 3610 | 3 | 川を下って浜へ届く。7.62mm FMJ弾を68発。拠点で開ける。 | cat=hard kg=1.43 2x1 parcel=a762_fmj:68
     cs_carton_00g | 7.62mm・AP弾の試し包 | 試14発 | cs_carton.9 #465c67 #fca34e *bars | 1790 | 4 | 倉持ちの船主の特注品。7.62mm AP弾を14発。拠点で開ける。 | cat=hard kg=0.34 1x1 parcel=a762_ap:14
     cs_carton_00h | 7.62mm・AP弾の常用箱 | 常40発 | cs_carton.29 #88764a #deadaf *key | 5100 | 4 | 入江の奥の工場で作られる。7.62mm AP弾を40発。拠点で開ける。 | cat=hard kg=0.87 1x1 parcel=a762_ap:40
     cs_carton_00i | 7.62mm・AP弾の補給箱 | 補68発 | cs_carton.35 #9c5549 #79bdf1 *bars | 8670 | 4 | 代金は港を出た時に払う約束だった。7.62mm AP弾を68発。拠点で開ける。 | cat=hard kg=1.43 2x1 parcel=a762_ap:68
-    cs_carton_00j | 12号・鹿撃ち散弾の試し包 | 試8発 | cs_carton.3 #5a704e #e5ae59 *drop | 250 | 1 | 船の整備帳に受領の印がある。12ga バックショットを8発。拠点で開ける。 | cat=hard kg=0.38 1x1 parcel=a12_buck:8
-    cs_carton_00k | 12号・鹿撃ち散弾の常用箱 | 常24発 | cs_carton.23 #353b45 #d9d5fe *moon | 740 | 1 | 船頭が代金の代わりに置いていった。12ga バックショットを24発。拠点で開ける。 | cat=hard kg=1.02 1x1 parcel=a12_buck:24
-    cs_carton_00l | 12号・鹿撃ち散弾の補給箱 | 補41発 | cs_carton.35 #997050 #a5d4ad *arrow | 1260 | 2 | 船の道具部屋で手入れされていた。12ga バックショットを41発。拠点で開ける。 | cat=hard kg=1.71 2x1 parcel=a12_buck:41
-    cs_carton_00m | 12号・スラッグの試し包 | 試8発 | cs_carton.5 #9c5549 #deadaf *fish | 450 | 2 | 橋のたもとの工員が分けてくれた。12ga スラッグを8発。拠点で開ける。 | cat=hard kg=0.38 1x1 parcel=a12_slug:8
-    cs_carton_00n | 12号・スラッグの常用箱 | 常24発 | cs_carton.27 #6e627d #eae5ba *helm | 1350 | 2 | 箱に出荷の日だけを打った。12ga スラッグを24発。拠点で開ける。 | cat=hard kg=1.02 1x1 parcel=a12_slug:24
-    cs_carton_00o | 12号・スラッグの補給箱 | 補41発 | cs_carton.45 #835245 #eae5ba *crab | 2310 | 2 | 一年越しに注文主へ届いた。12ga スラッグを41発。拠点で開ける。 | cat=hard kg=1.71 2x1 parcel=a12_slug:41
+    cs_carton_00j | 12ga・鹿撃ち散弾の試し包 | 試8発 | cs_carton.3 #5a704e #e5ae59 *drop | 250 | 1 | 船の整備帳に受領の印がある。12ga バックショットを8発。拠点で開ける。 | cat=hard kg=0.38 1x1 parcel=a12_buck:8
+    cs_carton_00k | 12ga・鹿撃ち散弾の常用箱 | 常24発 | cs_carton.23 #353b45 #d9d5fe *moon | 740 | 1 | 船頭が代金の代わりに置いていった。12ga バックショットを24発。拠点で開ける。 | cat=hard kg=1.02 1x1 parcel=a12_buck:24
+    cs_carton_00l | 12ga・鹿撃ち散弾の補給箱 | 補41発 | cs_carton.35 #997050 #a5d4ad *arrow | 1260 | 2 | 船の道具部屋で手入れされていた。12ga バックショットを41発。拠点で開ける。 | cat=hard kg=1.71 2x1 parcel=a12_buck:41
+    cs_carton_00m | 12ga・スラッグの試し包 | 試8発 | cs_carton.5 #9c5549 #deadaf *fish | 450 | 2 | 橋のたもとの工員が分けてくれた。12ga スラッグを8発。拠点で開ける。 | cat=hard kg=0.38 1x1 parcel=a12_slug:8
+    cs_carton_00n | 12ga・スラッグの常用箱 | 常24発 | cs_carton.27 #6e627d #eae5ba *helm | 1350 | 2 | 箱には出荷の日付しかない。12ga スラッグを24発。拠点で開ける。 | cat=hard kg=1.02 1x1 parcel=a12_slug:24
+    cs_carton_00o | 12ga・スラッグの補給箱 | 補41発 | cs_carton.45 #835245 #eae5ba *crab | 2310 | 2 | 一年越しに注文主へ届いた。12ga スラッグを41発。拠点で開ける。 | cat=hard kg=1.71 2x1 parcel=a12_slug:41
     cs_carton_00p | 5.6mm・練習弾の試し包 | 試31発 | cs_carton.11 #657348 #79bdf1 *ship | 190 | 1 | 港の倉で整備した。5.6mm 練習弾を31発。拠点で開ける。 | cat=hard kg=0.17 1x1 parcel=a22_tr:31
     cs_carton_00q | 5.6mm・練習弾の常用箱 | 常90発 | cs_carton.17 #465c67 #f59465 *dot | 560 | 1 | 潮が引いた時だけ開く工房から来た。5.6mm 練習弾を90発。拠点で開ける。 | cat=hard kg=0.38 1x1 parcel=a22_tr:90
     cs_carton_00r | 5.6mm・練習弾の補給箱 | 補153発 | cs_carton.44 #9c5549 #d4e9f7 *paw | 940 | 1 | 川を下って浜へ届く。5.6mm 練習弾を153発。拠点で開ける。 | cat=hard kg=0.6 2x1 parcel=a22_tr:153
@@ -35,7 +35,7 @@ export default [
     cs_carton_00u | 5.6mm・FMJ弾の補給箱 | 補153発 | cs_carton.46 #9c5549 #fae59f *flame | 1250 | 2 | 桟橋の朝市に並ぶ品。5.6mm FMJ弾を153発。拠点で開ける。 | cat=hard kg=0.6 2x1 parcel=a22_fmj:153
     cs_carton_00v | 5.6mm・平頭弾の試し包 | 試31発 | cs_carton.11 #477392 #c1e4be *flame | 420 | 2 | 波をかぶる職場からの注文品。5.6mm 平頭弾を31発。拠点で開ける。 | cat=hard kg=0.17 1x1 parcel=a22_sp:31
     cs_carton_00w | 5.6mm・平頭弾の常用箱 | 常90発 | cs_carton.30 #927053 #79bdf1 *ship | 1200 | 2 | 代金は港を出た時に払う約束だった。5.6mm 平頭弾を90発。拠点で開ける。 | cat=hard kg=0.38 1x1 parcel=a22_sp:90
-    cs_carton_00x | 5.6mm・平頭弾の補給箱 | 補153発 | cs_carton.46 #497264 #eae5ba *dot | 2030 | 2 | 港の決める検査を通った品。5.6mm 平頭弾を153発。拠点で開ける。 | cat=hard kg=0.6 2x1 parcel=a22_sp:153
+    cs_carton_00x | 5.6mm・平頭弾の補給箱 | 補153発 | cs_carton.46 #497264 #eae5ba *dot | 2030 | 2 | 港の検査を通った品。5.6mm 平頭弾を153発。拠点で開ける。 | cat=hard kg=0.6 2x1 parcel=a22_sp:153
     cs_carton_00y | 5.6mm・鋼芯弾の試し包 | 試31発 | cs_carton.12 #887158 #fca34e *anchor | 890 | 3 | 沖合の船団から届いた。5.6mm 鋼芯弾を31発。拠点で開ける。 | cat=hard kg=0.17 1x1 parcel=a22_ap:31
     cs_carton_00z | 5.6mm・鋼芯弾の常用箱 | 常90発 | cs_carton.24 #497264 #e9ce88 *fish | 2580 | 3 | 浮き桟橋の定番品。5.6mm 鋼芯弾を90発。拠点で開ける。 | cat=hard kg=0.38 1x1 parcel=a22_ap:90
     cs_carton_010 | 5.6mm・鋼芯弾の補給箱 | 補153発 | cs_carton.46 #596985 #c1e4be *crown | 4370 | 3 | 運び手は渡し賃をこれで払った。5.6mm 鋼芯弾を153発。拠点で開ける。 | cat=hard kg=0.6 2x1 parcel=a22_ap:153
@@ -46,7 +46,7 @@ export default [
     cs_carton_015 | 5.6mm・細波の常用箱 | 常90発 | cs_carton.20 #9c5549 #96d0d4 *mount | 2020 | 3 | 油染みの荷札が古さを語る。5.6mm 競技弾「細波」を90発。拠点で開ける。 | cat=hard kg=0.38 1x1 parcel=a22_mt:90
     cs_carton_016 | 5.6mm・細波の補給箱 | 補153発 | cs_carton.44 #546567 #eb886b *shield | 3440 | 3 | 大橋の下の売店が取り寄せた。5.6mm 競技弾「細波」を153発。拠点で開ける。 | cat=hard kg=0.6 2x1 parcel=a22_mt:153
     cs_carton_017 | 9mm・訓練弾の試し包 | 試21発 | cs_carton.0 #657348 #f59465 *eye | 330 | 1 | 木箱の内側に届け先の地図がある。9mm 訓練弾を21発。拠点で開ける。 | cat=hard kg=0.23 1x1 parcel=a9_tr:21
-    cs_carton_018 | 9mm・訓練弾の常用箱 | 常60発 | cs_carton.25 #477476 #d4e9f7 *mount | 920 | 1 | 係留索の切れ端で包んであった。9mm 訓練弾を60発。拠点で開ける。 | cat=hard kg=0.54 1x1 parcel=a9_tr:60
+    cs_carton_018 | 9mm・訓練弾の常用箱 | 常60発 | cs_carton.25 #477476 #d4e9f7 *mount | 920 | 1 | 係留索の切れ端で縛ってあった。9mm 訓練弾を60発。拠点で開ける。 | cat=hard kg=0.54 1x1 parcel=a9_tr:60
     cs_carton_019 | 9mm・訓練弾の補給箱 | 補102発 | cs_carton.36 #4d7569 #e5ae59 *bird | 1570 | 2 | 海沿いの作業場で仕上げた。9mm 訓練弾を102発。拠点で開ける。 | cat=hard kg=0.88 2x1 parcel=a9_tr:102
     cs_carton_01a | 9mm・ホローポイントの試し包 | 試21発 | cs_carton.3 #406498 #f59465 *bolt | 900 | 2 | 船具屋の棚に長く置かれていた。9mm ホローポイントを21発。拠点で開ける。 | cat=hard kg=0.23 1x1 parcel=a9_sp:21
     cs_carton_01b | 9mm・ホローポイントの常用箱 | 常60発 | cs_carton.17 #477476 #d4e9f7 *sun | 2580 | 2 | 川を下って浜へ届く。9mm ホローポイントを60発。拠点で開ける。 | cat=hard kg=0.54 1x1 parcel=a9_sp:60
@@ -54,7 +54,7 @@ export default [
     cs_carton_01d | 9mm・亜音速弾の試し包 | 試21発 | cs_carton.3 #6a7180 #a5d4ad *eye | 780 | 2 | 北向きの工房で一つずつ仕上げる。9mm 亜音速弾を21発。拠点で開ける。 | cat=hard kg=0.23 1x1 parcel=a9_sub:21
     cs_carton_01e | 9mm・亜音速弾の常用箱 | 常60発 | cs_carton.30 #346b77 #94cbc3 *quarter | 2210 | 2 | 桟橋の朝市に並ぶ品。9mm 亜音速弾を60発。拠点で開ける。 | cat=hard kg=0.54 1x1 parcel=a9_sub:60
     cs_carton_01f | 9mm・亜音速弾の補給箱 | 補102発 | cs_carton.35 #6e627d #f59465 *crown | 3750 | 3 | 潮が引いた時だけ開く工房から来た。9mm 亜音速弾を102発。拠点で開ける。 | cat=hard kg=0.88 2x1 parcel=a9_sub:102
-    cs_carton_01g | 9mm・曳光弾の試し包 | 試21発 | cs_carton.1 #685b65 #deadaf *star | 730 | 2 | 旧い型を直して作った。9mm 曳光弾を21発。拠点で開ける。 | cat=hard kg=0.23 1x1 parcel=a9_tc:21
+    cs_carton_01g | 9mm・曳光弾の試し包 | 試21発 | cs_carton.1 #685b65 #deadaf *star | 730 | 2 | 古い型を直して作った。9mm 曳光弾を21発。拠点で開ける。 | cat=hard kg=0.23 1x1 parcel=a9_tc:21
     cs_carton_01h | 9mm・曳光弾の常用箱 | 常60発 | cs_carton.16 #7c5853 #d4e9f7 *wave | 2090 | 2 | 小島の工場の最後の出荷品。9mm 曳光弾を60発。拠点で開ける。 | cat=hard kg=0.54 1x1 parcel=a9_tc:60
     cs_carton_01i | 9mm・曳光弾の補給箱 | 補102発 | cs_carton.37 #88764a #d9d5fe *star4 | 3540 | 3 | 古い作業日誌の図案を起こした。9mm 曳光弾を102発。拠点で開ける。 | cat=hard kg=0.88 2x1 parcel=a9_tc:102
     cs_carton_01j | 9mm・真砂の試し包 | 試21発 | cs_carton.4 #667776 #eae5ba *paw | 1330 | 3 | 海霧の切れ間を縫って運び込んだ。9mm 競技弾「真砂」を21発。拠点で開ける。 | cat=hard kg=0.23 1x1 parcel=a9_mt:21
@@ -71,7 +71,7 @@ export default [
     cs_carton_01u | 11.4mm・FMJ弾の補給箱 | 補85発 | cs_carton.32 #657348 #94cbc3 *bolt | 2610 | 2 | 浜の組合が数をそろえた。11.4mm FMJ弾を85発。拠点で開ける。 | cat=hard kg=1.34 2x1 parcel=a45_fmj:85
     cs_carton_01v | 11.4mm・大径HP弾の試し包 | 試18発 | cs_carton.5 #477392 #94cbc3 *star4 | 1250 | 2 | 新しい包み紙の端に潮の跡。11.4mm 大口径HP弾を18発。拠点で開ける。 | cat=hard kg=0.33 1x1 parcel=a45_sp:18
     cs_carton_01w | 11.4mm・大径HP弾の常用箱 | 常50発 | cs_carton.22 #465c67 #deadaf *dot | 3470 | 3 | 故障した船の荷から回収した。11.4mm 大口径HP弾を50発。拠点で開ける。 | cat=hard kg=0.81 1x1 parcel=a45_sp:50
-    cs_carton_01x | 11.4mm・大径HP弾の補給箱 | 補85発 | cs_carton.45 #477392 #d9d5fe *paw | 5900 | 3 | 三つの島で持ち回りで作る。11.4mm 大口径HP弾を85発。拠点で開ける。 | cat=hard kg=1.34 2x1 parcel=a45_sp:85
+    cs_carton_01x | 11.4mm・大径HP弾の補給箱 | 補85発 | cs_carton.45 #477392 #d9d5fe *paw | 5900 | 3 | 三つの島が持ち回りで作る。11.4mm 大口径HP弾を85発。拠点で開ける。 | cat=hard kg=1.34 2x1 parcel=a45_sp:85
     cs_carton_01y | 11.4mm・重頭消音弾の試し包 | 試18発 | cs_carton.4 #546567 #d9d5fe *wave | 1070 | 2 | 船から船へと渡り歩いた。11.4mm 重頭消音弾を18発。拠点で開ける。 | cat=hard kg=0.33 1x1 parcel=a45_sub:18
     cs_carton_01z | 11.4mm・重頭消音弾の常用箱 | 常50発 | cs_carton.21 #477476 #c1e4be *drop | 2960 | 2 | 橋のたもとの工員が分けてくれた。11.4mm 重頭消音弾を50発。拠点で開ける。 | cat=hard kg=0.81 1x1 parcel=a45_sub:50
     cs_carton_020 | 11.4mm・重頭消音弾の補給箱 | 補85発 | cs_carton.43 #9c5549 #e9ce88 *paw | 5030 | 3 | 川を下って浜へ届く。11.4mm 重頭消音弾を85発。拠点で開ける。 | cat=hard kg=1.34 2x1 parcel=a45_sub:85
@@ -85,13 +85,13 @@ export default [
     cs_carton_028 | 11.4mm・徹甲弾の常用箱 | 常50発 | cs_carton.22 #967f64 #82d3d5 *leaf | 5920 | 4 | 船の整備帳に受領の印がある。11.4mm 徹甲弾を50発。拠点で開ける。 | cat=hard kg=0.81 1x1 parcel=a45_ap:50
     cs_carton_029 | 11.4mm・徹甲弾の補給箱 | 補85発 | cs_carton.46 #417573 #e9ce88 *dot | 10060 | 4 | 届け先の名だけ塩で消えた。11.4mm 徹甲弾を85発。拠点で開ける。 | cat=hard kg=1.34 2x1 parcel=a45_ap:85
     cs_carton_02a | 9.1mm・鉛平頭弾の試し包 | 試18発 | cs_carton.13 #417573 #94cbc3 *hex | 630 | 1 | 浜の組合が数をそろえた。9.1mm 鉛平頭弾を18発。拠点で開ける。 | cat=hard kg=0.28 1x1 parcel=a357_tr:18
-    cs_carton_02b | 9.1mm・鉛平頭弾の常用箱 | 常50発 | cs_carton.22 #477476 #d4e9f7 *paw | 1740 | 2 | 係留索の切れ端で包んであった。9.1mm 鉛平頭弾を50発。拠点で開ける。 | cat=hard kg=0.66 1x1 parcel=a357_tr:50
+    cs_carton_02b | 9.1mm・鉛平頭弾の常用箱 | 常50発 | cs_carton.22 #477476 #d4e9f7 *paw | 1740 | 2 | 係留索の切れ端で縛ってあった。9.1mm 鉛平頭弾を50発。拠点で開ける。 | cat=hard kg=0.66 1x1 parcel=a357_tr:50
     cs_carton_02c | 9.1mm・鉛平頭弾の補給箱 | 補85発 | cs_carton.35 #967f64 #79bdf1 *bolt | 2950 | 2 | 油紙に包んで船で送る。9.1mm 鉛平頭弾を85発。拠点で開ける。 | cat=hard kg=1.08 2x1 parcel=a357_tr:85
     cs_carton_02d | 9.1mm・FMJ弾の試し包 | 試18発 | cs_carton.15 #406498 #79bdf1 *note | 700 | 1 | 倉の床板の下から出てきた。9.1mm FMJ弾を18発。拠点で開ける。 | cat=hard kg=0.28 1x1 parcel=a357_fmj:18
     cs_carton_02e | 9.1mm・FMJ弾の常用箱 | 常50発 | cs_carton.23 #417573 #96d0d4 *key | 1940 | 2 | 海辺で働く人に先に回された。9.1mm FMJ弾を50発。拠点で開ける。 | cat=hard kg=0.66 1x1 parcel=a357_fmj:50
     cs_carton_02f | 9.1mm・FMJ弾の補給箱 | 補85発 | cs_carton.44 #417573 #deadaf *note | 3300 | 3 | 浜の組合が数をそろえた。9.1mm FMJ弾を85発。拠点で開ける。 | cat=hard kg=1.08 2x1 parcel=a357_fmj:85
     cs_carton_02g | 9.1mm・強装HP弾の試し包 | 試18発 | cs_carton.13 #927053 #f59465 *maple | 1510 | 3 | 見本市でひときわ目を引いた。9.1mm 強装HP弾を18発。拠点で開ける。 | cat=hard kg=0.28 1x1 parcel=a357_sp:18
-    cs_carton_02h | 9.1mm・強装HP弾の常用箱 | 常50発 | cs_carton.18 #835245 #deadaf *maple | 4190 | 3 | 積み荷には目印の白い糸が結ばれる。9.1mm 強装HP弾を50発。拠点で開ける。 | cat=hard kg=0.66 1x1 parcel=a357_sp:50
+    cs_carton_02h | 9.1mm・強装HP弾の常用箱 | 常50発 | cs_carton.18 #835245 #deadaf *maple | 4190 | 3 | 目印に白い糸が結んである。9.1mm 強装HP弾を50発。拠点で開ける。 | cat=hard kg=0.66 1x1 parcel=a357_sp:50
     cs_carton_02i | 9.1mm・強装HP弾の補給箱 | 補85発 | cs_carton.38 #477392 #fae59f *ring | 7110 | 3 | 小島の工場の最後の出荷品。9.1mm 強装HP弾を85発。拠点で開ける。 | cat=hard kg=1.08 2x1 parcel=a357_sp:85
     cs_carton_02j | 9.1mm・信号曳光弾の試し包 | 試18発 | cs_carton.13 #546551 #79bdf1 *eye | 1220 | 2 | 届け先の名だけ塩で消えた。9.1mm 信号曳光弾を18発。拠点で開ける。 | cat=hard kg=0.28 1x1 parcel=a357_tc:18
     cs_carton_02k | 9.1mm・信号曳光弾の常用箱 | 常50発 | cs_carton.31 #546551 #deadaf *gear | 3370 | 3 | 渡し舟で島から届く。9.1mm 信号曳光弾を50発。拠点で開ける。 | cat=hard kg=0.66 1x1 parcel=a357_tc:50
@@ -123,7 +123,7 @@ export default [
     cs_carton_03a | 5.45mm・訓練弾の試し包 | 試21発 | cs_carton.0 #596985 #e5ae59 *drop | 690 | 1 | 運び手は渡し賃をこれで払った。5.45mm 訓練弾を21発。拠点で開ける。 | cat=hard kg=0.27 1x1 parcel=a545_tr:21
     cs_carton_03b | 5.45mm・訓練弾の常用箱 | 常60発 | cs_carton.19 #546551 #79bdf1 *key | 1960 | 2 | 届け先の名だけ塩で消えた。5.45mm 訓練弾を60発。拠点で開ける。 | cat=hard kg=0.66 1x1 parcel=a545_tr:60
     cs_carton_03c | 5.45mm・訓練弾の補給箱 | 補102発 | cs_carton.47 #967f64 #d9d5fe *paw | 3330 | 3 | 船の整備帳に受領の印がある。5.45mm 訓練弾を102発。拠点で開ける。 | cat=hard kg=1.08 2x1 parcel=a545_tr:102
-    cs_carton_03d | 5.45mm・FMJ弾の試し包 | 試21発 | cs_carton.10 #406498 #e9ce88 *bolt | 780 | 1 | 旧い型を直して作った。5.45mm FMJ弾を21発。拠点で開ける。 | cat=hard kg=0.27 1x1 parcel=a545_fmj:21
+    cs_carton_03d | 5.45mm・FMJ弾の試し包 | 試21発 | cs_carton.10 #406498 #e9ce88 *bolt | 780 | 1 | 古い型を直して作った。5.45mm FMJ弾を21発。拠点で開ける。 | cat=hard kg=0.27 1x1 parcel=a545_fmj:21
     cs_carton_03e | 5.45mm・FMJ弾の常用箱 | 常60発 | cs_carton.19 #6e627d #e9ce88 *helm | 2210 | 2 | 故障した船の荷から回収した。5.45mm FMJ弾を60発。拠点で開ける。 | cat=hard kg=0.66 1x1 parcel=a545_fmj:60
     cs_carton_03f | 5.45mm・FMJ弾の補給箱 | 補102発 | cs_carton.35 #497264 #82d3d5 *sun | 3750 | 3 | 船の道具部屋で手入れされていた。5.45mm FMJ弾を102発。拠点で開ける。 | cat=hard kg=1.08 2x1 parcel=a545_fmj:102
     cs_carton_03g | 5.45mm・軟頭弾の試し包 | 試21発 | cs_carton.8 #346b77 #a5d4ad *key | 1420 | 2 | 見本市でひときわ目を引いた。5.45mm 軟頭弾を21発。拠点で開ける。 | cat=hard kg=0.27 1x1 parcel=a545_sp:21
@@ -136,7 +136,7 @@ export default [
     cs_carton_03n | 5.45mm・曳光弾の常用箱 | 常60発 | cs_carton.25 #4d7569 #82d3d5 *star4 | 3190 | 2 | 海沿いの作業場で仕上げた。5.45mm 曳光弾を60発。拠点で開ける。 | cat=hard kg=0.66 1x1 parcel=a545_tc:60
     cs_carton_03o | 5.45mm・曳光弾の補給箱 | 補102発 | cs_carton.47 #497264 #eb886b *drop | 5420 | 3 | 船台の職人が選んだ。5.45mm 曳光弾を102発。拠点で開ける。 | cat=hard kg=1.08 2x1 parcel=a545_tc:102
     cs_carton_03p | 5.45mm・千鳥の試し包 | 試21発 | cs_carton.6 #497264 #d4e9f7 *eye | 2320 | 3 | 保管箱には小さな潮だまりの跡。5.45mm 選抜弾「千鳥」を21発。拠点で開ける。 | cat=hard kg=0.27 1x1 parcel=a545_mt:21
-    cs_carton_03q | 5.45mm・千鳥の常用箱 | 常60発 | cs_carton.22 #a98557 #e5ae59 *shield | 6610 | 3 | 三つの島で持ち回りで作る。5.45mm 選抜弾「千鳥」を60発。拠点で開ける。 | cat=hard kg=0.66 1x1 parcel=a545_mt:60
+    cs_carton_03q | 5.45mm・千鳥の常用箱 | 常60発 | cs_carton.22 #a98557 #e5ae59 *shield | 6610 | 3 | 三つの島が持ち回りで作る。5.45mm 選抜弾「千鳥」を60発。拠点で開ける。 | cat=hard kg=0.66 1x1 parcel=a545_mt:60
     cs_carton_03r | 5.45mm・千鳥の補給箱 | 補102発 | cs_carton.43 #9c5549 #f59465 *crown | 11240 | 4 | 北向きの工房で一つずつ仕上げる。5.45mm 選抜弾「千鳥」を102発。拠点で開ける。 | cat=hard kg=1.08 2x1 parcel=a545_mt:102
     cs_carton_03s | 5.45mm・鉄芯弾の試し包 | 試21発 | cs_carton.15 #927053 #96d0d4 *crane | 2100 | 3 | あの夜、波止場に残された一品。5.45mm 鉄芯弾を21発。拠点で開ける。 | cat=hard kg=0.27 1x1 parcel=a545_ap:21
     cs_carton_03t | 5.45mm・鉄芯弾の常用箱 | 常60発 | cs_carton.17 #835245 #f59465 *helm | 6000 | 3 | 船具屋の棚に長く置かれていた。5.45mm 鉄芯弾を60発。拠点で開ける。 | cat=hard kg=0.66 1x1 parcel=a545_ap:60
@@ -146,7 +146,7 @@ export default [
     cs_carton_03x | 5.45mm・千枚の補給箱 | 補102発 | cs_carton.37 #6e627d #deadaf *tri | 19560 | 4 | 橋のたもとの工員が分けてくれた。5.45mm 徹甲弾「千枚」を102発。拠点で開ける。 | cat=hard kg=1.08 2x1 parcel=a545_ap2:102
     cs_carton_03y | 5.56mm・訓練弾の試し包 | 試21発 | cs_carton.6 #6d7b92 #82d3d5 *snow | 650 | 1 | 船具屋の棚に長く置かれていた。5.56mm 訓練弾を21発。拠点で開ける。 | cat=hard kg=0.32 1x1 parcel=a556_tr:21
     cs_carton_03z | 5.56mm・訓練弾の常用箱 | 常60発 | cs_carton.20 #655446 #deadaf *tri | 1840 | 2 | 桟橋で拾った品書きにも載っていた。5.56mm 訓練弾を60発。拠点で開ける。 | cat=hard kg=0.78 1x1 parcel=a556_tr:60
-    cs_carton_040 | 5.56mm・訓練弾の補給箱 | 補102発 | cs_carton.44 #7c5853 #d9d5fe *fish | 3130 | 2 | 三つの島で持ち回りで作る。5.56mm 訓練弾を102発。拠点で開ける。 | cat=hard kg=1.29 2x1 parcel=a556_tr:102
+    cs_carton_040 | 5.56mm・訓練弾の補給箱 | 補102発 | cs_carton.44 #7c5853 #d9d5fe *fish | 3130 | 2 | 三つの島が持ち回りで作る。5.56mm 訓練弾を102発。拠点で開ける。 | cat=hard kg=1.29 2x1 parcel=a556_tr:102
     cs_carton_041 | 5.56mm・軟頭弾の試し包 | 試21発 | cs_carton.0 #835245 #94cbc3 *ring | 1550 | 2 | 月に一便の小船で届く。5.56mm 軟頭弾を21発。拠点で開ける。 | cat=hard kg=0.32 1x1 parcel=a556_sp:21
     cs_carton_042 | 5.56mm・軟頭弾の常用箱 | 常60発 | cs_carton.16 #967f64 #eae5ba *anchor | 4410 | 3 | 潮が引いた時だけ開く工房から来た。5.56mm 軟頭弾を60発。拠点で開ける。 | cat=hard kg=0.78 1x1 parcel=a556_sp:60
     cs_carton_043 | 5.56mm・軟頭弾の補給箱 | 補102発 | cs_carton.39 #6e627d #96d0d4 *drop | 7500 | 3 | 船から船へと渡り歩いた。5.56mm 軟頭弾を102発。拠点で開ける。 | cat=hard kg=1.29 2x1 parcel=a556_sp:102
@@ -173,7 +173,7 @@ export default [
     cs_carton_04o | 7.62mm短・FMJ弾の補給箱 | 補85発 | cs_carton.45 #9c5549 #79bdf1 *sun | 3820 | 3 | 埠頭の修理会に出た品。7.62mm短 FMJ弾を85発。拠点で開ける。 | cat=hard kg=1.43 2x1 parcel=a762s_fmj:85
     cs_carton_04p | 7.62mm短・軟頭弾の試し包 | 試18発 | cs_carton.1 #465c67 #96d0d4 *helm | 1440 | 2 | 船から船へと渡り歩いた。7.62mm短 軟頭弾を18発。拠点で開ける。 | cat=hard kg=0.35 1x1 parcel=a762s_sp:18
     cs_carton_04q | 7.62mm短・軟頭弾の常用箱 | 常50発 | cs_carton.24 #967f64 #e9ce88 *moon | 3980 | 3 | 故障した船の荷から回収した。7.62mm短 軟頭弾を50発。拠点で開ける。 | cat=hard kg=0.87 1x1 parcel=a762s_sp:50
-    cs_carton_04r | 7.62mm短・軟頭弾の補給箱 | 補85発 | cs_carton.38 #406498 #d4e9f7 *ship | 6770 | 3 | 旧い型を直して作った。7.62mm短 軟頭弾を85発。拠点で開ける。 | cat=hard kg=1.43 2x1 parcel=a762s_sp:85
+    cs_carton_04r | 7.62mm短・軟頭弾の補給箱 | 補85発 | cs_carton.38 #406498 #d4e9f7 *ship | 6770 | 3 | 古い型を直して作った。7.62mm短 軟頭弾を85発。拠点で開ける。 | cat=hard kg=1.43 2x1 parcel=a762s_sp:85
     cs_carton_04s | 7.62mm短・亜音速弾の試し包 | 試18発 | cs_carton.4 #9c5549 #fae59f *bird | 1620 | 3 | 橋のたもとの工員が分けてくれた。7.62mm短 亜音速弾を18発。拠点で開ける。 | cat=hard kg=0.35 1x1 parcel=a762s_sub:18
     cs_carton_04t | 7.62mm短・亜音速弾の常用箱 | 常50発 | cs_carton.29 #935632 #e5ae59 *tri | 4490 | 3 | 船の整備帳に受領の印がある。7.62mm短 亜音速弾を50発。拠点で開ける。 | cat=hard kg=0.87 1x1 parcel=a762s_sub:50
     cs_carton_04u | 7.62mm短・亜音速弾の補給箱 | 補85発 | cs_carton.35 #a98557 #fae59f *paw | 7630 | 3 | 保管箱には小さな潮だまりの跡。7.62mm短 亜音速弾を85発。拠点で開ける。 | cat=hard kg=1.43 2x1 parcel=a762s_sub:85
@@ -196,7 +196,7 @@ export default [
     cs_carton_05b | 6.8mm・狩猟弾の常用箱 | 常50発 | cs_carton.18 #5b7374 #deadaf *quarter | 6020 | 3 | 沖合の船団から届いた。6.8mm 狩猟弾を50発。拠点で開ける。 | cat=hard kg=0.92 1x1 parcel=a68_sp:50
     cs_carton_05c | 6.8mm・狩猟弾の補給箱 | 補85発 | cs_carton.39 #717667 #eae5ba *eye | 10240 | 3 | 船の道具部屋で手入れされていた。6.8mm 狩猟弾を85発。拠点で開ける。 | cat=hard kg=1.51 2x1 parcel=a68_sp:85
     cs_carton_05d | 6.8mm・重頭静音弾の試し包 | 試18発 | cs_carton.2 #346b77 #a5d4ad *bird | 2320 | 3 | 見本市でひときわ目を引いた。6.8mm 重頭静音弾を18発。拠点で開ける。 | cat=hard kg=0.37 1x1 parcel=a68_sub:18
-    cs_carton_05e | 6.8mm・重頭静音弾の常用箱 | 常50発 | cs_carton.17 #685b65 #d4e9f7 *sun | 6430 | 3 | 旧い型を直して作った。6.8mm 重頭静音弾を50発。拠点で開ける。 | cat=hard kg=0.92 1x1 parcel=a68_sub:50
+    cs_carton_05e | 6.8mm・重頭静音弾の常用箱 | 常50発 | cs_carton.17 #685b65 #d4e9f7 *sun | 6430 | 3 | 古い型を直して作った。6.8mm 重頭静音弾を50発。拠点で開ける。 | cat=hard kg=0.92 1x1 parcel=a68_sub:50
     cs_carton_05f | 6.8mm・重頭静音弾の補給箱 | 補85発 | cs_carton.45 #657348 #a5d4ad *mount | 10930 | 4 | 油紙に包んで船で送る。6.8mm 重頭静音弾を85発。拠点で開ける。 | cat=hard kg=1.51 2x1 parcel=a68_sub:85
     cs_carton_05g | 6.8mm・曳光弾の試し包 | 試18発 | cs_carton.3 #935632 #e9ce88 *band | 1770 | 2 | 港の倉で整備した。6.8mm 曳光弾を18発。拠点で開ける。 | cat=hard kg=0.37 1x1 parcel=a68_tc:18
     cs_carton_05h | 6.8mm・曳光弾の常用箱 | 常50発 | cs_carton.21 #353b45 #e9ce88 *hex | 4900 | 3 | 保管箱には小さな潮だまりの跡。6.8mm 曳光弾を50発。拠点で開ける。 | cat=hard kg=0.92 1x1 parcel=a68_tc:50
@@ -204,12 +204,12 @@ export default [
     cs_carton_05j | 6.8mm・沖の試し包 | 試18発 | cs_carton.0 #4d7569 #d4e9f7 *ship | 3270 | 3 | 沖合の船団から届いた。6.8mm 長距離弾「沖」を18発。拠点で開ける。 | cat=hard kg=0.37 1x1 parcel=a68_mt:18
     cs_carton_05k | 6.8mm・沖の常用箱 | 常50発 | cs_carton.22 #655446 #fae59f *star | 9080 | 3 | 桟橋で拾った品書きにも載っていた。6.8mm 長距離弾「沖」を50発。拠点で開ける。 | cat=hard kg=0.92 1x1 parcel=a68_mt:50
     cs_carton_05l | 6.8mm・沖の補給箱 | 補85発 | cs_carton.44 #425262 #fae59f *star4 | 15440 | 4 | 夜番の腰袋に収まっていた。6.8mm 長距離弾「沖」を85発。拠点で開ける。 | cat=hard kg=1.51 2x1 parcel=a68_mt:85
-    cs_carton_05m | 6.8mm・鋼芯弾の試し包 | 試18発 | cs_carton.9 #784b43 #f59465 *flame | 3090 | 3 | 港の決める検査を通った品。6.8mm 鋼芯弾を18発。拠点で開ける。 | cat=hard kg=0.37 1x1 parcel=a68_ap:18
+    cs_carton_05m | 6.8mm・鋼芯弾の試し包 | 試18発 | cs_carton.9 #784b43 #f59465 *flame | 3090 | 3 | 港の検査を通った品。6.8mm 鋼芯弾を18発。拠点で開ける。 | cat=hard kg=0.37 1x1 parcel=a68_ap:18
     cs_carton_05n | 6.8mm・鋼芯弾の常用箱 | 常50発 | cs_carton.21 #596985 #96d0d4 *shield | 8570 | 3 | 船から船へと渡り歩いた。6.8mm 鋼芯弾を50発。拠点で開ける。 | cat=hard kg=0.92 1x1 parcel=a68_ap:50
     cs_carton_05o | 6.8mm・鋼芯弾の補給箱 | 補85発 | cs_carton.45 #a98557 #d4e9f7 *flower | 14570 | 4 | 新しい包み紙の端に潮の跡。6.8mm 鋼芯弾を85発。拠点で開ける。 | cat=hard kg=1.51 2x1 parcel=a68_ap:85
     cs_carton_05p | 6.8mm・槍の試し包 | 試18発 | cs_carton.0 #7c5853 #a5d4ad *flame | 6000 | 5 | 船具屋の棚に長く置かれていた。6.8mm 徹甲弾「槍」を18発。拠点で開ける。 | cat=hard kg=0.37 1x1 parcel=a68_ap2:18
-    cs_carton_05q | 6.8mm・槍の常用箱 | 常50発 | cs_carton.29 #9c5549 #d4e9f7 *note | 14790 | 5 | 係留索の切れ端で包んであった。6.8mm 徹甲弾「槍」を50発。拠点で開ける。 | cat=hard kg=0.92 1x1 parcel=a68_ap2:50
-    cs_carton_05r | 6.8mm・槍の補給箱 | 補85発 | cs_carton.42 #406498 #eb886b *sun | 25150 | 5 | 旧い型を直して作った。6.8mm 徹甲弾「槍」を85発。拠点で開ける。 | cat=hard kg=1.51 2x1 parcel=a68_ap2:85
+    cs_carton_05q | 6.8mm・槍の常用箱 | 常50発 | cs_carton.29 #9c5549 #d4e9f7 *note | 14790 | 5 | 係留索の切れ端で縛ってあった。6.8mm 徹甲弾「槍」を50発。拠点で開ける。 | cat=hard kg=0.92 1x1 parcel=a68_ap2:50
+    cs_carton_05r | 6.8mm・槍の補給箱 | 補85発 | cs_carton.42 #406498 #eb886b *sun | 25150 | 5 | 古い型を直して作った。6.8mm 徹甲弾「槍」を85発。拠点で開ける。 | cat=hard kg=1.51 2x1 parcel=a68_ap2:85
     cs_carton_05s | 7.62mm・演習弾の試し包 | 試14発 | cs_carton.0 #6e627d #82d3d5 *crab | 720 | 1 | 潮が引いた時だけ開く工房から来た。7.62mm 演習弾を14発。拠点で開ける。 | cat=hard kg=0.4 1x1 parcel=a762_tr:14
     cs_carton_05t | 7.62mm・演習弾の常用箱 | 常40発 | cs_carton.16 #6e627d #c1e4be *mount | 2040 | 2 | 船から船へと渡り歩いた。7.62mm 演習弾を40発。拠点で開ける。 | cat=hard kg=1.02 1x1 parcel=a762_tr:40
     cs_carton_05u | 7.62mm・演習弾の補給箱 | 補68発 | cs_carton.32 #784b43 #82d3d5 *flame | 3470 | 3 | 荷札には入港の印が二つ。7.62mm 演習弾を68発。拠点で開ける。 | cat=hard kg=1.7 2x1 parcel=a762_tr:68
@@ -226,14 +226,14 @@ export default [
     cs_carton_065 | 7.62mm・曳光弾の常用箱 | 常40発 | cs_carton.24 #546551 #79bdf1 *fish | 3350 | 3 | 届け先の名だけ塩で消えた。7.62mm 曳光弾を40発。拠点で開ける。 | cat=hard kg=1.02 1x1 parcel=a762_tc:40
     cs_carton_066 | 7.62mm・曳光弾の補給箱 | 補68発 | cs_carton.41 #717667 #94cbc3 *bird | 5690 | 3 | 波打ち際の小さな店で売る。7.62mm 曳光弾を68発。拠点で開ける。 | cat=hard kg=1.7 2x1 parcel=a762_tc:68
     cs_carton_067 | 7.62mm・一文字の試し包 | 試14発 | cs_carton.11 #7e7261 #d4e9f7 *hex | 2830 | 4 | 浜の組合が数をそろえた。7.62mm 狙撃弾「一文字」を14発。拠点で開ける。 | cat=hard kg=0.4 1x1 parcel=a762_mt:14
-    cs_carton_068 | 7.62mm・一文字の常用箱 | 常40発 | cs_carton.16 #935632 #eae5ba *flower | 8080 | 4 | 箱に出荷の日だけを打った。7.62mm 狙撃弾「一文字」を40発。拠点で開ける。 | cat=hard kg=1.02 1x1 parcel=a762_mt:40
+    cs_carton_068 | 7.62mm・一文字の常用箱 | 常40発 | cs_carton.16 #935632 #eae5ba *flower | 8080 | 4 | 箱には出荷の日付しかない。7.62mm 狙撃弾「一文字」を40発。拠点で開ける。 | cat=hard kg=1.02 1x1 parcel=a762_mt:40
     cs_carton_069 | 7.62mm・一文字の補給箱 | 補68発 | cs_carton.42 #6a7180 #96d0d4 *dot | 13740 | 4 | 油染みの荷札が古さを語る。7.62mm 狙撃弾「一文字」を68発。拠点で開ける。 | cat=hard kg=1.7 2x1 parcel=a762_mt:68
     cs_carton_06a | 7.62mm・穿孔の試し包 | 試14発 | cs_carton.15 #7e7261 #e5ae59 *ship | 6000 | 5 | 引き揚げ船の整備班に好まれた。7.62mm 徹甲弾「穿孔」を14発。拠点で開ける。 | cat=hard kg=0.4 1x1 parcel=a762_ap2:14
     cs_carton_06b | 7.62mm・穿孔の常用箱 | 常40発 | cs_carton.24 #997050 #82d3d5 *note | 13060 | 5 | 船の道具部屋で手入れされていた。7.62mm 徹甲弾「穿孔」を40発。拠点で開ける。 | cat=hard kg=1.02 1x1 parcel=a762_ap2:40
     cs_carton_06c | 7.62mm・穿孔の補給箱 | 補68発 | cs_carton.35 #596985 #e5ae59 *tri | 22200 | 5 | 船の整備帳に受領の印がある。7.62mm 徹甲弾「穿孔」を68発。拠点で開ける。 | cat=hard kg=1.7 2x1 parcel=a762_ap2:68
     cs_carton_06d | 8.6mm・FMJ弾の試し包 | 試7発 | cs_carton.1 #784b43 #82d3d5 *shield | 1930 | 2 | 船の道具部屋で手入れされていた。8.6mm FMJ弾を7発。拠点で開ける。 | cat=hard kg=0.38 1x1 parcel=a86_fmj:7
     cs_carton_06e | 8.6mm・FMJ弾の常用箱 | 常20発 | cs_carton.17 #6a7180 #fae59f *gear | 5510 | 3 | 桟橋で拾った品書きにも載っていた。8.6mm FMJ弾を20発。拠点で開ける。 | cat=hard kg=0.96 1x1 parcel=a86_fmj:20
-    cs_carton_06f | 8.6mm・FMJ弾の補給箱 | 補34発 | cs_carton.37 #406498 #94cbc3 *ring | 9370 | 3 | 旧い型を直して作った。8.6mm FMJ弾を34発。拠点で開ける。 | cat=hard kg=1.59 2x1 parcel=a86_fmj:34
+    cs_carton_06f | 8.6mm・FMJ弾の補給箱 | 補34発 | cs_carton.37 #406498 #94cbc3 *ring | 9370 | 3 | 古い型を直して作った。8.6mm FMJ弾を34発。拠点で開ける。 | cat=hard kg=1.59 2x1 parcel=a86_fmj:34
     cs_carton_06g | 8.6mm・大物猟弾の試し包 | 試7発 | cs_carton.12 #887158 #c1e4be *hex | 3000 | 3 | 長旅の末に浜へ届いた。8.6mm 大物猟弾を7発。拠点で開ける。 | cat=hard kg=0.38 1x1 parcel=a86_sp:7
     cs_carton_06h | 8.6mm・大物猟弾の常用箱 | 常20発 | cs_carton.31 #417573 #e9ce88 *bolt | 8570 | 3 | 届け先の名だけ塩で消えた。8.6mm 大物猟弾を20発。拠点で開ける。 | cat=hard kg=0.96 1x1 parcel=a86_sp:20
     cs_carton_06i | 8.6mm・大物猟弾の補給箱 | 補34発 | cs_carton.39 #7e7261 #f59465 *eye | 14570 | 4 | 埠頭の仲買が押さえた品。8.6mm 大物猟弾を34発。拠点で開ける。 | cat=hard kg=1.59 2x1 parcel=a86_sp:34
@@ -245,7 +245,7 @@ export default [
     cs_carton_06o | 8.6mm・彼岸の補給箱 | 補34発 | cs_carton.36 #9c5549 #fae59f *sun | 23590 | 4 | 橋のたもとの工員が分けてくれた。8.6mm 遠射弾「彼岸」を34発。拠点で開ける。 | cat=hard kg=1.59 2x1 parcel=a86_mt:34
     cs_carton_06p | 8.6mm・錨の試し包 | 試7発 | cs_carton.10 #346b77 #79bdf1 *ship | 6290 | 5 | 北向きの工房で一つずつ仕上げる。8.6mm 徹甲弾「錨」を7発。拠点で開ける。 | cat=hard kg=0.38 1x1 parcel=a86_ap:7
     cs_carton_06q | 8.6mm・錨の常用箱 | 常20発 | cs_carton.26 #477392 #eae5ba *tower | 17960 | 5 | 船具屋の棚に長く置かれていた。8.6mm 徹甲弾「錨」を20発。拠点で開ける。 | cat=hard kg=0.96 1x1 parcel=a86_ap:20
-    cs_carton_06r | 8.6mm・錨の補給箱 | 補34発 | cs_carton.35 #406498 #82d3d5 *helm | 30520 | 5 | 三つの島で持ち回りで作る。8.6mm 徹甲弾「錨」を34発。拠点で開ける。 | cat=hard kg=1.59 2x1 parcel=a86_ap:34
+    cs_carton_06r | 8.6mm・錨の補給箱 | 補34発 | cs_carton.35 #406498 #82d3d5 *helm | 30520 | 5 | 三つの島が持ち回りで作る。8.6mm 徹甲弾「錨」を34発。拠点で開ける。 | cat=hard kg=1.59 2x1 parcel=a86_ap:34
     cs_carton_06s | 12.7mm・FMJ弾の試し包 | 試4発 | cs_carton.9 #835245 #deadaf *fish | 2530 | 3 | 月に一便の小船で届く。12.7mm FMJ弾を4発。拠点で開ける。 | cat=hard kg=0.52 1x1 parcel=a127_fmj:4
     cs_carton_06t | 12.7mm・FMJ弾の常用箱 | 常10発 | cs_carton.27 #927053 #d9d5fe *leaf | 6330 | 3 | 夜市にだけ荷を出す職人の品。12.7mm FMJ弾を10発。拠点で開ける。 | cat=hard kg=1.22 1x1 parcel=a127_fmj:10
     cs_carton_06u | 12.7mm・FMJ弾の補給箱 | 補17発 | cs_carton.35 #a98557 #82d3d5 *bird | 10760 | 4 | 波をかぶる職場からの注文品。12.7mm FMJ弾を17発。拠点で開ける。 | cat=hard kg=2.02 2x1 parcel=a127_fmj:17
@@ -258,56 +258,56 @@ export default [
     cs_carton_071 | 12.7mm・砕氷の試し包 | 試4発 | cs_carton.10 #4d7569 #96d0d4 *arrow | 7270 | 5 | 海沿いの作業場で仕上げた。12.7mm 徹甲弾「砕氷」を4発。拠点で開ける。 | cat=hard kg=0.52 1x1 parcel=a127_ap:4
     cs_carton_072 | 12.7mm・砕氷の常用箱 | 常10発 | cs_carton.29 #5a704e #e5ae59 *snow | 18160 | 5 | 海辺で働く人に先に回された。12.7mm 徹甲弾「砕氷」を10発。拠点で開ける。 | cat=hard kg=1.22 1x1 parcel=a127_ap:10
     cs_carton_073 | 12.7mm・砕氷の補給箱 | 補17発 | cs_carton.32 #546551 #fca34e *band | 30870 | 5 | 古い作業日誌の図案を起こした。12.7mm 徹甲弾「砕氷」を17発。拠点で開ける。 | cat=hard kg=2.02 2x1 parcel=a127_ap:17
-    cs_carton_074 | 12号・7号散弾の試し包 | 試8発 | cs_carton.7 #967f64 #eb886b *flame | 170 | 1 | 故障した船の荷から回収した。12ga 7号散弾を8発。拠点で開ける。 | cat=hard kg=0.38 1x1 parcel=a12_tr:8
-    cs_carton_075 | 12号・7号散弾の常用箱 | 常24発 | cs_carton.30 #7e7261 #fae59f *star | 490 | 1 | 渡し舟で島から届く。12ga 7号散弾を24発。拠点で開ける。 | cat=hard kg=1.02 1x1 parcel=a12_tr:24
-    cs_carton_076 | 12号・7号散弾の補給箱 | 補41発 | cs_carton.32 #657348 #eb886b *fish | 840 | 1 | 出港前の船へ運ぶはずの品。12ga 7号散弾を41発。拠点で開ける。 | cat=hard kg=1.71 2x1 parcel=a12_tr:41
-    cs_carton_077 | 12号・大粒散弾の試し包 | 試8発 | cs_carton.8 #60738a #f59465 *flower | 480 | 2 | 船の道具部屋で手入れされていた。12ga 大粒散弾を8発。拠点で開ける。 | cat=hard kg=0.38 1x1 parcel=a12_big:8
-    cs_carton_078 | 12号・大粒散弾の常用箱 | 常24発 | cs_carton.20 #784b43 #eae5ba *eye | 1420 | 2 | 浮き桟橋の定番品。12ga 大粒散弾を24発。拠点で開ける。 | cat=hard kg=1.02 1x1 parcel=a12_big:24
-    cs_carton_079 | 12号・大粒散弾の補給箱 | 補41発 | cs_carton.32 #a98557 #d4e9f7 *bars | 2430 | 2 | 新しい包み紙の端に潮の跡。12ga 大粒散弾を41発。拠点で開ける。 | cat=hard kg=1.71 2x1 parcel=a12_big:41
-    cs_carton_07a | 12号・弱装散弾の試し包 | 試8発 | cs_carton.11 #667776 #d4e9f7 *sun | 380 | 2 | 新しい包み紙の端に潮の跡。12ga 弱装散弾を8発。拠点で開ける。 | cat=hard kg=0.38 1x1 parcel=a12_sub:8
-    cs_carton_07b | 12号・弱装散弾の常用箱 | 常24発 | cs_carton.26 #425262 #e9ce88 *anchor | 1130 | 2 | 入江の奥の工場で作られる。12ga 弱装散弾を24発。拠点で開ける。 | cat=hard kg=1.02 1x1 parcel=a12_sub:24
-    cs_carton_07c | 12号・弱装散弾の補給箱 | 補41発 | cs_carton.43 #88764a #c1e4be *shield | 1930 | 2 | 夜番の腰袋に収まっていた。12ga 弱装散弾を41発。拠点で開ける。 | cat=hard kg=1.71 2x1 parcel=a12_sub:41
-    cs_carton_07d | 12号・荒波の試し包 | 試8発 | cs_carton.3 #6d7b92 #e9ce88 *mount | 690 | 3 | 旧い型を直して作った。12ga 強装散弾「荒波」を8発。拠点で開ける。 | cat=hard kg=0.38 1x1 parcel=a12_mag:8
-    cs_carton_07e | 12号・荒波の常用箱 | 常24発 | cs_carton.16 #546567 #d4e9f7 *crab | 2060 | 3 | 橋のたもとの工員が分けてくれた。12ga 強装散弾「荒波」を24発。拠点で開ける。 | cat=hard kg=1.02 1x1 parcel=a12_mag:24
-    cs_carton_07f | 12号・荒波の補給箱 | 補41発 | cs_carton.41 #685b65 #fae59f *note | 3520 | 3 | 積み荷には目印の白い糸が結ばれる。12ga 強装散弾「荒波」を41発。拠点で開ける。 | cat=hard kg=1.71 2x1 parcel=a12_mag:41
-    cs_carton_07g | 12号・針千本の試し包 | 試8発 | cs_carton.13 #7e7261 #c1e4be *ring | 1350 | 4 | 渡し舟で島から届く。12ga 矢弾「針千本」を8発。拠点で開ける。 | cat=hard kg=0.38 1x1 parcel=a12_dart:8
-    cs_carton_07h | 12号・針千本の常用箱 | 常24発 | cs_carton.25 #784b43 #79bdf1 *ring | 4040 | 4 | 港の決める検査を通った品。12ga 矢弾「針千本」を24発。拠点で開ける。 | cat=hard kg=1.02 1x1 parcel=a12_dart:24
-    cs_carton_07i | 12号・針千本の補給箱 | 補41発 | cs_carton.41 #497264 #eb886b *maple | 6910 | 4 | 波打ち際の小さな店で売る。12ga 矢弾「針千本」を41発。拠点で開ける。 | cat=hard kg=1.71 2x1 parcel=a12_dart:41
-    cs_carton_07j | 12号・ゴム弾の試し包 | 試8発 | cs_carton.2 #546551 #96d0d4 *leaf | 220 | 1 | 古い作業日誌の図案を起こした。12ga ゴム弾を8発。拠点で開ける。 | cat=hard kg=0.38 1x1 parcel=a12_rub:8
-    cs_carton_07k | 12号・ゴム弾の常用箱 | 常24発 | cs_carton.25 #6e627d #fae59f *dot | 640 | 1 | 倉持ちの船主の特注品。12ga ゴム弾を24発。拠点で開ける。 | cat=hard kg=1.02 1x1 parcel=a12_rub:24
-    cs_carton_07l | 12号・ゴム弾の補給箱 | 補41発 | cs_carton.46 #935632 #79bdf1 *flame | 1090 | 2 | 油紙に包んで船で送る。12ga ゴム弾を41発。拠点で開ける。 | cat=hard kg=1.71 2x1 parcel=a12_rub:41
-    cs_carton_07m | 12号・軟鉛スラッグの試し包 | 試8発 | cs_carton.13 #657348 #79bdf1 *wave | 640 | 2 | 港の倉で整備した。12ga 軟鉛スラッグを8発。拠点で開ける。 | cat=hard kg=0.38 1x1 parcel=a12_sp:8
-    cs_carton_07n | 12号・軟鉛スラッグの常用箱 | 常24発 | cs_carton.30 #88764a #94cbc3 *quarter | 1910 | 2 | 渡りの船が浜へ残した。12ga 軟鉛スラッグを24発。拠点で開ける。 | cat=hard kg=1.02 1x1 parcel=a12_sp:24
-    cs_carton_07o | 12号・軟鉛スラッグの補給箱 | 補41発 | cs_carton.47 #4d7569 #e9ce88 *crane | 3270 | 2 | 月に一便の小船で届く。12ga 軟鉛スラッグを41発。拠点で開ける。 | cat=hard kg=1.71 2x1 parcel=a12_sp:41
-    cs_carton_07p | 12号・飛魚の試し包 | 試8発 | cs_carton.7 #477476 #eae5ba *tower | 1050 | 3 | 埠頭の修理会に出た品。12ga 有翼弾「飛魚」を8発。拠点で開ける。 | cat=hard kg=0.38 1x1 parcel=a12_mt:8
-    cs_carton_07q | 12号・飛魚の常用箱 | 常24発 | cs_carton.28 #935632 #79bdf1 *key | 3140 | 3 | 油紙に包んで船で送る。12ga 有翼弾「飛魚」を24発。拠点で開ける。 | cat=hard kg=1.02 1x1 parcel=a12_mt:24
-    cs_carton_07r | 12号・飛魚の補給箱 | 補41発 | cs_carton.45 #9c5549 #eb886b *gear | 5360 | 3 | 代金は港を出た時に払う約束だった。12ga 有翼弾「飛魚」を41発。拠点で開ける。 | cat=hard kg=1.71 2x1 parcel=a12_mt:41
-    cs_carton_07s | 12号・鋼杭弾の試し包 | 試8発 | cs_carton.13 #7c5853 #82d3d5 *cat | 1540 | 4 | 出荷の日に大雨が降った。12ga 鋼杭弾を8発。拠点で開ける。 | cat=hard kg=0.38 1x1 parcel=a12_ap:8
-    cs_carton_07t | 12号・鋼杭弾の常用箱 | 常24発 | cs_carton.24 #596985 #d9d5fe *star4 | 4610 | 4 | 船から船へと渡り歩いた。12ga 鋼杭弾を24発。拠点で開ける。 | cat=hard kg=1.02 1x1 parcel=a12_ap:24
-    cs_carton_07u | 12号・鋼杭弾の補給箱 | 補41発 | cs_carton.43 #406498 #d9d5fe *flower | 7870 | 4 | 三つの島で持ち回りで作る。12ga 鋼杭弾を41発。拠点で開ける。 | cat=hard kg=1.71 2x1 parcel=a12_ap:41
-    cs_carton_07v | 20号・小鳥撃ち弾の試し包 | 試11発 | cs_carton.7 #425262 #96d0d4 *helm | 180 | 1 | 夜番の腰袋に収まっていた。20ga 小鳥撃ち弾を11発。拠点で開ける。 | cat=hard kg=0.39 1x1 parcel=a20_tr:11
-    cs_carton_07w | 20号・小鳥撃ち弾の常用箱 | 常30発 | cs_carton.22 #5b7374 #94cbc3 *ship | 490 | 1 | 積み荷には目印の白い糸が結ばれる。20ga 小鳥撃ち弾を30発。拠点で開ける。 | cat=hard kg=0.96 1x1 parcel=a20_tr:30
-    cs_carton_07x | 20号・小鳥撃ち弾の補給箱 | 補51発 | cs_carton.37 #927053 #96d0d4 *star4 | 840 | 1 | 油染みの荷札が古さを語る。20ga 小鳥撃ち弾を51発。拠点で開ける。 | cat=hard kg=1.59 2x1 parcel=a20_tr:51
-    cs_carton_07y | 20号・鹿撃ち散弾の試し包 | 試11発 | cs_carton.0 #353b45 #79bdf1 *star4 | 270 | 1 | 波打ち際の小さな店で売る。20ga バックショットを11発。拠点で開ける。 | cat=hard kg=0.39 1x1 parcel=a20_buck:11
-    cs_carton_07z | 20号・鹿撃ち散弾の常用箱 | 常30発 | cs_carton.24 #5b7374 #f59465 *gear | 740 | 1 | 海沿いの作業場で仕上げた。20ga バックショットを30発。拠点で開ける。 | cat=hard kg=0.96 1x1 parcel=a20_buck:30
-    cs_carton_080 | 20号・鹿撃ち散弾の補給箱 | 補51発 | cs_carton.34 #887158 #82d3d5 *ship | 1250 | 2 | 北向きの工房で一つずつ仕上げる。20ga バックショットを51発。拠点で開ける。 | cat=hard kg=1.59 2x1 parcel=a20_buck:51
-    cs_carton_081 | 20号・松葉の試し包 | 試11発 | cs_carton.6 #406498 #e5ae59 *star4 | 1310 | 4 | 海霧の切れ間を縫って運び込んだ。20ga 矢弾「松葉」を11発。拠点で開ける。 | cat=hard kg=0.39 1x1 parcel=a20_dart:11
-    cs_carton_082 | 20号・松葉の常用箱 | 常30発 | cs_carton.28 #9c5549 #79bdf1 *cat | 3550 | 4 | 代金は港を出た時に払う約束だった。20ga 矢弾「松葉」を30発。拠点で開ける。 | cat=hard kg=0.96 1x1 parcel=a20_dart:30
-    cs_carton_083 | 20号・松葉の補給箱 | 補51発 | cs_carton.46 #346b77 #a5d4ad *flower | 6040 | 4 | 見本市でひときわ目を引いた。20ga 矢弾「松葉」を51発。拠点で開ける。 | cat=hard kg=1.59 2x1 parcel=a20_dart:51
-    cs_carton_084 | 20号・ゴム弾の試し包 | 試11発 | cs_carton.12 #4d7569 #e9ce88 *bolt | 250 | 1 | 旧い型を直して作った。20ga ゴム弾を11発。拠点で開ける。 | cat=hard kg=0.39 1x1 parcel=a20_rub:11
-    cs_carton_085 | 20号・ゴム弾の常用箱 | 常30発 | cs_carton.20 #406498 #deadaf *arrow | 680 | 1 | その昔、灯台行きの船に積まれた。20ga ゴム弾を30発。拠点で開ける。 | cat=hard kg=0.96 1x1 parcel=a20_rub:30
-    cs_carton_086 | 20号・ゴム弾の補給箱 | 補51発 | cs_carton.45 #685b65 #fae59f *note | 1150 | 2 | 月に一便の小船で届く。20ga ゴム弾を51発。拠点で開ける。 | cat=hard kg=1.59 2x1 parcel=a20_rub:51
-    cs_carton_087 | 20号・スラッグの試し包 | 試11発 | cs_carton.12 #546567 #d4e9f7 *band | 520 | 2 | 川を下って浜へ届く。20ga スラッグを11発。拠点で開ける。 | cat=hard kg=0.39 1x1 parcel=a20_slug:11
-    cs_carton_088 | 20号・スラッグの常用箱 | 常30発 | cs_carton.21 #60738a #82d3d5 *quarter | 1410 | 2 | 船の道具部屋で手入れされていた。20ga スラッグを30発。拠点で開ける。 | cat=hard kg=0.96 1x1 parcel=a20_slug:30
-    cs_carton_089 | 20号・スラッグの補給箱 | 補51発 | cs_carton.40 #667776 #f59465 *crane | 2400 | 2 | 海霧の切れ間を縫って運び込んだ。20ga スラッグを51発。拠点で開ける。 | cat=hard kg=1.59 2x1 parcel=a20_slug:51
-    cs_carton_08a | 20号・競技スラッグの試し包 | 試11発 | cs_carton.9 #717667 #f59465 *crown | 1040 | 3 | 埠頭の仲買が押さえた品。20ga 競技スラッグを11発。拠点で開ける。 | cat=hard kg=0.39 1x1 parcel=a20_mt:11
-    cs_carton_08b | 20号・競技スラッグの常用箱 | 常30発 | cs_carton.16 #596985 #96d0d4 *maple | 2820 | 3 | 海辺で働く人に先に回された。20ga 競技スラッグを30発。拠点で開ける。 | cat=hard kg=0.96 1x1 parcel=a20_mt:30
-    cs_carton_08c | 20号・競技スラッグの補給箱 | 補51発 | cs_carton.41 #784b43 #79bdf1 *tower | 4790 | 3 | 船台の職人が選んだ。20ga 競技スラッグを51発。拠点で開ける。 | cat=hard kg=1.59 2x1 parcel=a20_mt:51
-    cs_carton_08d | 20号・鋼芯スラッグの試し包 | 試11発 | cs_carton.12 #a98557 #d9d5fe *crane | 1440 | 4 | 三つの島で持ち回りで作る。20ga 鋼芯スラッグを11発。拠点で開ける。 | cat=hard kg=0.39 1x1 parcel=a20_ap:11
-    cs_carton_08e | 20号・鋼芯スラッグの常用箱 | 常30発 | cs_carton.22 #7e7261 #f59465 *arrow | 3920 | 4 | 埠頭の仲買が押さえた品。20ga 鋼芯スラッグを30発。拠点で開ける。 | cat=hard kg=0.96 1x1 parcel=a20_ap:30
-    cs_carton_08f | 20号・鋼芯スラッグの補給箱 | 補51発 | cs_carton.47 #667776 #c1e4be *flame | 6660 | 4 | 船頭が代金の代わりに置いていった。20ga 鋼芯スラッグを51発。拠点で開ける。 | cat=hard kg=1.59 2x1 parcel=a20_ap:51
+    cs_carton_074 | 12ga・7号散弾の試し包 | 試8発 | cs_carton.7 #967f64 #eb886b *flame | 170 | 1 | 故障した船の荷から回収した。12ga 7号散弾を8発。拠点で開ける。 | cat=hard kg=0.38 1x1 parcel=a12_tr:8
+    cs_carton_075 | 12ga・7号散弾の常用箱 | 常24発 | cs_carton.30 #7e7261 #fae59f *star | 490 | 1 | 渡し舟で島から届く。12ga 7号散弾を24発。拠点で開ける。 | cat=hard kg=1.02 1x1 parcel=a12_tr:24
+    cs_carton_076 | 12ga・7号散弾の補給箱 | 補41発 | cs_carton.32 #657348 #eb886b *fish | 840 | 1 | 出港前の船へ運ぶはずの品。12ga 7号散弾を41発。拠点で開ける。 | cat=hard kg=1.71 2x1 parcel=a12_tr:41
+    cs_carton_077 | 12ga・大粒散弾の試し包 | 試8発 | cs_carton.8 #60738a #f59465 *flower | 480 | 2 | 船の道具部屋で手入れされていた。12ga 大粒散弾を8発。拠点で開ける。 | cat=hard kg=0.38 1x1 parcel=a12_big:8
+    cs_carton_078 | 12ga・大粒散弾の常用箱 | 常24発 | cs_carton.20 #784b43 #eae5ba *eye | 1420 | 2 | 浮き桟橋の定番品。12ga 大粒散弾を24発。拠点で開ける。 | cat=hard kg=1.02 1x1 parcel=a12_big:24
+    cs_carton_079 | 12ga・大粒散弾の補給箱 | 補41発 | cs_carton.32 #a98557 #d4e9f7 *bars | 2430 | 2 | 新しい包み紙の端に潮の跡。12ga 大粒散弾を41発。拠点で開ける。 | cat=hard kg=1.71 2x1 parcel=a12_big:41
+    cs_carton_07a | 12ga・弱装散弾の試し包 | 試8発 | cs_carton.11 #667776 #d4e9f7 *sun | 380 | 2 | 新しい包み紙の端に潮の跡。12ga 弱装散弾を8発。拠点で開ける。 | cat=hard kg=0.38 1x1 parcel=a12_sub:8
+    cs_carton_07b | 12ga・弱装散弾の常用箱 | 常24発 | cs_carton.26 #425262 #e9ce88 *anchor | 1130 | 2 | 入江の奥の工場で作られる。12ga 弱装散弾を24発。拠点で開ける。 | cat=hard kg=1.02 1x1 parcel=a12_sub:24
+    cs_carton_07c | 12ga・弱装散弾の補給箱 | 補41発 | cs_carton.43 #88764a #c1e4be *shield | 1930 | 2 | 夜番の腰袋に収まっていた。12ga 弱装散弾を41発。拠点で開ける。 | cat=hard kg=1.71 2x1 parcel=a12_sub:41
+    cs_carton_07d | 12ga・荒波の試し包 | 試8発 | cs_carton.3 #6d7b92 #e9ce88 *mount | 690 | 3 | 古い型を直して作った。12ga 強装散弾「荒波」を8発。拠点で開ける。 | cat=hard kg=0.38 1x1 parcel=a12_mag:8
+    cs_carton_07e | 12ga・荒波の常用箱 | 常24発 | cs_carton.16 #546567 #d4e9f7 *crab | 2060 | 3 | 橋のたもとの工員が分けてくれた。12ga 強装散弾「荒波」を24発。拠点で開ける。 | cat=hard kg=1.02 1x1 parcel=a12_mag:24
+    cs_carton_07f | 12ga・荒波の補給箱 | 補41発 | cs_carton.41 #685b65 #fae59f *note | 3520 | 3 | 目印に白い糸が結んである。12ga 強装散弾「荒波」を41発。拠点で開ける。 | cat=hard kg=1.71 2x1 parcel=a12_mag:41
+    cs_carton_07g | 12ga・針千本の試し包 | 試8発 | cs_carton.13 #7e7261 #c1e4be *ring | 1350 | 4 | 渡し舟で島から届く。12ga 矢弾「針千本」を8発。拠点で開ける。 | cat=hard kg=0.38 1x1 parcel=a12_dart:8
+    cs_carton_07h | 12ga・針千本の常用箱 | 常24発 | cs_carton.25 #784b43 #79bdf1 *ring | 4040 | 4 | 港の検査を通った品。12ga 矢弾「針千本」を24発。拠点で開ける。 | cat=hard kg=1.02 1x1 parcel=a12_dart:24
+    cs_carton_07i | 12ga・針千本の補給箱 | 補41発 | cs_carton.41 #497264 #eb886b *maple | 6910 | 4 | 波打ち際の小さな店で売る。12ga 矢弾「針千本」を41発。拠点で開ける。 | cat=hard kg=1.71 2x1 parcel=a12_dart:41
+    cs_carton_07j | 12ga・ゴム弾の試し包 | 試8発 | cs_carton.2 #546551 #96d0d4 *leaf | 220 | 1 | 古い作業日誌の図案を起こした。12ga ゴム弾を8発。拠点で開ける。 | cat=hard kg=0.38 1x1 parcel=a12_rub:8
+    cs_carton_07k | 12ga・ゴム弾の常用箱 | 常24発 | cs_carton.25 #6e627d #fae59f *dot | 640 | 1 | 倉持ちの船主の特注品。12ga ゴム弾を24発。拠点で開ける。 | cat=hard kg=1.02 1x1 parcel=a12_rub:24
+    cs_carton_07l | 12ga・ゴム弾の補給箱 | 補41発 | cs_carton.46 #935632 #79bdf1 *flame | 1090 | 2 | 油紙に包んで船で送る。12ga ゴム弾を41発。拠点で開ける。 | cat=hard kg=1.71 2x1 parcel=a12_rub:41
+    cs_carton_07m | 12ga・軟鉛スラッグの試し包 | 試8発 | cs_carton.13 #657348 #79bdf1 *wave | 640 | 2 | 港の倉で整備した。12ga 軟鉛スラッグを8発。拠点で開ける。 | cat=hard kg=0.38 1x1 parcel=a12_sp:8
+    cs_carton_07n | 12ga・軟鉛スラッグの常用箱 | 常24発 | cs_carton.30 #88764a #94cbc3 *quarter | 1910 | 2 | 渡りの船が浜へ残した。12ga 軟鉛スラッグを24発。拠点で開ける。 | cat=hard kg=1.02 1x1 parcel=a12_sp:24
+    cs_carton_07o | 12ga・軟鉛スラッグの補給箱 | 補41発 | cs_carton.47 #4d7569 #e9ce88 *crane | 3270 | 2 | 月に一便の小船で届く。12ga 軟鉛スラッグを41発。拠点で開ける。 | cat=hard kg=1.71 2x1 parcel=a12_sp:41
+    cs_carton_07p | 12ga・飛魚の試し包 | 試8発 | cs_carton.7 #477476 #eae5ba *tower | 1050 | 3 | 埠頭の修理会に出た品。12ga 有翼弾「飛魚」を8発。拠点で開ける。 | cat=hard kg=0.38 1x1 parcel=a12_mt:8
+    cs_carton_07q | 12ga・飛魚の常用箱 | 常24発 | cs_carton.28 #935632 #79bdf1 *key | 3140 | 3 | 油紙に包んで船で送る。12ga 有翼弾「飛魚」を24発。拠点で開ける。 | cat=hard kg=1.02 1x1 parcel=a12_mt:24
+    cs_carton_07r | 12ga・飛魚の補給箱 | 補41発 | cs_carton.45 #9c5549 #eb886b *gear | 5360 | 3 | 代金は港を出た時に払う約束だった。12ga 有翼弾「飛魚」を41発。拠点で開ける。 | cat=hard kg=1.71 2x1 parcel=a12_mt:41
+    cs_carton_07s | 12ga・鋼杭弾の試し包 | 試8発 | cs_carton.13 #7c5853 #82d3d5 *cat | 1540 | 4 | 出荷の日に大雨が降った。12ga 鋼杭弾を8発。拠点で開ける。 | cat=hard kg=0.38 1x1 parcel=a12_ap:8
+    cs_carton_07t | 12ga・鋼杭弾の常用箱 | 常24発 | cs_carton.24 #596985 #d9d5fe *star4 | 4610 | 4 | 船から船へと渡り歩いた。12ga 鋼杭弾を24発。拠点で開ける。 | cat=hard kg=1.02 1x1 parcel=a12_ap:24
+    cs_carton_07u | 12ga・鋼杭弾の補給箱 | 補41発 | cs_carton.43 #406498 #d9d5fe *flower | 7870 | 4 | 三つの島が持ち回りで作る。12ga 鋼杭弾を41発。拠点で開ける。 | cat=hard kg=1.71 2x1 parcel=a12_ap:41
+    cs_carton_07v | 20ga・小鳥撃ち弾の試し包 | 試11発 | cs_carton.7 #425262 #96d0d4 *helm | 180 | 1 | 夜番の腰袋に収まっていた。20ga 小鳥撃ち弾を11発。拠点で開ける。 | cat=hard kg=0.39 1x1 parcel=a20_tr:11
+    cs_carton_07w | 20ga・小鳥撃ち弾の常用箱 | 常30発 | cs_carton.22 #5b7374 #94cbc3 *ship | 490 | 1 | 目印に白い糸が結んである。20ga 小鳥撃ち弾を30発。拠点で開ける。 | cat=hard kg=0.96 1x1 parcel=a20_tr:30
+    cs_carton_07x | 20ga・小鳥撃ち弾の補給箱 | 補51発 | cs_carton.37 #927053 #96d0d4 *star4 | 840 | 1 | 油染みの荷札が古さを語る。20ga 小鳥撃ち弾を51発。拠点で開ける。 | cat=hard kg=1.59 2x1 parcel=a20_tr:51
+    cs_carton_07y | 20ga・鹿撃ち散弾の試し包 | 試11発 | cs_carton.0 #353b45 #79bdf1 *star4 | 270 | 1 | 波打ち際の小さな店で売る。20ga バックショットを11発。拠点で開ける。 | cat=hard kg=0.39 1x1 parcel=a20_buck:11
+    cs_carton_07z | 20ga・鹿撃ち散弾の常用箱 | 常30発 | cs_carton.24 #5b7374 #f59465 *gear | 740 | 1 | 海沿いの作業場で仕上げた。20ga バックショットを30発。拠点で開ける。 | cat=hard kg=0.96 1x1 parcel=a20_buck:30
+    cs_carton_080 | 20ga・鹿撃ち散弾の補給箱 | 補51発 | cs_carton.34 #887158 #82d3d5 *ship | 1250 | 2 | 北向きの工房で一つずつ仕上げる。20ga バックショットを51発。拠点で開ける。 | cat=hard kg=1.59 2x1 parcel=a20_buck:51
+    cs_carton_081 | 20ga・松葉の試し包 | 試11発 | cs_carton.6 #406498 #e5ae59 *star4 | 1310 | 4 | 海霧の切れ間を縫って運び込んだ。20ga 矢弾「松葉」を11発。拠点で開ける。 | cat=hard kg=0.39 1x1 parcel=a20_dart:11
+    cs_carton_082 | 20ga・松葉の常用箱 | 常30発 | cs_carton.28 #9c5549 #79bdf1 *cat | 3550 | 4 | 代金は港を出た時に払う約束だった。20ga 矢弾「松葉」を30発。拠点で開ける。 | cat=hard kg=0.96 1x1 parcel=a20_dart:30
+    cs_carton_083 | 20ga・松葉の補給箱 | 補51発 | cs_carton.46 #346b77 #a5d4ad *flower | 6040 | 4 | 見本市でひときわ目を引いた。20ga 矢弾「松葉」を51発。拠点で開ける。 | cat=hard kg=1.59 2x1 parcel=a20_dart:51
+    cs_carton_084 | 20ga・ゴム弾の試し包 | 試11発 | cs_carton.12 #4d7569 #e9ce88 *bolt | 250 | 1 | 古い型を直して作った。20ga ゴム弾を11発。拠点で開ける。 | cat=hard kg=0.39 1x1 parcel=a20_rub:11
+    cs_carton_085 | 20ga・ゴム弾の常用箱 | 常30発 | cs_carton.20 #406498 #deadaf *arrow | 680 | 1 | その昔、灯台行きの船に積まれた。20ga ゴム弾を30発。拠点で開ける。 | cat=hard kg=0.96 1x1 parcel=a20_rub:30
+    cs_carton_086 | 20ga・ゴム弾の補給箱 | 補51発 | cs_carton.45 #685b65 #fae59f *note | 1150 | 2 | 月に一便の小船で届く。20ga ゴム弾を51発。拠点で開ける。 | cat=hard kg=1.59 2x1 parcel=a20_rub:51
+    cs_carton_087 | 20ga・スラッグの試し包 | 試11発 | cs_carton.12 #546567 #d4e9f7 *band | 520 | 2 | 川を下って浜へ届く。20ga スラッグを11発。拠点で開ける。 | cat=hard kg=0.39 1x1 parcel=a20_slug:11
+    cs_carton_088 | 20ga・スラッグの常用箱 | 常30発 | cs_carton.21 #60738a #82d3d5 *quarter | 1410 | 2 | 船の道具部屋で手入れされていた。20ga スラッグを30発。拠点で開ける。 | cat=hard kg=0.96 1x1 parcel=a20_slug:30
+    cs_carton_089 | 20ga・スラッグの補給箱 | 補51発 | cs_carton.40 #667776 #f59465 *crane | 2400 | 2 | 海霧の切れ間を縫って運び込んだ。20ga スラッグを51発。拠点で開ける。 | cat=hard kg=1.59 2x1 parcel=a20_slug:51
+    cs_carton_08a | 20ga・競技スラッグの試し包 | 試11発 | cs_carton.9 #717667 #f59465 *crown | 1040 | 3 | 埠頭の仲買が押さえた品。20ga 競技スラッグを11発。拠点で開ける。 | cat=hard kg=0.39 1x1 parcel=a20_mt:11
+    cs_carton_08b | 20ga・競技スラッグの常用箱 | 常30発 | cs_carton.16 #596985 #96d0d4 *maple | 2820 | 3 | 海辺で働く人に先に回された。20ga 競技スラッグを30発。拠点で開ける。 | cat=hard kg=0.96 1x1 parcel=a20_mt:30
+    cs_carton_08c | 20ga・競技スラッグの補給箱 | 補51発 | cs_carton.41 #784b43 #79bdf1 *tower | 4790 | 3 | 船台の職人が選んだ。20ga 競技スラッグを51発。拠点で開ける。 | cat=hard kg=1.59 2x1 parcel=a20_mt:51
+    cs_carton_08d | 20ga・鋼芯スラッグの試し包 | 試11発 | cs_carton.12 #a98557 #d9d5fe *crane | 1440 | 4 | 三つの島が持ち回りで作る。20ga 鋼芯スラッグを11発。拠点で開ける。 | cat=hard kg=0.39 1x1 parcel=a20_ap:11
+    cs_carton_08e | 20ga・鋼芯スラッグの常用箱 | 常30発 | cs_carton.22 #7e7261 #f59465 *arrow | 3920 | 4 | 埠頭の仲買が押さえた品。20ga 鋼芯スラッグを30発。拠点で開ける。 | cat=hard kg=0.96 1x1 parcel=a20_ap:30
+    cs_carton_08f | 20ga・鋼芯スラッグの補給箱 | 補51発 | cs_carton.47 #667776 #c1e4be *flame | 6660 | 4 | 船頭が代金の代わりに置いていった。20ga 鋼芯スラッグを51発。拠点で開ける。 | cat=hard kg=1.59 2x1 parcel=a20_ap:51
     cs_carton_08g | 5.6mm・淡雪の試し包 | 試31発 | cs_carton.11 #717667 #a5d4ad *eye | 260 | 1 | 船台の職人が選んだ。5.6mm 弾「淡雪」を31発。拠点で開ける。 | cat=hard kg=0.17 1x1 parcel=a22_shore:31
-    cs_carton_08h | 5.6mm・淡雪の常用箱 | 常90発 | cs_carton.19 #6e627d #79bdf1 *star4 | 740 | 1 | 箱に出荷の日だけを打った。5.6mm 弾「淡雪」を90発。拠点で開ける。 | cat=hard kg=0.38 1x1 parcel=a22_shore:90
+    cs_carton_08h | 5.6mm・淡雪の常用箱 | 常90発 | cs_carton.19 #6e627d #79bdf1 *star4 | 740 | 1 | 箱には出荷の日付しかない。5.6mm 弾「淡雪」を90発。拠点で開ける。 | cat=hard kg=0.38 1x1 parcel=a22_shore:90
     cs_carton_08i | 5.6mm・淡雪の補給箱 | 補153発 | cs_carton.44 #406498 #96d0d4 *crab | 1250 | 2 | 海霧の切れ間を縫って運び込んだ。5.6mm 弾「淡雪」を153発。拠点で開ける。 | cat=hard kg=0.6 2x1 parcel=a22_shore:153
     cs_carton_08j | 5.6mm・藻場の試し包 | 試31発 | cs_carton.8 #477476 #94cbc3 *snow | 420 | 2 | 故障した船の荷から回収した。5.6mm 弾「藻場」を31発。拠点で開ける。 | cat=hard kg=0.17 1x1 parcel=a22_sail:31
     cs_carton_08k | 5.6mm・藻場の常用箱 | 常90発 | cs_carton.20 #546567 #fae59f *star4 | 1200 | 2 | 桟橋の朝市に並ぶ品。5.6mm 弾「藻場」を90発。拠点で開ける。 | cat=hard kg=0.38 1x1 parcel=a22_sail:90
@@ -320,7 +320,7 @@ export default [
     cs_carton_08r | 5.6mm・砂粒の補給箱 | 補153発 | cs_carton.41 #927053 #e5ae59 *maple | 4370 | 4 | あの夜、波止場に残された一品。5.6mm 弾「砂粒」を153発。拠点で開ける。 | cat=hard kg=0.6 2x1 parcel=a22_offing:153
     cs_carton_08s | 9mm・凪足の試し包 | 試21発 | cs_carton.2 #406498 #79bdf1 *fish | 370 | 1 | 夜明けの船荷に紛れていた。9mm 弾「凪足」を21発。拠点で開ける。 | cat=hard kg=0.23 1x1 parcel=a9mm_shore:21
     cs_carton_08t | 9mm・凪足の常用箱 | 常60発 | cs_carton.16 #465c67 #94cbc3 *crab | 1050 | 2 | 故障した船の荷から回収した。9mm 弾「凪足」を60発。拠点で開ける。 | cat=hard kg=0.54 1x1 parcel=a9mm_shore:60
-    cs_carton_08u | 9mm・凪足の補給箱 | 補102発 | cs_carton.36 #4d7569 #fae59f *sun | 1770 | 2 | 積み荷には目印の白い糸が結ばれる。9mm 弾「凪足」を102発。拠点で開ける。 | cat=hard kg=0.88 2x1 parcel=a9mm_shore:102
+    cs_carton_08u | 9mm・凪足の補給箱 | 補102発 | cs_carton.36 #4d7569 #fae59f *sun | 1770 | 2 | 目印に白い糸が結んである。9mm 弾「凪足」を102発。拠点で開ける。 | cat=hard kg=0.88 2x1 parcel=a9mm_shore:102
     cs_carton_08v | 9mm・白帯の試し包 | 試21発 | cs_carton.0 #353b45 #c1e4be *anchor | 750 | 2 | 小島の工場の最後の出荷品。9mm 弾「白帯」を21発。拠点で開ける。 | cat=hard kg=0.23 1x1 parcel=a9mm_sail:21
     cs_carton_08w | 9mm・白帯の常用箱 | 常60発 | cs_carton.28 #997050 #79bdf1 *bird | 2150 | 2 | 浮き桟橋の定番品。9mm 弾「白帯」を60発。拠点で開ける。 | cat=hard kg=0.54 1x1 parcel=a9mm_sail:60
     cs_carton_08x | 9mm・白帯の補給箱 | 補102発 | cs_carton.40 #546551 #fae59f *dot | 3650 | 3 | 入江の奥の工場で作られる。9mm 弾「白帯」を102発。拠点で開ける。 | cat=hard kg=0.88 2x1 parcel=a9mm_sail:102
@@ -357,12 +357,12 @@ export default [
     cs_carton_09s | 5.7mm・糸雨の試し包 | 試21発 | cs_carton.8 #546551 #d4e9f7 *arrow | 860 | 1 | 渡りの船が浜へ残した。5.7mm 弾「糸雨」を21発。拠点で開ける。 | cat=hard kg=0.19 1x1 parcel=a57_shore:21
     cs_carton_09t | 5.7mm・糸雨の常用箱 | 常60発 | cs_carton.22 #657348 #deadaf *crown | 2450 | 2 | 浜の組合が数をそろえた。5.7mm 弾「糸雨」を60発。拠点で開ける。 | cat=hard kg=0.42 1x1 parcel=a57_shore:60
     cs_carton_09u | 5.7mm・糸雨の補給箱 | 補102発 | cs_carton.41 #935632 #e9ce88 *fish | 4170 | 3 | 出港前の船へ運ぶはずの品。5.7mm 弾「糸雨」を102発。拠点で開ける。 | cat=hard kg=0.68 2x1 parcel=a57_shore:102
-    cs_carton_09v | 5.7mm・潮風の試し包 | 試21発 | cs_carton.5 #4d7569 #deadaf *ship | 1420 | 2 | 積み荷には目印の白い糸が結ばれる。5.7mm 弾「潮風」を21発。拠点で開ける。 | cat=hard kg=0.19 1x1 parcel=a57_sail:21
-    cs_carton_09w | 5.7mm・潮風の常用箱 | 常60発 | cs_carton.19 #835245 #94cbc3 *drop | 4040 | 3 | 旧い型を直して作った。5.7mm 弾「潮風」を60発。拠点で開ける。 | cat=hard kg=0.42 1x1 parcel=a57_sail:60
+    cs_carton_09v | 5.7mm・潮風の試し包 | 試21発 | cs_carton.5 #4d7569 #deadaf *ship | 1420 | 2 | 目印に白い糸が結んである。5.7mm 弾「潮風」を21発。拠点で開ける。 | cat=hard kg=0.19 1x1 parcel=a57_sail:21
+    cs_carton_09w | 5.7mm・潮風の常用箱 | 常60発 | cs_carton.19 #835245 #94cbc3 *drop | 4040 | 3 | 古い型を直して作った。5.7mm 弾「潮風」を60発。拠点で開ける。 | cat=hard kg=0.42 1x1 parcel=a57_sail:60
     cs_carton_09x | 5.7mm・潮風の補給箱 | 補102発 | cs_carton.41 #417573 #96d0d4 *bird | 6870 | 3 | 夜番の腰袋に収まっていた。5.7mm 弾「潮風」を102発。拠点で開ける。 | cat=hard kg=0.68 2x1 parcel=a57_sail:102
     cs_carton_09y | 5.7mm・荒磯の試し包 | 試21発 | cs_carton.15 #477476 #c1e4be *flame | 2210 | 3 | 橋のたもとの工員が分けてくれた。5.7mm 弾「荒磯」を21発。拠点で開ける。 | cat=hard kg=0.19 1x1 parcel=a57_cove:21
     cs_carton_09z | 5.7mm・荒磯の常用箱 | 常60発 | cs_carton.25 #6d7b92 #eae5ba *crane | 6310 | 3 | 一年越しに注文主へ届いた。5.7mm 弾「荒磯」を60発。拠点で開ける。 | cat=hard kg=0.42 1x1 parcel=a57_cove:60
-    cs_carton_0a0 | 5.7mm・荒磯の補給箱 | 補102発 | cs_carton.37 #5b7374 #94cbc3 *crane | 10720 | 4 | 積み荷には目印の白い糸が結ばれる。5.7mm 弾「荒磯」を102発。拠点で開ける。 | cat=hard kg=0.68 2x1 parcel=a57_cove:102
+    cs_carton_0a0 | 5.7mm・荒磯の補給箱 | 補102発 | cs_carton.37 #5b7374 #94cbc3 *crane | 10720 | 4 | 目印に白い糸が結んである。5.7mm 弾「荒磯」を102発。拠点で開ける。 | cat=hard kg=0.68 2x1 parcel=a57_cove:102
     cs_carton_0a1 | 5.7mm・羽針の試し包 | 試21発 | cs_carton.4 #927053 #c1e4be *bolt | 3450 | 4 | 油染みの荷札が古さを語る。5.7mm 弾「羽針」を21発。拠点で開ける。 | cat=hard kg=0.19 1x1 parcel=a57_offing:21
     cs_carton_0a2 | 5.7mm・羽針の常用箱 | 常60発 | cs_carton.30 #465c67 #e5ae59 *quarter | 9860 | 4 | 運び手は渡し賃をこれで払った。5.7mm 弾「羽針」を60発。拠点で開ける。 | cat=hard kg=0.42 1x1 parcel=a57_offing:60
     cs_carton_0a3 | 5.7mm・羽針の補給箱 | 補102発 | cs_carton.43 #887158 #a5d4ad *star4 | 16760 | 4 | 見本市でひときわ目を引いた。5.7mm 弾「羽針」を102発。拠点で開ける。 | cat=hard kg=0.68 2x1 parcel=a57_offing:102
@@ -371,28 +371,28 @@ export default [
     cs_carton_0a6 | 5.45mm・青波の補給箱 | 補102発 | cs_carton.40 #406498 #eae5ba *crab | 3540 | 3 | 出荷の日に大雨が降った。5.45mm 弾「青波」を102発。拠点で開ける。 | cat=hard kg=1.08 2x1 parcel=a545_shore:102
     cs_carton_0a7 | 5.45mm・夜霧の試し包 | 試21発 | cs_carton.15 #935632 #e5ae59 *sun | 1550 | 2 | 船の整備帳に受領の印がある。5.45mm 弾「夜霧」を21発。拠点で開ける。 | cat=hard kg=0.27 1x1 parcel=a545_sail:21
     cs_carton_0a8 | 5.45mm・夜霧の常用箱 | 常60発 | cs_carton.31 #a98557 #fae59f *tri | 4410 | 3 | その昔、灯台行きの船に積まれた。5.45mm 弾「夜霧」を60発。拠点で開ける。 | cat=hard kg=0.66 1x1 parcel=a545_sail:60
-    cs_carton_0a9 | 5.45mm・夜霧の補給箱 | 補102発 | cs_carton.40 #346b77 #fae59f *band | 7500 | 3 | 係留索の切れ端で包んであった。5.45mm 弾「夜霧」を102発。拠点で開ける。 | cat=hard kg=1.08 2x1 parcel=a545_sail:102
+    cs_carton_0a9 | 5.45mm・夜霧の補給箱 | 補102発 | cs_carton.40 #346b77 #fae59f *band | 7500 | 3 | 係留索の切れ端で縛ってあった。5.45mm 弾「夜霧」を102発。拠点で開ける。 | cat=hard kg=1.08 2x1 parcel=a545_sail:102
     cs_carton_0aa | 5.45mm・砕貝の試し包 | 試21発 | cs_carton.7 #935632 #a5d4ad *sun | 2470 | 3 | 出港前の船へ運ぶはずの品。5.45mm 弾「砕貝」を21発。拠点で開ける。 | cat=hard kg=0.27 1x1 parcel=a545_cove:21
     cs_carton_0ab | 5.45mm・砕貝の常用箱 | 常60発 | cs_carton.20 #6d7b92 #82d3d5 *leaf | 7040 | 3 | 海霧の切れ間を縫って運び込んだ。5.45mm 弾「砕貝」を60発。拠点で開ける。 | cat=hard kg=0.66 1x1 parcel=a545_cove:60
     cs_carton_0ac | 5.45mm・砕貝の補給箱 | 補102発 | cs_carton.32 #7c5853 #82d3d5 *quarter | 11970 | 4 | 海霧の切れ間を縫って運び込んだ。5.45mm 弾「砕貝」を102発。拠点で開ける。 | cat=hard kg=1.08 2x1 parcel=a545_cove:102
     cs_carton_0ad | 5.45mm・雁列の試し包 | 試21発 | cs_carton.11 #927053 #deadaf *ring | 3730 | 4 | 桟橋の朝市に並ぶ品。5.45mm 弾「雁列」を21発。拠点で開ける。 | cat=hard kg=0.27 1x1 parcel=a545_offing:21
     cs_carton_0ae | 5.45mm・雁列の常用箱 | 常60発 | cs_carton.25 #425262 #fae59f *hex | 10650 | 4 | 渡りの船が浜へ残した。5.45mm 弾「雁列」を60発。拠点で開ける。 | cat=hard kg=0.66 1x1 parcel=a545_offing:60
     cs_carton_0af | 5.45mm・雁列の補給箱 | 補102発 | cs_carton.44 #887158 #deadaf *band | 18110 | 4 | 桟橋で拾った品書きにも載っていた。5.45mm 弾「雁列」を102発。拠点で開ける。 | cat=hard kg=1.08 2x1 parcel=a545_offing:102
-    cs_carton_0ag | 5.56mm・砂浜の試し包 | 試21発 | cs_carton.7 #406498 #96d0d4 *wave | 670 | 1 | 三つの島で持ち回りで作る。5.56mm 弾「砂浜」を21発。拠点で開ける。 | cat=hard kg=0.32 1x1 parcel=a556_shore:21
+    cs_carton_0ag | 5.56mm・砂浜の試し包 | 試21発 | cs_carton.7 #406498 #96d0d4 *wave | 670 | 1 | 三つの島が持ち回りで作る。5.56mm 弾「砂浜」を21発。拠点で開ける。 | cat=hard kg=0.32 1x1 parcel=a556_shore:21
     cs_carton_0ah | 5.56mm・砂浜の常用箱 | 常60発 | cs_carton.17 #935632 #e9ce88 *bird | 1900 | 2 | 港の倉で整備した。5.56mm 弾「砂浜」を60発。拠点で開ける。 | cat=hard kg=0.78 1x1 parcel=a556_shore:60
     cs_carton_0ai | 5.56mm・砂浜の補給箱 | 補102発 | cs_carton.47 #425262 #d4e9f7 *star | 3230 | 2 | 渡りの船が浜へ残した。5.56mm 弾「砂浜」を102発。拠点で開ける。 | cat=hard kg=1.29 2x1 parcel=a556_shore:102
-    cs_carton_0aj | 5.56mm・夜光の試し包 | 試21発 | cs_carton.11 #935632 #f59465 *bolt | 1380 | 2 | 箱に出荷の日だけを打った。5.56mm 弾「夜光」を21発。拠点で開ける。 | cat=hard kg=0.32 1x1 parcel=a556_sail:21
+    cs_carton_0aj | 5.56mm・夜光の試し包 | 試21発 | cs_carton.11 #935632 #f59465 *bolt | 1380 | 2 | 箱には出荷の日付しかない。5.56mm 弾「夜光」を21発。拠点で開ける。 | cat=hard kg=0.32 1x1 parcel=a556_sail:21
     cs_carton_0ak | 5.56mm・夜光の常用箱 | 常60発 | cs_carton.28 #5a704e #94cbc3 *shield | 3920 | 3 | 出港前の船へ運ぶはずの品。5.56mm 弾「夜光」を60発。拠点で開ける。 | cat=hard kg=0.78 1x1 parcel=a556_sail:60
     cs_carton_0al | 5.56mm・夜光の補給箱 | 補102発 | cs_carton.46 #7c5853 #e9ce88 *eye | 6660 | 3 | 倉の床板の下から出てきた。5.56mm 弾「夜光」を102発。拠点で開ける。 | cat=hard kg=1.29 2x1 parcel=a556_sail:102
-    cs_carton_0am | 5.56mm・石切の試し包 | 試21発 | cs_carton.7 #9c5549 #d4e9f7 *flame | 2360 | 3 | 係留索の切れ端で包んであった。5.56mm 弾「石切」を21発。拠点で開ける。 | cat=hard kg=0.32 1x1 parcel=a556_cove:21
-    cs_carton_0an | 5.56mm・石切の常用箱 | 常60発 | cs_carton.19 #6e627d #79bdf1 *dot | 6740 | 3 | 箱に出荷の日だけを打った。5.56mm 弾「石切」を60発。拠点で開ける。 | cat=hard kg=0.78 1x1 parcel=a556_cove:60
+    cs_carton_0am | 5.56mm・石切の試し包 | 試21発 | cs_carton.7 #9c5549 #d4e9f7 *flame | 2360 | 3 | 係留索の切れ端で縛ってあった。5.56mm 弾「石切」を21発。拠点で開ける。 | cat=hard kg=0.32 1x1 parcel=a556_cove:21
+    cs_carton_0an | 5.56mm・石切の常用箱 | 常60発 | cs_carton.19 #6e627d #79bdf1 *dot | 6740 | 3 | 箱には出荷の日付しかない。5.56mm 弾「石切」を60発。拠点で開ける。 | cat=hard kg=0.78 1x1 parcel=a556_cove:60
     cs_carton_0ao | 5.56mm・石切の補給箱 | 補102発 | cs_carton.38 #5b7374 #a5d4ad *flower | 11450 | 4 | 一年越しに注文主へ届いた。5.56mm 弾「石切」を102発。拠点で開ける。 | cat=hard kg=1.29 2x1 parcel=a556_cove:102
-    cs_carton_0ap | 5.56mm・雲間の試し包 | 試21発 | cs_carton.11 #685b65 #eb886b *crab | 4050 | 4 | 旧い型を直して作った。5.56mm 弾「雲間」を21発。拠点で開ける。 | cat=hard kg=0.32 1x1 parcel=a556_offing:21
+    cs_carton_0ap | 5.56mm・雲間の試し包 | 試21発 | cs_carton.11 #685b65 #eb886b *crab | 4050 | 4 | 古い型を直して作った。5.56mm 弾「雲間」を21発。拠点で開ける。 | cat=hard kg=0.32 1x1 parcel=a556_offing:21
     cs_carton_0aq | 5.56mm・雲間の常用箱 | 常60発 | cs_carton.25 #406498 #f59465 *quarter | 11570 | 4 | 船具屋の棚に長く置かれていた。5.56mm 弾「雲間」を60発。拠点で開ける。 | cat=hard kg=0.78 1x1 parcel=a556_offing:60
     cs_carton_0ar | 5.56mm・雲間の補給箱 | 補102発 | cs_carton.35 #9c5549 #f59465 *star | 19670 | 4 | 北向きの工房で一つずつ仕上げる。5.56mm 弾「雲間」を102発。拠点で開ける。 | cat=hard kg=1.29 2x1 parcel=a556_offing:102
     cs_carton_0as | 7.62mm短・岸辺の試し包 | 試18発 | cs_carton.7 #5a704e #e9ce88 *drop | 780 | 1 | 届け先の名だけ塩で消えた。7.62mm短 弾「岸辺」を18発。拠点で開ける。 | cat=hard kg=0.35 1x1 parcel=a762s_shore:18
     cs_carton_0at | 7.62mm短・岸辺の常用箱 | 常50発 | cs_carton.17 #353b45 #d4e9f7 *crown | 2150 | 2 | 保管箱には小さな潮だまりの跡。7.62mm短 弾「岸辺」を50発。拠点で開ける。 | cat=hard kg=0.87 1x1 parcel=a762s_shore:50
-    cs_carton_0au | 7.62mm短・岸辺の補給箱 | 補85発 | cs_carton.37 #406498 #d9d5fe *band | 3650 | 3 | 三つの島で持ち回りで作る。7.62mm短 弾「岸辺」を85発。拠点で開ける。 | cat=hard kg=1.43 2x1 parcel=a762s_shore:85
+    cs_carton_0au | 7.62mm短・岸辺の補給箱 | 補85発 | cs_carton.37 #406498 #d9d5fe *band | 3650 | 3 | 三つの島が持ち回りで作る。7.62mm短 弾「岸辺」を85発。拠点で開ける。 | cat=hard kg=1.43 2x1 parcel=a762s_shore:85
     cs_carton_0av | 7.62mm短・船底の試し包 | 試18発 | cs_carton.4 #887158 #82d3d5 *dot | 1460 | 2 | あの夜、波止場に残された一品。7.62mm短 弾「船底」を18発。拠点で開ける。 | cat=hard kg=0.35 1x1 parcel=a762s_sail:18
     cs_carton_0aw | 7.62mm短・船底の常用箱 | 常50発 | cs_carton.25 #9c5549 #fca34e *dot | 4030 | 3 | 橋のたもとの工員が分けてくれた。7.62mm短 弾「船底」を50発。拠点で開ける。 | cat=hard kg=0.87 1x1 parcel=a762s_sail:50
     cs_carton_0ax | 7.62mm短・船底の補給箱 | 補85発 | cs_carton.33 #6e627d #d9d5fe *leaf | 6850 | 3 | 船の整備帳に受領の印がある。7.62mm短 弾「船底」を85発。拠点で開ける。 | cat=hard kg=1.43 2x1 parcel=a762s_sail:85
@@ -414,7 +414,7 @@ export default [
     cs_carton_0bd | 6.8mm・玄武の試し包 | 試18発 | cs_carton.9 #997050 #d9d5fe *cat | 6000 | 5 | 引き揚げ船の整備班に好まれた。6.8mm 弾「玄武」を18発。拠点で開ける。 | cat=hard kg=0.37 1x1 parcel=a68_offing:18
     cs_carton_0be | 6.8mm・玄武の常用箱 | 常50発 | cs_carton.30 #7e7261 #e9ce88 *maple | 14740 | 5 | 入江の奥の工場で作られる。6.8mm 弾「玄武」を50発。拠点で開ける。 | cat=hard kg=0.92 1x1 parcel=a68_offing:50
     cs_carton_0bf | 6.8mm・玄武の補給箱 | 補85発 | cs_carton.41 #887158 #e5ae59 *drop | 25060 | 5 | 海沿いの作業場で仕上げた。6.8mm 弾「玄武」を85発。拠点で開ける。 | cat=hard kg=1.51 2x1 parcel=a68_offing:85
-    cs_carton_0bg | 7.62mm・瀬戸の試し包 | 試14発 | cs_carton.0 #497264 #79bdf1 *paw | 820 | 2 | 港の決める検査を通った品。7.62mm 弾「瀬戸」を14発。拠点で開ける。 | cat=hard kg=0.34 1x1 parcel=a762_shore:14
+    cs_carton_0bg | 7.62mm・瀬戸の試し包 | 試14発 | cs_carton.0 #497264 #79bdf1 *paw | 820 | 2 | 港の検査を通った品。7.62mm 弾「瀬戸」を14発。拠点で開ける。 | cat=hard kg=0.34 1x1 parcel=a762_shore:14
     cs_carton_0bh | 7.62mm・瀬戸の常用箱 | 常40発 | cs_carton.20 #6d7b92 #eae5ba *star4 | 2330 | 2 | 出荷の日に大雨が降った。7.62mm 弾「瀬戸」を40発。拠点で開ける。 | cat=hard kg=0.87 1x1 parcel=a762_shore:40
     cs_carton_0bi | 7.62mm・瀬戸の補給箱 | 補68発 | cs_carton.35 #477476 #eae5ba *arrow | 3960 | 3 | 埠頭の修理会に出た品。7.62mm 弾「瀬戸」を68発。拠点で開ける。 | cat=hard kg=1.43 2x1 parcel=a762_shore:68
     cs_carton_0bj | 7.62mm・水鳥の試し包 | 試14発 | cs_carton.8 #425262 #deadaf *ring | 1920 | 3 | 渡りの船が浜へ残した。7.62mm 弾「水鳥」を14発。拠点で開ける。 | cat=hard kg=0.34 1x1 parcel=a762_sail:14
@@ -432,8 +432,8 @@ export default [
     cs_carton_0bv | 8.6mm・潮路の試し包 | 試7発 | cs_carton.12 #477392 #fca34e *mount | 3430 | 3 | 新しい包み紙の端に潮の跡。8.6mm 弾「潮路」を7発。拠点で開ける。 | cat=hard kg=0.38 1x1 parcel=a86_sail:7
     cs_carton_0bw | 8.6mm・潮路の常用箱 | 常20発 | cs_carton.28 #7c5853 #d9d5fe *ship | 9800 | 3 | 波をかぶる職場からの注文品。8.6mm 弾「潮路」を20発。拠点で開ける。 | cat=hard kg=0.96 1x1 parcel=a86_sail:20
     cs_carton_0bx | 8.6mm・潮路の補給箱 | 補34発 | cs_carton.37 #546551 #94cbc3 *bolt | 16650 | 4 | 浜の組合が数をそろえた。8.6mm 弾「潮路」を34発。拠点で開ける。 | cat=hard kg=1.59 2x1 parcel=a86_sail:34
-    cs_carton_0by | 8.6mm・紅葉の試し包 | 試7発 | cs_carton.4 #967f64 #a5d4ad *ship | 4790 | 4 | 箱に出荷の日だけを打った。8.6mm 弾「紅葉」を7発。拠点で開ける。 | cat=hard kg=0.38 1x1 parcel=a86_cove:7
-    cs_carton_0bz | 8.6mm・紅葉の常用箱 | 常20発 | cs_carton.29 #497264 #79bdf1 *tower | 13670 | 4 | 港の決める検査を通った品。8.6mm 弾「紅葉」を20発。拠点で開ける。 | cat=hard kg=0.96 1x1 parcel=a86_cove:20
+    cs_carton_0by | 8.6mm・紅葉の試し包 | 試7発 | cs_carton.4 #967f64 #a5d4ad *ship | 4790 | 4 | 箱には出荷の日付しかない。8.6mm 弾「紅葉」を7発。拠点で開ける。 | cat=hard kg=0.38 1x1 parcel=a86_cove:7
+    cs_carton_0bz | 8.6mm・紅葉の常用箱 | 常20発 | cs_carton.29 #497264 #79bdf1 *tower | 13670 | 4 | 港の検査を通った品。8.6mm 弾「紅葉」を20発。拠点で開ける。 | cat=hard kg=0.96 1x1 parcel=a86_cove:20
     cs_carton_0c0 | 8.6mm・紅葉の補給箱 | 補34発 | cs_carton.41 #927053 #e5ae59 *flame | 23240 | 4 | 夜市にだけ荷を出す職人の品。8.6mm 弾「紅葉」を34発。拠点で開ける。 | cat=hard kg=1.59 2x1 parcel=a86_cove:34
     cs_carton_0c1 | 8.6mm・北窓の試し包 | 試7発 | cs_carton.2 #6e627d #c1e4be *sun | 6290 | 5 | 倉持ちの船主の特注品。8.6mm 弾「北窓」を7発。拠点で開ける。 | cat=hard kg=0.38 1x1 parcel=a86_offing:7
     cs_carton_0c2 | 8.6mm・北窓の常用箱 | 常20発 | cs_carton.20 #346b77 #fae59f *star4 | 17960 | 5 | 桟橋の朝市に並ぶ品。8.6mm 弾「北窓」を20発。拠点で開ける。 | cat=hard kg=0.96 1x1 parcel=a86_offing:20
@@ -444,37 +444,37 @@ export default [
     cs_carton_0c7 | 12.7mm・岬角の試し包 | 試4発 | cs_carton.2 #346b77 #c1e4be *arrow | 3430 | 3 | 油染みの荷札が古さを語る。12.7mm 弾「岬角」を4発。拠点で開ける。 | cat=hard kg=0.52 1x1 parcel=a127_sail:4
     cs_carton_0c8 | 12.7mm・岬角の常用箱 | 常10発 | cs_carton.31 #655446 #e5ae59 *crown | 8570 | 3 | あの夜、波止場に残された一品。12.7mm 弾「岬角」を10発。拠点で開ける。 | cat=hard kg=1.22 1x1 parcel=a127_sail:10
     cs_carton_0c9 | 12.7mm・岬角の補給箱 | 補17発 | cs_carton.34 #7e7261 #c1e4be *leaf | 14570 | 4 | 夜番の腰袋に収まっていた。12.7mm 弾「岬角」を17発。拠点で開ける。 | cat=hard kg=2.02 2x1 parcel=a127_sail:17
-    cs_carton_0ca | 12.7mm・碇綱の試し包 | 試4発 | cs_carton.5 #465c67 #deadaf *star | 5230 | 4 | 係留索の切れ端で包んであった。12.7mm 弾「碇綱」を4発。拠点で開ける。 | cat=hard kg=0.52 1x1 parcel=a127_cove:4
+    cs_carton_0ca | 12.7mm・碇綱の試し包 | 試4発 | cs_carton.5 #465c67 #deadaf *star | 5230 | 4 | 係留索の切れ端で縛ってあった。12.7mm 弾「碇綱」を4発。拠点で開ける。 | cat=hard kg=0.52 1x1 parcel=a127_cove:4
     cs_carton_0cb | 12.7mm・碇綱の常用箱 | 常10発 | cs_carton.31 #997050 #94cbc3 *shield | 13060 | 4 | 渡りの船が浜へ残した。12.7mm 弾「碇綱」を10発。拠点で開ける。 | cat=hard kg=1.22 1x1 parcel=a127_cove:10
     cs_carton_0cc | 12.7mm・碇綱の補給箱 | 補17発 | cs_carton.39 #685b65 #eb886b *bars | 22200 | 4 | 倉の床板の下から出てきた。12.7mm 弾「碇綱」を17発。拠点で開ける。 | cat=hard kg=2.02 2x1 parcel=a127_cove:17
     cs_carton_0cd | 12.7mm・海溝の試し包 | 試4発 | cs_carton.14 #927053 #79bdf1 *dot | 7270 | 5 | 埠頭の修理会に出た品。12.7mm 弾「海溝」を4発。拠点で開ける。 | cat=hard kg=0.52 1x1 parcel=a127_offing:4
     cs_carton_0ce | 12.7mm・海溝の常用箱 | 常10発 | cs_carton.16 #546551 #d9d5fe *crane | 18160 | 5 | 夜番の腰袋に収まっていた。12.7mm 弾「海溝」を10発。拠点で開ける。 | cat=hard kg=1.22 1x1 parcel=a127_offing:10
     cs_carton_0cf | 12.7mm・海溝の補給箱 | 補17発 | cs_carton.34 #9c5549 #94cbc3 *fish | 30870 | 5 | 川を下って浜へ届く。12.7mm 弾「海溝」を17発。拠点で開ける。 | cat=hard kg=2.02 2x1 parcel=a127_offing:17
-    cs_carton_0cg | 12号・岩塩の試し包 | 試8発 | cs_carton.12 #6e627d #c1e4be *paw | 180 | 1 | 運び手は渡し賃をこれで払った。12ga 散弾「岩塩」を8発。拠点で開ける。 | cat=hard kg=0.38 1x1 parcel=a12g_shore:8
-    cs_carton_0ch | 12号・岩塩の常用箱 | 常24発 | cs_carton.27 #6d7b92 #79bdf1 *sun | 540 | 1 | 夜明けの船荷に紛れていた。12ga 散弾「岩塩」を24発。拠点で開ける。 | cat=hard kg=1.02 1x1 parcel=a12g_shore:24
-    cs_carton_0ci | 12号・岩塩の補給箱 | 補41発 | cs_carton.44 #5b7374 #96d0d4 *ring | 930 | 1 | あの夜、波止場に残された一品。12ga 散弾「岩塩」を41発。拠点で開ける。 | cat=hard kg=1.71 2x1 parcel=a12g_shore:41
-    cs_carton_0cj | 12号・白泡の試し包 | 試8発 | cs_carton.6 #685b65 #fae59f *wave | 480 | 2 | 積み荷には目印の白い糸が結ばれる。12ga 散弾「白泡」を8発。拠点で開ける。 | cat=hard kg=0.38 1x1 parcel=a12g_sail:8
-    cs_carton_0ck | 12号・白泡の常用箱 | 常24発 | cs_carton.29 #9c5549 #fca34e *quarter | 1420 | 2 | 係留索の切れ端で包んであった。12ga 散弾「白泡」を24発。拠点で開ける。 | cat=hard kg=1.02 1x1 parcel=a12g_sail:24
-    cs_carton_0cl | 12号・白泡の補給箱 | 補41発 | cs_carton.44 #6d7b92 #f59465 *flame | 2430 | 2 | 夜明けの船荷に紛れていた。12ga 散弾「白泡」を41発。拠点で開ける。 | cat=hard kg=1.71 2x1 parcel=a12g_sail:41
-    cs_carton_0cm | 12号・渡船の試し包 | 試8発 | cs_carton.6 #346b77 #fca34e *note | 930 | 3 | 係留索の切れ端で包んであった。12ga 弾「渡船」を8発。拠点で開ける。 | cat=hard kg=0.38 1x1 parcel=a12g_cove:8
-    cs_carton_0cn | 12号・渡船の常用箱 | 常24発 | cs_carton.26 #546551 #fae59f *hex | 2770 | 3 | 夜番の腰袋に収まっていた。12ga 弾「渡船」を24発。拠点で開ける。 | cat=hard kg=1.02 1x1 parcel=a12g_cove:24
-    cs_carton_0co | 12号・渡船の補給箱 | 補41発 | cs_carton.34 #596985 #e5ae59 *tower | 4730 | 3 | 運び手は渡し賃をこれで払った。12ga 弾「渡船」を41発。拠点で開ける。 | cat=hard kg=1.71 2x1 parcel=a12g_cove:41
-    cs_carton_0cp | 12号・海胆の試し包 | 試8発 | cs_carton.4 #967f64 #fae59f *crane | 1480 | 4 | 船から船へと渡り歩いた。12ga 散弾「海胆」を8発。拠点で開ける。 | cat=hard kg=0.38 1x1 parcel=a12g_offing:8
-    cs_carton_0cq | 12号・海胆の常用箱 | 常24発 | cs_carton.25 #546567 #deadaf *wave | 4440 | 4 | 桟橋の朝市に並ぶ品。12ga 散弾「海胆」を24発。拠点で開ける。 | cat=hard kg=1.02 1x1 parcel=a12g_offing:24
-    cs_carton_0cr | 12号・海胆の補給箱 | 補41発 | cs_carton.40 #657348 #eb886b *band | 7570 | 4 | 届け先の名だけ塩で消えた。12ga 散弾「海胆」を41発。拠点で開ける。 | cat=hard kg=1.71 2x1 parcel=a12g_offing:41
-    cs_carton_0cs | 20号・黒砂の試し包 | 試11発 | cs_carton.6 #9c5549 #e9ce88 *tri | 220 | 1 | 大橋の下の売店が取り寄せた。20ga 散弾「黒砂」を11発。拠点で開ける。 | cat=hard kg=0.39 1x1 parcel=a20g_shore:11
-    cs_carton_0ct | 20号・黒砂の常用箱 | 常30発 | cs_carton.31 #717667 #82d3d5 *leaf | 590 | 1 | 引き揚げ船の整備班に好まれた。20ga 散弾「黒砂」を30発。拠点で開ける。 | cat=hard kg=0.96 1x1 parcel=a20g_shore:30
-    cs_carton_0cu | 20号・黒砂の補給箱 | 補51発 | cs_carton.44 #717667 #eae5ba *bolt | 990 | 1 | 港の決める検査を通った品。20ga 散弾「黒砂」を51発。拠点で開ける。 | cat=hard kg=1.59 2x1 parcel=a20g_shore:51
-    cs_carton_0cv | 20号・潮干の試し包 | 試11発 | cs_carton.11 #497264 #f59465 *quarter | 530 | 2 | 船の道具部屋で手入れされていた。20ga 散弾「潮干」を11発。拠点で開ける。 | cat=hard kg=0.39 1x1 parcel=a20g_sail:11
-    cs_carton_0cw | 20号・潮干の常用箱 | 常30発 | cs_carton.21 #546551 #e5ae59 *fish | 1440 | 2 | 古い作業日誌の図案を起こした。20ga 散弾「潮干」を30発。拠点で開ける。 | cat=hard kg=0.96 1x1 parcel=a20g_sail:30
-    cs_carton_0cx | 20号・潮干の補給箱 | 補51発 | cs_carton.45 #667776 #82d3d5 *moon | 2450 | 2 | 三つの島で持ち回りで作る。20ga 散弾「潮干」を51発。拠点で開ける。 | cat=hard kg=1.59 2x1 parcel=a20g_sail:51
-    cs_carton_0cy | 20号・小舟の試し包 | 試11発 | cs_carton.15 #417573 #deadaf *drop | 940 | 3 | 入江の奥の工場で作られる。20ga 弾「小舟」を11発。拠点で開ける。 | cat=hard kg=0.39 1x1 parcel=a20g_cove:11
-    cs_carton_0cz | 20号・小舟の常用箱 | 常30発 | cs_carton.25 #655446 #d9d5fe *moon | 2540 | 3 | 長旅の末に浜へ届いた。20ga 弾「小舟」を30発。拠点で開ける。 | cat=hard kg=0.96 1x1 parcel=a20g_cove:30
-    cs_carton_0d0 | 20号・小舟の補給箱 | 補51発 | cs_carton.44 #6e627d #d9d5fe *crab | 4320 | 3 | 倉持ちの船主の特注品。20ga 弾「小舟」を51発。拠点で開ける。 | cat=hard kg=1.59 2x1 parcel=a20g_cove:51
-    cs_carton_0d1 | 20号・汐矢の試し包 | 試11発 | cs_carton.6 #685b65 #d4e9f7 *mount | 1410 | 4 | 月に一便の小船で届く。20ga 散弾「汐矢」を11発。拠点で開ける。 | cat=hard kg=0.39 1x1 parcel=a20g_offing:11
-    cs_carton_0d2 | 20号・汐矢の常用箱 | 常30発 | cs_carton.19 #406498 #eb886b *mount | 3830 | 4 | 旧い型を直して作った。20ga 散弾「汐矢」を30発。拠点で開ける。 | cat=hard kg=0.96 1x1 parcel=a20g_offing:30
-    cs_carton_0d3 | 20号・汐矢の補給箱 | 補51発 | cs_carton.37 #7c5853 #c1e4be *bird | 6510 | 4 | その昔、灯台行きの船に積まれた。20ga 散弾「汐矢」を51発。拠点で開ける。 | cat=hard kg=1.59 2x1 parcel=a20g_offing:51
-    cs_carton_0d4 | 12.7mm・港開きの試し包 | 試4発 | cs_carton.14 #7c5853 #82d3d5 *flame | 2450 | 2 | 三つの島で持ち回りで作る。12.7mm 合図弾「港開き」を4発。拠点で開ける。 | cat=hard kg=0.54 1x1 parcel=a127_tk_dawn:4
+    cs_carton_0cg | 12ga・岩塩の試し包 | 試8発 | cs_carton.12 #6e627d #c1e4be *paw | 180 | 1 | 運び手は渡し賃をこれで払った。12ga 散弾「岩塩」を8発。拠点で開ける。 | cat=hard kg=0.38 1x1 parcel=a12g_shore:8
+    cs_carton_0ch | 12ga・岩塩の常用箱 | 常24発 | cs_carton.27 #6d7b92 #79bdf1 *sun | 540 | 1 | 夜明けの船荷に紛れていた。12ga 散弾「岩塩」を24発。拠点で開ける。 | cat=hard kg=1.02 1x1 parcel=a12g_shore:24
+    cs_carton_0ci | 12ga・岩塩の補給箱 | 補41発 | cs_carton.44 #5b7374 #96d0d4 *ring | 930 | 1 | あの夜、波止場に残された一品。12ga 散弾「岩塩」を41発。拠点で開ける。 | cat=hard kg=1.71 2x1 parcel=a12g_shore:41
+    cs_carton_0cj | 12ga・白泡の試し包 | 試8発 | cs_carton.6 #685b65 #fae59f *wave | 480 | 2 | 目印に白い糸が結んである。12ga 散弾「白泡」を8発。拠点で開ける。 | cat=hard kg=0.38 1x1 parcel=a12g_sail:8
+    cs_carton_0ck | 12ga・白泡の常用箱 | 常24発 | cs_carton.29 #9c5549 #fca34e *quarter | 1420 | 2 | 係留索の切れ端で縛ってあった。12ga 散弾「白泡」を24発。拠点で開ける。 | cat=hard kg=1.02 1x1 parcel=a12g_sail:24
+    cs_carton_0cl | 12ga・白泡の補給箱 | 補41発 | cs_carton.44 #6d7b92 #f59465 *flame | 2430 | 2 | 夜明けの船荷に紛れていた。12ga 散弾「白泡」を41発。拠点で開ける。 | cat=hard kg=1.71 2x1 parcel=a12g_sail:41
+    cs_carton_0cm | 12ga・渡船の試し包 | 試8発 | cs_carton.6 #346b77 #fca34e *note | 930 | 3 | 係留索の切れ端で縛ってあった。12ga 弾「渡船」を8発。拠点で開ける。 | cat=hard kg=0.38 1x1 parcel=a12g_cove:8
+    cs_carton_0cn | 12ga・渡船の常用箱 | 常24発 | cs_carton.26 #546551 #fae59f *hex | 2770 | 3 | 夜番の腰袋に収まっていた。12ga 弾「渡船」を24発。拠点で開ける。 | cat=hard kg=1.02 1x1 parcel=a12g_cove:24
+    cs_carton_0co | 12ga・渡船の補給箱 | 補41発 | cs_carton.34 #596985 #e5ae59 *tower | 4730 | 3 | 運び手は渡し賃をこれで払った。12ga 弾「渡船」を41発。拠点で開ける。 | cat=hard kg=1.71 2x1 parcel=a12g_cove:41
+    cs_carton_0cp | 12ga・海胆の試し包 | 試8発 | cs_carton.4 #967f64 #fae59f *crane | 1480 | 4 | 船から船へと渡り歩いた。12ga 散弾「海胆」を8発。拠点で開ける。 | cat=hard kg=0.38 1x1 parcel=a12g_offing:8
+    cs_carton_0cq | 12ga・海胆の常用箱 | 常24発 | cs_carton.25 #546567 #deadaf *wave | 4440 | 4 | 桟橋の朝市に並ぶ品。12ga 散弾「海胆」を24発。拠点で開ける。 | cat=hard kg=1.02 1x1 parcel=a12g_offing:24
+    cs_carton_0cr | 12ga・海胆の補給箱 | 補41発 | cs_carton.40 #657348 #eb886b *band | 7570 | 4 | 届け先の名だけ塩で消えた。12ga 散弾「海胆」を41発。拠点で開ける。 | cat=hard kg=1.71 2x1 parcel=a12g_offing:41
+    cs_carton_0cs | 20ga・黒砂の試し包 | 試11発 | cs_carton.6 #9c5549 #e9ce88 *tri | 220 | 1 | 大橋の下の売店が取り寄せた。20ga 散弾「黒砂」を11発。拠点で開ける。 | cat=hard kg=0.39 1x1 parcel=a20g_shore:11
+    cs_carton_0ct | 20ga・黒砂の常用箱 | 常30発 | cs_carton.31 #717667 #82d3d5 *leaf | 590 | 1 | 引き揚げ船の整備班に好まれた。20ga 散弾「黒砂」を30発。拠点で開ける。 | cat=hard kg=0.96 1x1 parcel=a20g_shore:30
+    cs_carton_0cu | 20ga・黒砂の補給箱 | 補51発 | cs_carton.44 #717667 #eae5ba *bolt | 990 | 1 | 港の検査を通った品。20ga 散弾「黒砂」を51発。拠点で開ける。 | cat=hard kg=1.59 2x1 parcel=a20g_shore:51
+    cs_carton_0cv | 20ga・潮干の試し包 | 試11発 | cs_carton.11 #497264 #f59465 *quarter | 530 | 2 | 船の道具部屋で手入れされていた。20ga 散弾「潮干」を11発。拠点で開ける。 | cat=hard kg=0.39 1x1 parcel=a20g_sail:11
+    cs_carton_0cw | 20ga・潮干の常用箱 | 常30発 | cs_carton.21 #546551 #e5ae59 *fish | 1440 | 2 | 古い作業日誌の図案を起こした。20ga 散弾「潮干」を30発。拠点で開ける。 | cat=hard kg=0.96 1x1 parcel=a20g_sail:30
+    cs_carton_0cx | 20ga・潮干の補給箱 | 補51発 | cs_carton.45 #667776 #82d3d5 *moon | 2450 | 2 | 三つの島が持ち回りで作る。20ga 散弾「潮干」を51発。拠点で開ける。 | cat=hard kg=1.59 2x1 parcel=a20g_sail:51
+    cs_carton_0cy | 20ga・小舟の試し包 | 試11発 | cs_carton.15 #417573 #deadaf *drop | 940 | 3 | 入江の奥の工場で作られる。20ga 弾「小舟」を11発。拠点で開ける。 | cat=hard kg=0.39 1x1 parcel=a20g_cove:11
+    cs_carton_0cz | 20ga・小舟の常用箱 | 常30発 | cs_carton.25 #655446 #d9d5fe *moon | 2540 | 3 | 長旅の末に浜へ届いた。20ga 弾「小舟」を30発。拠点で開ける。 | cat=hard kg=0.96 1x1 parcel=a20g_cove:30
+    cs_carton_0d0 | 20ga・小舟の補給箱 | 補51発 | cs_carton.44 #6e627d #d9d5fe *crab | 4320 | 3 | 倉持ちの船主の特注品。20ga 弾「小舟」を51発。拠点で開ける。 | cat=hard kg=1.59 2x1 parcel=a20g_cove:51
+    cs_carton_0d1 | 20ga・汐矢の試し包 | 試11発 | cs_carton.6 #685b65 #d4e9f7 *mount | 1410 | 4 | 月に一便の小船で届く。20ga 散弾「汐矢」を11発。拠点で開ける。 | cat=hard kg=0.39 1x1 parcel=a20g_offing:11
+    cs_carton_0d2 | 20ga・汐矢の常用箱 | 常30発 | cs_carton.19 #406498 #eb886b *mount | 3830 | 4 | 古い型を直して作った。20ga 散弾「汐矢」を30発。拠点で開ける。 | cat=hard kg=0.96 1x1 parcel=a20g_offing:30
+    cs_carton_0d3 | 20ga・汐矢の補給箱 | 補51発 | cs_carton.37 #7c5853 #c1e4be *bird | 6510 | 4 | その昔、灯台行きの船に積まれた。20ga 散弾「汐矢」を51発。拠点で開ける。 | cat=hard kg=1.59 2x1 parcel=a20g_offing:51
+    cs_carton_0d4 | 12.7mm・港開きの試し包 | 試4発 | cs_carton.14 #7c5853 #82d3d5 *flame | 2450 | 2 | 三つの島が持ち回りで作る。12.7mm 合図弾「港開き」を4発。拠点で開ける。 | cat=hard kg=0.54 1x1 parcel=a127_tk_dawn:4
     cs_carton_0d5 | 12.7mm・港開きの常用箱 | 常10発 | cs_carton.18 #a98557 #d4e9f7 *flower | 6120 | 3 | 小島の工場の最後の出荷品。12.7mm 合図弾「港開き」を10発。拠点で開ける。 | cat=hard kg=1.25 1x1 parcel=a127_tk_dawn:10
     cs_carton_0d6 | 12.7mm・港開きの補給箱 | 補17発 | cs_carton.43 #477392 #deadaf *fish | 10410 | 3 | 新しい包み紙の端に潮の跡。12.7mm 合図弾「港開き」を17発。拠点で開ける。 | cat=hard kg=2.09 2x1 parcel=a127_tk_dawn:17
     cs_carton_0d7 | 8.6mm・岸の雪の試し包 | 試7発 | cs_carton.0 #346b77 #96d0d4 *gear | 1860 | 2 | 夜市にだけ荷を出す職人の品。8.6mm 静音弾「岸の雪」を7発。拠点で開ける。 | cat=hard kg=0.4 1x1 parcel=a86_tk_bank:7
@@ -483,9 +483,9 @@ export default [
     cs_carton_0da | 5.6mm・麦くずの試し包 | 試31発 | cs_carton.2 #667776 #fae59f *star | 290 | 1 | 保管箱には小さな潮だまりの跡。5.6mm 残り弾「麦くず」を31発。拠点で開ける。 | cat=hard kg=0.19 1x1 parcel=a22_tk_straw:31
     cs_carton_0db | 5.6mm・麦くずの常用箱 | 常90発 | cs_carton.30 #546551 #96d0d4 *arrow | 830 | 1 | 古い作業日誌の図案を起こした。5.6mm 残り弾「麦くず」を90発。拠点で開ける。 | cat=hard kg=0.42 1x1 parcel=a22_tk_straw:90
     cs_carton_0dc | 5.6mm・麦くずの補給箱 | 補153発 | cs_carton.39 #7e7261 #deadaf *maple | 1410 | 2 | 渡りの船が浜へ残した。5.6mm 残り弾「麦くず」を153発。拠点で開ける。 | cat=hard kg=0.68 2x1 parcel=a22_tk_straw:153
-    cs_carton_0dd | 20号・船の雨の試し包 | 試11発 | cs_carton.9 #465c67 #fae59f *paw | 250 | 1 | 係留索の切れ端で包んであった。20ga 細粒弾「船の雨」を11発。拠点で開ける。 | cat=hard kg=0.36 1x1 parcel=a20_tk_rain:11
-    cs_carton_0de | 20号・船の雨の常用箱 | 常30発 | cs_carton.20 #935632 #e5ae59 *band | 680 | 1 | 潮が引いた時だけ開く工房から来た。20ga 細粒弾「船の雨」を30発。拠点で開ける。 | cat=hard kg=0.87 1x1 parcel=a20_tk_rain:30
-    cs_carton_0df | 20号・船の雨の補給箱 | 補51発 | cs_carton.45 #9c5549 #d4e9f7 *hex | 1150 | 2 | 川を下って浜へ届く。20ga 細粒弾「船の雨」を51発。拠点で開ける。 | cat=hard kg=1.44 2x1 parcel=a20_tk_rain:51
+    cs_carton_0dd | 20ga・船の雨の試し包 | 試11発 | cs_carton.9 #465c67 #fae59f *paw | 250 | 1 | 係留索の切れ端で縛ってあった。20ga 細粒弾「船の雨」を11発。拠点で開ける。 | cat=hard kg=0.36 1x1 parcel=a20_tk_rain:11
+    cs_carton_0de | 20ga・船の雨の常用箱 | 常30発 | cs_carton.20 #935632 #e5ae59 *band | 680 | 1 | 潮が引いた時だけ開く工房から来た。20ga 細粒弾「船の雨」を30発。拠点で開ける。 | cat=hard kg=0.87 1x1 parcel=a20_tk_rain:30
+    cs_carton_0df | 20ga・船の雨の補給箱 | 補51発 | cs_carton.45 #9c5549 #d4e9f7 *hex | 1150 | 2 | 川を下って浜へ届く。20ga 細粒弾「船の雨」を51発。拠点で開ける。 | cat=hard kg=1.44 2x1 parcel=a20_tk_rain:51
     cs_carton_0dg | 9mm・木の栓の試し包 | 試21発 | cs_carton.6 #465c67 #e5ae59 *tower | 410 | 1 | 潮が引いた時だけ開く工房から来た。9mm 軽弾「木の栓」を21発。拠点で開ける。 | cat=hard kg=0.32 1x1 parcel=a9_tk_cork:21
     cs_carton_0dh | 9mm・木の栓の常用箱 | 常60発 | cs_carton.23 #887158 #eae5ba *leaf | 1170 | 2 | 見本市でひときわ目を引いた。9mm 軽弾「木の栓」を60発。拠点で開ける。 | cat=hard kg=0.78 1x1 parcel=a9_tk_cork:60
     cs_carton_0di | 9mm・木の栓の補給箱 | 補102発 | cs_carton.44 #353b45 #94cbc3 *bars | 1980 | 2 | 波打ち際の小さな店で売る。9mm 軽弾「木の栓」を102発。拠点で開ける。 | cat=hard kg=1.29 2x1 parcel=a9_tk_cork:102
@@ -497,11 +497,11 @@ export default [
     cs_carton_0do | 11.4mm・焼き石の補給箱 | 補85発 | cs_carton.41 #655446 #f59465 *band | 3560 | 3 | 海沿いの作業場で仕上げた。11.4mm 重弾「焼き石」を85発。拠点で開ける。 | cat=hard kg=1.93 2x1 parcel=a45_tk_stone:85
     cs_carton_0dp | 12.7mm・大うねりの試し包 | 試4発 | cs_carton.2 #477392 #96d0d4 *ship | 2620 | 2 | 船頭が代金の代わりに置いていった。12.7mm 押し弾「大うねり」を4発。拠点で開ける。 | cat=hard kg=0.52 1x1 parcel=a127_tk_tide:4
     cs_carton_0dq | 12.7mm・大うねりの常用箱 | 常10発 | cs_carton.22 #6e627d #c1e4be *ship | 6530 | 3 | 橋のたもとの工員が分けてくれた。12.7mm 押し弾「大うねり」を10発。拠点で開ける。 | cat=hard kg=1.21 1x1 parcel=a127_tk_tide:10
-    cs_carton_0dr | 12.7mm・大うねりの補給箱 | 補17発 | cs_carton.46 #7c5853 #82d3d5 *crab | 11100 | 4 | 三つの島で持ち回りで作る。12.7mm 押し弾「大うねり」を17発。拠点で開ける。 | cat=hard kg=2 2x1 parcel=a127_tk_tide:17
+    cs_carton_0dr | 12.7mm・大うねりの補給箱 | 補17発 | cs_carton.46 #7c5853 #82d3d5 *crab | 11100 | 4 | 三つの島が持ち回りで作る。12.7mm 押し弾「大うねり」を17発。拠点で開ける。 | cat=hard kg=2 2x1 parcel=a127_tk_tide:17
     cs_carton_0ds | 8.6mm・沖の実の試し包 | 試7発 | cs_carton.3 #7c5853 #82d3d5 *crane | 1860 | 2 | 海霧の切れ間を縫って運び込んだ。8.6mm 重弾「沖の実」を7発。拠点で開ける。 | cat=hard kg=0.38 1x1 parcel=a86_tk_cork:7
     cs_carton_0dt | 8.6mm・沖の実の常用箱 | 常20発 | cs_carton.25 #9c5549 #79bdf1 *crane | 5310 | 3 | 大橋の下の売店が取り寄せた。8.6mm 重弾「沖の実」を20発。拠点で開ける。 | cat=hard kg=0.96 1x1 parcel=a86_tk_cork:20
     cs_carton_0du | 8.6mm・沖の実の補給箱 | 補34発 | cs_carton.46 #497264 #94cbc3 *helm | 9020 | 3 | 波打ち際の小さな店で売る。8.6mm 重弾「沖の実」を34発。拠点で開ける。 | cat=hard kg=1.59 2x1 parcel=a86_tk_cork:34
-    cs_carton_0dv | 6.8mm・松あかりの試し包 | 試18発 | cs_carton.1 #6e627d #79bdf1 *shield | 1380 | 2 | 箱に出荷の日だけを打った。6.8mm 曳光弾「松あかり」を18発。拠点で開ける。 | cat=hard kg=0.35 1x1 parcel=a68_tk_pine:18
+    cs_carton_0dv | 6.8mm・松あかりの試し包 | 試18発 | cs_carton.1 #6e627d #79bdf1 *shield | 1380 | 2 | 箱には出荷の日付しかない。6.8mm 曳光弾「松あかり」を18発。拠点で開ける。 | cat=hard kg=0.35 1x1 parcel=a68_tk_pine:18
     cs_carton_0dw | 6.8mm・松あかりの常用箱 | 常50発 | cs_carton.21 #784b43 #e9ce88 *mount | 3830 | 3 | 船台の職人が選んだ。6.8mm 曳光弾「松あかり」を50発。拠点で開ける。 | cat=hard kg=0.87 1x1 parcel=a68_tk_pine:50
     cs_carton_0dx | 6.8mm・松あかりの補給箱 | 補85発 | cs_carton.44 #465c67 #eae5ba *quarter | 6510 | 3 | 潮が引いた時だけ開く工房から来た。6.8mm 曳光弾「松あかり」を85発。拠点で開ける。 | cat=hard kg=1.43 2x1 parcel=a68_tk_pine:85
     cs_carton_0dy | 9.1mm・笹舟の試し包 | 試18発 | cs_carton.7 #667776 #eae5ba *snow | 850 | 2 | 海霧の切れ間を縫って運び込んだ。9.1mm 軽弾「笹舟」を18発。拠点で開ける。 | cat=hard kg=0.32 1x1 parcel=a357_tk_boat:18
@@ -510,16 +510,16 @@ export default [
     cs_carton_0e1 | 5.7mm・朝もやの試し包 | 試21発 | cs_carton.3 #477476 #d4e9f7 *wave | 1570 | 2 | 故障した船の荷から回収した。5.7mm 静音弾「朝もや」を21発。拠点で開ける。 | cat=hard kg=0.23 1x1 parcel=a57_tk_frost:21
     cs_carton_0e2 | 5.7mm・朝もやの常用箱 | 常60発 | cs_carton.21 #5a704e #e9ce88 *hex | 4470 | 3 | 出港前の船へ運ぶはずの品。5.7mm 静音弾「朝もや」を60発。拠点で開ける。 | cat=hard kg=0.54 1x1 parcel=a57_tk_frost:60
     cs_carton_0e3 | 5.7mm・朝もやの補給箱 | 補102発 | cs_carton.41 #a98557 #e5ae59 *mount | 7600 | 3 | 波をかぶる職場からの注文品。5.7mm 静音弾「朝もや」を102発。拠点で開ける。 | cat=hard kg=0.88 2x1 parcel=a57_tk_frost:102
-    cs_carton_0e4 | 12号・五つ浮きの試し包 | 試8発 | cs_carton.10 #a98557 #fae59f *crane | 540 | 2 | 保管箱には小さな潮だまりの跡。12ga 大粒弾「五つ浮き」を8発。拠点で開ける。 | cat=hard kg=0.38 1x1 parcel=a12_tk_float:8
-    cs_carton_0e5 | 12号・五つ浮きの常用箱 | 常24発 | cs_carton.22 #935632 #a5d4ad *hex | 1620 | 2 | 港の倉で整備した。12ga 大粒弾「五つ浮き」を24発。拠点で開ける。 | cat=hard kg=1 1x1 parcel=a12_tk_float:24
-    cs_carton_0e6 | 12号・五つ浮きの補給箱 | 補41発 | cs_carton.35 #9c5549 #d4e9f7 *ship | 2770 | 2 | 川を下って浜へ届く。12ga 大粒弾「五つ浮き」を41発。拠点で開ける。 | cat=hard kg=1.66 2x1 parcel=a12_tk_float:41
-    cs_carton_0e7 | 7.62mm短・渡り板の試し包 | 試18発 | cs_carton.2 #6e627d #82d3d5 *moon | 1000 | 2 | 箱に出荷の日だけを打った。7.62mm短 重弾「渡り板」を18発。拠点で開ける。 | cat=hard kg=0.37 1x1 parcel=a762s_tk_plank:18
-    cs_carton_0e8 | 7.62mm短・渡り板の常用箱 | 常50発 | cs_carton.24 #7c5853 #d9d5fe *eye | 2760 | 2 | 三つの島で持ち回りで作る。7.62mm短 重弾「渡り板」を50発。拠点で開ける。 | cat=hard kg=0.92 1x1 parcel=a762s_tk_plank:50
+    cs_carton_0e4 | 12ga・五つ浮きの試し包 | 試8発 | cs_carton.10 #a98557 #fae59f *crane | 540 | 2 | 保管箱には小さな潮だまりの跡。12ga 大粒弾「五つ浮き」を8発。拠点で開ける。 | cat=hard kg=0.38 1x1 parcel=a12_tk_float:8
+    cs_carton_0e5 | 12ga・五つ浮きの常用箱 | 常24発 | cs_carton.22 #935632 #a5d4ad *hex | 1620 | 2 | 港の倉で整備した。12ga 大粒弾「五つ浮き」を24発。拠点で開ける。 | cat=hard kg=1 1x1 parcel=a12_tk_float:24
+    cs_carton_0e6 | 12ga・五つ浮きの補給箱 | 補41発 | cs_carton.35 #9c5549 #d4e9f7 *ship | 2770 | 2 | 川を下って浜へ届く。12ga 大粒弾「五つ浮き」を41発。拠点で開ける。 | cat=hard kg=1.66 2x1 parcel=a12_tk_float:41
+    cs_carton_0e7 | 7.62mm短・渡り板の試し包 | 試18発 | cs_carton.2 #6e627d #82d3d5 *moon | 1000 | 2 | 箱には出荷の日付しかない。7.62mm短 重弾「渡り板」を18発。拠点で開ける。 | cat=hard kg=0.37 1x1 parcel=a762s_tk_plank:18
+    cs_carton_0e8 | 7.62mm短・渡り板の常用箱 | 常50発 | cs_carton.24 #7c5853 #d9d5fe *eye | 2760 | 2 | 三つの島が持ち回りで作る。7.62mm短 重弾「渡り板」を50発。拠点で開ける。 | cat=hard kg=0.92 1x1 parcel=a762s_tk_plank:50
     cs_carton_0e9 | 7.62mm短・渡り板の補給箱 | 補85発 | cs_carton.42 #6e627d #deadaf *crane | 4690 | 3 | 故障した船の荷から回収した。7.62mm短 重弾「渡り板」を85発。拠点で開ける。 | cat=hard kg=1.51 2x1 parcel=a762s_tk_plank:85
     cs_carton_0ea | 5.56mm・木かげの試し包 | 試21発 | cs_carton.14 #417573 #79bdf1 *tri | 1330 | 2 | 港の倉で整備した。5.56mm 静音弾「木かげ」を21発。拠点で開ける。 | cat=hard kg=0.32 1x1 parcel=a556_tk_shade:21
     cs_carton_0eb | 5.56mm・木かげの常用箱 | 常60発 | cs_carton.30 #685b65 #79bdf1 *star4 | 3800 | 3 | 出荷の日に大雨が降った。5.56mm 静音弾「木かげ」を60発。拠点で開ける。 | cat=hard kg=0.78 1x1 parcel=a556_tk_shade:60
-    cs_carton_0ec | 5.56mm・木かげの補給箱 | 補102発 | cs_carton.34 #406498 #deadaf *crab | 6460 | 3 | 旧い型を直して作った。5.56mm 静音弾「木かげ」を102発。拠点で開ける。 | cat=hard kg=1.29 2x1 parcel=a556_tk_shade:102
-    cs_carton_0ed | 6.8mm・桃のほおの試し包 | 試18発 | cs_carton.13 #6d7b92 #deadaf *star4 | 1330 | 3 | 旧い型を直して作った。6.8mm 軟頭弾「桃のほお」を18発。拠点で開ける。 | cat=hard kg=0.33 1x1 parcel=a68_tk_dawn:18
+    cs_carton_0ec | 5.56mm・木かげの補給箱 | 補102発 | cs_carton.34 #406498 #deadaf *crab | 6460 | 3 | 古い型を直して作った。5.56mm 静音弾「木かげ」を102発。拠点で開ける。 | cat=hard kg=1.29 2x1 parcel=a556_tk_shade:102
+    cs_carton_0ed | 6.8mm・桃のほおの試し包 | 試18発 | cs_carton.13 #6d7b92 #deadaf *star4 | 1330 | 3 | 古い型を直して作った。6.8mm 軟頭弾「桃のほお」を18発。拠点で開ける。 | cat=hard kg=0.33 1x1 parcel=a68_tk_dawn:18
     cs_carton_0ee | 6.8mm・桃のほおの常用箱 | 常50発 | cs_carton.26 #927053 #82d3d5 *star | 3680 | 3 | あの夜、波止場に残された一品。6.8mm 軟頭弾「桃のほお」を50発。拠点で開ける。 | cat=hard kg=0.81 1x1 parcel=a68_tk_dawn:50
     cs_carton_0ef | 6.8mm・桃のほおの補給箱 | 補85発 | cs_carton.33 #4d7569 #d4e9f7 *note | 6250 | 3 | 沖合の船団から届いた。6.8mm 軟頭弾「桃のほお」を85発。拠点で開ける。 | cat=hard kg=1.34 2x1 parcel=a68_tk_dawn:85
     cs_carton_0eg | 5.6mm・水の星の試し包 | 試31発 | cs_carton.7 #7c5853 #eae5ba *hex | 640 | 3 | 出荷の日に大雨が降った。5.6mm 曳光弾「水の星」を31発。拠点で開ける。 | cat=hard kg=0.16 1x1 parcel=a22_tk_glow:31
@@ -527,20 +527,20 @@ export default [
     cs_carton_0ei | 5.6mm・水の星の補給箱 | 補153発 | cs_carton.36 #935632 #82d3d5 *hex | 3130 | 3 | 船の整備帳に受領の印がある。5.6mm 曳光弾「水の星」を153発。拠点で開ける。 | cat=hard kg=0.52 2x1 parcel=a22_tk_glow:153
     cs_carton_0ej | 5.7mm・笹の先の試し包 | 試21発 | cs_carton.10 #784b43 #eae5ba *hex | 1910 | 3 | 船の道具部屋で手入れされていた。5.7mm 硬芯弾「笹の先」を21発。拠点で開ける。 | cat=hard kg=0.19 1x1 parcel=a57_tk_reed:21
     cs_carton_0ek | 5.7mm・笹の先の常用箱 | 常60発 | cs_carton.16 #353b45 #94cbc3 *star | 5450 | 3 | 保管箱には小さな潮だまりの跡。5.7mm 硬芯弾「笹の先」を60発。拠点で開ける。 | cat=hard kg=0.42 1x1 parcel=a57_tk_reed:60
-    cs_carton_0el | 5.7mm・笹の先の補給箱 | 補102発 | cs_carton.32 #6e627d #f59465 *wave | 9260 | 3 | 箱に出荷の日だけを打った。5.7mm 硬芯弾「笹の先」を102発。拠点で開ける。 | cat=hard kg=0.68 2x1 parcel=a57_tk_reed:102
-    cs_carton_0em | 20号・川原石の試し包 | 試11発 | cs_carton.7 #6d7b92 #f59465 *paw | 1310 | 3 | 船具屋の棚に長く置かれていた。20ga 一粒弾「川原石」を11発。拠点で開ける。 | cat=hard kg=0.42 1x1 parcel=a20_tk_jet:11
-    cs_carton_0en | 20号・川原石の常用箱 | 常30発 | cs_carton.27 #6a7180 #96d0d4 *arrow | 3550 | 3 | 夜市にだけ荷を出す職人の品。20ga 一粒弾「川原石」を30発。拠点で開ける。 | cat=hard kg=1.02 1x1 parcel=a20_tk_jet:30
-    cs_carton_0eo | 20号・川原石の補給箱 | 補51発 | cs_carton.32 #655446 #deadaf *band | 6040 | 3 | 桟橋で拾った品書きにも載っていた。20ga 一粒弾「川原石」を51発。拠点で開ける。 | cat=hard kg=1.7 2x1 parcel=a20_tk_jet:51
+    cs_carton_0el | 5.7mm・笹の先の補給箱 | 補102発 | cs_carton.32 #6e627d #f59465 *wave | 9260 | 3 | 箱には出荷の日付しかない。5.7mm 硬芯弾「笹の先」を102発。拠点で開ける。 | cat=hard kg=0.68 2x1 parcel=a57_tk_reed:102
+    cs_carton_0em | 20ga・川原石の試し包 | 試11発 | cs_carton.7 #6d7b92 #f59465 *paw | 1310 | 3 | 船具屋の棚に長く置かれていた。20ga 一粒弾「川原石」を11発。拠点で開ける。 | cat=hard kg=0.42 1x1 parcel=a20_tk_jet:11
+    cs_carton_0en | 20ga・川原石の常用箱 | 常30発 | cs_carton.27 #6a7180 #96d0d4 *arrow | 3550 | 3 | 夜市にだけ荷を出す職人の品。20ga 一粒弾「川原石」を30発。拠点で開ける。 | cat=hard kg=1.02 1x1 parcel=a20_tk_jet:30
+    cs_carton_0eo | 20ga・川原石の補給箱 | 補51発 | cs_carton.32 #655446 #deadaf *band | 6040 | 3 | 桟橋で拾った品書きにも載っていた。20ga 一粒弾「川原石」を51発。拠点で開ける。 | cat=hard kg=1.7 2x1 parcel=a20_tk_jet:51
     cs_carton_0ep | 11.4mm・糸車の試し包 | 試18発 | cs_carton.13 #6a7180 #fae59f *star | 1440 | 3 | 桟橋で拾った品書きにも載っていた。11.4mm 曳光弾「糸車」を18発。拠点で開ける。 | cat=hard kg=0.44 1x1 parcel=a45_tk_loom:18
     cs_carton_0eq | 11.4mm・糸車の常用箱 | 常50発 | cs_carton.30 #7c5853 #96d0d4 *cat | 3980 | 3 | 海霧の切れ間を縫って運び込んだ。11.4mm 曳光弾「糸車」を50発。拠点で開ける。 | cat=hard kg=1.12 1x1 parcel=a45_tk_loom:50
     cs_carton_0er | 11.4mm・糸車の補給箱 | 補85発 | cs_carton.41 #425262 #fca34e *crown | 6770 | 3 | 古い作業日誌の図案を起こした。11.4mm 曳光弾「糸車」を85発。拠点で開ける。 | cat=hard kg=1.85 2x1 parcel=a45_tk_loom:85
     cs_carton_0es | 5.45mm・冬ごもりの試し包 | 試21発 | cs_carton.5 #60738a #e5ae59 *paw | 2210 | 3 | 船頭が代金の代わりに置いていった。5.45mm 静音弾「冬ごもり」を21発。拠点で開ける。 | cat=hard kg=0.3 1x1 parcel=a545_tk_gull:21
     cs_carton_0et | 5.45mm・冬ごもりの常用箱 | 常60発 | cs_carton.16 #717667 #96d0d4 *flame | 6310 | 3 | 埠頭の仲買が押さえた品。5.45mm 静音弾「冬ごもり」を60発。拠点で開ける。 | cat=hard kg=0.72 1x1 parcel=a545_tk_gull:60
-    cs_carton_0eu | 5.45mm・冬ごもりの補給箱 | 補102発 | cs_carton.33 #a98557 #82d3d5 *cat | 10720 | 4 | 三つの島で持ち回りで作る。5.45mm 静音弾「冬ごもり」を102発。拠点で開ける。 | cat=hard kg=1.19 2x1 parcel=a545_tk_gull:102
+    cs_carton_0eu | 5.45mm・冬ごもりの補給箱 | 補102発 | cs_carton.33 #a98557 #82d3d5 *cat | 10720 | 4 | 三つの島が持ち回りで作る。5.45mm 静音弾「冬ごもり」を102発。拠点で開ける。 | cat=hard kg=1.19 2x1 parcel=a545_tk_gull:102
     cs_carton_0ev | 7.62mm・帆の上の試し包 | 試14発 | cs_carton.15 #546551 #e5ae59 *crane | 1390 | 3 | 古い作業日誌の図案を起こした。7.62mm 曳光弾「帆の上」を14発。拠点で開ける。 | cat=hard kg=0.43 1x1 parcel=a762_tk_sail:14
     cs_carton_0ew | 7.62mm・帆の上の常用箱 | 常40発 | cs_carton.24 #5a704e #96d0d4 *star4 | 3960 | 3 | 船の整備帳に受領の印がある。7.62mm 曳光弾「帆の上」を40発。拠点で開ける。 | cat=hard kg=1.11 1x1 parcel=a762_tk_sail:40
     cs_carton_0ex | 7.62mm・帆の上の補給箱 | 補68発 | cs_carton.36 #935632 #82d3d5 *bird | 6730 | 3 | 海辺で働く人に先に回された。7.62mm 曳光弾「帆の上」を68発。拠点で開ける。 | cat=hard kg=1.83 2x1 parcel=a762_tk_sail:68
-    cs_carton_0ey | 12.7mm・潮の間の試し包 | 試4発 | cs_carton.12 #497264 #a5d4ad *hex | 3720 | 3 | 港の決める検査を通った品。12.7mm 静音弾「潮の間」を4発。拠点で開ける。 | cat=hard kg=0.51 1x1 parcel=a127_tk_salt:4
+    cs_carton_0ey | 12.7mm・潮の間の試し包 | 試4発 | cs_carton.12 #497264 #a5d4ad *hex | 3720 | 3 | 港の検査を通った品。12.7mm 静音弾「潮の間」を4発。拠点で開ける。 | cat=hard kg=0.51 1x1 parcel=a127_tk_salt:4
     cs_carton_0ez | 12.7mm・潮の間の常用箱 | 常10発 | cs_carton.20 #657348 #deadaf *band | 9290 | 3 | 渡し舟で島から届く。12.7mm 静音弾「潮の間」を10発。拠点で開ける。 | cat=hard kg=1.19 1x1 parcel=a127_tk_salt:10
     cs_carton_0f0 | 12.7mm・潮の間の補給箱 | 補17発 | cs_carton.35 #477392 #96d0d4 *tower | 15780 | 4 | 海霧の切れ間を縫って運び込んだ。12.7mm 静音弾「潮の間」を17発。拠点で開ける。 | cat=hard kg=1.97 2x1 parcel=a127_tk_salt:17
     cs_carton_0f1 | 8.6mm・赤い波の試し包 | 試7発 | cs_carton.5 #497264 #eae5ba *snow | 5720 | 4 | 浮き桟橋の定番品。8.6mm 押し弾「赤い波」を7発。拠点で開ける。 | cat=hard kg=0.42 1x1 parcel=a86_tk_red:7
@@ -552,11 +552,11 @@ export default [
     cs_carton_0f7 | 9.1mm・舟つなぎの試し包 | 試18発 | cs_carton.2 #5b7374 #deadaf *note | 2390 | 4 | 桟橋で拾った品書きにも載っていた。9.1mm 静音弾「舟つなぎ」を18発。拠点で開ける。 | cat=hard kg=0.33 1x1 parcel=a357_tk_moor:18
     cs_carton_0f8 | 9.1mm・舟つなぎの常用箱 | 常50発 | cs_carton.24 #425262 #c1e4be *band | 6630 | 4 | 夜番の腰袋に収まっていた。9.1mm 静音弾「舟つなぎ」を50発。拠点で開ける。 | cat=hard kg=0.81 1x1 parcel=a357_tk_moor:50
     cs_carton_0f9 | 9.1mm・舟つなぎの補給箱 | 補85発 | cs_carton.38 #546551 #a5d4ad *gear | 11280 | 4 | 出港前の船へ運ぶはずの品。9.1mm 静音弾「舟つなぎ」を85発。拠点で開ける。 | cat=hard kg=1.34 2x1 parcel=a357_tk_moor:85
-    cs_carton_0fa | 12号・魚のうろこの試し包 | 試8発 | cs_carton.0 #346b77 #a5d4ad *wave | 1250 | 4 | 大橋の下の売店が取り寄せた。12ga 散弾「魚のうろこ」を8発。拠点で開ける。 | cat=hard kg=0.39 1x1 parcel=a12_tk_scale:8
-    cs_carton_0fb | 12号・魚のうろこの常用箱 | 常24発 | cs_carton.27 #6d7b92 #94cbc3 *hex | 3750 | 4 | 月に一便の小船で届く。12ga 散弾「魚のうろこ」を24発。拠点で開ける。 | cat=hard kg=1.05 1x1 parcel=a12_tk_scale:24
-    cs_carton_0fc | 12号・魚のうろこの補給箱 | 補41発 | cs_carton.33 #967f64 #c1e4be *drop | 6400 | 4 | 倉持ちの船主の特注品。12ga 散弾「魚のうろこ」を41発。拠点で開ける。 | cat=hard kg=1.75 2x1 parcel=a12_tk_scale:41
+    cs_carton_0fa | 12ga・魚のうろこの試し包 | 試8発 | cs_carton.0 #346b77 #a5d4ad *wave | 1250 | 4 | 大橋の下の売店が取り寄せた。12ga 散弾「魚のうろこ」を8発。拠点で開ける。 | cat=hard kg=0.39 1x1 parcel=a12_tk_scale:8
+    cs_carton_0fb | 12ga・魚のうろこの常用箱 | 常24発 | cs_carton.27 #6d7b92 #94cbc3 *hex | 3750 | 4 | 月に一便の小船で届く。12ga 散弾「魚のうろこ」を24発。拠点で開ける。 | cat=hard kg=1.05 1x1 parcel=a12_tk_scale:24
+    cs_carton_0fc | 12ga・魚のうろこの補給箱 | 補41発 | cs_carton.33 #967f64 #c1e4be *drop | 6400 | 4 | 倉持ちの船主の特注品。12ga 散弾「魚のうろこ」を41発。拠点で開ける。 | cat=hard kg=1.75 2x1 parcel=a12_tk_scale:41
     cs_carton_0fd | 7.62mm短・鉄の輪の試し包 | 試18発 | cs_carton.1 #7e7261 #e5ae59 *cat | 4040 | 4 | 埠頭の仲買が押さえた品。7.62mm短 押し弾「鉄の輪」を18発。拠点で開ける。 | cat=hard kg=0.41 1x1 parcel=a762s_tk_rail:18
-    cs_carton_0fe | 7.62mm短・鉄の輪の常用箱 | 常50発 | cs_carton.26 #5a704e #eae5ba *maple | 11220 | 4 | 箱に出荷の日だけを打った。7.62mm短 押し弾「鉄の輪」を50発。拠点で開ける。 | cat=hard kg=1.01 1x1 parcel=a762s_tk_rail:50
+    cs_carton_0fe | 7.62mm短・鉄の輪の常用箱 | 常50発 | cs_carton.26 #5a704e #eae5ba *maple | 11220 | 4 | 箱には出荷の日付しかない。7.62mm短 押し弾「鉄の輪」を50発。拠点で開ける。 | cat=hard kg=1.01 1x1 parcel=a762s_tk_rail:50
     cs_carton_0ff | 7.62mm短・鉄の輪の補給箱 | 補85発 | cs_carton.40 #655446 #c1e4be *note | 19080 | 4 | 長旅の末に浜へ届いた。7.62mm短 押し弾「鉄の輪」を85発。拠点で開ける。 | cat=hard kg=1.68 2x1 parcel=a762s_tk_rail:85
     cs_carton_0fg | 12.7mm・大灯台の試し包 | 試4発 | cs_carton.13 #657348 #e5ae59 *maple | 7350 | 5 | 海辺で働く人に先に回された。12.7mm 曳光弾「大灯台」を4発。拠点で開ける。 | cat=hard kg=0.54 1x1 parcel=a127_tk_beacon:4
     cs_carton_0fh | 12.7mm・大灯台の常用箱 | 常10発 | cs_carton.20 #657348 #deadaf *snow | 18360 | 5 | 浜の組合が数をそろえた。12.7mm 曳光弾「大灯台」を10発。拠点で開ける。 | cat=hard kg=1.26 1x1 parcel=a127_tk_beacon:10
@@ -566,7 +566,7 @@ export default [
     cs_carton_0fl | 8.6mm・海の氷柱の補給箱 | 補34発 | cs_carton.42 #9c5549 #e9ce88 *snow | 31220 | 5 | 代金は港を出た時に払う約束だった。8.6mm 硬芯弾「海の氷柱」を34発。拠点で開ける。 | cat=hard kg=1.56 2x1 parcel=a86_tk_ice:34
     cs_carton_0fm | 5.6mm・岩戸の組み箱 | 組100発 | cs_carton.62 #6d7b92 #96d0d4 *quarter | 1590 | 3 | 海霧の切れ間を縫って運び込んだ。5.6mmの残り弾「麦くず」と競技弾「細波」を各50発。拠点で開ける。 | cat=hard kg=0.44 1x1 parcel=a22_tk_straw:50,a22_mt:50
     cs_carton_0fn | 5.6mm・夕映の組み箱 | 組100発 | cs_carton.54 #88764a #e5ae59 *drop | 1790 | 3 | 引き揚げ船の整備班に好まれた。5.6mmの競技弾「細波」と平頭弾を各50発。拠点で開ける。 | cat=hard kg=0.41 1x1 parcel=a22_mt:50,a22_sp:50
-    cs_carton_0fo | 5.6mm・飛沫の組み箱 | 組100発 | cs_carton.62 #835245 #eb886b *anchor | 1480 | 2 | 旧い型を直して作った。5.6mmの平頭弾と静音弾を各50発。拠点で開ける。 | cat=hard kg=0.41 1x1 parcel=a22_sp:50,a22_sub:50
+    cs_carton_0fo | 5.6mm・飛沫の組み箱 | 組100発 | cs_carton.62 #835245 #eb886b *anchor | 1480 | 2 | 古い型を直して作った。5.6mmの平頭弾と静音弾を各50発。拠点で開ける。 | cat=hard kg=0.41 1x1 parcel=a22_sp:50,a22_sub:50
     cs_carton_0fp | 5.6mm・雨宿りの組み箱 | 組100発 | cs_carton.62 #7e7261 #deadaf *crown | 1790 | 3 | 入江の奥の工場で作られる。5.6mmの静音弾と弾「朝露」を各50発。拠点で開ける。 | cat=hard kg=0.41 1x1 parcel=a22_sub:50,a22_cove:50
     cs_carton_0fq | 5.6mm・浜影の組み箱 | 組100発 | cs_carton.57 #497264 #79bdf1 *crab | 2400 | 3 | 船台の職人が選んだ。5.6mmの弾「朝露」と鋼芯弾を各50発。拠点で開ける。 | cat=hard kg=0.41 1x1 parcel=a22_cove:50,a22_ap:50
     cs_carton_0fr | 5.6mm・灰波の組み箱 | 組100発 | cs_carton.52 #417573 #d4e9f7 *paw | 1840 | 3 | 浜の組合が数をそろえた。5.6mmの鋼芯弾とFMJ弾を各50発。拠点で開ける。 | cat=hard kg=0.41 1x1 parcel=a22_ap:50,a22_fmj:50
@@ -575,7 +575,7 @@ export default [
     cs_carton_0fu | 5.6mm・夜波の組み箱 | 組100発 | cs_carton.49 #9c5549 #e9ce88 *sun | 2450 | 4 | 桟橋の朝市に並ぶ品。5.6mmの曳光弾「水の星」と弾「砂粒」を各50発。拠点で開ける。 | cat=hard kg=0.39 1x1 parcel=a22_tk_glow:50,a22_offing:50
     cs_carton_0fv | 11.4mm・織潮の組み箱 | 組56発 | cs_carton.57 #997050 #fca34e *sun | 3970 | 4 | 古い作業日誌の図案を起こした。11.4mmの弾「沈石」と木製弾頭を各28発。拠点で開ける。 | cat=hard kg=0.9 1x1 parcel=a45_offing:28,a45_tr:28
     cs_carton_0fw | 11.4mm・底引きの組み箱 | 組56発 | cs_carton.52 #88764a #deadaf *band | 2260 | 2 | 渡りの船が浜へ残した。11.4mmの木製弾頭と弾「早潮」を各28発。拠点で開ける。 | cat=hard kg=0.9 1x1 parcel=a45_tr:28,a45_sail:28
-    cs_carton_0fx | 11.4mm・長浜の組み箱 | 組56発 | cs_carton.61 #477476 #deadaf *mount | 3720 | 3 | 係留索の切れ端で包んであった。11.4mmの弾「早潮」と曳光弾「糸車」を各28発。拠点で開ける。 | cat=hard kg=1.07 1x1 parcel=a45_sail:28,a45_tk_loom:28
+    cs_carton_0fx | 11.4mm・長浜の組み箱 | 組56発 | cs_carton.61 #477476 #deadaf *mount | 3720 | 3 | 係留索の切れ端で縛ってあった。11.4mmの弾「早潮」と曳光弾「糸車」を各28発。拠点で開ける。 | cat=hard kg=1.07 1x1 parcel=a45_sail:28,a45_tk_loom:28
     cs_carton_0fy | 11.4mm・朝凪の組み箱 | 組56発 | cs_carton.60 #6e627d #82d3d5 *ship | 5550 | 4 | 潮が引いた時だけ開く工房から来た。11.4mmの曳光弾「糸車」と徹甲弾を各28発。拠点で開ける。 | cat=hard kg=1.07 1x1 parcel=a45_tk_loom:28,a45_ap:28
     cs_carton_0fz | 11.4mm・小潮の組み箱 | 組56発 | cs_carton.53 #6e627d #c1e4be *dot | 4490 | 4 | 運び手は渡し賃をこれで払った。11.4mmの徹甲弾と重弾「焼き石」を各28発。拠点で開ける。 | cat=hard kg=1.1 1x1 parcel=a45_ap:28,a45_tk_stone:28
     cs_carton_0g0 | 11.4mm・雨宿りの組み箱 | 組56発 | cs_carton.56 #88764a #94cbc3 *note | 2660 | 2 | 入江の奥の工場で作られる。11.4mmの重弾「焼き石」と曳光弾を各28発。拠点で開ける。 | cat=hard kg=1.1 1x1 parcel=a45_tk_stone:28,a45_tc:28
@@ -611,9 +611,9 @@ export default [
     cs_carton_0gu | 8.6mm・油桟橋の組み箱 | 組22発 | cs_carton.55 #4d7569 #e9ce88 *leaf | 12910 | 5 | 月に一便の小船で届く。8.6mmの弾「北窓」とFMJ弾を各11発。拠点で開ける。 | cat=hard kg=1.05 1x1 parcel=a86_offing:11,a86_fmj:11
     cs_carton_0gv | 12.7mm・明け浜の組み箱 | 組12発 | cs_carton.58 #596985 #fae59f *hex | 19160 | 5 | 船から船へと渡り歩いた。12.7mmの精密弾「水平線」と徹甲弾「砕氷」を各6発。拠点で開ける。 | cat=hard kg=1.45 1x1 parcel=a127_mt:6,a127_ap:6
     cs_carton_0gw | 12.7mm・緑湾の組み箱 | 組12発 | cs_carton.51 #465c67 #fca34e *shield | 21790 | 5 | 倉持ちの船主の特注品。12.7mmの徹甲弾「砕氷」と弾「海溝」を各6発。拠点で開ける。 | cat=hard kg=1.45 1x1 parcel=a127_ap:6,a127_offing:6
-    cs_carton_0gx | 12.7mm・飛沫の組み箱 | 組12発 | cs_carton.52 #4d7569 #deadaf *crab | 14690 | 5 | 旧い型を直して作った。12.7mmの弾「海溝」とFMJ弾を各6発。拠点で開ける。 | cat=hard kg=1.45 1x1 parcel=a127_offing:6,a127_fmj:6
+    cs_carton_0gx | 12.7mm・飛沫の組み箱 | 組12発 | cs_carton.52 #4d7569 #deadaf *crab | 14690 | 5 | 古い型を直して作った。12.7mmの弾「海溝」とFMJ弾を各6発。拠点で開ける。 | cat=hard kg=1.45 1x1 parcel=a127_offing:6,a127_fmj:6
     cs_carton_0gy | 12.7mm・造船台の組み箱 | 組12発 | cs_carton.50 #784b43 #96d0d4 *star | 7590 | 3 | 埠頭の仲買が押さえた品。12.7mmのFMJ弾と弾「大潮」を各6発。拠点で開ける。 | cat=hard kg=1.45 1x1 parcel=a127_fmj:6,a127_shore:6
-    cs_carton_0gz | 12.7mm・貝殻の組み箱 | 組12発 | cs_carton.62 #655446 #deadaf *ship | 8940 | 3 | 積み荷には目印の白い糸が結ばれる。12.7mmの弾「大潮」と弾「岬角」を各6発。拠点で開ける。 | cat=hard kg=1.45 1x1 parcel=a127_shore:6,a127_sail:6
+    cs_carton_0gz | 12.7mm・貝殻の組み箱 | 組12発 | cs_carton.62 #655446 #deadaf *ship | 8940 | 3 | 目印に白い糸が結んである。12.7mmの弾「大潮」と弾「岬角」を各6発。拠点で開ける。 | cat=hard kg=1.45 1x1 parcel=a127_shore:6,a127_sail:6
     cs_carton_0h0 | 12.7mm・塩樽の組み箱 | 組12発 | cs_carton.48 #655446 #fca34e *mount | 10710 | 4 | 長旅の末に浜へ届いた。12.7mmの弾「岬角」と静音弾「潮の間」を各6発。拠点で開ける。 | cat=hard kg=1.43 1x1 parcel=a127_sail:6,a127_tk_salt:6
     cs_carton_0h1 | 12.7mm・南岸の組み箱 | 組12発 | cs_carton.56 #717667 #e5ae59 *paw | 11570 | 4 | 荷札には入港の印が二つ。12.7mmの静音弾「潮の間」と火花弾「漁火」を各6発。拠点で開ける。 | cat=hard kg=1.43 1x1 parcel=a127_tk_salt:6,a127_sp:6
     cs_carton_0h2 | 12.7mm・夕貝の組み箱 | 組12発 | cs_carton.57 #655446 #fca34e *maple | 9670 | 4 | 夜市にだけ荷を出す職人の品。12.7mmの火花弾「漁火」と合図弾「港開き」を各6発。拠点で開ける。 | cat=hard kg=1.47 1x1 parcel=a127_sp:6,a127_tk_dawn:6
@@ -623,11 +623,11 @@ export default [
     cs_carton_0h6 | 9.1mm・霧明けの組み箱 | 組56発 | cs_carton.51 #6e627d #fae59f *dot | 3380 | 3 | 橋のたもとの工員が分けてくれた。9.1mmの弾「雨宿」と強装HP弾を各28発。拠点で開ける。 | cat=hard kg=0.74 1x1 parcel=a357_shore:28,a357_sp:28
     cs_carton_0h7 | 9.1mm・舟渡しの組み箱 | 組56発 | cs_carton.59 #596985 #eae5ba *flower | 3320 | 3 | 海辺で働く人に先に回された。9.1mmの強装HP弾と鉛平頭弾を各28発。拠点で開ける。 | cat=hard kg=0.74 1x1 parcel=a357_sp:28,a357_tr:28
     cs_carton_0h8 | 9.1mm・小舟の組み箱 | 組56発 | cs_carton.57 #717667 #d4e9f7 *crane | 3660 | 3 | 波打ち際の小さな店で売る。9.1mmの鉛平頭弾と弾「灯芯」を各28発。拠点で開ける。 | cat=hard kg=0.74 1x1 parcel=a357_tr:28,a357_cove:28
-    cs_carton_0h9 | 9.1mm・渡り瀬の組み箱 | 組56発 | cs_carton.48 #596985 #a5d4ad *crown | 4000 | 3 | 箱に出荷の日だけを打った。9.1mmの弾「灯芯」と軽弾「笹舟」を各28発。拠点で開ける。 | cat=hard kg=0.79 1x1 parcel=a357_cove:28,a357_tk_boat:28
+    cs_carton_0h9 | 9.1mm・渡り瀬の組み箱 | 組56発 | cs_carton.48 #596985 #a5d4ad *crown | 4000 | 3 | 箱には出荷の日付しかない。9.1mmの弾「灯芯」と軽弾「笹舟」を各28発。拠点で開ける。 | cat=hard kg=0.79 1x1 parcel=a357_cove:28,a357_tk_boat:28
     cs_carton_0ha | 9.1mm・港外の組み箱 | 組56発 | cs_carton.49 #546567 #e9ce88 *bird | 5260 | 4 | 川を下って浜へ届く。9.1mmの軽弾「笹舟」と徹甲弾を各28発。拠点で開ける。 | cat=hard kg=0.79 1x1 parcel=a357_tk_boat:28,a357_ap:28
     cs_carton_0hb | 9.1mm・織潮の組み箱 | 組56発 | cs_carton.54 #88764a #fca34e *dot | 6920 | 4 | 古い作業日誌の図案を起こした。9.1mmの徹甲弾と選別弾「玄」を各28発。拠点で開ける。 | cat=hard kg=0.74 1x1 parcel=a357_ap:28,a357_mt:28
     cs_carton_0hc | 9.1mm・油桟橋の組み箱 | 組56発 | cs_carton.59 #685b65 #94cbc3 *tower | 4060 | 3 | 月に一便の小船で届く。9.1mmの選別弾「玄」とFMJ弾を各28発。拠点で開ける。 | cat=hard kg=0.74 1x1 parcel=a357_mt:28,a357_fmj:28
-    cs_carton_0hd | 5.45mm・麦舟の組み箱 | 組66発 | cs_carton.58 #784b43 #79bdf1 *crown | 4550 | 3 | 港の決める検査を通った品。5.45mmの静音弾「冬ごもり」と訓練弾を各33発。拠点で開ける。 | cat=hard kg=0.76 1x1 parcel=a545_tk_gull:33,a545_tr:33
+    cs_carton_0hd | 5.45mm・麦舟の組み箱 | 組66発 | cs_carton.58 #784b43 #79bdf1 *crown | 4550 | 3 | 港の検査を通った品。5.45mmの静音弾「冬ごもり」と訓練弾を各33発。拠点で開ける。 | cat=hard kg=0.76 1x1 parcel=a545_tk_gull:33,a545_tr:33
     cs_carton_0he | 5.45mm・浜影の組み箱 | 組66発 | cs_carton.61 #997050 #eb886b *dot | 2830 | 2 | 船台の職人が選んだ。5.45mmの訓練弾と曳光弾を各33発。拠点で開ける。 | cat=hard kg=0.72 1x1 parcel=a545_tr:33,a545_tc:33
     cs_carton_0hf | 5.45mm・霧明けの組み箱 | 組66発 | cs_carton.51 #6e627d #fae59f *sun | 3980 | 3 | 橋のたもとの工員が分けてくれた。5.45mmの曳光弾と軟頭弾を各33発。拠点で開ける。 | cat=hard kg=0.72 1x1 parcel=a545_tc:33,a545_sp:33
     cs_carton_0hg | 5.45mm・名残浦の組み箱 | 組66発 | cs_carton.52 #6a7180 #96d0d4 *key | 3300 | 3 | 海沿いの作業場で仕上げた。5.45mmの軟頭弾と古い弾「夕の笛」を各33発。拠点で開ける。 | cat=hard kg=0.72 1x1 parcel=a545_sp:33,a545_tk_horn:33
@@ -638,7 +638,7 @@ export default [
     cs_carton_0hl | 5.45mm・検潮の組み箱 | 組66発 | cs_carton.49 #657348 #79bdf1 *sun | 9970 | 4 | 油紙に包んで船で送る。5.45mmの徹甲弾「千枚」と選抜弾「千鳥」を各33発。拠点で開ける。 | cat=hard kg=0.72 1x1 parcel=a545_ap2:33,a545_mt:33
     cs_carton_0hm | 5.56mm・霧明けの組み箱 | 組66発 | cs_carton.50 #9c5549 #c1e4be *maple | 4520 | 3 | 橋のたもとの工員が分けてくれた。5.56mmの訓練弾と割裂弾「ざくろ」を各33発。拠点で開ける。 | cat=hard kg=0.86 1x1 parcel=a556_tr:33,a556_fr:33
     cs_carton_0hn | 5.56mm・千鳥の組み箱 | 組66発 | cs_carton.61 #353b45 #deadaf *ring | 4780 | 3 | 時化で遅れていた荷の一つ。5.56mmの割裂弾「ざくろ」とFMJ弾を各33発。拠点で開ける。 | cat=hard kg=0.86 1x1 parcel=a556_fr:33,a556_fmj:33
-    cs_carton_0ho | 5.56mm・水先の組み箱 | 組66発 | cs_carton.56 #406498 #96d0d4 *crab | 3170 | 2 | 三つの島で持ち回りで作る。5.56mmのFMJ弾と曳光弾を各33発。拠点で開ける。 | cat=hard kg=0.86 1x1 parcel=a556_fmj:33,a556_tc:33
+    cs_carton_0ho | 5.56mm・水先の組み箱 | 組66発 | cs_carton.56 #406498 #96d0d4 *crab | 3170 | 2 | 三つの島が持ち回りで作る。5.56mmのFMJ弾と曳光弾を各33発。拠点で開ける。 | cat=hard kg=0.86 1x1 parcel=a556_fmj:33,a556_tc:33
     cs_carton_0hp | 5.56mm・水鏡の組み箱 | 組66発 | cs_carton.48 #9c5549 #f59465 *moon | 6000 | 3 | 北向きの工房で一つずつ仕上げる。5.56mmの曳光弾と精密弾「夕凪」を各33発。拠点で開ける。 | cat=hard kg=0.86 1x1 parcel=a556_tc:33,a556_mt:33
     cs_carton_0hq | 5.56mm・舟番の組み箱 | 組66発 | cs_carton.57 #417573 #c1e4be *shield | 6200 | 3 | 夜番の腰袋に収まっていた。5.56mmの精密弾「夕凪」と静音弾「木かげ」を各33発。拠点で開ける。 | cat=hard kg=0.86 1x1 parcel=a556_mt:33,a556_tk_shade:33
     cs_carton_0hr | 5.56mm・銀笛の組み箱 | 組66発 | cs_carton.55 #655446 #82d3d5 *bars | 5790 | 3 | あの夜、波止場に残された一品。5.56mmの静音弾「木かげ」と弾「石切」を各33発。拠点で開ける。 | cat=hard kg=0.86 1x1 parcel=a556_tk_shade:33,a556_cove:33
@@ -652,11 +652,11 @@ export default [
     cs_carton_0hz | 7.62mm・夕映の組み箱 | 組44発 | cs_carton.63 #7e7261 #82d3d5 *bird | 4180 | 3 | 引き揚げ船の整備班に好まれた。7.62mmの弾「水鳥」とFMJ弾を各22発。拠点で開ける。 | cat=hard kg=0.94 1x1 parcel=a762_sail:22,a762_fmj:22
     cs_carton_0i0 | 7.62mm・浮き橋の組み箱 | 組44発 | cs_carton.56 #667776 #c1e4be *shield | 2290 | 2 | 小島の工場の最後の出荷品。7.62mmのFMJ弾と旧式余剰弾を各22発。拠点で開ける。 | cat=hard kg=1.03 1x1 parcel=a762_fmj:22,a762_old:22
     cs_carton_0i1 | 7.62mm・白湾の組み箱 | 組44発 | cs_carton.63 #465c67 #e9ce88 *anchor | 8310 | 5 | 故障した船の荷から回収した。7.62mmの旧式余剰弾と徹甲弾「穿孔」を各22発。拠点で開ける。 | cat=hard kg=1.12 1x1 parcel=a762_old:22,a762_ap2:22
-    cs_carton_0i2 | 7.62mm・貝殻の組み箱 | 組44発 | cs_carton.63 #835245 #fca34e *helm | 9360 | 5 | 積み荷には目印の白い糸が結ばれる。7.62mmの徹甲弾「穿孔」と曳光弾「帆の上」を各22発。拠点で開ける。 | cat=hard kg=1.17 1x1 parcel=a762_ap2:22,a762_tk_sail:22
+    cs_carton_0i2 | 7.62mm・貝殻の組み箱 | 組44発 | cs_carton.63 #835245 #fca34e *helm | 9360 | 5 | 目印に白い糸が結んである。7.62mmの徹甲弾「穿孔」と曳光弾「帆の上」を各22発。拠点で開ける。 | cat=hard kg=1.17 1x1 parcel=a762_ap2:22,a762_tk_sail:22
     cs_carton_0i3 | 7.62mm・舟渡しの組み箱 | 組44発 | cs_carton.51 #657348 #e5ae59 *shield | 7030 | 4 | 海辺で働く人に先に回された。7.62mmの曳光弾「帆の上」と弾「銀線」を各22発。拠点で開ける。 | cat=hard kg=1.08 1x1 parcel=a762_tk_sail:22,a762_cove:22
     cs_carton_0i4 | 9mm・舟番の組み箱 | 組66発 | cs_carton.62 #425262 #c1e4be *ring | 2330 | 3 | 夜番の腰袋に収まっていた。9mmの訓練弾と弾「砂嘴」を各33発。拠点で開ける。 | cat=hard kg=0.59 1x1 parcel=a9_tr:33,a9mm_cove:33
     cs_carton_0i5 | 9mm・朝凪の組み箱 | 組66発 | cs_carton.56 #935632 #82d3d5 *tri | 2390 | 3 | 潮が引いた時だけ開く工房から来た。9mmの弾「砂嘴」と弾「凪足」を各33発。拠点で開ける。 | cat=hard kg=0.59 1x1 parcel=a9mm_cove:33,a9mm_shore:33
-    cs_carton_0i6 | 9mm・水先の組み箱 | 組66発 | cs_carton.49 #477392 #d9d5fe *maple | 2660 | 3 | 三つの島で持ち回りで作る。9mmの弾「凪足」と競技弾「真砂」を各33発。拠点で開ける。 | cat=hard kg=0.59 1x1 parcel=a9mm_shore:33,a9_mt:33
+    cs_carton_0i6 | 9mm・水先の組み箱 | 組66発 | cs_carton.49 #477392 #d9d5fe *maple | 2660 | 3 | 三つの島が持ち回りで作る。9mmの弾「凪足」と競技弾「真砂」を各33発。拠点で開ける。 | cat=hard kg=0.59 1x1 parcel=a9mm_shore:33,a9_mt:33
     cs_carton_0i7 | 9mm・網倉の組み箱 | 組66発 | cs_carton.57 #596985 #e9ce88 *tri | 5020 | 4 | 港の倉で整備した。9mmの競技弾「真砂」と弾「海針」を各33発。拠点で開ける。 | cat=hard kg=0.59 1x1 parcel=a9_mt:33,a9mm_offing:33
     cs_carton_0i8 | 9mm・白湾の組み箱 | 組66発 | cs_carton.57 #6e627d #deadaf *sun | 3570 | 4 | 故障した船の荷から回収した。9mmの弾「海針」と軽弾「木の栓」を各33発。拠点で開ける。 | cat=hard kg=0.72 1x1 parcel=a9mm_offing:33,a9_tk_cork:33
     cs_carton_0i9 | 9mm・黒瀬の組み箱 | 組66発 | cs_carton.61 #717667 #eae5ba *paw | 1820 | 2 | 浮き桟橋の定番品。9mmの軽弾「木の栓」と弾「白帯」を各33発。拠点で開ける。 | cat=hard kg=0.72 1x1 parcel=a9_tk_cork:33,a9mm_sail:33
@@ -669,27 +669,27 @@ export default [
     cs_carton_0ig | 7.62mm短・網倉の組み箱 | 組56発 | cs_carton.56 #596985 #e9ce88 *wave | 7940 | 4 | 港の倉で整備した。7.62mm短の弾「船底」と弾「灯標」を各28発。拠点で開ける。 | cat=hard kg=0.96 1x1 parcel=a762s_sail:28,a762s_offing:28
     cs_carton_0ih | 7.62mm短・底引きの組み箱 | 組56発 | cs_carton.53 #425262 #fae59f *flame | 6950 | 4 | 渡りの船が浜へ残した。7.62mm短の弾「灯標」とFMJ弾を各28発。拠点で開ける。 | cat=hard kg=0.96 1x1 parcel=a762s_offing:28,a762s_fmj:28
     cs_carton_0ii | 7.62mm短・小潮の組み箱 | 組56発 | cs_carton.51 #465c67 #fca34e *cat | 4630 | 3 | 運び手は渡し賃をこれで払った。7.62mm短のFMJ弾と鉄芯弾を各28発。拠点で開ける。 | cat=hard kg=0.96 1x1 parcel=a762s_fmj:28,a762s_ap:28
-    cs_carton_0ij | 7.62mm短・麦舟の組み箱 | 組56発 | cs_carton.55 #60738a #a5d4ad *band | 4570 | 3 | 港の決める検査を通った品。7.62mm短の鉄芯弾と弾「岸辺」を各28発。拠点で開ける。 | cat=hard kg=0.96 1x1 parcel=a762s_ap:28,a762s_shore:28
+    cs_carton_0ij | 7.62mm短・麦舟の組み箱 | 組56発 | cs_carton.55 #60738a #a5d4ad *band | 4570 | 3 | 港の検査を通った品。7.62mm短の鉄芯弾と弾「岸辺」を各28発。拠点で開ける。 | cat=hard kg=0.96 1x1 parcel=a762s_ap:28,a762s_shore:28
     cs_carton_0ik | 7.62mm短・小舟の組み箱 | 組56発 | cs_carton.53 #717667 #d4e9f7 *helm | 4950 | 3 | 波打ち際の小さな店で売る。7.62mm短の弾「岸辺」と弾「蜂巣」を各28発。拠点で開ける。 | cat=hard kg=0.96 1x1 parcel=a762s_shore:28,a762s_cove:28
     cs_carton_0il | 7.62mm短・水車の組み箱 | 組56発 | cs_carton.63 #546551 #eb886b *crane | 10030 | 4 | 届け先の名だけ塩で消えた。7.62mm短の弾「蜂巣」と押し弾「鉄の輪」を各28発。拠点で開ける。 | cat=hard kg=1.04 1x1 parcel=a762s_cove:28,a762s_tk_rail:28
-    cs_carton_0im | 12号・灰波の組み箱 | 組26発 | cs_carton.60 #546551 #deadaf *arrow | 3900 | 4 | 浜の組合が数をそろえた。12gaの散弾「海胆」と弾「渡船」を各13発。拠点で開ける。 | cat=hard kg=1.11 1x1 parcel=a12g_offing:13,a12g_cove:13
-    cs_carton_0in | 12号・水脈の組み箱 | 組26発 | cs_carton.51 #477392 #deadaf *mount | 3530 | 4 | 新しい包み紙の端に潮の跡。12gaの弾「渡船」と散弾「魚のうろこ」を各13発。拠点で開ける。 | cat=hard kg=1.12 1x1 parcel=a12g_cove:13,a12_tk_scale:13
-    cs_carton_0io | 12号・夕貝の組み箱 | 組26発 | cs_carton.62 #346b77 #e5ae59 *hex | 4530 | 4 | 夜市にだけ荷を出す職人の品。12gaの散弾「魚のうろこ」と鋼杭弾を各13発。拠点で開ける。 | cat=hard kg=1.12 1x1 parcel=a12_tk_scale:13,a12_ap:13
-    cs_carton_0ip | 12号・水先の組み箱 | 組26発 | cs_carton.60 #477392 #d9d5fe *anchor | 2760 | 4 | 三つの島で持ち回りで作る。12gaの鋼杭弾と7号散弾を各13発。拠点で開ける。 | cat=hard kg=1.11 1x1 parcel=a12_ap:13,a12_tr:13
-    cs_carton_0iq | 12号・藻浜の組み箱 | 組26発 | cs_carton.60 #425262 #fca34e *fish | 880 | 2 | 渡し舟で島から届く。12gaの7号散弾と弱装散弾を各13発。拠点で開ける。 | cat=hard kg=1.11 1x1 parcel=a12_tr:13,a12_sub:13
-    cs_carton_0ir | 12号・白湾の組み箱 | 組26発 | cs_carton.60 #477476 #94cbc3 *star | 2310 | 3 | 故障した船の荷から回収した。12gaの弱装散弾と有翼弾「飛魚」を各13発。拠点で開ける。 | cat=hard kg=1.11 1x1 parcel=a12_sub:13,a12_mt:13
-    cs_carton_0is | 12号・朝凪の組み箱 | 組26発 | cs_carton.60 #6e627d #f59465 *band | 2580 | 3 | 潮が引いた時だけ開く工房から来た。12gaの有翼弾「飛魚」と大粒弾「五つ浮き」を各13発。拠点で開ける。 | cat=hard kg=1.09 1x1 parcel=a12_mt:13,a12_tk_float:13
-    cs_carton_0it | 12号・雲間の組み箱 | 組26発 | cs_carton.53 #406498 #fae59f *star | 3070 | 4 | その昔、灯台行きの船に積まれた。12gaの大粒弾「五つ浮き」と矢弾「針千本」を各13発。拠点で開ける。 | cat=hard kg=1.09 1x1 parcel=a12_tk_float:13,a12_dart:13
-    cs_carton_0iu | 12号・雨宿りの組み箱 | 組26発 | cs_carton.60 #546551 #d4e9f7 *cat | 2960 | 4 | 入江の奥の工場で作られる。12gaの矢弾「針千本」と大粒散弾を各13発。拠点で開ける。 | cat=hard kg=1.11 1x1 parcel=a12_dart:13,a12_big:13
-    cs_carton_0iv | 20号・灰波の組み箱 | 組34発 | cs_carton.58 #7e7261 #94cbc3 *ring | 2610 | 4 | 浜の組合が数をそろえた。20gaの鋼芯スラッグとゴム弾を各17発。拠点で開ける。 | cat=hard kg=1.08 1x1 parcel=a20_ap:17,a20_rub:17
-    cs_carton_0iw | 20号・浜影の組み箱 | 組34発 | cs_carton.62 #497264 #a5d4ad *anchor | 1980 | 3 | 船台の職人が選んだ。20gaのゴム弾と競技スラッグを各17発。拠点で開ける。 | cat=hard kg=1.08 1x1 parcel=a20_rub:17,a20_mt:17
-    cs_carton_0ix | 20号・長浜の組み箱 | 組34発 | cs_carton.56 #477476 #fae59f *wave | 2420 | 3 | 係留索の切れ端で包んであった。20gaの競技スラッグと散弾「潮干」を各17発。拠点で開ける。 | cat=hard kg=1.08 1x1 parcel=a20_mt:17,a20g_sail:17
-    cs_carton_0iy | 20号・検潮の組み箱 | 組34発 | cs_carton.52 #935632 #79bdf1 *band | 2830 | 4 | 油紙に包んで船で送る。20gaの散弾「潮干」と矢弾「松葉」を各17発。拠点で開ける。 | cat=hard kg=1.08 1x1 parcel=a20g_sail:17,a20_dart:17
-    cs_carton_0iz | 20号・帆綱の組み箱 | 組34発 | cs_carton.59 #a98557 #e9ce88 *ship | 4180 | 4 | 保管箱には小さな潮だまりの跡。20gaの矢弾「松葉」と散弾「汐矢」を各17発。拠点で開ける。 | cat=hard kg=1.08 1x1 parcel=a20_dart:17,a20g_offing:17
-    cs_carton_0j0 | 20号・油桟橋の組み箱 | 組34発 | cs_carton.52 #4d7569 #deadaf *bolt | 2450 | 4 | 月に一便の小船で届く。20gaの散弾「汐矢」と小鳥撃ち弾を各17発。拠点で開ける。 | cat=hard kg=1.08 1x1 parcel=a20g_offing:17,a20_tr:17
-    cs_carton_0j1 | 20号・朝凪の組み箱 | 組34発 | cs_carton.54 #6e627d #e5ae59 *snow | 700 | 1 | 潮が引いた時だけ開く工房から来た。20gaの小鳥撃ち弾とバックショットを各17発。拠点で開ける。 | cat=hard kg=1.08 1x1 parcel=a20_tr:17,a20_buck:17
-    cs_carton_0j2 | 20号・小舟の組み箱 | 組34発 | cs_carton.52 #784b43 #d4e9f7 *fish | 2430 | 3 | 波打ち際の小さな店で売る。20gaのバックショットと一粒弾「川原石」を各17発。拠点で開ける。 | cat=hard kg=1.12 1x1 parcel=a20_buck:17,a20_tk_jet:17
-    cs_carton_0j3 | 20号・東浜の組み箱 | 組34発 | cs_carton.52 #4d7569 #d4e9f7 *ring | 3460 | 3 | 沖合の船団から届いた。20gaの一粒弾「川原石」と弾「小舟」を各17発。拠点で開ける。 | cat=hard kg=1.12 1x1 parcel=a20_tk_jet:17,a20g_cove:17
+    cs_carton_0im | 12ga・灰波の組み箱 | 組26発 | cs_carton.60 #546551 #deadaf *arrow | 3900 | 4 | 浜の組合が数をそろえた。12gaの散弾「海胆」と弾「渡船」を各13発。拠点で開ける。 | cat=hard kg=1.11 1x1 parcel=a12g_offing:13,a12g_cove:13
+    cs_carton_0in | 12ga・水脈の組み箱 | 組26発 | cs_carton.51 #477392 #deadaf *mount | 3530 | 4 | 新しい包み紙の端に潮の跡。12gaの弾「渡船」と散弾「魚のうろこ」を各13発。拠点で開ける。 | cat=hard kg=1.12 1x1 parcel=a12g_cove:13,a12_tk_scale:13
+    cs_carton_0io | 12ga・夕貝の組み箱 | 組26発 | cs_carton.62 #346b77 #e5ae59 *hex | 4530 | 4 | 夜市にだけ荷を出す職人の品。12gaの散弾「魚のうろこ」と鋼杭弾を各13発。拠点で開ける。 | cat=hard kg=1.12 1x1 parcel=a12_tk_scale:13,a12_ap:13
+    cs_carton_0ip | 12ga・水先の組み箱 | 組26発 | cs_carton.60 #477392 #d9d5fe *anchor | 2760 | 4 | 三つの島が持ち回りで作る。12gaの鋼杭弾と7号散弾を各13発。拠点で開ける。 | cat=hard kg=1.11 1x1 parcel=a12_ap:13,a12_tr:13
+    cs_carton_0iq | 12ga・藻浜の組み箱 | 組26発 | cs_carton.60 #425262 #fca34e *fish | 880 | 2 | 渡し舟で島から届く。12gaの7号散弾と弱装散弾を各13発。拠点で開ける。 | cat=hard kg=1.11 1x1 parcel=a12_tr:13,a12_sub:13
+    cs_carton_0ir | 12ga・白湾の組み箱 | 組26発 | cs_carton.60 #477476 #94cbc3 *star | 2310 | 3 | 故障した船の荷から回収した。12gaの弱装散弾と有翼弾「飛魚」を各13発。拠点で開ける。 | cat=hard kg=1.11 1x1 parcel=a12_sub:13,a12_mt:13
+    cs_carton_0is | 12ga・朝凪の組み箱 | 組26発 | cs_carton.60 #6e627d #f59465 *band | 2580 | 3 | 潮が引いた時だけ開く工房から来た。12gaの有翼弾「飛魚」と大粒弾「五つ浮き」を各13発。拠点で開ける。 | cat=hard kg=1.09 1x1 parcel=a12_mt:13,a12_tk_float:13
+    cs_carton_0it | 12ga・雲間の組み箱 | 組26発 | cs_carton.53 #406498 #fae59f *star | 3070 | 4 | その昔、灯台行きの船に積まれた。12gaの大粒弾「五つ浮き」と矢弾「針千本」を各13発。拠点で開ける。 | cat=hard kg=1.09 1x1 parcel=a12_tk_float:13,a12_dart:13
+    cs_carton_0iu | 12ga・雨宿りの組み箱 | 組26発 | cs_carton.60 #546551 #d4e9f7 *cat | 2960 | 4 | 入江の奥の工場で作られる。12gaの矢弾「針千本」と大粒散弾を各13発。拠点で開ける。 | cat=hard kg=1.11 1x1 parcel=a12_dart:13,a12_big:13
+    cs_carton_0iv | 20ga・灰波の組み箱 | 組34発 | cs_carton.58 #7e7261 #94cbc3 *ring | 2610 | 4 | 浜の組合が数をそろえた。20gaの鋼芯スラッグとゴム弾を各17発。拠点で開ける。 | cat=hard kg=1.08 1x1 parcel=a20_ap:17,a20_rub:17
+    cs_carton_0iw | 20ga・浜影の組み箱 | 組34発 | cs_carton.62 #497264 #a5d4ad *anchor | 1980 | 3 | 船台の職人が選んだ。20gaのゴム弾と競技スラッグを各17発。拠点で開ける。 | cat=hard kg=1.08 1x1 parcel=a20_rub:17,a20_mt:17
+    cs_carton_0ix | 20ga・長浜の組み箱 | 組34発 | cs_carton.56 #477476 #fae59f *wave | 2420 | 3 | 係留索の切れ端で縛ってあった。20gaの競技スラッグと散弾「潮干」を各17発。拠点で開ける。 | cat=hard kg=1.08 1x1 parcel=a20_mt:17,a20g_sail:17
+    cs_carton_0iy | 20ga・検潮の組み箱 | 組34発 | cs_carton.52 #935632 #79bdf1 *band | 2830 | 4 | 油紙に包んで船で送る。20gaの散弾「潮干」と矢弾「松葉」を各17発。拠点で開ける。 | cat=hard kg=1.08 1x1 parcel=a20g_sail:17,a20_dart:17
+    cs_carton_0iz | 20ga・帆綱の組み箱 | 組34発 | cs_carton.59 #a98557 #e9ce88 *ship | 4180 | 4 | 保管箱には小さな潮だまりの跡。20gaの矢弾「松葉」と散弾「汐矢」を各17発。拠点で開ける。 | cat=hard kg=1.08 1x1 parcel=a20_dart:17,a20g_offing:17
+    cs_carton_0j0 | 20ga・油桟橋の組み箱 | 組34発 | cs_carton.52 #4d7569 #deadaf *bolt | 2450 | 4 | 月に一便の小船で届く。20gaの散弾「汐矢」と小鳥撃ち弾を各17発。拠点で開ける。 | cat=hard kg=1.08 1x1 parcel=a20g_offing:17,a20_tr:17
+    cs_carton_0j1 | 20ga・朝凪の組み箱 | 組34発 | cs_carton.54 #6e627d #e5ae59 *snow | 700 | 1 | 潮が引いた時だけ開く工房から来た。20gaの小鳥撃ち弾とバックショットを各17発。拠点で開ける。 | cat=hard kg=1.08 1x1 parcel=a20_tr:17,a20_buck:17
+    cs_carton_0j2 | 20ga・小舟の組み箱 | 組34発 | cs_carton.52 #784b43 #d4e9f7 *fish | 2430 | 3 | 波打ち際の小さな店で売る。20gaのバックショットと一粒弾「川原石」を各17発。拠点で開ける。 | cat=hard kg=1.12 1x1 parcel=a20_buck:17,a20_tk_jet:17
+    cs_carton_0j3 | 20ga・東浜の組み箱 | 組34発 | cs_carton.52 #4d7569 #d4e9f7 *ring | 3460 | 3 | 沖合の船団から届いた。20gaの一粒弾「川原石」と弾「小舟」を各17発。拠点で開ける。 | cat=hard kg=1.12 1x1 parcel=a20_tk_jet:17,a20g_cove:17
 
     cs_parcel_001 | 出航箱「ハウンド」 | ハウン箱 | cs_parcel.14 #6d7b92 #79bdf1 *ship | 4570 | 3 | ハウンド E9と対応弾、銀笛の丸窓金具を封入。拠点で開ける。 | cat=ind kg=1.14 2x1 parcel=pistol_hound,a9_fmj:15,cs_tac_0h5
     cs_parcel_002 | 出航箱「ワスプ」 | ワスプ箱 | cs_parcel.5 #6a7180 #f59465 *gear | 12970 | 4 | ワスプ SMGと対応弾、明け浜の台座金具を封入。拠点で開ける。 | cat=ind kg=3.23 3x2 parcel=smg_wasp,a9_fmj:30,cs_tac_02p
@@ -1055,11 +1055,11 @@ export default [
     cs_parcel_0a2 | 水車の手当て包み | 水手当て | cs_parcel.25 #425262 #eb886b *crane | 29160 | 5 | 届け先の名だけ塩で消えた。薬と飲み物で手当てに備える。拠点で開ける。 | cat=ind kg=0.9 2x1 parcel=md_t_ribbon,md_t_pier,drink_corn
     cs_parcel_0a3 | 港外の旅食包み | 港旅食包 | cs_parcel.33 #477476 #94cbc3 *gear | 8560 | 4 | 川を下って浜へ届く。食べ物と飲み物、薬をひとまとめに。拠点で開ける。 | cat=ind kg=2.82 2x2 parcel=fd_tk_knot,dr_tk_syrup,md_t_coal
     cs_parcel_0a4 | 灰波の野営荷 | 灰野営荷 | cs_parcel.62 #425262 #e9ce88 *drop | 38250 | 5 | 浜の組合が数をそろえた。投げ物と背負い袋、補助装備を詰めた。拠点で開ける。 | cat=ind kg=5.04 4x2 parcel=th_t_pool,cs_hold_01n,cs_band_031
-    cs_parcel_0a5 | 水先の荷役包み | 水荷役包 | cs_parcel.75 #a98557 #d9d5fe *wave | 34680 | 5 | 三つの島で持ち回りで作る。リグに補助装備と手入れの道具を添えた。拠点で開ける。 | cat=ind kg=1.66 3x2 parcel=rig_tk_ledger,aux_tk_rust,cs_tile_02f
+    cs_parcel_0a5 | 水先の荷役包み | 水荷役包 | cs_parcel.75 #a98557 #d9d5fe *wave | 34680 | 5 | 三つの島が持ち回りで作る。リグに補助装備と手入れの道具を添えた。拠点で開ける。 | cat=ind kg=1.66 3x2 parcel=rig_tk_ledger,aux_tk_rust,cs_tile_02f
     cs_parcel_0a6 | 潮輪の改造一式 | 潮改造一 | cs_parcel.82 #353b45 #e5ae59 *key | 19540 | 4 | 船頭が代金の代わりに置いていった。同じ銃で使える部品を三つ集めた。拠点で開ける。 | cat=ind kg=1.4 2x1 parcel=mz_m_yabane,grp_tk_tide,stk_t_bag
     cs_parcel_0a7 | 緑湾の整備一式 | 緑整備一 | cs_parcel.108 #477476 #fae59f *maple | 33720 | 5 | 倉持ちの船主の特注品。刃物か棒に修理具と腕章を添えた。拠点で開ける。 | cat=ind kg=2.14 2x1 parcel=cs_blade_01y,cs_tile_033,cs_band_034
     cs_parcel_0a8 | 小舟の手当て包み | 小手当て | cs_parcel.31 #60738a #79bdf1 *tower | 17340 | 4 | 波打ち際の小さな店で売る。薬と飲み物で手当てに備える。拠点で開ける。 | cat=ind kg=2.31 2x2 parcel=md_t_cab,md_t_net,fd_t_boiler
-    cs_parcel_0a9 | 渡り瀬の旅食包み | 渡旅食包 | cs_parcel.36 #5a704e #f59465 *fish | 3110 | 3 | 箱に出荷の日だけを打った。食べ物と飲み物、薬をひとまとめに。拠点で開ける。 | cat=ind kg=0.93 2x1 parcel=food_sheath,drink_tap,med_paincap
+    cs_parcel_0a9 | 渡り瀬の旅食包み | 渡旅食包 | cs_parcel.36 #5a704e #f59465 *fish | 3110 | 3 | 箱には出荷の日付しかない。食べ物と飲み物、薬をひとまとめに。拠点で開ける。 | cat=ind kg=0.93 2x1 parcel=food_sheath,drink_tap,med_paincap
     cs_parcel_0aa | 潮待ちの野営荷 | 潮野営荷 | cs_parcel.59 #655446 #fca34e *bars | 46090 | 5 | 桟橋で拾った品書きにも載っていた。投げ物と背負い袋、補助装備を詰めた。拠点で開ける。 | cat=ind kg=1.79 4x2 parcel=th_t_silver,cs_hold_010,cs_band_02k
     cs_parcel_0ab | 東浜の荷役包み | 東荷役包 | cs_parcel.64 #685b65 #deadaf *shield | 6760 | 3 | 沖合の船団から届いた。リグに補助装備と手入れの道具を添えた。拠点で開ける。 | cat=ind kg=1.16 2x2 parcel=rig_tk_chime,cs_band_01k,kit_tk_rag
     cs_parcel_0ac | 白湾の改造一式 | 白改造一 | cs_parcel.95 #6e627d #eb886b *key | 5840 | 3 | 故障した船の荷から回収した。同じ銃で使える部品を三つ集めた。拠点で開ける。 | cat=ind kg=0.54 2x1 parcel=grp_a_magnolia,st_iron_hyoshaku,stk_t_sheet
@@ -1078,7 +1078,7 @@ export default [
     cs_parcel_0ap | 夕貝の整備一式 | 夕整備一 | cs_parcel.109 #346b77 #fca34e *bird | 20640 | 4 | 夜市にだけ荷を出す職人の品。刃物か棒に修理具と腕章を添えた。拠点で開ける。 | cat=ind kg=1.67 2x2 parcel=cs_blade_01d,kit_tk_jack,cs_band_01n
     cs_parcel_0aq | 霧明けの手当て包み | 霧手当て | cs_parcel.19 #546567 #deadaf *helm | 25200 | 5 | 橋のたもとの工員が分けてくれた。薬と飲み物で手当てに備える。拠点で開ける。 | cat=ind kg=1.03 2x1 parcel=md_t_air,med_in_tk_crew,dr_tk_iron
     cs_parcel_0ar | 造船台の旅食包み | 造旅食包 | cs_parcel.36 #784b43 #d9d5fe *tower | 3960 | 3 | 埠頭の仲買が押さえた品。食べ物と飲み物、薬をひとまとめに。拠点で開ける。 | cat=ind kg=0.96 2x1 parcel=fd_t_mackerel,drink_beer,md_tk_runner
-    cs_parcel_0as | 長浜の野営荷 | 長野営荷 | cs_parcel.57 #346b77 #fae59f *anchor | 28410 | 4 | 係留索の切れ端で包んであった。投げ物と背負い袋、補助装備を詰めた。拠点で開ける。 | cat=ind kg=1.99 4x2 parcel=th_flash_bean,cs_hold_00w,cs_band_02j
+    cs_parcel_0as | 長浜の野営荷 | 長野営荷 | cs_parcel.57 #346b77 #fae59f *anchor | 28410 | 4 | 係留索の切れ端で縛ってあった。投げ物と背負い袋、補助装備を詰めた。拠点で開ける。 | cat=ind kg=1.99 4x2 parcel=th_flash_bean,cs_hold_00w,cs_band_02j
     cs_parcel_0at | 片帆の荷役包み | 片荷役包 | cs_parcel.73 #997050 #82d3d5 *maple | 17750 | 4 | 船の道具部屋で手入れされていた。リグに補助装備と手入れの道具を添えた。拠点で開ける。 | cat=ind kg=1.81 2x2 parcel=rig_t_tea,aux_tk_pine,cs_tile_01b
     cs_parcel_0au | 油桟橋の改造一式 | 油改造一 | cs_parcel.95 #4d7569 #e9ce88 *bars | 19640 | 4 | 月に一便の小船で届く。同じ銃で使える部品を三つ集めた。拠点で開ける。 | cat=ind kg=1.29 2x2 parcel=mz_g_oniba,st_sc_gomu,mag_tk_pad
     cs_parcel_0av | 鯨骨の整備一式 | 鯨整備一 | cs_parcel.100 #477476 #e9ce88 *mount | 15000 | 4 | 大橋の下の売店が取り寄せた。刃物か棒に修理具と腕章を添えた。拠点で開ける。 | cat=ind kg=2.23 2x2 parcel=cs_blade_01y,cs_tile_029,cs_band_01n
@@ -1092,7 +1092,7 @@ export default [
     cs_parcel_0b3 | 朝凪の旅食包み | 朝旅食包 | cs_parcel.36 #967f64 #f59465 *cat | 16250 | 5 | 潮が引いた時だけ開く工房から来た。食べ物と飲み物、薬をひとまとめに。拠点で開ける。 | cat=ind kg=1.36 2x1 parcel=fd_t_bluebag,fd_t_mist,med_clot
     cs_parcel_0b4 | 沖針の野営荷 | 沖野営荷 | cs_parcel.48 #927053 #82d3d5 *key | 16380 | 4 | 見本市でひときわ目を引いた。投げ物と背負い袋、補助装備を詰めた。拠点で開ける。 | cat=ind kg=1.72 3x2 parcel=cs_cast_006,cs_hold_023,aux_t_dust
     cs_parcel_0b5 | 水鏡の荷役包み | 水荷役包 | cs_parcel.75 #9c5549 #a5d4ad *star4 | 8470 | 3 | 北向きの工房で一つずつ仕上げる。リグに補助装備と手入れの道具を添えた。拠点で開ける。 | cat=ind kg=2.06 2x2 parcel=rig_cartbelt,aux_t_paint,cs_tile_01c
-    cs_parcel_0b6 | 貝殻の改造一式 | 貝改造一 | cs_parcel.92 #685b65 #fca34e *tri | 77980 | 5 | 積み荷には目印の白い糸が結ばれる。同じ銃で使える部品を三つ集めた。拠点で開ける。 | cat=ind kg=1.03 2x1 parcel=grp_tk_beam,inr_t_draw,mz_l_shinkai
+    cs_parcel_0b6 | 貝殻の改造一式 | 貝改造一 | cs_parcel.92 #685b65 #fca34e *tri | 77980 | 5 | 目印に白い糸が結んである。同じ銃で使える部品を三つ集めた。拠点で開ける。 | cat=ind kg=1.03 2x1 parcel=grp_tk_beam,inr_t_draw,mz_l_shinkai
     cs_parcel_0b7 | 片帆の整備一式 | 片整備一 | cs_parcel.107 #497264 #eae5ba *quarter | 48350 | 5 | 船の道具部屋で手入れされていた。刃物か棒に修理具と腕章を添えた。拠点で開ける。 | cat=ind kg=1.41 2x2 parcel=cs_blade_00s,cs_tile_004,cs_band_035
     cs_parcel_0b8 | 岬風の手当て包み | 岬手当て | cs_parcel.19 #6e627d #c1e4be *star | 9510 | 4 | 船の整備帳に受領の印がある。薬と飲み物で手当てに備える。拠点で開ける。 | cat=ind kg=0.8 2x1 parcel=md_tk_knot,antidote,fd_t_amber
     cs_parcel_0b9 | 藻浜の旅食包み | 藻旅食包 | cs_parcel.41 #7e7261 #c1e4be *fish | 4150 | 3 | 渡し舟で島から届く。食べ物と飲み物、薬をひとまとめに。拠点で開ける。 | cat=ind kg=0.86 2x1 parcel=food_chikuwa,fd_t_starch,med_in_wake
@@ -1103,7 +1103,7 @@ export default [
     cs_parcel_0be | 岩戸の手当て包み | 岩手当て | cs_parcel.23 #7c5853 #eae5ba *drop | 13920 | 4 | 海霧の切れ間を縫って運び込んだ。薬と飲み物で手当てに備える。拠点で開ける。 | cat=ind kg=1.29 2x1 parcel=med_suture,med_foam,fd_t_leaf
     cs_parcel_0bf | 黒瀬の旅食包み | 黒旅食包 | cs_parcel.44 #88764a #e9ce88 *quarter | 3340 | 3 | 浮き桟橋の定番品。食べ物と飲み物、薬をひとまとめに。拠点で開ける。 | cat=ind kg=1.17 2x1 parcel=fd_t_lunch,dr_tk_steep,md_t_saline
     cs_parcel_0bg | 緑湾の野営荷 | 緑野営荷 | cs_parcel.54 #967f64 #d9d5fe *note | 37030 | 5 | 倉持ちの船主の特注品。投げ物と背負い袋、補助装備を詰めた。拠点で開ける。 | cat=ind kg=4.81 4x2 parcel=th_tk_choir,cs_hold_01n,cs_band_003
-    cs_parcel_0bh | 長浜の荷役包み | 長荷役包 | cs_parcel.64 #9c5549 #deadaf *cat | 50680 | 5 | 係留索の切れ端で包んであった。リグに補助装備と手入れの道具を添えた。拠点で開ける。 | cat=ind kg=5.11 3x2 parcel=rig_sparky,aux_torch,kit_t_smith
+    cs_parcel_0bh | 長浜の荷役包み | 長荷役包 | cs_parcel.64 #9c5549 #deadaf *cat | 50680 | 5 | 係留索の切れ端で縛ってあった。リグに補助装備と手入れの道具を添えた。拠点で開ける。 | cat=ind kg=5.11 3x2 parcel=rig_sparky,aux_torch,kit_t_smith
     cs_parcel_0bi | 沖針の改造一式 | 沖改造一 | cs_parcel.87 #346b77 #f59465 *ship | 14280 | 4 | 見本市でひときわ目を引いた。同じ銃で使える部品を三つ集めた。拠点で開ける。 | cat=ind kg=1.21 2x2 parcel=inr_sg_claw,mag_t_kum_reed,brl_kum_flute
     cs_parcel_0bj | 網倉の整備一式 | 網整備一 | cs_parcel.101 #417573 #79bdf1 *dot | 20710 | 4 | 港の倉で整備した。刃物か棒に修理具と腕章を添えた。拠点で開ける。 | cat=ind kg=1 2x1 parcel=cs_blade_01q,cs_tile_00q,cs_band_02r
     cs_parcel_0bk | 漁り火の手当て包み | 漁手当て | cs_parcel.18 #6a7180 #79bdf1 *bolt | 9210 | 3 | 埠頭の修理会に出た品。薬と飲み物で手当てに備える。拠点で開ける。 | cat=ind kg=2.5 2x1 parcel=md_t_tape,md_t_spray,drink_water2l
@@ -1131,12 +1131,12 @@ export default [
     cs_parcel_0c6 | 丸石の改造一式 | 丸改造一 | cs_parcel.90 #4d7569 #a5d4ad *drop | 15430 | 4 | 一年越しに注文主へ届いた。同じ銃で使える部品を三つ集めた。拠点で開ける。 | cat=ind kg=0.94 2x1 parcel=st_t_dove,brl_tk_beach,inr_t_blast
     cs_parcel_0c7 | 銀笛の整備一式 | 銀整備一 | cs_parcel.96 #5b7374 #f59465 *quarter | 12650 | 4 | あの夜、波止場に残された一品。刃物か棒に修理具と腕章を添えた。拠点で開ける。 | cat=ind kg=1.25 2x2 parcel=cs_blade_01w,cs_tile_026,cs_band_014
     cs_parcel_0c8 | 砂舟の船医の手当て包み | 砂手当て | cs_parcel.26 #6d7b92 #d4e9f7 *anchor | 26180 | 4 | 倉の床板の下から出てきた。薬と飲み物で手当てに備える。拠点で開ける。 | cat=ind kg=2.02 2x1 parcel=medkit,md_tk_press,drink_sports
-    cs_parcel_0c9 | 麦舟の旅食包み | 麦旅食包 | cs_parcel.40 #717667 #79bdf1 *ring | 4730 | 3 | 港の決める検査を通った品。食べ物と飲み物、薬をひとまとめに。拠点で開ける。 | cat=ind kg=1.47 2x1 parcel=food_mikan,fd_t_carry,med_cast
-    cs_parcel_0ca | 渡り瀬の野営荷 | 渡野営荷 | cs_parcel.48 #935632 #eae5ba *ring | 35860 | 5 | 箱に出荷の日だけを打った。投げ物と背負い袋、補助装備を詰めた。拠点で開ける。 | cat=ind kg=4.05 4x2 parcel=cs_cast_014,cs_hold_015,cs_band_02r
+    cs_parcel_0c9 | 麦舟の旅食包み | 麦旅食包 | cs_parcel.40 #717667 #79bdf1 *ring | 4730 | 3 | 港の検査を通った品。食べ物と飲み物、薬をひとまとめに。拠点で開ける。 | cat=ind kg=1.47 2x1 parcel=food_mikan,fd_t_carry,med_cast
+    cs_parcel_0ca | 渡り瀬の野営荷 | 渡野営荷 | cs_parcel.48 #935632 #eae5ba *ring | 35860 | 5 | 箱には出荷の日付しかない。投げ物と背負い袋、補助装備を詰めた。拠点で開ける。 | cat=ind kg=4.05 4x2 parcel=cs_cast_014,cs_hold_015,cs_band_02r
     cs_parcel_0cb | 帆綱の荷役包み | 帆荷役包 | cs_parcel.79 #a98557 #deadaf *ring | 30360 | 5 | 保管箱には小さな潮だまりの跡。リグに補助装備と手入れの道具を添えた。拠点で開ける。 | cat=ind kg=5.39 3x2 parcel=rig_t_tar,aux_bone,kit_t_wax
-    cs_parcel_0cc | 渡り瀬の改造一式 | 渡改造一 | cs_parcel.90 #6e627d #a5d4ad *mount | 21930 | 4 | 箱に出荷の日だけを打った。同じ銃で使える部品を三つ集めた。拠点で開ける。 | cat=ind kg=0.66 2x1 parcel=inr_t_head,mag_t_her_reed,grp_tk_spur
-    cs_parcel_0cd | 長浜の整備一式 | 長整備一 | cs_parcel.106 #465c67 #fca34e *mount | 8980 | 3 | 係留索の切れ端で包んであった。刃物か棒に修理具と腕章を添えた。拠点で開ける。 | cat=ind kg=1 2x1 parcel=cs_blade_013,cs_tile_023,cs_band_00d
-    cs_parcel_0ce | 水先の手当て包み | 水手当て | cs_parcel.25 #477392 #96d0d4 *flower | 4770 | 3 | 三つの島で持ち回りで作る。薬と飲み物で手当てに備える。拠点で開ける。 | cat=ind kg=1.83 2x1 parcel=med_tin,md_t_palm,dr_tk_spring
+    cs_parcel_0cc | 渡り瀬の改造一式 | 渡改造一 | cs_parcel.90 #6e627d #a5d4ad *mount | 21930 | 4 | 箱には出荷の日付しかない。同じ銃で使える部品を三つ集めた。拠点で開ける。 | cat=ind kg=0.66 2x1 parcel=inr_t_head,mag_t_her_reed,grp_tk_spur
+    cs_parcel_0cd | 長浜の整備一式 | 長整備一 | cs_parcel.106 #465c67 #fca34e *mount | 8980 | 3 | 係留索の切れ端で縛ってあった。刃物か棒に修理具と腕章を添えた。拠点で開ける。 | cat=ind kg=1 2x1 parcel=cs_blade_013,cs_tile_023,cs_band_00d
+    cs_parcel_0ce | 水先の手当て包み | 水手当て | cs_parcel.25 #477392 #96d0d4 *flower | 4770 | 3 | 三つの島が持ち回りで作る。薬と飲み物で手当てに備える。拠点で開ける。 | cat=ind kg=1.83 2x1 parcel=med_tin,md_t_palm,dr_tk_spring
     cs_parcel_0cf | 夜波の旅食包み | 夜旅食包 | cs_parcel.45 #927053 #fae59f *tri | 2130 | 2 | 桟橋の朝市に並ぶ品。食べ物と飲み物、薬をひとまとめに。拠点で開ける。 | cat=ind kg=0.68 2x1 parcel=fd_tk_sugar,drink_mugicha,med_styptic
     cs_parcel_0cg | 残月の夜間野営荷 | 残野営荷 | cs_parcel.50 #546551 #eb886b *moon | 151780 | 5 | 出港前の船へ運ぶはずの品。投げ物と背負い袋、補助装備を詰めた。拠点で開ける。 | cat=ind kg=2.74 4x2 parcel=cs_cast_00s,cs_hold_036,aux_tk_twins
     cs_parcel_0ch | 底引きの荷役包み | 底荷役包 | cs_parcel.69 #546551 #fae59f *fish | 12290 | 4 | 渡りの船が浜へ残した。リグに補助装備と手入れの道具を添えた。拠点で開ける。 | cat=ind kg=1.45 2x2 parcel=rig_tk_rail,cs_band_02k,kit_t_skin
@@ -1151,7 +1151,7 @@ export default [
     cs_parcel_0cq | 舟渡しの手当て包み | 舟手当て | cs_parcel.26 #935632 #96d0d4 *bolt | 5910 | 3 | 海辺で働く人に先に回された。薬と飲み物で手当てに備える。拠点で開ける。 | cat=ind kg=1.16 2x1 parcel=md_tk_claw,md_t_pine,dr_tk_armor
     cs_parcel_0cr | 塩樽の手製旅食包み | 塩旅食包 | cs_parcel.38 #887158 #d9d5fe *sun | 8490 | 5 | するめ、船倉のラム、潮止めの伸縮帯。拠点で開ける。 | cat=ind kg=1.11 2x1 parcel=food_surume,drink_rum,md_t_tape
     cs_parcel_0cs | 帆綱の夜間野営荷 | 帆野営荷 | cs_parcel.54 #a98557 #fae59f *key | 35190 | 5 | 保管箱には小さな潮だまりの跡。投げ物と背負い袋、補助装備を詰めた。拠点で開ける。 | cat=ind kg=2.8 4x2 parcel=th_t_beacon,cs_hold_038,aux_t_whale
-    cs_parcel_0ct | 飛沫の荷役包み | 飛荷役包 | cs_parcel.74 #4d7569 #eb886b *anchor | 135560 | 5 | 旧い型を直して作った。リグに補助装備と手入れの道具を添えた。拠点で開ける。 | cat=ind kg=7.78 4x2 parcel=rig_tk_chip,aux_tk_twins,cs_tile_02a
+    cs_parcel_0ct | 飛沫の荷役包み | 飛荷役包 | cs_parcel.74 #4d7569 #eb886b *anchor | 135560 | 5 | 古い型を直して作った。リグに補助装備と手入れの道具を添えた。拠点で開ける。 | cat=ind kg=7.78 4x2 parcel=rig_tk_chip,aux_tk_twins,cs_tile_02a
     cs_parcel_0cu | 銀笛の改造一式 | 銀改造一 | cs_parcel.91 #655446 #82d3d5 *drop | 8060 | 3 | あの夜、波止場に残された一品。同じ銃で使える部品を三つ集めた。拠点で開ける。 | cat=ind kg=1.12 2x1 parcel=st_pr_zundo,cs_tac_05x,brl_t_mul_reed
     cs_parcel_0cv | 波頭の整備一式 | 波整備一 | cs_parcel.104 #835245 #eb886b *leaf | 13160 | 4 | 夜明けの船荷に紛れていた。刃物か棒に修理具と腕章を添えた。拠点で開ける。 | cat=ind kg=0.9 2x2 parcel=cs_blade_005,cs_tile_02p,cs_band_026
     cs_parcel_0cw | 西堤の手当て包み | 西手当て | cs_parcel.23 #406498 #e5ae59 *ring | 4770 | 3 | 船具屋の棚に長く置かれていた。薬と飲み物で手当てに備える。拠点で開ける。 | cat=ind kg=1.79 2x2 parcel=md_t_cab,md_tk_slip,fd_t_shiso
@@ -1160,7 +1160,7 @@ export default [
     cs_parcel_0cz | 明け浜の荷役包み | 明荷役包 | cs_parcel.75 #967f64 #96d0d4 *bolt | 14080 | 4 | 船から船へと渡り歩いた。リグに補助装備と手入れの道具を添えた。拠点で開ける。 | cat=ind kg=2.78 3x2 parcel=rig_t_saw,cs_band_01w,cs_tile_02k
     cs_parcel_0d0 | 岬風の予備の改造一式 | 岬改造一 | cs_parcel.87 #5a704e #e5ae59 *bird | 8320 | 3 | 船の整備帳に受領の印がある。同じ銃で使える部品を三つ集めた。拠点で開ける。 | cat=ind kg=0.65 2x1 parcel=grp_tk_shell,st_t_reef,inr_t_coal
     cs_parcel_0d1 | 西堤の整備一式 | 西整備一 | cs_parcel.99 #6d7b92 #e5ae59 *note | 8420 | 3 | 船具屋の棚に長く置かれていた。刃物か棒に修理具と腕章を添えた。拠点で開ける。 | cat=ind kg=0.94 2x1 parcel=cs_blade_014,kit_t_clasp,cs_band_002
-    cs_parcel_0d2 | 渡り瀬の手当て包み | 渡手当て | cs_parcel.17 #5a704e #a5d4ad *flame | 2920 | 2 | 箱に出荷の日だけを打った。薬と飲み物で手当てに備える。拠点で開ける。 | cat=ind kg=0.58 2x1 parcel=med_tq_belt,med_burncream,dr_tk_sound
+    cs_parcel_0d2 | 渡り瀬の手当て包み | 渡手当て | cs_parcel.17 #5a704e #a5d4ad *flame | 2920 | 2 | 箱には出荷の日付しかない。薬と飲み物で手当てに備える。拠点で開ける。 | cat=ind kg=0.58 2x1 parcel=med_tq_belt,med_burncream,dr_tk_sound
     cs_parcel_0d3 | 霧明けの手製旅食包み | 霧旅食包 | cs_parcel.47 #465c67 #d4e9f7 *leaf | 1790 | 2 | 橋のたもとの工員が分けてくれた。食べ物と飲み物、薬をひとまとめに。拠点で開ける。 | cat=ind kg=0.66 2x1 parcel=fd_tk_nut,fd_t_amber,md_tk_rail
     cs_parcel_0d4 | 潮輪の野営荷 | 潮野営荷 | cs_parcel.56 #477392 #fca34e *snow | 29480 | 4 | 船頭が代金の代わりに置いていった。投げ物と背負い袋、補助装備を詰めた。拠点で開ける。 | cat=ind kg=3.72 4x2 parcel=cs_cast_00s,cs_hold_03c,aux_t_salt
     cs_parcel_0d5 | 夕貝の現場用荷役包み | 夕荷役包 | cs_parcel.74 #887158 #e5ae59 *dot | 24380 | 4 | 港湾警備の防弾リグ、風よけの透明半面、黒瀬の当て板。拠点で開ける。 | cat=ind kg=5.25 3x2 parcel=rig_portguard,aux_t_wind,cs_tile_00l
@@ -1173,7 +1173,7 @@ export default [
     cs_parcel_0dc | 砂舟の改造一式 | 砂改造一 | cs_parcel.86 #685b65 #d4e9f7 *note | 19360 | 4 | 倉の床板の下から出てきた。同じ銃で使える部品を三つ集めた。拠点で開ける。 | cat=ind kg=0.62 2x1 parcel=grp_tk_stake,st_tk_needle,cs_tac_0pu
     cs_parcel_0dd | 深瀬の朝番の整備一式 | 深整備一 | cs_parcel.104 #6a7180 #82d3d5 *quarter | 45040 | 5 | 油染みの荷札が古さを語る。刃物か棒に修理具と腕章を添えた。拠点で開ける。 | cat=ind kg=1.22 2x1 parcel=cs_blade_01u,cs_tile_007,cs_band_00j
     cs_parcel_0de | 潮輪の手当て包み | 潮手当て | cs_parcel.31 #667776 #fca34e *drop | 24500 | 4 | 船頭が代金の代わりに置いていった。薬と飲み物で手当てに備える。拠点で開ける。 | cat=ind kg=5.93 3x2 parcel=md_tk_hinge,med_rescuebag,dr_tk_water
-    cs_parcel_0df | 飛沫の旅食包み | 飛旅食包 | cs_parcel.41 #685b65 #94cbc3 *bird | 1220 | 2 | 旧い型を直して作った。食べ物と飲み物、薬をひとまとめに。拠点で開ける。 | cat=ind kg=0.86 2x1 parcel=fd_tk_watch,fd_t_slim,med_rag
+    cs_parcel_0df | 飛沫の旅食包み | 飛旅食包 | cs_parcel.41 #685b65 #94cbc3 *bird | 1220 | 2 | 古い型を直して作った。食べ物と飲み物、薬をひとまとめに。拠点で開ける。 | cat=ind kg=0.86 2x1 parcel=fd_tk_watch,fd_t_slim,med_rag
     cs_parcel_0dg | 黒瀬の野営荷 | 黒野営荷 | cs_parcel.56 #497264 #e9ce88 *helm | 81380 | 5 | 浮き桟橋の定番品。投げ物と背負い袋、補助装備を詰めた。拠点で開ける。 | cat=ind kg=4.64 3x2 parcel=th_tk_plumb,cs_hold_02v,aux_t_mist
     cs_parcel_0dh | 砂時計の現場用荷役包み | 砂荷役包 | cs_parcel.67 #685b65 #79bdf1 *flower | 11020 | 4 | 出荷の日に大雨が降った。リグに補助装備と手入れの道具を添えた。拠点で開ける。 | cat=ind kg=1.11 3x2 parcel=rig_quick,aux_torch,cs_tile_00p
     cs_parcel_0di | 舟渡しの予備の改造一式 | 舟改造一 | cs_parcel.93 #657348 #eae5ba *eye | 14090 | 4 | 海辺で働く人に先に回された。同じ銃で使える部品を三つ集めた。拠点で開ける。 | cat=ind kg=0.34 2x1 parcel=mz_s_era,brl_tk_alley,st_dot_keshi
@@ -1181,15 +1181,15 @@ export default [
     cs_parcel_0dk | 水車の船医の手当て包み | 水手当て | cs_parcel.31 #425262 #e9ce88 *drop | 19380 | 5 | 外科キット、給水車の洗い桶、祝い船の白い甘露。拠点で開ける。 | cat=ind kg=2.72 2x2 parcel=surgkit,md_tk_wash,dr_tk_feast
     cs_parcel_0dl | 水脈の手製旅食包み | 水旅食包 | cs_parcel.32 #477392 #deadaf *shield | 5320 | 3 | 新しい包み紙の端に潮の跡。食べ物と飲み物、薬をひとまとめに。拠点で開ける。 | cat=ind kg=1.06 2x1 parcel=food_breadcan,dr_tk_cast,md_tk_felt
     cs_parcel_0dm | 雲間のつばめ印野営荷 | 雲野営荷 | cs_parcel.62 #667776 #fca34e *drop | 35450 | 5 | その昔、灯台行きの船に積まれた。投げ物と背負い袋、補助装備を詰めた。拠点で開ける。 | cat=ind kg=3.59 3x2 parcel=th_tk_tile,cs_hold_002,cs_band_02a
-    cs_parcel_0dn | 貝殻の現場用荷役包み | 貝荷役包 | cs_parcel.65 #5b7374 #d4e9f7 *tower | 39430 | 5 | 積み荷には目印の白い糸が結ばれる。リグに補助装備と手入れの道具を添えた。拠点で開ける。 | cat=ind kg=1.79 2x2 parcel=rig_tk_tackle,aux_tk_haze,cs_tile_02j
+    cs_parcel_0dn | 貝殻の現場用荷役包み | 貝荷役包 | cs_parcel.65 #5b7374 #d4e9f7 *tower | 39430 | 5 | 目印に白い糸が結んである。リグに補助装備と手入れの道具を添えた。拠点で開ける。 | cat=ind kg=1.79 2x2 parcel=rig_tk_tackle,aux_tk_haze,cs_tile_02j
     cs_parcel_0do | 岬風の改造一式 | 岬改造一 | cs_parcel.84 #596985 #d9d5fe *tri | 7880 | 3 | 細線の連射ばね、官給の小銃握把、ウミツバメの揺れ止め。拠点で開ける。 | cat=ind kg=0.52 2x1 parcel=inr_t_flex,grp_p_issue,brl_tk_tilt
     cs_parcel_0dp | 油桟橋の整備一式 | 油整備一 | cs_parcel.101 #5b7374 #e9ce88 *quarter | 12090 | 4 | 月に一便の小船で届く。刃物か棒に修理具と腕章を添えた。拠点で開ける。 | cat=ind kg=1.46 2x2 parcel=cs_blade_01b,cs_tile_012,cs_band_011
     cs_parcel_0dq | 帆綱の手当て包み | 帆手当て | cs_parcel.18 #497264 #e9ce88 *key | 13470 | 4 | 保管箱には小さな潮だまりの跡。薬と飲み物で手当てに備える。拠点で開ける。 | cat=ind kg=2.35 2x1 parcel=md_tk_lever,md_tk_day,dr_tk_syrup
     cs_parcel_0dr | 水鏡の手製旅食包み | 水旅食包 | cs_parcel.40 #927053 #f59465 *fish | 3130 | 3 | 北向きの工房で一つずつ仕上げる。食べ物と飲み物、薬をひとまとめに。拠点で開ける。 | cat=ind kg=0.33 2x1 parcel=food_chocdark,dr_tk_sound,med_ointment
-    cs_parcel_0ds | 飛沫の夜間野営荷 | 飛野営荷 | cs_parcel.55 #835245 #d4e9f7 *ship | 24280 | 4 | 旧い型を直して作った。投げ物と背負い袋、補助装備を詰めた。拠点で開ける。 | cat=ind kg=2.08 3x2 parcel=cs_cast_002,cs_hold_005,cs_band_00m
+    cs_parcel_0ds | 飛沫の夜間野営荷 | 飛野営荷 | cs_parcel.55 #835245 #d4e9f7 *ship | 24280 | 4 | 古い型を直して作った。投げ物と背負い袋、補助装備を詰めた。拠点で開ける。 | cat=ind kg=2.08 3x2 parcel=cs_cast_002,cs_hold_005,cs_band_00m
     cs_parcel_0dt | 造船台の現場用荷役包み | 造荷役包 | cs_parcel.64 #7e7261 #82d3d5 *ring | 19230 | 4 | 埠頭の仲買が押さえた品。リグに補助装備と手入れの道具を添えた。拠点で開ける。 | cat=ind kg=1.39 3x2 parcel=rig_pilot,cs_band_039,cs_tile_00s
     cs_parcel_0du | 黒瀬の予備の改造一式 | 黒改造一 | cs_parcel.91 #717667 #e9ce88 *key | 60490 | 5 | 浮き桟橋の定番品。同じ銃で使える部品を三つ集めた。拠点で開ける。 | cat=ind kg=1.48 2x2 parcel=inr_smg_twostage,brl_wsp_fins,mag_t_wsp_grit
-    cs_parcel_0dv | 貝殻の朝番の整備一式 | 貝整備一 | cs_parcel.106 #655446 #fca34e *drop | 7600 | 3 | 積み荷には目印の白い糸が結ばれる。刃物か棒に修理具と腕章を添えた。拠点で開ける。 | cat=ind kg=1.41 2x2 parcel=cs_blade_010,cs_tile_01r,cs_band_015
+    cs_parcel_0dv | 貝殻の朝番の整備一式 | 貝整備一 | cs_parcel.106 #655446 #fca34e *drop | 7600 | 3 | 目印に白い糸が結んである。刃物か棒に修理具と腕章を添えた。拠点で開ける。 | cat=ind kg=1.41 2x2 parcel=cs_blade_010,cs_tile_01r,cs_band_015
     cs_parcel_0dw | 南岸の手当て包み | 南手当て | cs_parcel.28 #997050 #96d0d4 *arrow | 5330 | 3 | 荷札には入港の印が二つ。薬と飲み物で手当てに備える。拠点で開ける。 | cat=ind kg=2.72 2x2 parcel=med_tin,md_tk_silk,dr_tk_salt
     cs_parcel_0dx | 造船台の手製旅食包み | 造旅食包 | cs_parcel.47 #997050 #e5ae59 *crab | 23540 | 4 | 救命筏の固形食、救難船の密封水、岬の遠見液。拠点で開ける。 | cat=ind kg=1.27 2x1 parcel=food_raft,fd_t_ship,md_tk_range
     cs_parcel_0dy | 東浜の夜間野営荷 | 東野営荷 | cs_parcel.61 #887158 #fae59f *eye | 14340 | 4 | 沖合の船団から届いた。投げ物と背負い袋、補助装備を詰めた。拠点で開ける。 | cat=ind kg=1.65 4x2 parcel=th_tk_spray,cs_hold_02h,cs_band_01o
@@ -1206,7 +1206,7 @@ export default [
     cs_parcel_0e9 | 油桟橋の手製旅食包み | 油旅食包 | cs_parcel.46 #685b65 #94cbc3 *moon | 12180 | 5 | 鮭のおにぎり、船倉のラム、聞き耳剤 KK-6。拠点で開ける。 | cat=ind kg=1.07 2x1 parcel=food_onigiri,drink_rum,med_in_kk6
     cs_parcel_0ea | 岩戸の野営荷 | 岩野営荷 | cs_parcel.53 #477392 #eae5ba *helm | 144490 | 5 | 海霧の切れ間を縫って運び込んだ。投げ物と背負い袋、補助装備を詰めた。拠点で開ける。 | cat=ind kg=5.58 4x2 parcel=cs_cast_010,cs_hold_00c,aux_tk_lake
     cs_parcel_0eb | 雲間の現場用荷役包み | 雲荷役包 | cs_parcel.73 #7c5853 #deadaf *flame | 26630 | 4 | 防潮服の板入りリグ、洞穴の暗所用双眼鏡、明け浜の重ね板。拠点で開ける。 | cat=ind kg=7.59 3x2 parcel=rig_t_tide,aux_t_cave,cs_tile_008
-    cs_parcel_0ec | 麦舟の改造一式 | 麦改造一 | cs_parcel.87 #717667 #82d3d5 *crane | 52840 | 5 | 港の決める検査を通った品。同じ銃で使える部品を三つ集めた。拠点で開ける。 | cat=ind kg=1.36 2x2 parcel=stk_t_deck,mz_m_hydrant,st_dot_koro
+    cs_parcel_0ec | 麦舟の改造一式 | 麦改造一 | cs_parcel.87 #717667 #82d3d5 *crane | 52840 | 5 | 港の検査を通った品。同じ銃で使える部品を三つ集めた。拠点で開ける。 | cat=ind kg=1.36 2x2 parcel=stk_t_deck,mz_m_hydrant,st_dot_koro
     cs_parcel_0ed | 朝凪の朝番の整備一式 | 朝整備一 | cs_parcel.97 #967f64 #82d3d5 *ship | 8540 | 3 | 潮が引いた時だけ開く工房から来た。刃物か棒に修理具と腕章を添えた。拠点で開ける。 | cat=ind kg=2.01 2x1 parcel=cs_blade_01x,cs_tile_00b,cs_band_00t
     cs_parcel_0ee | 鯨骨の手当て包み | 鯨手当て | cs_parcel.24 #477476 #a5d4ad *sun | 24510 | 4 | 大橋の下の売店が取り寄せた。薬と飲み物で手当てに備える。拠点で開ける。 | cat=ind kg=1.85 2x1 parcel=md_tk_claw,md_tk_press,dr_tk_iron
     cs_parcel_0ef | 朝凪の手製旅食包み | 朝旅食包 | cs_parcel.32 #6e627d #eae5ba *star | 5440 | 3 | 缶入りドロップ、岩屋の八口袋、ほどける糸薬。拠点で開ける。 | cat=ind kg=3.47 2x2 parcel=food_drops,dr_tk_tunnel,md_tk_silk
@@ -1222,17 +1222,17 @@ export default [
     cs_parcel_0ep | 夕貝の朝番の整備一式 | 夕整備一 | cs_parcel.109 #6a7180 #e5ae59 *mount | 3890 | 3 | 藻浜の潮かき、麦舟の綿入り板、底引きの投索手腕章。拠点で開ける。 | cat=ind kg=1.32 2x2 parcel=cs_blade_006,cs_tile_00z,cs_band_01g
     cs_parcel_0eq | 水脈の手当て包み | 水手当て | cs_parcel.28 #353b45 #94cbc3 *paw | 25820 | 5 | 新しい包み紙の端に潮の跡。薬と飲み物で手当てに備える。拠点で開ける。 | cat=ind kg=2.31 2x2 parcel=med_carkit,md_tk_joint,fd_t_shiso
     cs_parcel_0er | 丸石の旅食包み | 丸旅食包 | cs_parcel.39 #835245 #e9ce88 *paw | 10550 | 4 | 一年越しに注文主へ届いた。食べ物と飲み物、薬をひとまとめに。拠点で開ける。 | cat=ind kg=2.77 2x2 parcel=fd_t_scallop,dr_tk_syrup,md_t_warm
-    cs_parcel_0es | 舟番の夜間野営荷 | 舟野営荷 | cs_parcel.51 #88764a #fae59f *drop | 36800 | 5 | 夜番の腰袋に収まっていた。投げ物と背負い袋、補助装備を詰めた。拠点で開ける。 | cat=ind kg=4.86 3x2 parcel=th_tk_tide,cs_hold_01f,aux_tk_line
+    cs_parcel_0es | 舟番の夜間野営荷 | 舟野営荷 | cs_parcel.51 #88764a #fae59f *drop | 36800 | 5 | 夜番の詰め所に置いてあった。投げ物と背負い袋、補助装備を詰めた。拠点で開ける。 | cat=ind kg=4.86 3x2 parcel=th_tk_tide,cs_hold_01f,aux_tk_line
     cs_parcel_0et | 霧明けの現場用荷役包み | 霧荷役包 | cs_parcel.78 #6e627d #deadaf *wave | 26220 | 4 | 橋のたもとの工員が分けてくれた。リグに補助装備と手入れの道具を添えた。拠点で開ける。 | cat=ind kg=2.56 2x2 parcel=rig_nightguard,cs_band_020,cs_tile_022
     cs_parcel_0eu | 水脈の改造一式 | 水改造一 | cs_parcel.88 #667776 #d4e9f7 *wave | 64660 | 5 | 新しい包み紙の端に潮の跡。同じ銃で使える部品を三つ集めた。拠点で開ける。 | cat=ind kg=2.25 2x2 parcel=mz_l_hoozuki,brl_owl_octa,inr_tk_snow
-    cs_parcel_0ev | 水先の朝番の整備一式 | 水整備一 | cs_parcel.99 #667776 #d9d5fe *tower | 6180 | 3 | 三つの島で持ち回りで作る。刃物か棒に修理具と腕章を添えた。拠点で開ける。 | cat=ind kg=1.44 2x2 parcel=cs_blade_00p,cs_tile_01x,cs_band_015
+    cs_parcel_0ev | 水先の朝番の整備一式 | 水整備一 | cs_parcel.99 #667776 #d9d5fe *tower | 6180 | 3 | 三つの島が持ち回りで作る。刃物か棒に修理具と腕章を添えた。拠点で開ける。 | cat=ind kg=1.44 2x2 parcel=cs_blade_00p,cs_tile_01x,cs_band_015
     cs_parcel_0ew | 夕貝の手当て包み | 夕手当て | cs_parcel.23 #927053 #e5ae59 *star | 75620 | 5 | 夜市にだけ荷を出す職人の品。薬と飲み物で手当てに備える。拠点で開ける。 | cat=ind kg=2.56 2x2 parcel=md_tk_well,md_tk_turtle,dr_tk_plum
     cs_parcel_0ex | 岬風の旅食包み | 岬旅食包 | cs_parcel.39 #5a704e #96d0d4 *paw | 3040 | 3 | 船の整備帳に受領の印がある。食べ物と飲み物、薬をひとまとめに。拠点で開ける。 | cat=ind kg=0.63 2x1 parcel=food_jerky,drink_cupsake,md_tk_rail
     cs_parcel_0ey | 東浜の野営荷 | 東野営荷 | cs_parcel.56 #4d7569 #deadaf *gear | 27310 | 4 | 残光の閃光弾、銀笛の銃架箱、岸走りの風切り鏡。拠点で開ける。 | cat=ind kg=4.57 4x2 parcel=th_flash_twin,cs_hold_00d,aux_tk_line
     cs_parcel_0ez | 橋守の荷役包み | 橋荷役包 | cs_parcel.76 #353b45 #96d0d4 *crab | 10410 | 3 | 波をかぶる職場からの注文品。リグに補助装備と手入れの道具を添えた。拠点で開ける。 | cat=ind kg=2.62 3x2 parcel=rig_dock,aux_ski,cs_tile_00r
     cs_parcel_0f0 | 水車の予備の改造一式 | 水改造一 | cs_parcel.93 #417573 #eb886b *tri | 7960 | 3 | 大耳の遊底止め、天体望遠鏡の改造品、帆綱の小型金具。拠点で開ける。 | cat=ind kg=1.02 2x2 parcel=inr_t_lobe,st_sc_tentai,cs_tac_0i7
     cs_parcel_0f1 | 港外の整備一式 | 港整備一 | cs_parcel.107 #9c5549 #94cbc3 *crane | 19440 | 4 | 川を下って浜へ届く。刃物か棒に修理具と腕章を添えた。拠点で開ける。 | cat=ind kg=1.22 2x1 parcel=cs_blade_00d,cs_tile_01i,cs_band_019
-    cs_parcel_0f2 | 長浜の船医の手当て包み | 長手当て | cs_parcel.20 #477476 #fca34e *wave | 8350 | 3 | 係留索の切れ端で包んであった。薬と飲み物で手当てに備える。拠点で開ける。 | cat=ind kg=0.48 2x1 parcel=med_iodine,med_in_tk_scab,fd_t_night
+    cs_parcel_0f2 | 長浜の船医の手当て包み | 長手当て | cs_parcel.20 #477476 #fca34e *wave | 8350 | 3 | 係留索の切れ端で縛ってあった。薬と飲み物で手当てに備える。拠点で開ける。 | cat=ind kg=0.48 2x1 parcel=med_iodine,med_in_tk_scab,fd_t_night
     cs_parcel_0f3 | 舟番の旅食包み | 舟旅食包 | cs_parcel.46 #7e7261 #c1e4be *wave | 2820 | 3 | 夜番の腰袋に収まっていた。食べ物と飲み物、薬をひとまとめに。拠点で開ける。 | cat=ind kg=0.56 2x1 parcel=fd_t_roll,dr_tk_armor,md_t_breath
     cs_parcel_0f4 | 灰島の野営荷 | 灰野営荷 | cs_parcel.49 #935632 #82d3d5 *paw | 21290 | 4 | 木箱の内側に届け先の地図がある。投げ物と背負い袋、補助装備を詰めた。拠点で開ける。 | cat=ind kg=3.89 3x2 parcel=th_tk_reed,cs_hold_028,aux_neckband
     cs_parcel_0f5 | 南岸の現場用荷役包み | 南荷役包 | cs_parcel.68 #717667 #f59465 *cat | 10760 | 4 | 荷札には入港の印が二つ。リグに補助装備と手入れの道具を添えた。拠点で開ける。 | cat=ind kg=1.29 3x2 parcel=rig_t_watch,cs_band_00b,kit_tk_brush
@@ -1247,12 +1247,12 @@ export default [
     cs_parcel_0fe | 明け浜の手当て包み | 明手当て | cs_parcel.27 #596985 #fca34e *quarter | 3360 | 3 | 船から船へと渡り歩いた。薬と飲み物で手当てに備える。拠点で開ける。 | cat=ind kg=1.02 2x1 parcel=hemostat,md_tk_lip,dr_tk_stew
     cs_parcel_0ff | 検潮の旅食包み | 検旅食包 | cs_parcel.34 #935632 #79bdf1 *helm | 12210 | 4 | 油紙に包んで船で送る。食べ物と飲み物、薬をひとまとめに。拠点で開ける。 | cat=ind kg=0.72 2x1 parcel=fd_t_rice,drink_melon,med_in_guard
     cs_parcel_0fg | 舟番の野営荷 | 舟野営荷 | cs_parcel.48 #417573 #c1e4be *band | 45190 | 5 | 油桟橋の閃光筒、水車の工具棚、頬骨の集音帯。拠点で開ける。 | cat=ind kg=1.77 4x2 parcel=cs_cast_00s,cs_hold_036,aux_t_rest
-    cs_parcel_0fh | 麦舟の荷役包み | 麦荷役包 | cs_parcel.77 #497264 #82d3d5 *band | 66360 | 5 | 港の決める検査を通った品。リグに補助装備と手入れの道具を添えた。拠点で開ける。 | cat=ind kg=2.6 3x2 parcel=rig_t_tea,aux_tk_owl,kit_tk_chest
+    cs_parcel_0fh | 麦舟の荷役包み | 麦荷役包 | cs_parcel.77 #497264 #82d3d5 *band | 66360 | 5 | 港の検査を通った品。リグに補助装備と手入れの道具を添えた。拠点で開ける。 | cat=ind kg=2.6 3x2 parcel=rig_t_tea,aux_tk_owl,kit_tk_chest
     cs_parcel_0fi | 底引きの改造一式 | 底改造一 | cs_parcel.85 #425262 #fae59f *tower | 62890 | 5 | 渡りの船が浜へ残した。同じ銃で使える部品を三つ集めた。拠点で開ける。 | cat=ind kg=0.3 2x1 parcel=inr_master,tac_t_dove,mag_gul_std
     cs_parcel_0fj | 潮待ちの整備一式 | 潮整備一 | cs_parcel.111 #4d7569 #c1e4be *sun | 8520 | 3 | 桟橋で拾った品書きにも載っていた。刃物か棒に修理具と腕章を添えた。拠点で開ける。 | cat=ind kg=1.67 2x2 parcel=cs_blade_01b,cs_tile_011,cs_band_01g
     cs_parcel_0fk | 沖針の船医の手当て包み | 沖手当て | cs_parcel.18 #346b77 #eae5ba *shield | 10040 | 3 | 見本市でひときわ目を引いた。薬と飲み物で手当てに備える。拠点で開ける。 | cat=ind kg=1.08 2x1 parcel=md_t_resin,med_burncream,fd_t_rail
     cs_parcel_0fl | 潮輪の旅食包み | 潮旅食包 | cs_parcel.45 #667776 #e5ae59 *crab | 8600 | 3 | 船頭が代金の代わりに置いていった。食べ物と飲み物、薬をひとまとめに。拠点で開ける。 | cat=ind kg=1.28 2x2 parcel=fd_tk_band,dr_tk_cast,md_t_twin
-    cs_parcel_0fm | 水先の夜間野営荷 | 水野営荷 | cs_parcel.59 #667776 #f59465 *arrow | 32850 | 5 | 三つの島で持ち回りで作る。投げ物と背負い袋、補助装備を詰めた。拠点で開ける。 | cat=ind kg=3.52 3x2 parcel=th_t_pool,cs_hold_03g,aux_t_bank
+    cs_parcel_0fm | 水先の夜間野営荷 | 水野営荷 | cs_parcel.59 #667776 #f59465 *arrow | 32850 | 5 | 三つの島が持ち回りで作る。投げ物と背負い袋、補助装備を詰めた。拠点で開ける。 | cat=ind kg=3.52 3x2 parcel=th_t_pool,cs_hold_03g,aux_t_bank
     cs_parcel_0fn | 潮輪の現場用荷役包み | 潮荷役包 | cs_parcel.67 #667776 #fca34e *gear | 16530 | 4 | 船頭が代金の代わりに置いていった。リグに補助装備と手入れの道具を添えた。拠点で開ける。 | cat=ind kg=4.87 3x2 parcel=rig_portguard,cs_band_01x,cs_tile_02y
     cs_parcel_0fo | 舟渡しの改造一式 | 舟改造一 | cs_parcel.90 #935632 #82d3d5 *tower | 8220 | 3 | ミュール用の延長筒、ペンキ缶の消音器、砂舟の台座金具。拠点で開ける。 | cat=ind kg=1.54 2x2 parcel=mag_mul_tube,mz_g_paint,cs_tac_0r0
     cs_parcel_0fp | 帆綱の朝番の整備一式 | 帆整備一 | cs_parcel.96 #667776 #d4e9f7 *tri | 27850 | 4 | 保管箱には小さな潮だまりの跡。刃物か棒に修理具と腕章を添えた。拠点で開ける。 | cat=ind kg=2.37 2x1 parcel=cs_blade_01h,tool_arm_torch,cs_band_02m
@@ -1266,7 +1266,7 @@ export default [
     cs_parcel_0fx | 明け浜の旅食包み | 明旅食包 | cs_parcel.39 #465c67 #c1e4be *ship | 3230 | 4 | 船から船へと渡り歩いた。食べ物と飲み物、薬をひとまとめに。拠点で開ける。 | cat=ind kg=1.47 2x2 parcel=fd_tk_tide,dr_tk_barley,med_rag
     cs_parcel_0fy | 西堤の野営荷 | 西野営荷 | cs_parcel.63 #477392 #f59465 *crab | 49650 | 5 | 浜草の刺激玉、明け浜の救急包み、鋳型出しの返し面。拠点で開ける。 | cat=ind kg=3.52 4x2 parcel=th_t_eel,cs_hold_015,aux_tk_pour
     cs_parcel_0fz | 灰波の荷役包み | 灰荷役包 | cs_parcel.69 #546551 #e9ce88 *eye | 47740 | 5 | 浜の組合が数をそろえた。リグに補助装備と手入れの道具を添えた。拠点で開ける。 | cat=ind kg=2.15 3x2 parcel=rig_tk_silent,aux_t_cork,cs_tile_01f
-    cs_parcel_0g0 | 舟番の改造一式 | 舟改造一 | cs_parcel.92 #7e7261 #d9d5fe *bars | 32800 | 5 | 夜番の腰袋に収まっていた。同じ銃で使える部品を三つ集めた。拠点で開ける。 | cat=ind kg=1.84 2x2 parcel=mag_t_vul_reed,brl_vul_shot,stk_t_ship
+    cs_parcel_0g0 | 舟番の改造一式 | 舟改造一 | cs_parcel.92 #7e7261 #d9d5fe *bars | 32800 | 5 | 夜番の詰め所に置いてあった。同じ銃で使える部品を三つ集めた。拠点で開ける。 | cat=ind kg=1.84 2x2 parcel=mag_t_vul_reed,brl_vul_shot,stk_t_ship
     cs_parcel_0g1 | 浮き橋の朝番の整備一式 | 浮整備一 | cs_parcel.103 #7c5853 #fae59f *bolt | 28310 | 4 | 小潮の小刀、沖針の段差板、岩戸の休憩番腕章。拠点で開ける。 | cat=ind kg=0.91 2x2 parcel=cs_blade_00d,cs_tile_02g,cs_band_01h
     cs_parcel_0g2 | 名残浦の船医の手当て包み | 名手当て | cs_parcel.26 #887158 #96d0d4 *leaf | 6310 | 3 | 海沿いの作業場で仕上げた。薬と飲み物で手当てに備える。拠点で開ける。 | cat=ind kg=2.93 2x1 parcel=md_t_lantern,med_plasticbox,drink_water2l
     cs_parcel_0g3 | 小舟の旅食包み | 小旅食包 | cs_parcel.36 #717667 #d4e9f7 *paw | 3150 | 2 | 波打ち際の小さな店で売る。食べ物と飲み物、薬をひとまとめに。拠点で開ける。 | cat=ind kg=0.72 2x1 parcel=fd_t_mackerel,drink_melon,med_paincap
@@ -1299,7 +1299,7 @@ export default [
     cs_parcel_0gu | 帆綱の港口印改造一式 | 帆改造一 | cs_parcel.84 #a98557 #e9ce88 *ship | 33210 | 5 | 制振材の短い当て、伸び止めの二重銃床、沖見プリズム照準器。拠点で開ける。 | cat=ind kg=1.06 2x1 parcel=inr_t_block,stk_t_lock,st_pr_oki
     cs_parcel_0gv | 帆綱の整備一式 | 帆整備一 | cs_parcel.111 #353b45 #deadaf *helm | 13930 | 4 | 夜波の錨鉤、長浜の重ね板、波頭の風待ち腕章。拠点で開ける。 | cat=ind kg=1.64 2x2 parcel=cs_blade_029,cs_tile_00w,cs_band_006
     cs_parcel_0gw | 黒瀬の手当て包み | 黒手当て | cs_parcel.23 #497264 #e9ce88 *cat | 19690 | 4 | 浮き桟橋の定番品。薬と飲み物で手当てに備える。拠点で開ける。 | cat=ind kg=5.08 2x2 parcel=med_rescuebag,md_tk_sand,dr_tk_spring
-    cs_parcel_0gx | 水先のかもめ印旅食包み | 水旅食包 | cs_parcel.44 #667776 #96d0d4 *band | 3970 | 3 | 三つの島で持ち回りで作る。食べ物と飲み物、薬をひとまとめに。拠点で開ける。 | cat=ind kg=1.37 2x1 parcel=fd_t_tea,fd_t_yuzu,med_saline
+    cs_parcel_0gx | 水先のかもめ印旅食包み | 水旅食包 | cs_parcel.44 #667776 #96d0d4 *band | 3970 | 3 | 三つの島が持ち回りで作る。食べ物と飲み物、薬をひとまとめに。拠点で開ける。 | cat=ind kg=1.37 2x1 parcel=fd_t_tea,fd_t_yuzu,med_saline
     cs_parcel_0gy | 霧明けの夜間野営荷 | 霧野営荷 | cs_parcel.61 #546567 #fae59f *ship | 11340 | 4 | 橋のたもとの工員が分けてくれた。投げ物と背負い袋、補助装備を詰めた。拠点で開ける。 | cat=ind kg=1.88 3x2 parcel=th_t_pier,cs_hold_007,aux_torch
     cs_parcel_0gz | 長浜の桟橋印荷役包み | 長荷役包 | cs_parcel.79 #546567 #d4e9f7 *arrow | 54570 | 5 | 洗浄班の速応リグ、千鳥の荷役隊腕章、ドックの細長い銃台。拠点で開ける。 | cat=ind kg=2.36 4x2 parcel=rig_t_wash,cs_band_01w,kit_tk_jack
     cs_parcel_0h0 | 名残浦の改造一式 | 名改造一 | cs_parcel.91 #4d7569 #d9d5fe *gear | 14300 | 4 | 海沿いの作業場で仕上げた。同じ銃で使える部品を三つ集めた。拠点で開ける。 | cat=ind kg=0.77 2x1 parcel=mag_t_mul_reed,grp_tk_tide,cs_tac_0ff
@@ -1318,7 +1318,7 @@ export default [
     cs_parcel_0hd | 小舟の朝番の整備一式 | 小整備一 | cs_parcel.105 #353b45 #d4e9f7 *tower | 18940 | 4 | 波打ち際の小さな店で売る。刃物か棒に修理具と腕章を添えた。拠点で開ける。 | cat=ind kg=0.97 2x1 parcel=cs_blade_01p,kit_t_swab,cs_band_02c
     cs_parcel_0he | 銀笛の手当て包み | 銀手当て | cs_parcel.18 #5b7374 #96d0d4 *bars | 9430 | 4 | あの夜、波止場に残された一品。薬と飲み物で手当てに備える。拠点で開ける。 | cat=ind kg=1.36 2x1 parcel=med_tq_belt,md_tk_spool,fd_t_pearsoda
     cs_parcel_0hf | 砂時計の旅食包み | 砂旅食包 | cs_parcel.47 #6d7b92 #a5d4ad *bird | 4800 | 3 | 出荷の日に大雨が降った。食べ物と飲み物、薬をひとまとめに。拠点で開ける。 | cat=ind kg=0.67 2x1 parcel=food_hoshigaki,drink_tonic,md_tk_runner
-    cs_parcel_0hg | 貝殻の野営荷 | 貝野営荷 | cs_parcel.61 #5b7374 #94cbc3 *note | 41910 | 5 | 積み荷には目印の白い糸が結ばれる。投げ物と背負い袋、補助装備を詰めた。拠点で開ける。 | cat=ind kg=1.6 4x2 parcel=th_decoy_cracker,cs_hold_009,cs_band_020
+    cs_parcel_0hg | 貝殻の野営荷 | 貝野営荷 | cs_parcel.61 #5b7374 #94cbc3 *note | 41910 | 5 | 目印に白い糸が結んである。投げ物と背負い袋、補助装備を詰めた。拠点で開ける。 | cat=ind kg=1.6 4x2 parcel=th_decoy_cracker,cs_hold_009,cs_band_020
     cs_parcel_0hh | 橋守の現場用荷役包み | 橋荷役包 | cs_parcel.68 #353b45 #d9d5fe *tri | 120870 | 5 | 封鎖隊のプレートリグ、波間の水中聴音器、油桟橋の継ぎ板。拠点で開ける。 | cat=ind kg=8.98 3x2 parcel=rig_blockade,aux_t_sea,cs_tile_02j
     cs_parcel_0hi | 東浜の満月印改造一式 | 東改造一 | cs_parcel.87 #887158 #fca34e *bars | 29400 | 4 | 沖合の船団から届いた。同じ銃で使える部品を三つ集めた。拠点で開ける。 | cat=ind kg=1.79 2x2 parcel=mz_tk_vane,mag_kes_drum,st_holo_wa
     cs_parcel_0hj | 黒瀬の朝番の整備一式 | 黒整備一 | cs_parcel.101 #88764a #e9ce88 *dot | 44070 | 5 | 浮き桟橋の定番品。刃物か棒に修理具と腕章を添えた。拠点で開ける。 | cat=ind kg=1.19 2x1 parcel=cs_blade_01t,cs_tile_007,cs_band_00d
@@ -1337,7 +1337,7 @@ export default [
     cs_parcel_0hw | 片帆の手当て包み | 片手当て | cs_parcel.17 #60738a #e5ae59 *flame | 9040 | 3 | 手縫いの救急袋、船医の薬箱、雨音のひと口水。拠点で開ける。 | cat=ind kg=1.61 2x1 parcel=med_homebag,med_shipbox,dr_tk_sound
     cs_parcel_0hx | 藻浜の手製旅食包み | 藻旅食包 | cs_parcel.34 #417573 #deadaf *hex | 9390 | 4 | 仕込み味噌の桶、魔法瓶のあら汁、アドレナリン注射。拠点で開ける。 | cat=ind kg=3.16 2x2 parcel=food_miso,drink_misosoup,adrenaline
     cs_parcel_0hy | 検潮の夜間野営荷 | 検野営荷 | cs_parcel.52 #596985 #a5d4ad *star | 22240 | 4 | 織潮の煙打ち、夜波の救急包み、網倉の荷役隊腕章。拠点で開ける。 | cat=ind kg=4.41 3x2 parcel=cs_cast_00i,cs_hold_00t,cs_band_029
-    cs_parcel_0hz | 舟番の荷役包み | 舟荷役包 | cs_parcel.69 #425262 #c1e4be *key | 11840 | 4 | 夜番の腰袋に収まっていた。リグに補助装備と手入れの道具を添えた。拠点で開ける。 | cat=ind kg=2.87 3x2 parcel=rig_t_bat,aux_t_mask,cs_tile_02n
+    cs_parcel_0hz | 舟番の荷役包み | 舟荷役包 | cs_parcel.69 #425262 #c1e4be *key | 11840 | 4 | 夜番の詰め所に置いてあった。リグに補助装備と手入れの道具を添えた。拠点で開ける。 | cat=ind kg=2.87 3x2 parcel=rig_t_bat,aux_t_mask,cs_tile_02n
     cs_parcel_0i0 | 帆綱の予備の改造一式 | 帆改造一 | cs_parcel.88 #667776 #e9ce88 *crane | 25400 | 4 | カワズの漁網の引き輪弾倉、太陽電池サイト「陽だまり」、拳銃の競技撃発一式。拠点で開ける。 | cat=ind kg=0.29 2x1 parcel=mag_t_kwz_reed,st_dot_hidamari,inr_pis_match
     cs_parcel_0i1 | 片帆の波頭印整備一式 | 片整備一 | cs_parcel.108 #717667 #e5ae59 *bolt | 21120 | 4 | 岬風の割り棒、黒瀬の当て板、片帆の休憩番腕章。拠点で開ける。 | cat=ind kg=1.87 2x1 parcel=cs_blade_01h,cs_tile_00l,cs_band_001
     cs_parcel_0i2 | 雨宿りの手当て包み | 雨手当て | cs_parcel.24 #425262 #fae59f *maple | 16760 | 4 | 入江の奥の工場で作られる。薬と飲み物で手当てに備える。拠点で開ける。 | cat=ind kg=4.05 2x2 parcel=med_tq_tube,med_rescuebag,dr_tk_iron
@@ -1345,7 +1345,7 @@ export default [
     cs_parcel_0i4 | 白湾の野営荷 | 白野営荷 | cs_parcel.50 #477476 #deadaf *tower | 18720 | 4 | 故障した船の荷から回収した。投げ物と背負い袋、補助装備を詰めた。拠点で開ける。 | cat=ind kg=3.65 4x2 parcel=th_tk_tile,cs_hold_01y,aux_dustcup
     cs_parcel_0i5 | 白湾の波紋印荷役包み | 白荷役包 | cs_parcel.70 #477476 #eb886b *paw | 16480 | 4 | 故障した船の荷から回収した。リグに補助装備と手入れの道具を添えた。拠点で開ける。 | cat=ind kg=3.12 3x2 parcel=rig_diver,cs_band_004,cs_tile_02d
     cs_parcel_0i6 | 夕映の改造一式 | 夕改造一 | cs_parcel.87 #88764a #c1e4be *band | 15920 | 4 | ミズナギの星打ち銃身、水目桜の握把、寸詰まりのゴム銃床。拠点で開ける。 | cat=ind kg=1.6 2x2 parcel=brl_she_stipple,grp_t_grain,stk_a_stub
-    cs_parcel_0i7 | 飛沫の整備一式 | 飛整備一 | cs_parcel.102 #685b65 #94cbc3 *arrow | 19890 | 4 | 旧い型を直して作った。刃物か棒に修理具と腕章を添えた。拠点で開ける。 | cat=ind kg=1.24 2x1 parcel=cs_blade_01o,cs_tile_01m,cs_band_00c
+    cs_parcel_0i7 | 飛沫の整備一式 | 飛整備一 | cs_parcel.102 #685b65 #94cbc3 *arrow | 19890 | 4 | 古い型を直して作った。刃物か棒に修理具と腕章を添えた。拠点で開ける。 | cat=ind kg=1.24 2x1 parcel=cs_blade_01o,cs_tile_01m,cs_band_00c
     cs_parcel_0i8 | 白湾の手当て包み | 白手当て | cs_parcel.26 #477476 #94cbc3 *mount | 22420 | 4 | 故障した船の荷から回収した。薬と飲み物で手当てに備える。拠点で開ける。 | cat=ind kg=4.4 2x2 parcel=med_doctorbag,med_school,dr_tk_bean
     cs_parcel_0i9 | 砂時計の手製旅食包み | 砂旅食包 | cs_parcel.32 #7c5853 #f59465 *bird | 3700 | 3 | 白い貝がゆ、滋養強壮ドリンク、潮目の救急綿。拠点で開ける。 | cat=ind kg=0.56 2x1 parcel=fd_tk_milk,drink_tonic,md_t_salt
     cs_parcel_0ia | 飛沫の野営荷 | 飛野営荷 | cs_parcel.57 #6d7b92 #94cbc3 *note | 36060 | 5 | 空き缶の手製弾、潮待ちの胴巻き入れ、西堤の乗組員腕章。拠点で開ける。 | cat=ind kg=2.5 4x2 parcel=th_frag_tin,cs_hold_03j,cs_band_012
@@ -1417,7 +1417,7 @@ export default [
     cs_parcel_0k4 | 雨宿りの野営荷 | 雨野営荷 | cs_parcel.57 #88764a #94cbc3 *paw | 26880 | 4 | 長浜の合図筒、小舟の救急包み、洞穴の暗所用双眼鏡。拠点で開ける。 | cat=ind kg=2.2 3x2 parcel=cs_cast_005,cs_hold_005,aux_t_cave
     cs_parcel_0k5 | 南岸の荷役包み | 南荷役包 | cs_parcel.68 #997050 #82d3d5 *snow | 52840 | 5 | 汽笛係の響き着、白湾の休憩番腕章、検潮の段差板。拠点で開ける。 | cat=ind kg=3.18 3x2 parcel=rig_tk_call,cs_band_014,cs_tile_02s
     cs_parcel_0k6 | 小潮の改造一式 | 小改造一 | cs_parcel.83 #465c67 #d9d5fe *drop | 88440 | 5 | 運び手は渡し賃をこれで払った。同じ銃で使える部品を三つ集めた。拠点で開ける。 | cat=ind kg=0.66 2x1 parcel=brl_t_gul_reed,cs_tac_0rb,inr_tk_chalk
-    cs_parcel_0k7 | 渡り瀬の朝番の整備一式 | 渡整備一 | cs_parcel.107 #5a704e #82d3d5 *anchor | 41310 | 5 | 箱に出荷の日だけを打った。刃物か棒に修理具と腕章を添えた。拠点で開ける。 | cat=ind kg=1.25 2x2 parcel=cs_blade_01g,cs_tile_004,cs_band_01u
+    cs_parcel_0k7 | 渡り瀬の朝番の整備一式 | 渡整備一 | cs_parcel.107 #5a704e #82d3d5 *anchor | 41310 | 5 | 箱には出荷の日付しかない。刃物か棒に修理具と腕章を添えた。拠点で開ける。 | cat=ind kg=1.25 2x2 parcel=cs_blade_01g,cs_tile_004,cs_band_01u
     cs_parcel_0k8 | 橋守の手当て包み | 橋手当て | cs_parcel.18 #667776 #e5ae59 *moon | 19690 | 4 | 波をかぶる職場からの注文品。薬と飲み物で手当てに備える。拠点で開ける。 | cat=ind kg=3 3x2 parcel=md_tk_rotor,md_t_lift,fd_t_glass
     cs_parcel_0k9 | 砂舟の旅食包み | 砂旅食包 | cs_parcel.44 #6d7b92 #94cbc3 *hex | 2370 | 2 | 倉の床板の下から出てきた。食べ物と飲み物、薬をひとまとめに。拠点で開ける。 | cat=ind kg=1.06 2x1 parcel=fd_t_stew,fd_t_dive,bandage
     cs_parcel_0ka | 小舟の夜間野営荷 | 小野営荷 | cs_parcel.58 #717667 #eb886b *bird | 18520 | 4 | 沖針の合図筒、西堤の投具かご、橙色の広角ゴーグル。拠点で開ける。 | cat=ind kg=3.03 3x2 parcel=cs_cast_00t,cs_hold_03r,aux_ski
@@ -1466,12 +1466,12 @@ export default [
     cs_parcel_0lh | 鯨骨の現場用荷役包み | 鯨荷役包 | cs_parcel.71 #465c67 #94cbc3 *maple | 16830 | 4 | 速射用チェストバンド、革縁の飛行眼鏡、岬風の当て板。拠点で開ける。 | cat=ind kg=1.05 2x2 parcel=rig_quick,aux_aviator,cs_tile_023
     cs_parcel_0li | 浮き橋の改造一式 | 浮改造一 | cs_parcel.83 #7c5853 #deadaf *eye | 14080 | 4 | クマタカの潮見の曲げ弾倉、クマタカの岩場の強化銃身、脚入りの樺の前握り。拠点で開ける。 | cat=ind kg=1.3 2x2 parcel=mag_t_kum_reed,brl_t_kum_reed,grp_b_birch
     cs_parcel_0lj | 雨宿りの朝番の整備一式 | 雨整備一 | cs_parcel.98 #417573 #e9ce88 *bolt | 5050 | 3 | 水先の小刀、東浜の替え板、水車の荷役隊腕章。拠点で開ける。 | cat=ind kg=2 2x1 parcel=cs_blade_00m,cs_tile_020,cs_band_02m
-    cs_parcel_0lk | 麦舟の手当て包み | 麦手当て | cs_parcel.31 #784b43 #f59465 *dot | 1910 | 2 | 港の決める検査を通った品。薬と飲み物で手当てに備える。拠点で開ける。 | cat=ind kg=0.53 2x1 parcel=med_triangle,md_tk_lip,drink_ramune
+    cs_parcel_0lk | 麦舟の手当て包み | 麦手当て | cs_parcel.31 #784b43 #f59465 *dot | 1910 | 2 | 港の検査を通った品。薬と飲み物で手当てに備える。拠点で開ける。 | cat=ind kg=0.53 2x1 parcel=med_triangle,md_tk_lip,drink_ramune
     cs_parcel_0ll | 岩戸の手製旅食包み | 岩旅食包 | cs_parcel.37 #667776 #82d3d5 *star4 | 10890 | 4 | 木型工の山菜折詰、給水車のポリタンク、製油所の熱傷セット。拠点で開ける。 | cat=ind kg=8.74 3x2 parcel=fd_t_timber,drink_tank,med_burnkit
     cs_parcel_0lm | 朝凪の野営荷 | 朝野営荷 | cs_parcel.62 #465c67 #e5ae59 *wave | 17540 | 4 | 炭火番の残り火つぼ、灰波の救急包み、炉前の二重防じん帯。拠点で開ける。 | cat=ind kg=3.2 4x2 parcel=th_tk_ember,cs_hold_01h,aux_t_dust
     cs_parcel_0ln | 夕映の荷役包み | 夕荷役包 | cs_parcel.64 #88764a #c1e4be *key | 25160 | 4 | 引き揚げ船の整備班に好まれた。リグに補助装備と手入れの道具を添えた。拠点で開ける。 | cat=ind kg=2.12 2x2 parcel=rig_dock,aux_tk_dawn,kit_t_wax
     cs_parcel_0lo | 緑湾の砂州印改造一式 | 緑改造一 | cs_parcel.91 #465c67 #fca34e *star | 21500 | 4 | 倉持ちの船主の特注品。同じ銃で使える部品を三つ集めた。拠点で開ける。 | cat=ind kg=0.77 2x1 parcel=mag_tk_well,grp_p_marks,cs_tac_0r7
-    cs_parcel_0lp | 麦舟の朝番の整備一式 | 麦整備一 | cs_parcel.103 #784b43 #79bdf1 *key | 16220 | 4 | 港の決める検査を通った品。刃物か棒に修理具と腕章を添えた。拠点で開ける。 | cat=ind kg=1.23 2x1 parcel=cs_blade_01j,cs_tile_01i,cs_band_013
+    cs_parcel_0lp | 麦舟の朝番の整備一式 | 麦整備一 | cs_parcel.103 #784b43 #79bdf1 *key | 16220 | 4 | 港の検査を通った品。刃物か棒に修理具と腕章を添えた。拠点で開ける。 | cat=ind kg=1.23 2x1 parcel=cs_blade_01j,cs_tile_01i,cs_band_013
     cs_parcel_0lq | 夕映の満月印手当て包み | 夕手当て | cs_parcel.23 #997050 #c1e4be *paw | 12600 | 4 | 干潮便の船室救急箱、石こう入りの救急箱、島渡りの背負い水。拠点で開ける。 | cat=ind kg=3.68 3x2 parcel=md_t_cab,md_tk_chalk,dr_tk_hike
     cs_parcel_0lr | 砂舟の手製旅食包み | 砂旅食包 | cs_parcel.38 #7c5853 #d4e9f7 *bolt | 5570 | 3 | 潮だまりのたこ飯缶、ばら麦の湯割り、岸壁用てこ止め。拠点で開ける。 | cat=ind kg=1.51 2x1 parcel=fd_t_octopus,dr_tk_barley,md_tk_lever
     cs_parcel_0ls | 銀笛の野営荷 | 銀野営荷 | cs_parcel.55 #6a7180 #eae5ba *eye | 28770 | 4 | 東浜の閃光筒、水車の防具箱、西堤の乗組員腕章。拠点で開ける。 | cat=ind kg=4.51 4x2 parcel=cs_cast_00c,cs_hold_01z,cs_band_012
@@ -1508,14 +1508,14 @@ export default [
     cs_parcel_0mn | 水鏡の現場用荷役包み | 水荷役包 | cs_parcel.71 #9c5549 #82d3d5 *hex | 38250 | 5 | 荷揚げ班の作業装具、よし原の探り面、潮見の装甲補修箱。拠点で開ける。 | cat=ind kg=4.9 3x2 parcel=rig_stevedore,aux_tk_reed,kit_t_chest
     cs_parcel_0mo | 塩樽の予備の改造一式 | 塩改造一 | cs_parcel.92 #927053 #fca34e *mount | 79080 | 5 | スコープ「岬」、肉抜きの軽い遊底、ケストレルの官給銃身。拠点で開ける。 | cat=ind kg=1.69 2x2 parcel=st_sc_misaki,inr_rif_light,brl_kes_issue
     cs_parcel_0mp | 名残浦の朝番の整備一式 | 名整備一 | cs_parcel.105 #5b7374 #96d0d4 *flower | 8730 | 3 | 海沿いの作業場で仕上げた。刃物か棒に修理具と腕章を添えた。拠点で開ける。 | cat=ind kg=0.57 2x2 parcel=cs_blade_01m,cs_tile_01y,cs_band_038
-    cs_parcel_0mq | 飛沫の船医の手当て包み | 飛手当て | cs_parcel.23 #406498 #d4e9f7 *band | 12750 | 4 | 旧い型を直して作った。薬と飲み物で手当てに備える。拠点で開ける。 | cat=ind kg=3.62 2x2 parcel=med_rollkit,med_boatbox,drink_skittle
+    cs_parcel_0mq | 飛沫の船医の手当て包み | 飛手当て | cs_parcel.23 #406498 #d4e9f7 *band | 12750 | 4 | 古い型を直して作った。薬と飲み物で手当てに備える。拠点で開ける。 | cat=ind kg=3.62 2x2 parcel=med_rollkit,med_boatbox,drink_skittle
     cs_parcel_0mr | 織潮の手製旅食包み | 織旅食包 | cs_parcel.32 #425262 #c1e4be *moon | 2020 | 2 | あさりの白煮缶、常温保存の牛乳、抗菌軟膏。拠点で開ける。 | cat=ind kg=0.81 2x1 parcel=fd_t_clam,drink_milk,med_ointment
     cs_parcel_0ms | 漁り火の雨粒印野営荷 | 漁野営荷 | cs_parcel.61 #6a7180 #f59465 *tri | 32830 | 5 | 石蔵の煙だる、東浜の食糧庫、塩倉の探り眼鏡。拠点で開ける。 | cat=ind kg=2.39 3x2 parcel=th_tk_slate,cs_hold_008,aux_tk_salt
     cs_parcel_0mt | 塩樽の現場用荷役包み | 塩荷役包 | cs_parcel.65 #927053 #96d0d4 *leaf | 9900 | 3 | 夜警の防刃リグ、金網の防塵眼鏡、岬風の当て板。拠点で開ける。 | cat=ind kg=2.46 2x2 parcel=rig_nightguard,aux_meshgog,cs_tile_023
     cs_parcel_0mu | 雨宿りの舟影印改造一式 | 雨改造一 | cs_parcel.87 #417573 #94cbc3 *anchor | 6480 | 3 | 船具の遊底つまみ、昼窓の点照準器、羽目板の薄握り。拠点で開ける。 | cat=ind kg=0.2 2x1 parcel=inr_t_cap,st_t_clear,grp_t_feather
     cs_parcel_0mv | 銀笛のつばめ印整備一式 | 銀整備一 | cs_parcel.100 #5b7374 #f59465 *quarter | 4800 | 3 | 舟渡しの船大工の斧、小潮の替え板、波頭の風待ち腕章。拠点で開ける。 | cat=ind kg=1.48 2x2 parcel=cs_blade_01w,cs_tile_02u,cs_band_006
     cs_parcel_0mw | 雲間の船医の手当て包み | 雲手当て | cs_parcel.20 #7c5853 #d9d5fe *dot | 48500 | 5 | 波止場の切り傷札、救急船の外科鞄、塩ぬきの旅水。拠点で開ける。 | cat=ind kg=4.58 3x2 parcel=md_tk_lip,md_t_bay,dr_tk_salt
-    cs_parcel_0mx | 長浜の旅食包み | 長旅食包 | cs_parcel.45 #477476 #deadaf *sun | 2820 | 2 | 係留索の切れ端で包んであった。食べ物と飲み物、薬をひとまとめに。拠点で開ける。 | cat=ind kg=1.19 2x1 parcel=food_daifuku,fd_t_carry,hemostat
+    cs_parcel_0mx | 長浜の旅食包み | 長旅食包 | cs_parcel.45 #477476 #deadaf *sun | 2820 | 2 | 係留索の切れ端で縛ってあった。食べ物と飲み物、薬をひとまとめに。拠点で開ける。 | cat=ind kg=1.19 2x1 parcel=food_daifuku,fd_t_carry,hemostat
     cs_parcel_0my | 油桟橋の野営荷 | 油野営荷 | cs_parcel.51 #4d7569 #94cbc3 *drop | 77730 | 5 | 月に一便の小船で届く。投げ物と背負い袋、補助装備を詰めた。拠点で開ける。 | cat=ind kg=2.38 3x2 parcel=th_t_pool,cs_hold_004,cs_band_02y
     cs_parcel_0mz | 網倉の現場用荷役包み | 網荷役包 | cs_parcel.65 #657348 #a5d4ad *mount | 14690 | 4 | 港の倉で整備した。リグに補助装備と手入れの道具を添えた。拠点で開ける。 | cat=ind kg=1.57 2x2 parcel=rig_t_coin,aux_t_bell,cs_tile_02o
     cs_parcel_0n0 | 藻浜の予備の改造一式 | 藻改造一 | cs_parcel.93 #657348 #d9d5fe *flame | 62840 | 5 | 深瀬の帯留め金具、巻き上げ式の送り輪、チタンの切り欠き二脚。拠点で開ける。 | cat=ind kg=0.57 2x1 parcel=cs_tac_0q9,inr_t_cycle,grp_b_titan
@@ -1540,7 +1540,7 @@ export default [
     cs_parcel_0nj | 砂舟の整備一式 | 砂整備一 | cs_parcel.108 #7c5853 #e9ce88 *band | 7510 | 3 | 夕映の鉄のくさび、灰波の段差板、銀笛の記録手腕章。拠点で開ける。 | cat=ind kg=1.5 2x2 parcel=cs_blade_00p,cs_tile_00m,cs_band_01i
     cs_parcel_0nk | 舟番の手当て包み | 舟手当て | cs_parcel.20 #546551 #96d0d4 *tri | 14710 | 4 | 巡回看護の携行鞄、巻き上げ式救急帯、抹茶と麦の二層飲料。拠点で開ける。 | cat=ind kg=1.82 2x2 parcel=med_rollkit,md_tk_spool,fd_t_matcha
     cs_parcel_0nl | 鯨骨の旅食包み | 鯨旅食包 | cs_parcel.41 #9c5549 #a5d4ad *crown | 30120 | 5 | 大橋の下の売店が取り寄せた。食べ物と飲み物、薬をひとまとめに。拠点で開ける。 | cat=ind kg=0.67 2x1 parcel=fd_tk_song,drink_ramune,med_in_ng0
-    cs_parcel_0nm | 麦舟の野営荷 | 麦野営荷 | cs_parcel.57 #353b45 #eae5ba *sun | 28890 | 4 | 港の決める検査を通った品。投げ物と背負い袋、補助装備を詰めた。拠点で開ける。 | cat=ind kg=2.75 3x2 parcel=th_tk_mint,cs_hold_02x,cs_band_017
+    cs_parcel_0nm | 麦舟の野営荷 | 麦野営荷 | cs_parcel.57 #353b45 #eae5ba *sun | 28890 | 4 | 港の検査を通った品。投げ物と背負い袋、補助装備を詰めた。拠点で開ける。 | cat=ind kg=2.75 3x2 parcel=th_tk_mint,cs_hold_02x,cs_band_017
     cs_parcel_0nn | 千鳥の海星印荷役包み | 千荷役包 | cs_parcel.74 #497264 #deadaf *wave | 26730 | 4 | 旧式の吊り帯装具、双貝の集音具、水車の継ぎ板。拠点で開ける。 | cat=ind kg=2.96 3x2 parcel=rig_braces,aux_t_bun,cs_tile_00p
     cs_parcel_0no | 網倉の改造一式 | 網改造一 | cs_parcel.83 #5a704e #a5d4ad *sun | 8110 | 3 | 港の倉で整備した。同じ銃で使える部品を三つ集めた。拠点で開ける。 | cat=ind kg=1.25 2x1 parcel=mag_wsp_twin,cs_tac_0n7,stk_tk_reach
     cs_parcel_0np | 舟渡しの朝番の整備一式 | 舟整備一 | cs_parcel.109 #5a704e #82d3d5 *star | 8780 | 3 | 海辺で働く人に先に回された。刃物か棒に修理具と腕章を添えた。拠点で開ける。 | cat=ind kg=1.87 2x1 parcel=cs_blade_027,cs_tile_02b,cs_band_027
@@ -1584,7 +1584,7 @@ export default [
     cs_parcel_0or | 水車の潮位印旅食包み | 水旅食包 | cs_parcel.35 #425262 #79bdf1 *bolt | 3760 | 3 | 根菜の長持ち包、船待ちのミルク珈琲、石灰色の止血材。拠点で開ける。 | cat=ind kg=0.94 2x1 parcel=fd_tk_root,fd_t_milk,md_t_stone
     cs_parcel_0os | 造船台の夜間野営荷 | 造野営荷 | cs_parcel.60 #88764a #e5ae59 *note | 30080 | 5 | 沖波の投光筒、残月の収集箱、溶断灯の厚い遮光面。拠点で開ける。 | cat=ind kg=3.33 4x2 parcel=th_t_surf,cs_hold_00y,aux_t_fire
     cs_parcel_0ot | 緑湾の潮目印荷役包み | 緑荷役包 | cs_parcel.69 #477476 #deadaf *quarter | 27140 | 4 | 管検査の前箱、樹皮巻きの受話具、黒瀬の替え板。拠点で開ける。 | cat=ind kg=3.08 3x2 parcel=rig_t_pipe,aux_t_cork,cs_tile_00c
-    cs_parcel_0ou | 水先の予備の改造一式 | 水改造一 | cs_parcel.83 #7c5853 #e5ae59 *maple | 87370 | 5 | 三つの島で持ち回りで作る。同じ銃で使える部品を三つ集めた。拠点で開ける。 | cat=ind kg=2.52 2x2 parcel=mag_tk_hold,stk_t_hide,st_holo_shinkiro
+    cs_parcel_0ou | 水先の予備の改造一式 | 水改造一 | cs_parcel.83 #7c5853 #e5ae59 *maple | 87370 | 5 | 三つの島が持ち回りで作る。同じ銃で使える部品を三つ集めた。拠点で開ける。 | cat=ind kg=2.52 2x2 parcel=mag_tk_hold,stk_t_hide,st_holo_shinkiro
     cs_parcel_0ov | 検潮の整備一式 | 検整備一 | cs_parcel.97 #5a704e #a5d4ad *anchor | 8060 | 3 | 油紙に包んで船で送る。刃物か棒に修理具と腕章を添えた。拠点で開ける。 | cat=ind kg=1.36 2x2 parcel=cs_blade_018,cs_tile_00u,cs_band_00s
     cs_parcel_0ow | 水脈の双葉印手当て包み | 水手当て | cs_parcel.31 #667776 #fca34e *anchor | 26790 | 4 | 往診鞄、個人衛生嚢、氷の残る珈琲水筒。拠点で開ける。 | cat=ind kg=4.04 2x2 parcel=med_doctorbag,med_ifak,fd_t_iced
     cs_parcel_0ox | 水鏡の帆柱印旅食包み | 水旅食包 | cs_parcel.46 #9c5549 #eae5ba *crown | 17740 | 4 | かめの子飴、北窓の氷出し茶、炭素繊維副木。拠点で開ける。 | cat=ind kg=1.34 2x2 parcel=fd_tk_tortoise,fd_t_glass,med_carbon
@@ -1593,7 +1593,7 @@ export default [
     cs_parcel_0p0 | 検潮の予備の改造一式 | 検改造一 | cs_parcel.90 #935632 #eae5ba *cat | 28510 | 4 | 夜明けの増光筒、甲板の輪止め、マンモスの引き車。拠点で開ける。 | cat=ind kg=2.33 2x2 parcel=st_t_dawn,grp_t_ring,mag_tk_reel
     cs_parcel_0p1 | 東浜の朝番の整備一式 | 東整備一 | cs_parcel.96 #887158 #d4e9f7 *eye | 12450 | 4 | 明け浜の船大工の斧、水鏡の当て板、雲間の捜索員腕章。拠点で開ける。 | cat=ind kg=0.77 2x1 parcel=cs_blade_025,cs_tile_00f,cs_band_01y
     cs_parcel_0p2 | 舟渡しの船医の手当て包み | 舟手当て | cs_parcel.24 #935632 #96d0d4 *helm | 16670 | 4 | 携帯救急缶、救難服の補助骨、岩戸の軟水。拠点で開ける。 | cat=ind kg=1.62 2x1 parcel=med_tin,md_t_rib,fd_t_spring
-    cs_parcel_0p3 | 貝殻の手製旅食包み | 貝旅食包 | cs_parcel.45 #4d7569 #94cbc3 *shield | 3510 | 3 | 積み荷には目印の白い糸が結ばれる。食べ物と飲み物、薬をひとまとめに。拠点で開ける。 | cat=ind kg=1.17 2x1 parcel=food_hoshiimo,fd_t_old,med_alusplint
+    cs_parcel_0p3 | 貝殻の手製旅食包み | 貝旅食包 | cs_parcel.45 #4d7569 #94cbc3 *shield | 3510 | 3 | 目印に白い糸が結んである。食べ物と飲み物、薬をひとまとめに。拠点で開ける。 | cat=ind kg=1.17 2x1 parcel=food_hoshiimo,fd_t_old,med_alusplint
     cs_parcel_0p4 | 灰島の夜間野営荷 | 灰野営荷 | cs_parcel.48 #596985 #e5ae59 *band | 72830 | 5 | 雲間の煙打ち、夕貝のねじ棚、泡消火班の半面。拠点で開ける。 | cat=ind kg=4.49 3x2 parcel=cs_cast_016,cs_hold_02g,aux_t_foam
     cs_parcel_0p5 | 底引きの現場用荷役包み | 底荷役包 | cs_parcel.66 #997050 #94cbc3 *hex | 47130 | 5 | 船大工の腰箱、風炉の熱読み筒、浮き橋の継ぎ板。拠点で開ける。 | cat=ind kg=2.15 3x2 parcel=rig_t_sheet,aux_tk_tin,cs_tile_00j
     cs_parcel_0p6 | 小舟の潮位印改造一式 | 小改造一 | cs_parcel.85 #717667 #79bdf1 *moon | 55510 | 5 | 前握り「岩燕」、深瀬の二枚足金具、マンモスの即応弾帯。拠点で開ける。 | cat=ind kg=1.23 2x2 parcel=grp_t_cape,cs_tac_0k1,mag_t_mam_bay
@@ -1637,7 +1637,7 @@ export default [
     cs_parcel_0q8 | 織潮の行灯印手当て包み | 織手当て | cs_parcel.22 #7e7261 #96d0d4 *gear | 18310 | 4 | 巻き上げ式救急帯、遠出の二層丸、登り口の六節水。拠点で開ける。 | cat=ind kg=2.29 2x2 parcel=md_tk_spool,md_tk_day,dr_tk_spring
     cs_parcel_0q9 | 西堤の手製旅食包み | 西旅食包 | cs_parcel.35 #6d7b92 #a5d4ad *helm | 10970 | 4 | 網打ちのカツオ節、岩屋の八口袋、折れ戸の関節具。拠点で開ける。 | cat=ind kg=3.98 3x2 parcel=fd_tk_knot,dr_tk_tunnel,md_tk_hinge
     cs_parcel_0qa | 西堤の三日月印野営荷 | 西野営荷 | cs_parcel.56 #477392 #a5d4ad *flower | 13320 | 4 | 白湾の合図筒、水先の収集箱、漁り火の休憩番腕章。拠点で開ける。 | cat=ind kg=3.16 4x2 parcel=cs_cast_009,cs_hold_02m,cs_band_02x
-    cs_parcel_0qb | 渡り瀬の荷役包み | 渡荷役包 | cs_parcel.67 #596985 #a5d4ad *shield | 9390 | 3 | 箱に出荷の日だけを打った。リグに補助装備と手入れの道具を添えた。拠点で開ける。 | cat=ind kg=1.54 2x2 parcel=rig_cartbelt,cs_band_00a,cs_tile_003
+    cs_parcel_0qb | 渡り瀬の荷役包み | 渡荷役包 | cs_parcel.67 #596985 #a5d4ad *shield | 9390 | 3 | 箱には出荷の日付しかない。リグに補助装備と手入れの道具を添えた。拠点で開ける。 | cat=ind kg=1.54 2x2 parcel=rig_cartbelt,cs_band_00a,cs_tile_003
     cs_parcel_0qc | 造船台の予備の改造一式 | 造改造一 | cs_parcel.86 #997050 #96d0d4 *helm | 5470 | 3 | 細線の連射ばね、油桟橋の縦溝金具、消音器「朝凪」。拠点で開ける。 | cat=ind kg=0.53 2x1 parcel=inr_t_flex,cs_tac_03c,mz_s_asanagi
     cs_parcel_0qd | 麦舟の整備一式 | 麦整備一 | cs_parcel.97 #717667 #a5d4ad *star4 | 51570 | 5 | 藍島の小刀、装具職人の圧着器、小潮の乗組員腕章。拠点で開ける。 | cat=ind kg=4.4 2x2 parcel=cs_blade_024,kit_t_smith,cs_band_02v
     cs_parcel_0qe | 夕貝のつぼみ印手当て包み | 夕手当て | cs_parcel.22 #6a7180 #e5ae59 *band | 23170 | 4 | 揺り台の外科箱、魚のうろこ膏、給水所の運動飲料。拠点で開ける。 | cat=ind kg=1.68 2x1 parcel=md_tk_cradle,md_tk_scale,drink_sports
@@ -1658,7 +1658,7 @@ export default [
     cs_parcel_0qt | 波頭の荷役包み | 波荷役包 | cs_parcel.66 #835245 #f59465 *paw | 35190 | 5 | 夜明けの船荷に紛れていた。リグに補助装備と手入れの道具を添えた。拠点で開ける。 | cat=ind kg=4.95 4x2 parcel=rig_harpoon,aux_t_white,cs_tile_01o
     cs_parcel_0qu | 夜波の舟影印改造一式 | 夜改造一 | cs_parcel.93 #9c5549 #94cbc3 *quarter | 23920 | 4 | 測り屋の目盛り管、半割り放熱覆い、氷海の防滑握り。拠点で開ける。 | cat=ind kg=1.05 2x2 parcel=stk_tk_dowel,mz_m_hanwari,grp_t_ice
     cs_parcel_0qv | 水脈の潮目印整備一式 | 水整備一 | cs_parcel.105 #60738a #deadaf *ring | 51310 | 5 | 夕映の鉄のくさび、超音波の洗い槽、灰波の記録手腕章。拠点で開ける。 | cat=ind kg=2.77 2x1 parcel=cs_blade_00p,tool_gun_sonic,cs_band_01v
-    cs_parcel_0qw | 貝殻の船医の手当て包み | 貝手当て | cs_parcel.20 #4d7569 #fca34e *arrow | 18980 | 4 | 積み荷には目印の白い糸が結ばれる。薬と飲み物で手当てに備える。拠点で開ける。 | cat=ind kg=1.32 2x1 parcel=md_t_net,med_rollkit,drink_bancha
+    cs_parcel_0qw | 貝殻の船医の手当て包み | 貝手当て | cs_parcel.20 #4d7569 #fca34e *arrow | 18980 | 4 | 目印に白い糸が結んである。薬と飲み物で手当てに備える。拠点で開ける。 | cat=ind kg=1.32 2x1 parcel=md_t_net,med_rollkit,drink_bancha
     cs_parcel_0qx | 鯨骨の桟橋印旅食包み | 鯨旅食包 | cs_parcel.43 #546567 #eb886b *helm | 6160 | 3 | 塩レモンの行動棒、冷たいあめ湯、夜勤の鎮痛シート。拠点で開ける。 | cat=ind kg=0.8 2x1 parcel=fd_t_lemon,fd_t_starch,md_t_ginger
     cs_parcel_0qy | 藻浜の野営荷 | 藻野営荷 | cs_parcel.54 #657348 #d9d5fe *sun | 51310 | 5 | 白湾の合図筒、銀笛の弾納め、目盛り付きの照準片。拠点で開ける。 | cat=ind kg=2.66 3x2 parcel=cs_cast_009,cs_hold_012,aux_reticle
     cs_parcel_0qz | 夕映の回廊印荷役包み | 夕荷役包 | cs_parcel.78 #7e7261 #c1e4be *sun | 22050 | 4 | 荷揚げ班の作業装具、虫送りの夜窓、麦舟の綿入り板。拠点で開ける。 | cat=ind kg=2.72 4x2 parcel=rig_stevedore,aux_tk_moth,cs_tile_00z

@@ -485,11 +485,11 @@ test('the quoted price is what sell() pays: hot, free-issue and ordinary goods, 
     if (it.g && depth < 2) for (let k = R.int(0, 6); k > 0; k--) autoPlace(it.g, random(depth + 1));
     return it;
   };
-  /** The rules, worked out by hand: nothing for free-issue goods and rounds, +35% for hot ones and the hot kind, 0.1% per level of 駆け引き, contents one by one. */
+  /** The rules, worked out by hand: nothing for free-issue goods and rounds, +35% for hot ones and the hot kind (a sealed box is of no kind), 0.1% per level of 駆け引き, contents one by one. */
   const fair = (it) => {
     const rounds = it.ld && it.ld.n ? { ...it.ld, n: it.ld.n - issuedRounds(it) } : it.ld;
     let v = it.issued ? 0 : Math.round(itemValue({ ...it, g: undefined, ld: rounds }) * payRate(def(it))[1]);   // BETA 0.8: by trade, 0.5 or 0.4
-    if (hotDemand(p).includes(it.id) || def(it).cat === hotCat(p)) v = Math.round(v * 1.35);
+    if (hotDemand(p).includes(it.id) || (def(it).cat === hotCat(p) && !def(it).parcel)) v = Math.round(v * 1.35);
     v = Math.round(v * (1 + levelOf(p.skills.deal) / 1000));
     return v + (it.g ? it.g.items.reduce((s, e) => s + fair(e.it), 0) : 0);
   };

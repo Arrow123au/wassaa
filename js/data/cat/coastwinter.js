@@ -3,68 +3,68 @@ import { coastTable } from '../coastrow.js';
 
 export default [
   ...coastTable('part', `
-    cs_tac_0s4 | 霜降りの平座金具 | 霜平金具 | cs_tac.53 #5b607f #f2ce91 *gale | 1250 | 1 | 薄い霜を手袋のまま払える。薄い台で長い銃に固定。狙いが早く戻る。素早く構えられるが、弾は散りやすい。 | slot=tac fits=long kg=0.24 han=10 stl=3 acc=-4 mount
-    cs_tac_0s5 | 霜降りの折れ足金具 | 霜折金具 | cs_tac.60 #74536b #b7d9eb *spire | 1350 | 2 | 薄い霜を手袋のまま払える。二本の足で短い銃に固定。狙いが早く戻る。素早く構えられるが、不調は出やすい。 | slot=tac fits=hand kg=0.26 han=10 stl=6 rel=-8 mount
-    cs_tac_0s6 | 霜降りの小窓金具 | 霜窓金具 | cs_tac.40 #526079 #fdb590 *rime | 320 | 1 | 薄い霜を手袋のまま払える。小窓の付いた台で長い銃に固定。狙いが早く戻る。素早く構えられるが、弾は散りやすい。 | slot=tac fits=long kg=0.22 han=7 stl=5 acc=-11 mount
-    cs_tac_0s7 | 雪囲いの平座金具 | 囲平金具 | cs_tac.40 #814945 #f7ba74 *floe | 3000 | 2 | ねじを守る縁がある。薄い台で短い銃に固定。狙いが早く戻る。歩き撃ちに強いが、不調は出やすい。 | slot=tac fits=hand kg=0.21 mov=11 stl=7 rel=-6 mount
-    cs_tac_0s8 | 雪囲いの折れ足金具 | 囲折金具 | cs_tac.56 #676951 #f2ce91 *skiff | 1700 | 2 | ねじを守る縁がある。二本の足で長い銃に固定。弾がまとまる。歩き撃ちに強いが、構えは遅い。 | slot=tac fits=long kg=0.04 mov=10 acc=7 han=-10 mount
+    cs_tac_0s4 | 霜降りの平座金具 | 霜平金具 | cs_tac.21 #5b607f #f2ce91 *gale | 1250 | 1 | 薄い霜を手袋のまま払える。薄い台で長い銃に固定。狙いが早く戻る。素早く構えられるが、弾は散りやすい。 | slot=tac fits=long kg=0.24 han=10 stl=3 acc=-4 mount
+    cs_tac_0s5 | 霜降りの折れ足金具 | 霜折金具 | cs_tac.28 #74536b #b7d9eb *spire | 1350 | 2 | 薄い霜を手袋のまま払える。二本の足で短い銃に固定。狙いが早く戻る。素早く構えられるが、不調は出やすい。 | slot=tac fits=hand kg=0.26 han=10 stl=6 rel=-8 mount
+    cs_tac_0s6 | 霜降りの小窓金具 | 霜窓金具 | cs_tac.8 #526079 #fdb590 *rime | 320 | 1 | 薄い霜を手袋のまま払える。小窓の付いた台で長い銃に固定。狙いが早く戻る。素早く構えられるが、弾は散りやすい。 | slot=tac fits=long kg=0.22 han=7 stl=5 acc=-11 mount
+    cs_tac_0s7 | 雪囲いの平座金具 | 囲平金具 | cs_tac.8 #814945 #f7ba74 *floe | 3000 | 2 | ねじを守る縁がある。薄い台で短い銃に固定。狙いが早く戻る。歩き撃ちに強いが、不調は出やすい。 | slot=tac fits=hand kg=0.21 mov=11 stl=7 rel=-6 mount
+    cs_tac_0s8 | 雪囲いの折れ足金具 | 囲折金具 | cs_tac.24 #676951 #f2ce91 *skiff | 1700 | 2 | ねじを守る縁がある。二本の足で長い銃に固定。弾がまとまる。歩き撃ちに強いが、構えは遅い。 | slot=tac fits=long kg=0.04 mov=10 acc=7 han=-10 mount
     cs_tac_0s9 | 雪囲いの小窓金具 | 囲窓金具 | cs_tac.21 #3e6c65 #d4c6f4 *skiff | 2150 | 2 | ねじを守る縁がある。小窓の付いた台で短い銃に固定。反動が小さい。歩き撃ちに強いが、不調は出やすい。 | slot=tac fits=hand kg=0.28 mov=12 rec=-7 rel=-11 mount
-    cs_tac_0sa | 冬日の平座金具 | 日平金具 | cs_tac.34 #526079 #f7ba74 *petrel | 1900 | 2 | 寒い朝も素手で触れる木張り。薄い台で長い銃に固定。弾がまとまる。狙いが早く戻るが、歩き撃ちは苦手だ。 | slot=tac fits=long kg=0.12 stl=9 acc=7 mov=-6 mount
+    cs_tac_0sa | 冬日の平座金具 | 日平金具 | cs_tac.2 #526079 #f7ba74 *petrel | 1900 | 2 | 寒い朝も素手で触れる木張り。薄い台で長い銃に固定。弾がまとまる。狙いが早く戻るが、歩き撃ちは苦手だ。 | slot=tac fits=long kg=0.12 stl=9 acc=7 mov=-6 mount
     cs_tac_0sb | 冬日の折れ足金具 | 日折金具 | cs_tac.2 #634458 #9fcff5 *gale | 1500 | 2 | 寒い朝も素手で触れる木張り。二本の足で短い銃に固定。不調が出にくい。狙いが早く戻るが、構えは遅い。 | slot=tac fits=hand kg=0.22 stl=11 rel=3 han=-5 mount
     cs_tac_0sc | 冬日の小窓金具 | 日窓金具 | cs_tac.12 #74536b #e3917a *skiff | 550 | 1 | 寒い朝も素手で触れる木張り。小窓の付いた台で長い銃に固定。弾がまとまる。狙いが早く戻るが、構えは遅い。 | slot=tac fits=long kg=0.11 stl=10 acc=3 han=-11 mount
-    cs_tac_0sd | 冴え月の平座金具 | 冴平金具 | cs_tac.42 #5b607f #b7d9eb *gale | 6000 | 3 | 月を映さないつや消し仕上げ。薄い台で短い銃に固定。弾がまとまる。反動が小さいが、歩き撃ちは苦手だ。 | slot=tac fits=hand kg=0.28 rec=-13 acc=7 mov=-6 mount
+    cs_tac_0sd | 冴え月の平座金具 | 冴平金具 | cs_tac.10 #5b607f #b7d9eb *gale | 6000 | 3 | 月を映さないつや消し仕上げ。薄い台で短い銃に固定。弾がまとまる。反動が小さいが、歩き撃ちは苦手だ。 | slot=tac fits=hand kg=0.28 rec=-13 acc=7 mov=-6 mount
     cs_tac_0se | 冴え月の折れ足金具 | 冴折金具 | cs_tac.27 #74536b #d7e9f5 *rime | 4400 | 3 | 月を映さないつや消し仕上げ。二本の足で長い銃に固定。不調が出にくい。反動が小さいが、歩き撃ちは苦手だ。 | slot=tac fits=long kg=0.21 rec=-13 rel=7 mov=-6 mount
-    cs_tac_0sf | 冴え月の小窓金具 | 冴窓金具 | cs_tac.49 #74536b #a5e1fa *floe | 3850 | 3 | 月を映さないつや消し仕上げ。小窓の付いた台で短い銃に固定。素早く構えられる。反動が小さいが、歩き撃ちは苦手だ。 | slot=tac fits=hand kg=0.12 rec=-12 han=6 mov=-5 mount
-    cs_tac_0sg | 氷見台の平座金具 | 台平金具 | cs_tac.59 #556b79 #e3917a *spire | 1550 | 2 | 厚手の布で巻いてある。薄い台で長い銃に固定。不調が出にくい。弾がまとまるが、反動は強めだ。 | slot=tac fits=long kg=0.05 acc=13 rel=6 rec=10 mount
+    cs_tac_0sf | 冴え月の小窓金具 | 冴窓金具 | cs_tac.17 #74536b #a5e1fa *floe | 3850 | 3 | 月を映さないつや消し仕上げ。小窓の付いた台で短い銃に固定。素早く構えられる。反動が小さいが、歩き撃ちは苦手だ。 | slot=tac fits=hand kg=0.12 rec=-12 han=6 mov=-5 mount
+    cs_tac_0sg | 氷見台の平座金具 | 台平金具 | cs_tac.27 #556b79 #e3917a *spire | 1550 | 2 | 厚手の布で巻いてある。薄い台で長い銃に固定。不調が出にくい。弾がまとまるが、反動は強めだ。 | slot=tac fits=long kg=0.05 acc=13 rel=6 rec=10 mount
     cs_tac_0sh | 氷見台の折れ足金具 | 台折金具 | cs_tac.15 #556b79 #e3917a *spire | 4050 | 3 | 厚手の布で巻いてある。二本の足で短い銃に固定。不調が出にくい。弾がまとまるが、狙いの戻りは遅い。 | slot=tac fits=hand kg=0.14 acc=12 rel=5 stl=-4 mount
-    cs_tac_0si | 氷見台の小窓金具 | 台窓金具 | cs_tac.57 #254c63 #b7d9eb *rime | 5500 | 3 | 厚手の布で巻いてある。小窓の付いた台で長い銃に固定。歩き撃ちに強い。弾がまとまるが、狙いの戻りは遅い。 | slot=tac fits=long kg=0.25 acc=10 mov=8 stl=-4 mount
+    cs_tac_0si | 氷見台の小窓金具 | 台窓金具 | cs_tac.25 #254c63 #b7d9eb *rime | 5500 | 3 | 厚手の布で巻いてある。小窓の付いた台で長い銃に固定。歩き撃ちに強い。弾がまとまるが、狙いの戻りは遅い。 | slot=tac fits=long kg=0.25 acc=10 mov=8 stl=-4 mount
     cs_tac_0sj | 白息の平座金具 | 息平金具 | cs_tac.2 #526079 #fdb590 *petrel | 1850 | 2 | 息を逃がす切れ込みがある。薄い台で短い銃に固定。歩き撃ちに強い。不調が出にくいが、弾は散りやすい。 | slot=tac fits=hand kg=0.16 rel=10 mov=5 acc=-4 mount
     cs_tac_0sk | 白息の折れ足金具 | 息折金具 | cs_tac.8 #3f516d #f2ce91 *floe | 1400 | 2 | 息を逃がす切れ込みがある。二本の足で長い銃に固定。狙いが早く戻る。不調が出にくいが、反動は強めだ。 | slot=tac fits=long kg=0.1 rel=10 stl=4 rec=4 mount
     cs_tac_0sl | 白息の小窓金具 | 息窓金具 | cs_tac.6 #254c63 #f7ba74 *floe | 710 | 1 | 息を逃がす切れ込みがある。小窓の付いた台で短い銃に固定。狙いが早く戻る。不調が出にくいが、反動は強めだ。 | slot=tac fits=hand kg=0.24 rel=10 stl=8 rec=11 mount
     cs_tac_0sm | 星凍りの平座金具 | 星平金具 | cs_tac.2 #254c63 #f7ba74 *floe | 330 | 1 | 目盛りに白い樹脂を埋めた。薄い台で長い銃に固定。狙いが早く戻る。素早く構えられるが、不調は出やすい。 | slot=tac fits=long kg=0.17 han=8 stl=2 rel=-11 mount
-    cs_tac_0sn | 星凍りの折れ足金具 | 星折金具 | cs_tac.52 #634458 #f7ba74 *floe | 340 | 1 | 目盛りに白い樹脂を埋めた。二本の足で短い銃に固定。反動が小さい。素早く構えられるが、弾は散りやすい。 | slot=tac fits=hand kg=0.08 han=7 rec=-3 acc=-9 mount
+    cs_tac_0sn | 星凍りの折れ足金具 | 星折金具 | cs_tac.20 #634458 #f7ba74 *floe | 340 | 1 | 目盛りに白い樹脂を埋めた。二本の足で短い銃に固定。反動が小さい。素早く構えられるが、弾は散りやすい。 | slot=tac fits=hand kg=0.08 han=7 rec=-3 acc=-9 mount
     cs_tac_0so | 星凍りの小窓金具 | 星窓金具 | cs_tac.0 #3e6c65 #b7d9eb *skiff | 800 | 1 | 目盛りに白い樹脂を埋めた。小窓の付いた台で長い銃に固定。歩き撃ちに強い。素早く構えられるが、弾は散りやすい。 | slot=tac fits=long kg=0.25 han=8 mov=5 acc=-7 mount
     cs_tac_0sp | 北波の平座金具 | 北平金具 | cs_tac.4 #526079 #d4c6f4 *petrel | 2800 | 2 | 波しぶきに強い塗りを施した。薄い台で短い銃に固定。弾がまとまる。歩き撃ちに強いが、構えは遅い。 | slot=tac fits=hand kg=0.24 mov=11 acc=8 han=-9 mount
-    cs_tac_0sq | 北波の折れ足金具 | 北折金具 | cs_tac.57 #556b79 #d7e9f5 *petrel | 1350 | 2 | 波しぶきに強い塗りを施した。二本の足で長い銃に固定。反動が小さい。歩き撃ちに強いが、構えは遅い。 | slot=tac fits=long kg=0.15 mov=12 rec=-5 han=-11 mount
+    cs_tac_0sq | 北波の折れ足金具 | 北折金具 | cs_tac.25 #556b79 #d7e9f5 *petrel | 1350 | 2 | 波しぶきに強い塗りを施した。二本の足で長い銃に固定。反動が小さい。歩き撃ちに強いが、構えは遅い。 | slot=tac fits=long kg=0.15 mov=12 rec=-5 han=-11 mount
     cs_tac_0sr | 北波の小窓金具 | 北窓金具 | cs_tac.22 #74536b #a5e1fa *rime | 5900 | 3 | 波しぶきに強い塗りを施した。小窓の付いた台で短い銃に固定。反動が小さい。歩き撃ちに強いが、不調は出やすい。 | slot=tac fits=hand kg=0.11 mov=11 rec=-8 rel=-4 mount
-    cs_tac_0ss | 浜雪の平座金具 | 浜平金具 | cs_tac.57 #3a545d #f2ce91 *spire | 780 | 1 | 浜の整備士が磨いた。薄い台で長い銃に固定。不調が出にくい。狙いが早く戻るが、構えは遅い。 | slot=tac fits=long kg=0.07 stl=9 rel=3 han=-7 mount
+    cs_tac_0ss | 浜雪の平座金具 | 浜平金具 | cs_tac.25 #3a545d #f2ce91 *spire | 780 | 1 | 浜の整備士が磨いた。薄い台で長い銃に固定。不調が出にくい。狙いが早く戻るが、構えは遅い。 | slot=tac fits=long kg=0.07 stl=9 rel=3 han=-7 mount
     cs_tac_0st | 浜雪の折れ足金具 | 浜折金具 | cs_tac.13 #74536b #fdb590 *gale | 940 | 1 | 浜の整備士が磨いた。二本の足で短い銃に固定。不調が出にくい。狙いが早く戻るが、歩き撃ちは苦手だ。 | slot=tac fits=hand kg=0.18 stl=10 rel=5 mov=-8 mount
-    cs_tac_0su | 浜雪の小窓金具 | 浜窓金具 | cs_tac.48 #526079 #e3917a *skiff | 320 | 1 | 浜の整備士が磨いた。小窓の付いた台で長い銃に固定。弾がまとまる。狙いが早く戻るが、歩き撃ちは苦手だ。 | slot=tac fits=long kg=0.05 stl=8 acc=3 mov=-11 mount
-    cs_tac_0sv | 寒つばきの平座金具 | 花平金具 | cs_tac.37 #634458 #e3917a *floe | 2450 | 2 | 赤い花の刻印が底にある。薄い台で短い銃に固定。弾がまとまる。反動が小さいが、狙いの戻りは遅い。 | slot=tac fits=hand kg=0.15 rec=-10 acc=7 stl=-9 mount
+    cs_tac_0su | 浜雪の小窓金具 | 浜窓金具 | cs_tac.16 #526079 #e3917a *skiff | 320 | 1 | 浜の整備士が磨いた。小窓の付いた台で長い銃に固定。弾がまとまる。狙いが早く戻るが、歩き撃ちは苦手だ。 | slot=tac fits=long kg=0.05 stl=8 acc=3 mov=-11 mount
+    cs_tac_0sv | 寒つばきの平座金具 | 花平金具 | cs_tac.5 #634458 #e3917a *floe | 2450 | 2 | 赤い花の刻印が底にある。薄い台で短い銃に固定。弾がまとまる。反動が小さいが、狙いの戻りは遅い。 | slot=tac fits=hand kg=0.15 rec=-10 acc=7 stl=-9 mount
     cs_tac_0sw | 寒つばきの折れ足金具 | 花折金具 | cs_tac.1 #74536b #f7ba74 *skiff | 1350 | 2 | 赤い花の刻印が底にある。二本の足で長い銃に固定。弾がまとまる。反動が小さいが、歩き撃ちは苦手だ。 | slot=tac fits=long kg=0.26 rec=-9 acc=4 mov=-7 mount
     cs_tac_0sx | 寒つばきの小窓金具 | 花窓金具 | cs_tac.8 #556b79 #9fcff5 *rime | 1000 | 1 | 赤い花の刻印が底にある。小窓の付いた台で短い銃に固定。素早く構えられる。反動が小さいが、狙いの戻りは遅い。 | slot=tac fits=hand kg=0.24 rec=-11 han=5 stl=-12 mount
     cs_tac_0sy | 吹雪原の平座金具 | 吹平金具 | cs_tac.0 #355873 #fdb590 *skiff | 780 | 1 | 雪が中に残りにくい形をしている。薄い台で長い銃に固定。不調が出にくい。弾がまとまるが、狙いの戻りは遅い。 | slot=tac fits=long kg=0.1 acc=8 rel=6 stl=-11 mount
-    cs_tac_0sz | 吹雪原の折れ足金具 | 吹折金具 | cs_tac.42 #556b79 #e3917a *floe | 1150 | 1 | 雪が中に残りにくい形をしている。二本の足で短い銃に固定。素早く構えられる。弾がまとまるが、狙いの戻りは遅い。 | slot=tac fits=hand kg=0.09 acc=9 han=6 stl=-10 mount
-    cs_tac_0t0 | 吹雪原の小窓金具 | 吹窓金具 | cs_tac.58 #526079 #d4c6f4 *gale | 780 | 1 | 雪が中に残りにくい形をしている。小窓の付いた台で長い銃に固定。歩き撃ちに強い。弾がまとまるが、反動は強めだ。 | slot=tac fits=long kg=0.26 acc=9 mov=4 rec=9 mount
-    cs_tac_0t1 | 波氷の平座金具 | 波平金具 | cs_tac.52 #3a545d #9ae1da *spire | 2350 | 2 | 氷を割る船の工房で作った。薄い台で短い銃に固定。歩き撃ちに強い。不調が出にくいが、反動は強めだ。 | slot=tac fits=hand kg=0.18 rel=11 mov=9 rec=7 mount
+    cs_tac_0sz | 吹雪原の折れ足金具 | 吹折金具 | cs_tac.10 #556b79 #e3917a *floe | 1150 | 1 | 雪が中に残りにくい形をしている。二本の足で短い銃に固定。素早く構えられる。弾がまとまるが、狙いの戻りは遅い。 | slot=tac fits=hand kg=0.09 acc=9 han=6 stl=-10 mount
+    cs_tac_0t0 | 吹雪原の小窓金具 | 吹窓金具 | cs_tac.26 #526079 #d4c6f4 *gale | 780 | 1 | 雪が中に残りにくい形をしている。小窓の付いた台で長い銃に固定。歩き撃ちに強い。弾がまとまるが、反動は強めだ。 | slot=tac fits=long kg=0.26 acc=9 mov=4 rec=9 mount
+    cs_tac_0t1 | 波氷の平座金具 | 波平金具 | cs_tac.20 #3a545d #9ae1da *spire | 2350 | 2 | 氷を割る船の工房で作った。薄い台で短い銃に固定。歩き撃ちに強い。不調が出にくいが、反動は強めだ。 | slot=tac fits=hand kg=0.18 rel=11 mov=9 rec=7 mount
     cs_tac_0t2 | 波氷の折れ足金具 | 波折金具 | cs_tac.24 #254c63 #9fcff5 *floe | 1450 | 2 | 氷を割る船の工房で作った。二本の足で長い銃に固定。歩き撃ちに強い。不調が出にくいが、弾は散りやすい。 | slot=tac fits=long kg=0.06 rel=14 mov=8 acc=-11 mount
     cs_tac_0t3 | 波氷の小窓金具 | 波窓金具 | cs_tac.14 #3f516d #d4c6f4 *rime | 4700 | 3 | 氷を割る船の工房で作った。小窓の付いた台で短い銃に固定。狙いが早く戻る。不調が出にくいが、弾は散りやすい。 | slot=tac fits=hand kg=0.19 rel=13 stl=9 acc=-4 mount
     cs_tac_0t4 | 浮き氷の平座金具 | 浮平金具 | cs_tac.19 #5b607f #f7ba74 *floe | 4350 | 3 | 海が閉じる前の最後の荷。薄い台で長い銃に固定。歩き撃ちに強い。素早く構えられるが、不調は出やすい。 | slot=tac fits=long kg=0.24 han=13 mov=7 rel=-5 mount
     cs_tac_0t5 | 浮き氷の折れ足金具 | 浮折金具 | cs_tac.4 #5b607f #b7d9eb *rime | 4100 | 3 | 海が閉じる前の最後の荷。二本の足で短い銃に固定。狙いが早く戻る。素早く構えられるが、弾は散りやすい。 | slot=tac fits=hand kg=0.11 han=13 stl=8 acc=-4 mount
     cs_tac_0t6 | 浮き氷の小窓金具 | 浮窓金具 | cs_tac.26 #254c63 #d4c6f4 *gale | 1800 | 2 | 海が閉じる前の最後の荷。小窓の付いた台で長い銃に固定。狙いが早く戻る。素早く構えられるが、不調は出やすい。 | slot=tac fits=long kg=0.21 han=13 stl=9 rel=-12 mount
-    cs_tac_0t7 | 雪解けの平座金具 | 解平金具 | cs_tac.47 #634458 #fdb590 *floe | 480 | 1 | 流氷とともに漂着した箱にあった。薄い台で短い銃に固定。反動が小さい。歩き撃ちに強いが、構えは遅い。 | slot=tac fits=hand kg=0.09 mov=9 rec=-2 han=-11 mount
+    cs_tac_0t7 | 雪解けの平座金具 | 解平金具 | cs_tac.15 #634458 #fdb590 *floe | 480 | 1 | 流氷とともに漂着した箱にあった。薄い台で短い銃に固定。反動が小さい。歩き撃ちに強いが、構えは遅い。 | slot=tac fits=hand kg=0.09 mov=9 rec=-2 han=-11 mount
     cs_tac_0t8 | 雪解けの折れ足金具 | 解折金具 | cs_tac.20 #634458 #fbe6b9 *skiff | 1050 | 1 | 流氷とともに漂着した箱にあった。二本の足で長い銃に固定。弾がまとまる。歩き撃ちに強いが、不調は出やすい。 | slot=tac fits=long kg=0.28 mov=8 acc=2 rel=-5 mount
     cs_tac_0t9 | 雪解けの小窓金具 | 解窓金具 | cs_tac.25 #556b79 #b7d9eb *skiff | 870 | 1 | 流氷とともに漂着した箱にあった。小窓の付いた台で短い銃に固定。弾がまとまる。歩き撃ちに強いが、不調は出やすい。 | slot=tac fits=hand kg=0.1 mov=8 acc=2 rel=-6 mount
     cs_tac_0ta | 沖時雨の平座金具 | 沖平金具 | cs_tac.15 #814945 #f2ce91 *gale | 1300 | 2 | 雨の筋に沿って水が落ちる。薄い台で長い銃に固定。反動が小さい。狙いが早く戻るが、構えは遅い。 | slot=tac fits=long kg=0.27 stl=9 rec=-8 han=-11 mount
     cs_tac_0tb | 沖時雨の折れ足金具 | 沖折金具 | cs_tac.18 #5b607f #f7ba74 *rime | 3200 | 2 | 雨の筋に沿って水が落ちる。二本の足で短い銃に固定。弾がまとまる。狙いが早く戻るが、歩き撃ちは苦手だ。 | slot=tac fits=hand kg=0.11 stl=12 acc=8 mov=-7 mount
     cs_tac_0tc | 沖時雨の小窓金具 | 沖窓金具 | cs_tac.5 #7f5e51 #e3917a *petrel | 3600 | 2 | 雨の筋に沿って水が落ちる。小窓の付いた台で長い銃に固定。弾がまとまる。狙いが早く戻るが、構えは遅い。 | slot=tac fits=long kg=0.27 stl=10 acc=7 han=-4 mount
     cs_tac_0td | 雲雀岬の平座金具 | 雀平金具 | cs_tac.6 #3e6c65 #9ae1da *spire | 2350 | 2 | 崖の上の見張りが注文した。薄い台で短い銃に固定。不調が出にくい。反動が小さいが、歩き撃ちは苦手だ。 | slot=tac fits=hand kg=0.15 rec=-11 rel=3 mov=-4 mount
-    cs_tac_0te | 雲雀岬の折れ足金具 | 雀折金具 | cs_tac.32 #814945 #e3917a *rime | 770 | 1 | 崖の上の見張りが注文した。二本の足で長い銃に固定。不調が出にくい。反動が小さいが、歩き撃ちは苦手だ。 | slot=tac fits=long kg=0.19 rec=-8 rel=5 mov=-9 mount
-    cs_tac_0tf | 雲雀岬の小窓金具 | 雀窓金具 | cs_tac.57 #556b79 #fdb590 *skiff | 390 | 1 | 崖の上の見張りが注文した。小窓の付いた台で短い銃に固定。不調が出にくい。反動が小さいが、歩き撃ちは苦手だ。 | slot=tac fits=hand kg=0.23 rec=-8 rel=3 mov=-11 mount
-    cs_tac_0tg | 冬晴れの平座金具 | 晴平金具 | cs_tac.46 #5b607f #fbe6b9 *spire | 2650 | 2 | よく晴れた日に乾かした。薄い台で長い銃に固定。素早く構えられる。弾がまとまるが、狙いの戻りは遅い。 | slot=tac fits=long kg=0.11 acc=11 han=5 stl=-6 mount
+    cs_tac_0te | 雲雀岬の折れ足金具 | 雀折金具 | cs_tac.0 #814945 #e3917a *rime | 770 | 1 | 崖の上の見張りが注文した。二本の足で長い銃に固定。不調が出にくい。反動が小さいが、歩き撃ちは苦手だ。 | slot=tac fits=long kg=0.19 rec=-8 rel=5 mov=-9 mount
+    cs_tac_0tf | 雲雀岬の小窓金具 | 雀窓金具 | cs_tac.25 #556b79 #fdb590 *skiff | 390 | 1 | 崖の上の見張りが注文した。小窓の付いた台で短い銃に固定。不調が出にくい。反動が小さいが、歩き撃ちは苦手だ。 | slot=tac fits=hand kg=0.23 rec=-8 rel=3 mov=-11 mount
+    cs_tac_0tg | 冬晴れの平座金具 | 晴平金具 | cs_tac.14 #5b607f #fbe6b9 *spire | 2650 | 2 | よく晴れた日に乾かした。薄い台で長い銃に固定。素早く構えられる。弾がまとまるが、狙いの戻りは遅い。 | slot=tac fits=long kg=0.11 acc=11 han=5 stl=-6 mount
     cs_tac_0th | 冬晴れの折れ足金具 | 晴折金具 | cs_tac.29 #526079 #9fcff5 *rime | 1500 | 2 | よく晴れた日に乾かした。二本の足で短い銃に固定。歩き撃ちに強い。弾がまとまるが、反動は強めだ。 | slot=tac fits=hand kg=0.24 acc=11 mov=8 rec=11 mount
     cs_tac_0ti | 冬晴れの小窓金具 | 晴窓金具 | cs_tac.15 #3f516d #f7ba74 *petrel | 1600 | 2 | よく晴れた日に乾かした。小窓の付いた台で長い銃に固定。歩き撃ちに強い。弾がまとまるが、狙いの戻りは遅い。 | slot=tac fits=long kg=0.04 acc=11 mov=7 stl=-12 mount
   `),
   ...coastTable('tool', `
     cs_blade_02a | 氷魚の小かぎ | 氷かぎ | cs_blade.45 #254c63 #9ae1da *rime | 1000 | 1 | 細い柄が手の内に収まる。近くの敵に使える。箱を開けるなら6.3秒。7回使える。 | pick=1 t=6.3 noi=77 n=7 kg=1.19 1x1 blade=29,1.05,0.65
-    cs_blade_02b | 冬網の綱切り | 網切り | cs_blade.50 #526079 #b7d9eb *gale | 3400 | 2 | 水を含んだ綱を断つ道具。近くの敵に使える。箱を開けるなら2.2秒。12回使える。 | pick=1 t=2.2 noi=74 n=12 kg=0.45 1x1 blade=34,1.14,0.79
-    cs_blade_02c | 薪割りの角なた | 角なた | cs_blade.6 #3f516d #fbe6b9 *petrel | 1950 | 2 | 重みを利用して振るう。近くの敵に使える。箱を開けるなら6.8秒。5回使える。 | pick=1 t=6.8 noi=10 n=5 kg=0.25 1x2 blade=42,1.33,1.12
-    cs_blade_02d | 雪国のくじり | くじり | cs_blade.13 #7f5e51 #d4c6f4 *floe | 7300 | 3 | 古い木箱のくぎを抜く道具。近くの敵に使える。箱を開けるなら2.2秒。6回使える。 | pick=1 t=2.2 noi=11 n=6 kg=1.26 2x1 blade=36,1.17,0.71
-    cs_blade_02e | 白波の手おの | 手おの | cs_blade.46 #634458 #9ae1da *floe | 6800 | 3 | 刃の背に白い線を刻んだ。近くの敵に使える。箱を開けるなら2.2秒。12回使える。 | pick=1 t=2.2 noi=55 n=12 kg=1.23 1x1 blade=43,1.1,0.89
+    cs_blade_02b | 冬網の綱切り | 網切り | cs_blade.2 #526079 #b7d9eb *gale | 3400 | 2 | 水を含んだ綱を断つ道具。近くの敵に使える。箱を開けるなら2.2秒。12回使える。 | pick=1 t=2.2 noi=74 n=12 kg=0.45 1x1 blade=34,1.14,0.79
+    cs_blade_02c | 薪割りの角なた | 角なた | cs_blade.22 #3f516d #fbe6b9 *petrel | 1950 | 2 | 重みを利用して振るう。近くの敵に使える。箱を開けるなら6.8秒。5回使える。 | pick=1 t=6.8 noi=10 n=5 kg=0.25 1x2 blade=42,1.33,1.12
+    cs_blade_02d | 雪国のくぎ抜き | くぎ抜き | cs_blade.61 #7f5e51 #d4c6f4 *floe | 7300 | 3 | 古い木箱のくぎを抜く道具。近くの敵に使える。箱を開けるなら2.2秒。6回使える。 | pick=1 t=2.2 noi=11 n=6 kg=1.26 2x1 blade=36,1.17,0.71
+    cs_blade_02e | 白波の手おの | 手おの | cs_blade.38 #634458 #9ae1da *floe | 6800 | 3 | 刃の背に白い線を刻んだ。近くの敵に使える。箱を開けるなら2.2秒。12回使える。 | pick=1 t=2.2 noi=55 n=12 kg=1.23 1x1 blade=43,1.1,0.89
     cs_blade_02f | 浜番の氷割り棒 | 氷割棒 | cs_blade.53 #3f516d #b7d9eb *petrel | 8400 | 3 | 手袋が滑らない革巻きの柄。近くの敵に使える。箱を開けるなら2.2秒。20回使える。 | pick=1 t=2.2 noi=54 n=20 kg=0.61 1x3 blade=38,1.48,1.07
-    cs_blade_02g | 寒凪の帆切り | 帆切り | cs_blade.59 #526079 #9ae1da *rime | 1550 | 2 | 船上で手入れを重ねた短い刃。近くの敵に使える。箱を開けるなら3.5秒。9回使える。 | pick=1 t=3.5 noi=78 n=9 kg=0.42 1x1 blade=43,1.24,0.82
-    cs_blade_02h | 霜夜の片刃なた | 霜なた | cs_blade.44 #556b79 #b7d9eb *skiff | 2250 | 2 | 裏側に拾い主の印が残る。近くの敵に使える。箱を開けるなら2.2秒。5回使える。 | pick=1 t=2.2 noi=41 n=5 kg=0.69 1x3 blade=44,1.31,1.03
-    cs_blade_02i | 雪下ろしの長かぎ | 長かぎ | cs_blade.19 #814945 #f7ba74 *gale | 4100 | 2 | 倉庫の屋根に届く長い柄。近くの敵に使える。箱を開けるなら3.8秒。20回使える。 | pick=1 t=3.8 noi=75 n=20 kg=1.35 1x3 blade=41,1.55,1.09
+    cs_blade_02g | 寒凪の帆切り | 帆切り | cs_blade.27 #526079 #9ae1da *rime | 1550 | 2 | 船上で手入れを重ねた短い刃。近くの敵に使える。箱を開けるなら3.5秒。9回使える。 | pick=1 t=3.5 noi=78 n=9 kg=0.42 1x1 blade=43,1.24,0.82
+    cs_blade_02h | 霜夜の片刃なた | 霜なた | cs_blade.20 #556b79 #b7d9eb *skiff | 2250 | 2 | 裏側に拾い主の印が残る。近くの敵に使える。箱を開けるなら2.2秒。5回使える。 | pick=1 t=2.2 noi=41 n=5 kg=0.69 1x3 blade=44,1.31,1.03
+    cs_blade_02i | 雪下ろしの長かぎ | 長かぎ | cs_blade.67 #814945 #f7ba74 *gale | 4100 | 2 | 倉庫の屋根に届く長い柄。近くの敵に使える。箱を開けるなら3.8秒。20回使える。 | pick=1 t=3.8 noi=75 n=20 kg=1.35 1x3 blade=41,1.55,1.09
   `),
   ...coastTable('backpack', `
     cs_hold_041 | 氷上便の銃袋 | 氷銃袋 | cs_hold.70 #355873 #d7e9f5 *rime | 5700 | 2 | 雪原で中身を探しやすい白い内張り。銃を中に入れると、さらに13％軽くなる。 | kg=1.59 3x2 grid=6x3 load=-4 spd=-2 fx=search:9,stam:6,aim:-6 cradle=weapon relief=13
@@ -136,7 +136,7 @@ export default [
     cs_parcel_0sz | 氷柱の越冬補修箱 | 柱冬補箱 | cs_parcel.35 #634458 #9fcff5 *skiff | 15460 | 3 | 夜の波止場で仕分けた。氷魚の小かぎ、刺し子屋の糸巻き袋、千鳥の投索手腕章。拠点で開ける。 | cat=ind kg=1.82 2x1 parcel=cs_blade_02a,kit_tk_fine,cs_band_01t
     cs_parcel_0t0 | 雪道の越冬補修箱 | 道冬補箱 | cs_parcel.43 #634458 #fdb590 *skiff | 19220 | 3 | 夜の波止場で仕分けた。冬網の綱切り、刺し子屋の糸巻き袋、東浜の乗組員腕章。拠点で開ける。 | cat=ind kg=1.22 2x1 parcel=cs_blade_02b,kit_tk_fine,cs_band_00p
     cs_parcel_0t1 | 朝星の越冬補修箱 | 星冬補箱 | cs_parcel.47 #3a545d #9fcff5 *skiff | 7230 | 2 | 夜の波止場で仕分けた。薪割りの角なた、水鏡の継ぎ板、舟番の退避係腕章。拠点で開ける。 | cat=ind kg=1.36 2x1 parcel=cs_blade_02c,cs_tile_02d,cs_band_010
-    cs_parcel_0t2 | 北窓の越冬補修箱 | 北冬補箱 | cs_parcel.44 #355873 #9fcff5 *skiff | 9930 | 3 | 夜の波止場で仕分けた。雪国のくじり、長浜の綿入り板、藍島の手当番腕章。拠点で開ける。 | cat=ind kg=1.85 2x2 parcel=cs_blade_02d,cs_tile_02z,cs_band_00b
+    cs_parcel_0t2 | 北窓の越冬補修箱 | 北冬補箱 | cs_parcel.44 #355873 #9fcff5 *skiff | 9930 | 3 | 夜の波止場で仕分けた。雪国のくぎ抜き、長浜の綿入り板、藍島の手当番腕章。拠点で開ける。 | cat=ind kg=1.85 2x2 parcel=cs_blade_02d,cs_tile_02z,cs_band_00b
     cs_parcel_0t3 | 寒月の越冬補修箱 | 寒冬補箱 | cs_parcel.34 #5b607f #f7ba74 *skiff | 14430 | 3 | 夜の波止場で仕分けた。白波の手おの、漁り火の段差板、千鳥の投索手腕章。拠点で開ける。 | cat=ind kg=2.37 2x1 parcel=cs_blade_02e,cs_tile_00y,cs_band_01t
     cs_parcel_0t4 | 白雲の越冬補修箱 | 雲冬補箱 | cs_parcel.44 #3a545d #b7d9eb *skiff | 16370 | 3 | 夜の波止場で仕分けた。浜番の氷割り棒、漁り火の段差板、渡り瀬の給水係腕章。拠点で開ける。 | cat=ind kg=1.82 2x2 parcel=cs_blade_02f,cs_tile_00y,cs_band_007
     cs_parcel_0t5 | 早氷の越冬補修箱 | 早冬補箱 | cs_parcel.42 #3f516d #fdb590 *skiff | 14740 | 3 | 夜の波止場で仕分けた。寒凪の帆切り、砂舟の継ぎ板、造船台の投索手腕章。拠点で開ける。 | cat=ind kg=1.57 2x1 parcel=cs_blade_02g,cs_tile_00d,cs_band_013
@@ -145,7 +145,7 @@ export default [
     cs_parcel_0t8 | 網代の越冬補修箱 | 網冬補箱 | cs_parcel.36 #355873 #9fcff5 *skiff | 6680 | 2 | 夜の波止場で仕分けた。氷魚の小かぎ、検潮の替え板、造船台の給水係腕章。拠点で開ける。 | cat=ind kg=1.57 2x1 parcel=cs_blade_02a,cs_tile_010,cs_band_020
     cs_parcel_0t9 | 風見の越冬補修箱 | 見冬補箱 | cs_parcel.32 #556b79 #f2ce91 *skiff | 27990 | 4 | 夜の波止場で仕分けた。冬網の綱切り、夕貝の当て板、波頭の風待ち腕章。拠点で開ける。 | cat=ind kg=1.17 2x1 parcel=cs_blade_02b,cs_tile_02f,cs_band_006
     cs_parcel_0ta | 淡雪の越冬補修箱 | 淡冬補箱 | cs_parcel.38 #526079 #f2ce91 *skiff | 9870 | 3 | 夜の波止場で仕分けた。薪割りの角なた、麦舟の継ぎ板、小舟の休憩番腕章。拠点で開ける。 | cat=ind kg=1.46 2x2 parcel=cs_blade_02c,cs_tile_017,cs_band_027
-    cs_parcel_0tb | 寝待の越冬補修箱 | 寝冬補箱 | cs_parcel.34 #74536b #f7ba74 *skiff | 11640 | 3 | 夜の波止場で仕分けた。雪国のくじり、千鳥の綿入り板、小舟の休憩番腕章。拠点で開ける。 | cat=ind kg=2.04 2x2 parcel=cs_blade_02d,cs_tile_02t,cs_band_027
+    cs_parcel_0tb | 寝待の越冬補修箱 | 寝冬補箱 | cs_parcel.34 #74536b #f7ba74 *skiff | 11640 | 3 | 夜の波止場で仕分けた。雪国のくぎ抜き、千鳥の綿入り板、小舟の休憩番腕章。拠点で開ける。 | cat=ind kg=2.04 2x2 parcel=cs_blade_02d,cs_tile_02t,cs_band_027
     cs_parcel_0tc | 浜屋の越冬補修箱 | 浜冬補箱 | cs_parcel.40 #526079 #b7d9eb *skiff | 17300 | 3 | 夜の波止場で仕分けた。白波の手おの、浜影の継ぎ板、浮き橋の警備係腕章。拠点で開ける。 | cat=ind kg=2.15 2x1 parcel=cs_blade_02e,cs_tile_01j,cs_band_01x
     cs_parcel_0td | 外灯の越冬補修箱 | 外冬補箱 | cs_parcel.39 #3f516d #fdb590 *skiff | 12160 | 3 | 夜の波止場で仕分けた。浜番の氷割り棒、水脈の綿入り板、名残浦の警備係腕章。拠点で開ける。 | cat=ind kg=1.1 3x2 parcel=cs_blade_02f,cs_tile_015,cs_band_017
     cs_parcel_0te | 霞橋の越冬補修箱 | 霞冬補箱 | cs_parcel.34 #3e6c65 #d4c6f4 *skiff | 6080 | 2 | 夜の波止場で仕分けた。寒凪の帆切り、霧明けの綿入り板、朝凪の投索手腕章。拠点で開ける。 | cat=ind kg=1.37 2x2 parcel=cs_blade_02g,cs_tile_02n,cs_band_026
@@ -154,7 +154,7 @@ export default [
     cs_parcel_0th | 塩釜の越冬補修箱 | 塩冬補箱 | cs_parcel.36 #556b79 #fdb590 *skiff | 13370 | 3 | 夜の波止場で仕分けた。氷魚の小かぎ、銀笛の段差板、沖針の捜索員腕章。拠点で開ける。 | cat=ind kg=1.56 2x1 parcel=cs_blade_02a,cs_tile_00s,cs_band_031
     cs_parcel_0ti | 晴間の越冬補修箱 | 晴冬補箱 | cs_parcel.44 #676951 #fdb590 *skiff | 9030 | 3 | 夜の波止場で仕分けた。冬網の綱切り、飛沫の継ぎ板、小舟の炊事番腕章。拠点で開ける。 | cat=ind kg=1.49 2x1 parcel=cs_blade_02b,cs_tile_031,cs_band_008
     cs_parcel_0tj | 蜜柑の越冬補修箱 | 蜜冬補箱 | cs_parcel.39 #676951 #d7e9f5 *skiff | 6270 | 2 | 夜の波止場で仕分けた。薪割りの角なた、浮き橋の継ぎ板、雲間の捜索員腕章。拠点で開ける。 | cat=ind kg=0.92 2x2 parcel=cs_blade_02c,cs_tile_00j,cs_band_01y
-    cs_parcel_0tk | 雪輪の越冬補修箱 | 輪冬補箱 | cs_parcel.47 #676951 #a5e1fa *skiff | 13990 | 3 | 夜の波止場で仕分けた。雪国のくじり、明け浜の重ね板、東浜の乗組員腕章。拠点で開ける。 | cat=ind kg=2.26 2x2 parcel=cs_blade_02d,cs_tile_008,cs_band_00p
+    cs_parcel_0tk | 雪輪の越冬補修箱 | 輪冬補箱 | cs_parcel.47 #676951 #a5e1fa *skiff | 13990 | 3 | 夜の波止場で仕分けた。雪国のくぎ抜き、明け浜の重ね板、東浜の乗組員腕章。拠点で開ける。 | cat=ind kg=2.26 2x2 parcel=cs_blade_02d,cs_tile_008,cs_band_00p
     cs_parcel_0tl | 灰鷺の越冬補修箱 | 鷺冬補箱 | cs_parcel.42 #526079 #a5e1fa *skiff | 15530 | 3 | 夜の波止場で仕分けた。白波の手おの、岩戸の重ね板、夕映の捜索員腕章。拠点で開ける。 | cat=ind kg=1.7 2x1 parcel=cs_blade_02e,cs_tile_01e,cs_band_018
     cs_parcel_0tm | 松風の越冬補修箱 | 松冬補箱 | cs_parcel.36 #3f516d #9ae1da *skiff | 11490 | 3 | 夜の波止場で仕分けた。浜番の氷割り棒、漁り火の当て板、銀笛の記録手腕章。拠点で開ける。 | cat=ind kg=1.86 3x2 parcel=cs_blade_02f,cs_tile_029,cs_band_01i
     cs_parcel_0tn | 入江の越冬補修箱 | 江冬補箱 | cs_parcel.46 #3f516d #f7ba74 *skiff | 13760 | 3 | 夜の波止場で仕分けた。寒凪の帆切り、藻浜の重ね板、朝凪の投索手腕章。拠点で開ける。 | cat=ind kg=1.07 2x2 parcel=cs_blade_02g,cs_tile_012,cs_band_026
@@ -163,7 +163,7 @@ export default [
     cs_parcel_0tq | 縁側の越冬補修箱 | 縁冬補箱 | cs_parcel.43 #676951 #9fcff5 *skiff | 9260 | 3 | 夜の波止場で仕分けた。氷魚の小かぎ、麦舟の継ぎ板、塩樽の投索手腕章。拠点で開ける。 | cat=ind kg=2.39 2x1 parcel=cs_blade_02a,cs_tile_017,cs_band_02j
     cs_parcel_0tr | 船雪の越冬補修箱 | 船冬補箱 | cs_parcel.35 #7f5e51 #b7d9eb *skiff | 33650 | 4 | 夜の波止場で仕分けた。冬網の綱切り、渡り瀬の重ね板、浮き橋の警備係腕章。拠点で開ける。 | cat=ind kg=1.57 2x1 parcel=cs_blade_02b,cs_tile_02q,cs_band_01x
     cs_parcel_0ts | 冬鳥の越冬補修箱 | 鳥冬補箱 | cs_parcel.34 #3f516d #d4c6f4 *skiff | 23190 | 4 | 夜の波止場で仕分けた。薪割りの角なた、甲板班の張り直し台、浜影の退避係腕章。拠点で開ける。 | cat=ind kg=1.27 2x2 parcel=cs_blade_02c,kit_tk_guard,cs_band_01q
-    cs_parcel_0tt | 春待の越冬補修箱 | 春冬補箱 | cs_parcel.36 #3f516d #a5e1fa *skiff | 20600 | 3 | 夜の波止場で仕分けた。雪国のくじり、舟渡しの替え板、片帆の記録手腕章。拠点で開ける。 | cat=ind kg=1.9 2x2 parcel=cs_blade_02d,cs_tile_01i,cs_band_002
+    cs_parcel_0tt | 春待の越冬補修箱 | 春冬補箱 | cs_parcel.36 #3f516d #a5e1fa *skiff | 20600 | 3 | 夜の波止場で仕分けた。雪国のくぎ抜き、舟渡しの替え板、片帆の記録手腕章。拠点で開ける。 | cat=ind kg=1.9 2x2 parcel=cs_blade_02d,cs_tile_01i,cs_band_002
     cs_parcel_0tu | 氷柱の越冬測量袋 | 柱冬測箱 | cs_parcel.55 #3e6c65 #f7ba74 *spire | 50350 | 5 | 浜のたき火のそばで手渡された。帰り潮の手のひら針、節の内のくず湯、夜行船の音なし鍵。拠点で開ける。 | cat=ind kg=0.91 2x1 parcel=cs_scope_01g,dr_tk_armor,kit_tk_quiet
     cs_parcel_0tv | 雪道の越冬測量袋 | 道冬測箱 | cs_parcel.58 #676951 #f2ce91 *spire | 33460 | 4 | 浜のたき火のそばで手渡された。帰り潮の腰下げ針、島渡りの背負い水、金庫係の回し工具。拠点で開ける。 | cat=ind kg=3.26 2x2 parcel=cs_scope_01h,dr_tk_hike,kit_tk_rack
     cs_parcel_0tw | 朝星の越冬測量袋 | 星冬測箱 | cs_parcel.49 #676951 #f7ba74 *spire | 39430 | 4 | 浜のたき火のそばで手渡された。帰り潮の船載針、給水所の運動飲料、金庫係の回し工具。拠点で開ける。 | cat=ind kg=1.99 2x2 parcel=cs_scope_01i,drink_sports,kit_tk_rack

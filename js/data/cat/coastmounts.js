@@ -26,11 +26,11 @@ export default [
     cs_tac_00l | 藻浜の縦溝金具 | 藻縦金具 | cs_tac.23 #417573 #fae59f *leaf | 510 | 1 | 渡し舟で島から届く。歩きながら狙いやすいが、一発ごとに狙いが散る。 | slot=tac fits=long kg=0.16 rel=10 mov=10 rld=10 acc=-10 rec=13 mount
     cs_tac_00m | 藻浜の石畳金具 | 藻石金具 | cs_tac.15 #546551 #fca34e *leaf | 600 | 1 | 渡し舟で島から届く。不調を起こしにくいが、歩くと狙いが散る。 | slot=tac fits=long kg=0.1 rel=14 stl=8 rld=6 han=-12 mov=-11 mount
     cs_tac_00n | 東浜の格子金具 | 東格金具 | cs_tac.8 #655446 #fae59f *ring | 5700 | 3 | 沖合の船団から届いた。装填が速いが、撃つと強く跳ねる。 | slot=tac fits=hand kg=0.21 rld=15 rel=12 acc=7 rec=5 han=-11 mount
-    cs_tac_00o | 渡り瀬の舟底金具 | 渡舟金具 | cs_tac.2 #6e627d #79bdf1 *flower | 6400 | 3 | 箱に出荷の日だけを打った。歩いても狙いがぶれにくいが、照準が戻りにくい。 | slot=tac fits=long kg=0.22 mov=11 rec=-10 stl=-6 mount
+    cs_tac_00o | 渡り瀬の舟底金具 | 渡舟金具 | cs_tac.2 #6e627d #79bdf1 *flower | 6400 | 3 | 箱には出荷の日付しかない。歩いても狙いがぶれにくいが、照準が戻りにくい。 | slot=tac fits=long kg=0.22 mov=11 rec=-10 stl=-6 mount
     cs_tac_00p | 東浜の滑り止め金具 | 東滑金具 | cs_tac.15 #5b7374 #d4e9f7 *ring | 2450 | 2 | 沖合の船団から届いた。照準がすっと戻るが、撃つと強く跳ねる。 | slot=tac fits=long kg=0.15 stl=13 mov=5 acc=5 rec=10 mount
     cs_tac_00q | 明け浜の角脚金具 | 明角金具 | cs_tac.24 #6e627d #c1e4be *tri | 5700 | 3 | 船から船へと渡り歩いた。肩への響きが小さいが、構えるまで一拍かかる。 | slot=tac fits=hand kg=0.2 rel=12 rec=-14 han=-11 mount
     cs_tac_00r | 水鏡の段付き金具 | 水段金具 | cs_tac.20 #887158 #82d3d5 *ship | 7600 | 3 | 北向きの工房で一つずつ仕上げる。動作が安定するが、一発ごとに狙いが散る。 | slot=tac fits=long kg=0.26 rel=16 mov=9 acc=-5 mount
-    cs_tac_00s | 水先のすそ広金具 | 水す金具 | cs_tac.20 #406498 #e5ae59 *eye | 420 | 1 | 三つの島で持ち回りで作る。動作が安定するが、撃つと強く跳ねる。 | slot=tac fits=long kg=0.24 rel=11 acc=7 rec=8 mov=-8 mount
+    cs_tac_00s | 水先のすそ広金具 | 水す金具 | cs_tac.20 #406498 #e5ae59 *eye | 420 | 1 | 三つの島が持ち回りで作る。動作が安定するが、撃つと強く跳ねる。 | slot=tac fits=long kg=0.24 rel=11 acc=7 rec=8 mov=-8 mount
     cs_tac_00t | 銀笛のすそ広金具 | 銀す金具 | cs_tac.8 #5b7374 #f59465 *wave | 4800 | 3 | あの夜、波止場に残された一品。抜く手が速くなるが、不調が出やすい。 | slot=tac fits=hand kg=0.13 rld=11 han=11 rel=-5 mount
     cs_tac_00u | 千鳥の横溝金具 | 千横金具 | cs_tac.28 #497264 #e9ce88 *key | 2450 | 2 | 時化で遅れていた荷の一つ。装填が速いが、構えるまで一拍かかる。 | slot=tac fits=long kg=0.04 rld=18 stl=10 han=-15 mount
     cs_tac_00v | 鯨骨の二股金具 | 鯨二金具 | cs_tac.47 #477476 #e9ce88 *flower | 5700 | 3 | 大橋の下の売店が取り寄せた。光点で狙う。照準がすっと戻るが、装填に時間がかかる。 | slot=tac fits=long kg=0.07 stl=15 rel=14 rld=-14 laser=1 mount
@@ -42,31 +42,31 @@ export default [
     cs_tac_011 | 丸石の伸び脚金具 | 丸伸金具 | cs_tac.15 #685b65 #e9ce88 *star | 7700 | 3 | 一年越しに注文主へ届いた。肩への響きが小さいが、装填に時間がかかる。 | slot=tac fits=long kg=0.12 mov=9 rel=10 rec=-11 rld=-14 mount
     cs_tac_012 | 霧明けの肉抜き金具 | 霧肉金具 | cs_tac.11 #465c67 #deadaf *moon | 1500 | 2 | 橋のたもとの工員が分けてくれた。歩きながら狙いやすいが、撃つと強く跳ねる。 | slot=tac fits=hand kg=0.04 rld=7 han=6 mov=11 rec=13 mount
     cs_tac_013 | 鯨骨の舟底金具 | 鯨舟金具 | cs_tac.32 #465c67 #eb886b *flower | 650 | 1 | 大橋の下の売店が取り寄せた。光点で狙う。歩いても狙いがぶれにくいが、一発ごとに狙いが散る。 | slot=tac fits=long kg=0.13 mov=13 rec=-6 han=5 stl=-9 acc=-14 laser=1 mount
-    cs_tac_014 | 水先の伸び脚金具 | 水伸金具 | cs_tac.30 #a98557 #e5ae59 *eye | 550 | 1 | 三つの島で持ち回りで作る。抜く手が速くなるが、一発ごとに狙いが散る。 | slot=tac fits=long kg=0.04 han=13 rel=5 acc=-12 mount
+    cs_tac_014 | 水先の伸び脚金具 | 水伸金具 | cs_tac.30 #a98557 #e5ae59 *eye | 550 | 1 | 三つの島が持ち回りで作る。抜く手が速くなるが、一発ごとに狙いが散る。 | slot=tac fits=long kg=0.04 han=13 rel=5 acc=-12 mount
     cs_tac_015 | 岩戸の穴あき金具 | 岩穴金具 | cs_tac.31 #6d7b92 #eae5ba *mount | 1250 | 1 | 海霧の切れ間を縫って運び込んだ。すぐに構えられるが、歩くと狙いが散る。 | slot=tac fits=hand kg=0.16 han=11 stl=5 mov=-7 mount
     cs_tac_016 | 織潮の滑り止め金具 | 織滑金具 | cs_tac.30 #997050 #e5ae59 *gear | 2250 | 2 | 古い作業日誌の図案を起こした。すぐに構えられるが、歩くと狙いが散る。 | slot=tac fits=long kg=0.11 han=14 rec=-11 rel=-8 mov=-7 mount
     cs_tac_017 | 沖針の低床金具 | 沖低金具 | cs_tac.27 #346b77 #eae5ba *star | 480 | 1 | 見本市でひときわ目を引いた。撃った時の跳ねが浅いが、一発ごとに狙いが散る。 | slot=tac fits=long kg=0.12 stl=12 rec=-12 acc=-12 han=-10 mount
     cs_tac_018 | 水脈の三角座金具 | 水三金具 | cs_tac.14 #477392 #fae59f *crane | 12200 | 4 | 新しい包み紙の端に潮の跡。次の狙いをすぐに定められるが、撃つと強く跳ねる。 | slot=tac fits=hand kg=0.08 rld=13 acc=15 stl=16 mov=-12 rec=9 mount
     cs_tac_019 | 鯨骨の横溝金具 | 鯨横金具 | cs_tac.23 #9c5549 #a5d4ad *flower | 5900 | 3 | 大橋の下の売店が取り寄せた。歩いても狙いがぶれにくいが、照準が戻りにくい。 | slot=tac fits=long kg=0.14 rld=9 rec=-5 mov=11 stl=-9 mount
     cs_tac_01a | 雨宿りの格子金具 | 雨格金具 | cs_tac.13 #417573 #d4e9f7 *bolt | 320 | 1 | 入江の奥の工場で作られる。すばやく弾を替えられるが、歩くと狙いが散る。 | slot=tac fits=long kg=0.07 rld=15 han=11 rec=15 mov=-8 mount
-    cs_tac_01b | 渡り瀬のすそ広金具 | 渡す金具 | cs_tac.12 #5a704e #eae5ba *flower | 36300 | 5 | 箱に出荷の日だけを打った。狙った点に集まるが、照準が戻りにくい。 | slot=tac fits=hand kg=0.11 rel=11 acc=13 han=10 stl=-7 mount
-    cs_tac_01c | 渡り瀬の二股金具 | 渡二金具 | cs_tac.17 #967f64 #eae5ba *flower | 350 | 1 | 箱に出荷の日だけを打った。歩きながら狙いやすいが、装填に時間がかかる。 | slot=tac fits=long kg=0.07 mov=8 rel=5 rec=-6 acc=-10 rld=-9 mount
+    cs_tac_01b | 渡り瀬のすそ広金具 | 渡す金具 | cs_tac.12 #5a704e #eae5ba *flower | 36300 | 5 | 箱には出荷の日付しかない。狙った点に集まるが、照準が戻りにくい。 | slot=tac fits=hand kg=0.11 rel=11 acc=13 han=10 stl=-7 mount
+    cs_tac_01c | 渡り瀬の二股金具 | 渡二金具 | cs_tac.17 #967f64 #eae5ba *flower | 350 | 1 | 箱には出荷の日付しかない。歩きながら狙いやすいが、装填に時間がかかる。 | slot=tac fits=long kg=0.07 mov=8 rel=5 rec=-6 acc=-10 rld=-9 mount
     cs_tac_01d | 残月の二階金具 | 残二金具 | cs_tac.21 #935632 #94cbc3 *hex | 7300 | 3 | 出港前の船へ運ぶはずの品。撃った時の跳ねが浅いが、一発ごとに狙いが散る。 | slot=tac fits=long kg=0.1 rel=11 rld=12 rec=-13 acc=-15 mount
     cs_tac_01e | 名残浦の低床金具 | 名低金具 | cs_tac.3 #6a7180 #96d0d4 *bird | 450 | 1 | 海沿いの作業場で仕上げた。照準がすっと戻るが、構えるまで一拍かかる。 | slot=tac fits=hand kg=0.23 stl=7 rec=-5 han=-12 mount
     cs_tac_01f | 銀笛の格子金具 | 銀格金具 | cs_tac.28 #927053 #e5ae59 *wave | 320 | 1 | あの夜、波止場に残された一品。照準がすっと戻るが、構えるまで一拍かかる。 | slot=tac fits=long kg=0.2 stl=10 rld=5 acc=5 han=-12 rec=9 mount
     cs_tac_01g | 夕映の段付き金具 | 夕段金具 | cs_tac.14 #88764a #c1e4be *note | 1250 | 1 | 引き揚げ船の整備班に好まれた。不調を起こしにくいが、装填に時間がかかる。 | slot=tac fits=long kg=0.09 rel=12 stl=5 rld=-9 mount
-    cs_tac_01h | 麦舟の二階金具 | 麦二金具 | cs_tac.14 #353b45 #f59465 *eye | 990 | 1 | 港の決める検査を通った品。撃った時の跳ねが浅いが、歩くと狙いが散る。 | slot=tac fits=hand kg=0.25 rel=9 rec=-12 mov=-10 han=-6 mount
+    cs_tac_01h | 麦舟の二階金具 | 麦二金具 | cs_tac.14 #353b45 #f59465 *eye | 990 | 1 | 港の検査を通った品。撃った時の跳ねが浅いが、歩くと狙いが散る。 | slot=tac fits=hand kg=0.25 rel=9 rec=-12 mov=-10 han=-6 mount
     cs_tac_01i | 灰島の二階金具 | 灰二金具 | cs_tac.30 #935632 #d9d5fe *snow | 17000 | 4 | 木箱の内側に届け先の地図がある。まとまりが良いが、不調が出やすい。 | slot=tac fits=long kg=0.06 rld=13 acc=17 rel=-9 mount
     cs_tac_01j | 灰島の低床金具 | 灰低金具 | cs_tac.3 #657348 #d9d5fe *snow | 5500 | 3 | 木箱の内側に届け先の地図がある。不調を起こしにくいが、歩くと狙いが散る。 | slot=tac fits=long kg=0.09 rld=11 rel=15 han=9 mov=-6 rec=8 mount
     cs_tac_01k | 明け浜の穴あき金具 | 明穴金具 | cs_tac.2 #6e627d #fae59f *tri | 19500 | 4 | 船から船へと渡り歩いた。装填が速いが、不調が出やすい。 | slot=tac fits=hand kg=0.12 rld=18 acc=13 rel=-8 mount
     cs_tac_01l | 千鳥の二階金具 | 千二金具 | cs_tac.2 #353b45 #deadaf *key | 2250 | 2 | 時化で遅れていた荷の一つ。抜く手が速くなるが、不調が出やすい。 | slot=tac fits=long kg=0.16 han=16 rld=10 mov=8 rel=-7 rec=13 mount
     cs_tac_01m | 底引きの折り返し金具 | 底折金具 | cs_tac.54 #88764a #fae59f *crown | 4350 | 3 | 渡りの船が浜へ残した。光点で狙う。歩きながら狙いやすいが、照準が戻りにくい。 | slot=tac fits=long kg=0.07 mov=12 rec=-7 stl=-9 laser=1 mount
     cs_tac_01n | 舟渡しの二股金具 | 舟二金具 | cs_tac.6 #5a704e #f59465 *gear | 4550 | 3 | 海辺で働く人に先に回された。抜く手が速くなるが、一発ごとに狙いが散る。 | slot=tac fits=hand kg=0.07 han=14 mov=10 acc=-7 mount
-    cs_tac_01o | 長浜の帯留め金具 | 長帯金具 | cs_tac.15 #546567 #fca34e *maple | 580 | 1 | 係留索の切れ端で包んであった。照準がすっと戻るが、撃つと強く跳ねる。 | slot=tac fits=long kg=0.26 rld=11 mov=11 stl=12 acc=-14 rec=12 mount
+    cs_tac_01o | 長浜の帯留め金具 | 長帯金具 | cs_tac.15 #546567 #fca34e *maple | 580 | 1 | 係留索の切れ端で縛ってあった。照準がすっと戻るが、撃つと強く跳ねる。 | slot=tac fits=long kg=0.26 rld=11 mov=11 stl=12 acc=-14 rec=12 mount
     cs_tac_01p | 藻浜の三角座金具 | 藻三金具 | cs_tac.0 #546551 #d9d5fe *leaf | 590 | 1 | 渡し舟で島から届く。歩いても狙いがぶれにくいが、不調が出やすい。 | slot=tac fits=long kg=0.13 mov=11 rec=-11 rel=-12 stl=-11 mount
     cs_tac_01q | 名残浦の段付き金具 | 名段金具 | cs_tac.58 #887158 #d9d5fe *bird | 1600 | 2 | 海沿いの作業場で仕上げた。光点で狙う。歩いても狙いがぶれにくいが、一発ごとに狙いが散る。 | slot=tac fits=hand kg=0.23 mov=14 rld=6 acc=-12 laser=1 mount
     cs_tac_01r | 東浜の片持ち金具 | 東片金具 | cs_tac.14 #4d7569 #c1e4be *ring | 480 | 1 | 沖合の船団から届いた。抜く手が速くなるが、歩くと狙いが散る。 | slot=tac fits=long kg=0.22 han=16 stl=10 rld=10 mov=-15 rec=14 mount
-    cs_tac_01s | 貝殻の三角座金具 | 貝三金具 | cs_tac.0 #4d7569 #94cbc3 *tower | 16700 | 4 | 積み荷には目印の白い糸が結ばれる。抜く手が速くなるが、一発ごとに狙いが散る。 | slot=tac fits=long kg=0.04 han=18 rel=14 rec=-6 acc=-11 mount
+    cs_tac_01s | 貝殻の三角座金具 | 貝三金具 | cs_tac.0 #4d7569 #94cbc3 *tower | 16700 | 4 | 目印に白い糸が結んである。抜く手が速くなるが、一発ごとに狙いが散る。 | slot=tac fits=long kg=0.04 han=18 rel=14 rec=-6 acc=-11 mount
     cs_tac_01t | 深瀬の片持ち金具 | 深片金具 | cs_tac.22 #346b77 #82d3d5 *anchor | 2000 | 2 | 油染みの荷札が古さを語る。歩きながら狙いやすいが、撃つと強く跳ねる。 | slot=tac fits=hand kg=0.05 mov=11 stl=11 rec=10 mount
     cs_tac_01u | 灰島の中空金具 | 灰中金具 | cs_tac.53 #596985 #d9d5fe *snow | 10000 | 3 | 木箱の内側に届け先の地図がある。光点で狙う。次の狙いをすぐに定められるが、一発ごとに狙いが散る。 | slot=tac fits=long kg=0.14 stl=14 han=7 rec=-12 acc=-14 laser=1 mount
     cs_tac_01v | 鯨骨の二枚足金具 | 鯨二金具 | cs_tac.20 #477476 #a5d4ad *flower | 2300 | 2 | 大橋の下の売店が取り寄せた。抜く手が速くなるが、歩くと狙いが散る。 | slot=tac fits=long kg=0.23 stl=9 han=12 mov=-8 mount
@@ -82,20 +82,20 @@ export default [
     cs_tac_025 | 岩戸の片持ち金具 | 岩片金具 | cs_tac.4 #6d7b92 #82d3d5 *mount | 1300 | 1 | 海霧の切れ間を縫って運び込んだ。次の狙いをすぐに定められるが、歩くと狙いが散る。 | slot=tac fits=hand kg=0.06 stl=13 rel=10 mov=-13 mount
     cs_tac_026 | 緑湾の二階金具 | 緑二金具 | cs_tac.25 #546567 #fca34e *anchor | 8700 | 3 | 倉持ちの船主の特注品。撃った時の跳ねが浅いが、照準が戻りにくい。 | slot=tac fits=long kg=0.25 rel=11 rec=-15 acc=9 stl=-13 han=-7 mount
     cs_tac_027 | 舟渡しの縦溝金具 | 舟縦金具 | cs_tac.17 #417573 #e5ae59 *gear | 2250 | 2 | 海辺で働く人に先に回された。歩きながら狙いやすいが、一発ごとに狙いが散る。 | slot=tac fits=long kg=0.11 mov=16 han=12 acc=-6 rel=-11 mount
-    cs_tac_028 | 渡り瀬の折り返し金具 | 渡折金具 | cs_tac.24 #6e627d #f59465 *flower | 380 | 1 | 箱に出荷の日だけを打った。歩きながら狙いやすいが、撃つと強く跳ねる。 | slot=tac fits=hand kg=0.23 mov=14 rld=6 han=-14 rec=6 mount
+    cs_tac_028 | 渡り瀬の折り返し金具 | 渡折金具 | cs_tac.24 #6e627d #f59465 *flower | 380 | 1 | 箱には出荷の日付しかない。歩きながら狙いやすいが、撃つと強く跳ねる。 | slot=tac fits=hand kg=0.23 mov=14 rld=6 han=-14 rec=6 mount
     cs_tac_029 | 岬風の丸窓金具 | 岬丸金具 | cs_tac.17 #935632 #e5ae59 *leaf | 1150 | 1 | 船の整備帳に受領の印がある。狙った点に集まるが、撃つと強く跳ねる。 | slot=tac fits=long kg=0.09 rel=9 acc=13 rec=8 rld=-8 mount
     cs_tac_02a | 潮待ちの高台金具 | 潮高金具 | cs_tac.28 #4d7569 #fae59f *crab | 1450 | 1 | 桟橋で拾った品書きにも載っていた。すぐに構えられるが、照準が戻りにくい。 | slot=tac fits=long kg=0.1 han=12 acc=7 stl=-12 mount
     cs_tac_02b | 灰島の伸び脚金具 | 灰伸金具 | cs_tac.16 #967f64 #d9d5fe *snow | 1550 | 2 | 木箱の内側に届け先の地図がある。動作が安定するが、照準が戻りにくい。 | slot=tac fits=hand kg=0.05 rel=10 rec=-7 stl=-9 mount
     cs_tac_02c | 沖針の板重ね金具 | 沖板金具 | cs_tac.5 #6a7180 #f59465 *star | 6300 | 3 | 見本市でひときわ目を引いた。まとまりが良いが、撃つと強く跳ねる。 | slot=tac fits=long kg=0.12 han=11 stl=5 acc=13 rec=11 mount
     cs_tac_02d | 検潮の細身金具 | 検細金具 | cs_tac.41 #5a704e #f59465 *sun | 14500 | 4 | 油紙に包んで船で送る。光点で狙う。動作が安定するが、照準が戻りにくい。 | slot=tac fits=long kg=0.26 rel=15 mov=9 acc=5 stl=-10 laser=1 mount
     cs_tac_02e | 残月の肉抜き金具 | 残肉金具 | cs_tac.21 #657348 #94cbc3 *hex | 1250 | 1 | 出港前の船へ運ぶはずの品。歩きながら狙いやすいが、装填に時間がかかる。 | slot=tac fits=hand kg=0.12 mov=11 stl=7 han=11 acc=-13 rld=-6 mount
-    cs_tac_02f | 水先の鉄橋金具 | 水鉄金具 | cs_tac.30 #667776 #96d0d4 *eye | 1550 | 2 | 三つの島で持ち回りで作る。照準がすっと戻るが、一発ごとに狙いが散る。 | slot=tac fits=long kg=0.22 stl=12 rld=9 rel=6 acc=-14 mount
+    cs_tac_02f | 水先の鉄橋金具 | 水鉄金具 | cs_tac.30 #667776 #96d0d4 *eye | 1550 | 2 | 三つの島が持ち回りで作る。照準がすっと戻るが、一発ごとに狙いが散る。 | slot=tac fits=long kg=0.22 stl=12 rld=9 rel=6 acc=-14 mount
     cs_tac_02g | 浜影の二階金具 | 浜二金具 | cs_tac.2 #717667 #e9ce88 *bolt | 370 | 1 | 船台の職人が選んだ。すばやく弾を替えられるが、歩くと狙いが散る。 | slot=tac fits=long kg=0.06 stl=8 rld=9 acc=8 rel=-10 mov=-15 mount
     cs_tac_02h | 潮待ちの段付き金具 | 潮段金具 | cs_tac.43 #6a7180 #deadaf *crab | 10800 | 4 | 桟橋で拾った品書きにも載っていた。光点で狙う。歩いても狙いがぶれにくいが、不調が出やすい。 | slot=tac fits=hand kg=0.12 mov=14 han=14 rel=-11 laser=1 mount
-    cs_tac_02i | 渡り瀬の台座金具 | 渡台金具 | cs_tac.2 #5a704e #79bdf1 *flower | 17500 | 4 | 箱に出荷の日だけを打った。肩への響きが小さいが、不調が出やすい。 | slot=tac fits=long kg=0.1 han=12 rec=-17 rel=-8 mount
+    cs_tac_02i | 渡り瀬の台座金具 | 渡台金具 | cs_tac.2 #5a704e #79bdf1 *flower | 17500 | 4 | 箱には出荷の日付しかない。肩への響きが小さいが、不調が出やすい。 | slot=tac fits=long kg=0.1 han=12 rec=-17 rel=-8 mount
     cs_tac_02j | 雨宿りのすそ広金具 | 雨す金具 | cs_tac.18 #425262 #e9ce88 *bolt | 74400 | 5 | 入江の奥の工場で作られる。不調を起こしにくいが、照準が戻りにくい。 | slot=tac fits=long kg=0.19 rel=18 rld=11 mov=11 stl=-6 mount
     cs_tac_02k | 灰島の折り返し金具 | 灰折金具 | cs_tac.30 #657348 #d9d5fe *snow | 1050 | 1 | 灰島製。照準がすっと戻る。まとまりが良いが、不調が出やすい。 | slot=tac fits=hand kg=0.2 stl=10 acc=15 rel=-6 rec=13 mount
-    cs_tac_02l | 麦舟の板重ね金具 | 麦板金具 | cs_tac.39 #497264 #f59465 *eye | 2100 | 2 | 港の決める検査を通った品。光点で狙う。すばやく弾を替えられるが、歩くと狙いが散る。 | slot=tac fits=long kg=0.24 stl=10 rld=12 mov=-12 laser=1 mount
+    cs_tac_02l | 麦舟の板重ね金具 | 麦板金具 | cs_tac.39 #497264 #f59465 *eye | 2100 | 2 | 港の検査を通った品。光点で狙う。すばやく弾を替えられるが、歩くと狙いが散る。 | slot=tac fits=long kg=0.24 stl=10 rld=12 mov=-12 laser=1 mount
     cs_tac_02m | 網倉の帯留め金具 | 網帯金具 | cs_tac.9 #935632 #a5d4ad *helm | 2850 | 2 | 港の倉で整備した。次の狙いをすぐに定められるが、一発ごとに狙いが散る。 | slot=tac fits=long kg=0.04 rld=12 stl=12 acc=-8 mount
     cs_tac_02n | 夕貝の舟底金具 | 夕舟金具 | cs_tac.16 #887158 #c1e4be *moon | 4800 | 3 | 夜市にだけ荷を出す職人の品。抜く手が速くなるが、歩くと狙いが散る。 | slot=tac fits=hand kg=0.2 rel=11 han=14 mov=-7 mount
     cs_tac_02o | 港外の中空金具 | 港中金具 | cs_tac.20 #477476 #d4e9f7 *sun | 1350 | 1 | 川を下って浜へ届く。すぐに構えられるが、歩くと狙いが散る。 | slot=tac fits=long kg=0.2 han=14 rld=7 mov=-11 mount
@@ -114,8 +114,8 @@ export default [
     cs_tac_031 | 織潮の石畳金具 | 織石金具 | cs_tac.7 #546551 #c1e4be *gear | 2850 | 2 | 古い作業日誌の図案を起こした。抜く手が速くなるが、歩くと狙いが散る。 | slot=tac fits=long kg=0.23 han=17 acc=7 mov=-11 mount
     cs_tac_032 | 潮輪の片持ち金具 | 潮片金具 | cs_tac.1 #a98557 #d9d5fe *cat | 660 | 1 | 船頭が代金の代わりに置いていった。照準がすっと戻るが、歩くと狙いが散る。 | slot=tac fits=hand kg=0.07 stl=14 rld=5 han=-7 mov=-7 mount
     cs_tac_033 | 緑湾の中空金具 | 緑中金具 | cs_tac.0 #465c67 #d9d5fe *anchor | 1250 | 1 | 倉持ちの船主の特注品。抜く手が速くなるが、撃つと強く跳ねる。 | slot=tac fits=long kg=0.04 han=12 rld=7 mov=6 rec=14 mount
-    cs_tac_034 | 長浜の肉抜き金具 | 長肉金具 | cs_tac.55 #465c67 #94cbc3 *maple | 1950 | 2 | 係留索の切れ端で包んであった。光点で狙う。歩きながら狙いやすいが、装填に時間がかかる。 | slot=tac fits=long kg=0.07 mov=10 rec=-7 han=6 rld=-5 stl=-13 laser=1 mount
-    cs_tac_035 | 麦舟の伸び脚金具 | 麦伸金具 | cs_tac.16 #784b43 #79bdf1 *eye | 1800 | 2 | 港の決める検査を通った品。次の狙いをすぐに定められるが、一発ごとに狙いが散る。 | slot=tac fits=hand kg=0.05 stl=18 rel=10 acc=-14 mount
+    cs_tac_034 | 長浜の肉抜き金具 | 長肉金具 | cs_tac.55 #465c67 #94cbc3 *maple | 1950 | 2 | 係留索の切れ端で縛ってあった。光点で狙う。歩きながら狙いやすいが、装填に時間がかかる。 | slot=tac fits=long kg=0.07 mov=10 rec=-7 han=6 rld=-5 stl=-13 laser=1 mount
+    cs_tac_035 | 麦舟の伸び脚金具 | 麦伸金具 | cs_tac.16 #784b43 #79bdf1 *eye | 1800 | 2 | 港の検査を通った品。次の狙いをすぐに定められるが、一発ごとに狙いが散る。 | slot=tac fits=hand kg=0.05 stl=18 rel=10 acc=-14 mount
     cs_tac_036 | 底引きの丸窓金具 | 底丸金具 | cs_tac.12 #997050 #94cbc3 *crown | 2150 | 2 | 渡りの船が浜へ残した。すぐに構えられるが、照準が戻りにくい。 | slot=tac fits=long kg=0.16 han=15 rec=-10 mov=-6 stl=-9 mount
     cs_tac_037 | 底引きの横溝金具 | 底横金具 | cs_tac.20 #997050 #deadaf *crown | 9000 | 3 | 渡りの船が浜へ残した。次の狙いをすぐに定められるが、不調が出やすい。 | slot=tac fits=long kg=0.14 stl=18 rld=12 rel=-9 mount
     cs_tac_038 | 夕貝の斜め金具 | 夕斜金具 | cs_tac.36 #6a7180 #c1e4be *moon | 2950 | 2 | 夜市にだけ荷を出す職人の品。光点で狙う。動作が安定するが、照準が戻りにくい。 | slot=tac fits=hand kg=0.1 rel=13 rld=6 stl=-8 laser=1 mount
@@ -128,10 +128,10 @@ export default [
     cs_tac_03f | 水鏡の角脚金具 | 水角金具 | cs_tac.18 #6a7180 #82d3d5 *ship | 19200 | 4 | 北向きの工房で一つずつ仕上げる。歩きながら狙いやすいが、装填に時間がかかる。 | slot=tac fits=long kg=0.24 mov=16 rec=-12 rld=-7 mount
     cs_tac_03g | 残月の横溝金具 | 残横金具 | cs_tac.23 #546551 #94cbc3 *hex | 28300 | 5 | 残月製。不調を起こしにくい。歩きながら狙いやすいが、構えるまで一拍かかる。 | slot=tac fits=long kg=0.22 rel=13 rec=-9 mov=13 han=-10 mount
     cs_tac_03h | 残月の格子金具 | 残格金具 | cs_tac.27 #657348 #e9ce88 *hex | 12200 | 4 | 出港前の船へ運ぶはずの品。まとまりが良いが、歩くと狙いが散る。 | slot=tac fits=hand kg=0.27 rld=13 acc=15 mov=-8 mount
-    cs_tac_03i | 貝殻の平台金具 | 貝平金具 | cs_tac.8 #4d7569 #d4e9f7 *tower | 500 | 1 | 積み荷には目印の白い糸が結ばれる。歩きながら狙いやすいが、撃つと強く跳ねる。 | slot=tac fits=long kg=0.14 rld=10 mov=11 rec=9 han=-9 mount
+    cs_tac_03i | 貝殻の平台金具 | 貝平金具 | cs_tac.8 #4d7569 #d4e9f7 *tower | 500 | 1 | 目印に白い糸が結んである。歩きながら狙いやすいが、撃つと強く跳ねる。 | slot=tac fits=long kg=0.14 rld=10 mov=11 rec=9 han=-9 mount
     cs_tac_03j | 沖針の二階金具 | 沖二金具 | cs_tac.27 #927053 #eae5ba *star | 71900 | 5 | 見本市でひときわ目を引いた。不調を起こしにくいが、構えるまで一拍かかる。 | slot=tac fits=long kg=0.27 rel=17 stl=7 mov=15 han=-6 mount
     cs_tac_03k | 網倉の細身金具 | 網細金具 | cs_tac.23 #417573 #eae5ba *helm | 11100 | 4 | 港の倉で整備した。歩きながら狙いやすいが、一発ごとに狙いが散る。 | slot=tac fits=hand kg=0.05 mov=11 han=10 rld=9 acc=-7 mount
-    cs_tac_03l | 麦舟の二股金具 | 麦二金具 | cs_tac.9 #784b43 #f59465 *eye | 16200 | 4 | 港の決める検査を通った品。肩への響きが小さいが、装填に時間がかかる。 | slot=tac fits=long kg=0.24 rel=10 han=14 rec=-14 acc=-9 rld=-5 mount
+    cs_tac_03l | 麦舟の二股金具 | 麦二金具 | cs_tac.9 #784b43 #f59465 *eye | 16200 | 4 | 港の検査を通った品。肩への響きが小さいが、装填に時間がかかる。 | slot=tac fits=long kg=0.24 rel=10 han=14 rec=-14 acc=-9 rld=-5 mount
     cs_tac_03m | 南岸の中空金具 | 南中金具 | cs_tac.26 #88764a #82d3d5 *cat | 53900 | 5 | 荷札には入港の印が二つ。照準がすっと戻るが、不調が出やすい。 | slot=tac fits=long kg=0.11 stl=16 mov=11 acc=13 rel=-12 mount
     cs_tac_03n | 織潮の穴あき金具 | 織穴金具 | cs_tac.5 #425262 #e5ae59 *gear | 2800 | 2 | 古い作業日誌の図案を起こした。歩いても狙いがぶれにくいが、一発ごとに狙いが散る。 | slot=tac fits=hand kg=0.16 mov=15 han=7 rel=6 acc=-13 mount
     cs_tac_03o | 浜影の横付け金具 | 浜横金具 | cs_tac.19 #997050 #79bdf1 *bolt | 1700 | 2 | 船台の職人が選んだ。すばやく弾を替えられるが、不調が出やすい。 | slot=tac fits=long kg=0.11 rld=11 rec=-8 rel=-11 mount
@@ -168,8 +168,8 @@ export default [
     cs_tac_04j | 千鳥の滑り止め金具 | 千滑金具 | cs_tac.10 #353b45 #eb886b *key | 1200 | 1 | 時化で遅れていた荷の一つ。次の狙いをすぐに定められるが、一発ごとに狙いが散る。 | slot=tac fits=long kg=0.14 mov=8 stl=10 acc=-9 mount
     cs_tac_04k | 夜波の二階金具 | 夜二金具 | cs_tac.26 #346b77 #e9ce88 *crab | 5700 | 3 | 桟橋の朝市に並ぶ品。歩いても狙いがぶれにくいが、撃つと強く跳ねる。 | slot=tac fits=hand kg=0.11 mov=9 rld=9 rel=9 rec=8 mount
     cs_tac_04l | 銀笛の台座金具 | 銀台金具 | cs_tac.17 #5b7374 #eae5ba *wave | 16800 | 4 | 銀笛製。撃った時の跳ねが浅い。照準がすっと戻るが、構えるまで一拍かかる。 | slot=tac fits=long kg=0.09 rld=10 stl=13 rec=-10 han=-10 mount
-    cs_tac_04m | 渡り瀬の平台金具 | 渡平金具 | cs_tac.42 #5a704e #f59465 *flower | 1150 | 1 | 箱に出荷の日だけを打った。光点で狙う。歩きながら狙いやすいが、撃つと強く跳ねる。 | slot=tac fits=long kg=0.2 mov=14 acc=8 rel=-8 rec=11 laser=1 mount
-    cs_tac_04n | 飛沫の板重ね金具 | 飛板金具 | cs_tac.24 #406498 #eb886b *drop | 1850 | 2 | 旧い型を直して作った。次の狙いをすぐに定められるが、撃つと強く跳ねる。 | slot=tac fits=hand kg=0.13 stl=10 rld=8 rec=6 mount
+    cs_tac_04m | 渡り瀬の平台金具 | 渡平金具 | cs_tac.42 #5a704e #f59465 *flower | 1150 | 1 | 箱には出荷の日付しかない。光点で狙う。歩きながら狙いやすいが、撃つと強く跳ねる。 | slot=tac fits=long kg=0.2 mov=14 acc=8 rel=-8 rec=11 laser=1 mount
+    cs_tac_04n | 飛沫の板重ね金具 | 飛板金具 | cs_tac.24 #406498 #eb886b *drop | 1850 | 2 | 古い型を直して作った。次の狙いをすぐに定められるが、撃つと強く跳ねる。 | slot=tac fits=hand kg=0.13 stl=10 rld=8 rec=6 mount
     cs_tac_04o | 岬風の高台金具 | 岬高金具 | cs_tac.24 #596985 #c1e4be *leaf | 470 | 1 | 船の整備帳に受領の印がある。まとまりが良いが、装填に時間がかかる。 | slot=tac fits=long kg=0.22 stl=7 acc=7 mov=6 rld=-5 rec=13 mount
     cs_tac_04p | 緑湾の細身金具 | 緑細金具 | cs_tac.29 #465c67 #c1e4be *anchor | 3550 | 2 | 倉持ちの船主の特注品。歩きながら狙いやすいが、構えるまで一拍かかる。 | slot=tac fits=long kg=0.1 mov=15 stl=5 han=-7 mount
     cs_tac_04q | 灰島の二股金具 | 灰二金具 | cs_tac.62 #596985 #e5ae59 *snow | 3700 | 2 | 木箱の内側に届け先の地図がある。光点で狙う。歩いても狙いがぶれにくいが、照準が戻りにくい。 | slot=tac fits=hand kg=0.06 mov=7 han=5 acc=5 stl=-7 laser=1 mount
@@ -179,9 +179,9 @@ export default [
     cs_tac_04u | 織潮の角脚金具 | 織角金具 | cs_tac.57 #7e7261 #96d0d4 *gear | 8200 | 3 | 古い作業日誌の図案を起こした。光点で狙う。抜く手が速くなるが、歩くと狙いが散る。 | slot=tac fits=long kg=0.16 han=18 acc=13 rld=-6 mov=-10 laser=1 mount
     cs_tac_04v | 砂時計の低床金具 | 砂低金具 | cs_tac.1 #685b65 #82d3d5 *bird | 20200 | 4 | 出荷の日に大雨が降った。すばやく弾を替えられるが、構えるまで一拍かかる。 | slot=tac fits=long kg=0.23 mov=10 stl=9 rld=11 han=-5 mount
     cs_tac_04w | 灰島の帯留め金具 | 灰帯金具 | cs_tac.6 #596985 #82d3d5 *snow | 3250 | 2 | 木箱の内側に届け先の地図がある。装填が速いが、歩くと狙いが散る。 | slot=tac fits=hand kg=0.12 rld=14 han=9 rec=-6 mov=-6 stl=-9 mount
-    cs_tac_04x | 長浜の滑り止め金具 | 長滑金具 | cs_tac.21 #546567 #94cbc3 *maple | 430 | 1 | 係留索の切れ端で包んであった。照準がすっと戻るが、装填に時間がかかる。 | slot=tac fits=long kg=0.21 stl=10 mov=8 rld=-7 rec=9 mount
+    cs_tac_04x | 長浜の滑り止め金具 | 長滑金具 | cs_tac.21 #546567 #94cbc3 *maple | 430 | 1 | 係留索の切れ端で縛ってあった。照準がすっと戻るが、装填に時間がかかる。 | slot=tac fits=long kg=0.21 stl=10 mov=8 rld=-7 rec=9 mount
     cs_tac_04y | 東浜の台座金具 | 東台金具 | cs_tac.15 #887158 #d4e9f7 *ring | 4400 | 3 | 沖合の船団から届いた。動作が安定するが、照準が戻りにくい。 | slot=tac fits=long kg=0.24 rel=18 rld=8 acc=7 stl=-6 han=-12 mount
-    cs_tac_04z | 貝殻の片脚金具 | 貝片金具 | cs_tac.26 #655446 #d4e9f7 *tower | 66900 | 5 | 積み荷には目印の白い糸が結ばれる。歩いても狙いがぶれにくいが、不調が出やすい。 | slot=tac fits=hand kg=0.19 mov=17 stl=16 rec=-7 rel=-10 mount
+    cs_tac_04z | 貝殻の片脚金具 | 貝片金具 | cs_tac.26 #655446 #d4e9f7 *tower | 66900 | 5 | 目印に白い糸が結んである。歩いても狙いがぶれにくいが、不調が出やすい。 | slot=tac fits=hand kg=0.19 mov=17 stl=16 rec=-7 rel=-10 mount
     cs_tac_050 | 浮き橋の横付け金具 | 浮横金具 | cs_tac.1 #477392 #d4e9f7 *drop | 3000 | 2 | 小島の工場の最後の出荷品。抜く手が速くなるが、装填に時間がかかる。 | slot=tac fits=long kg=0.16 han=14 acc=10 rld=-13 mount
     cs_tac_051 | 沖針の片持ち金具 | 沖片金具 | cs_tac.3 #887158 #e5ae59 *star | 2800 | 2 | 見本市でひときわ目を引いた。歩いても狙いがぶれにくいが、照準が戻りにくい。 | slot=tac fits=long kg=0.1 rel=12 mov=13 stl=-13 mount
     cs_tac_052 | 橋守の滑り止め金具 | 橋滑金具 | cs_tac.18 #a98557 #c1e4be *flame | 1800 | 2 | 波をかぶる職場からの注文品。装填が速いが、一発ごとに狙いが散る。 | slot=tac fits=hand kg=0.07 mov=11 rec=-9 rld=14 acc=-14 han=-9 mount
@@ -206,8 +206,8 @@ export default [
     cs_tac_05l | 油桟橋の帯留め金具 | 油帯金具 | cs_tac.48 #835245 #deadaf *star4 | 460 | 1 | 月に一便の小船で届く。光点で狙う。照準がすっと戻るが、撃つと強く跳ねる。 | slot=tac fits=long kg=0.04 stl=16 rel=9 rec=14 mov=-8 laser=1 mount
     cs_tac_05m | 底引きの片持ち金具 | 底片金具 | cs_tac.16 #546551 #deadaf *crown | 79000 | 5 | 渡りの船が浜へ残した。照準がすっと戻るが、不調が出やすい。 | slot=tac fits=long kg=0.22 stl=18 rec=-11 acc=11 rel=-9 mount
     cs_tac_05n | 岬風の横付け金具 | 岬横金具 | cs_tac.29 #5a704e #e5ae59 *leaf | 2100 | 2 | 船の整備帳に受領の印がある。装填が速いが、構えるまで一拍かかる。 | slot=tac fits=hand kg=0.13 rld=11 rec=-9 rel=11 han=-8 mov=-12 mount
-    cs_tac_05o | 麦舟の帯留め金具 | 麦帯金具 | cs_tac.30 #60738a #f59465 *eye | 1400 | 1 | 港の決める検査を通った品。すばやく弾を替えられるが、一発ごとに狙いが散る。 | slot=tac fits=long kg=0.05 rld=9 rel=9 acc=-7 mount
-    cs_tac_05p | 長浜の片持ち金具 | 長片金具 | cs_tac.16 #346b77 #fca34e *maple | 1900 | 2 | 係留索の切れ端で包んであった。歩いても狙いがぶれにくいが、撃つと強く跳ねる。 | slot=tac fits=long kg=0.14 mov=12 rld=10 acc=-5 rec=5 mount
+    cs_tac_05o | 麦舟の帯留め金具 | 麦帯金具 | cs_tac.30 #60738a #f59465 *eye | 1400 | 1 | 港の検査を通った品。すばやく弾を替えられるが、一発ごとに狙いが散る。 | slot=tac fits=long kg=0.05 rld=9 rel=9 acc=-7 mount
+    cs_tac_05p | 長浜の片持ち金具 | 長片金具 | cs_tac.16 #346b77 #fca34e *maple | 1900 | 2 | 係留索の切れ端で縛ってあった。歩いても狙いがぶれにくいが、撃つと強く跳ねる。 | slot=tac fits=long kg=0.14 mov=12 rld=10 acc=-5 rec=5 mount
     cs_tac_05q | 潮輪の角脚金具 | 潮角金具 | cs_tac.1 #667776 #c1e4be *cat | 1950 | 2 | 船頭が代金の代わりに置いていった。すばやく弾を替えられるが、照準が戻りにくい。 | slot=tac fits=hand kg=0.14 rld=17 han=8 stl=-14 mount
     cs_tac_05r | 潮待ちの二階金具 | 潮二金具 | cs_tac.31 #5b7374 #d9d5fe *crab | 2150 | 2 | 桟橋で拾った品書きにも載っていた。不調を起こしにくいが、一発ごとに狙いが散る。 | slot=tac fits=long kg=0.18 rel=15 han=13 rld=13 stl=-10 acc=-15 mount
     cs_tac_05s | 底引きの細身金具 | 底細金具 | cs_tac.12 #88764a #d4e9f7 *crown | 520 | 1 | 渡りの船が浜へ残した。肩への響きが小さいが、装填に時間がかかる。 | slot=tac fits=long kg=0.22 rel=7 rec=-11 mov=5 han=-10 rld=-14 mount
@@ -219,14 +219,14 @@ export default [
     cs_tac_05y | 水脈の段付き金具 | 水段金具 | cs_tac.26 #353b45 #fae59f *crane | 1900 | 2 | 新しい包み紙の端に潮の跡。動作が安定するが、構えるまで一拍かかる。 | slot=tac fits=long kg=0.05 rel=11 mov=9 stl=7 han=-7 rld=-10 mount
     cs_tac_05z | 夕映の格子金具 | 夕格金具 | cs_tac.16 #425262 #c1e4be *note | 55600 | 5 | 引き揚げ船の整備班に好まれた。歩きながら狙いやすいが、照準が戻りにくい。 | slot=tac fits=hand kg=0.08 mov=14 rec=-10 han=14 stl=-9 mount
     cs_tac_060 | 検潮の二枚足金具 | 検二金具 | cs_tac.31 #596985 #eb886b *sun | 35800 | 5 | 油紙に包んで船で送る。撃った時の跳ねが浅いが、一発ごとに狙いが散る。 | slot=tac fits=long kg=0.24 mov=11 rec=-15 stl=14 acc=-12 mount
-    cs_tac_061 | 飛沫の片脚金具 | 飛片金具 | cs_tac.10 #6d7b92 #d4e9f7 *drop | 3250 | 2 | 旧い型を直して作った。すばやく弾を替えられるが、一発ごとに狙いが散る。 | slot=tac fits=long kg=0.13 rld=18 rec=-10 stl=-7 acc=-7 mount
+    cs_tac_061 | 飛沫の片脚金具 | 飛片金具 | cs_tac.10 #6d7b92 #d4e9f7 *drop | 3250 | 2 | 古い型を直して作った。すばやく弾を替えられるが、一発ごとに狙いが散る。 | slot=tac fits=long kg=0.13 rld=18 rec=-10 stl=-7 acc=-7 mount
     cs_tac_062 | 雨宿りの横付け金具 | 雨横金具 | cs_tac.25 #425262 #e9ce88 *bolt | 5000 | 3 | 入江の奥の工場で作られる。動作が安定するが、照準が戻りにくい。 | slot=tac fits=hand kg=0.22 rel=16 acc=13 stl=-15 mount
     cs_tac_063 | 塩樽の高台金具 | 塩高金具 | cs_tac.16 #655446 #fae59f *maple | 1250 | 1 | 長旅の末に浜へ届いた。歩きながら狙いやすいが、撃つと強く跳ねる。 | slot=tac fits=long kg=0.21 rel=12 mov=12 acc=8 rec=14 han=-10 mount
     cs_tac_064 | 織潮の格子金具 | 織格金具 | cs_tac.47 #425262 #d9d5fe *gear | 22900 | 4 | 古い作業日誌の図案を起こした。光点で狙う。まとまりが良いが、装填に時間がかかる。 | slot=tac fits=long kg=0.15 stl=11 rec=-11 acc=16 han=-11 rld=-10 laser=1 mount
     cs_tac_065 | 岩戸の斜め金具 | 岩斜金具 | cs_tac.28 #667776 #96d0d4 *mount | 2400 | 2 | 海霧の切れ間を縫って運び込んだ。不調を起こしにくいが、照準が戻りにくい。 | slot=tac fits=hand kg=0.21 rld=13 rel=14 stl=-14 mount
     cs_tac_066 | 灰波の二階金具 | 灰二金具 | cs_tac.26 #657348 #d4e9f7 *paw | 1550 | 2 | 浜の組合が数をそろえた。照準がすっと戻るが、装填に時間がかかる。 | slot=tac fits=long kg=0.16 stl=13 rel=9 rld=-7 mov=-5 mount
     cs_tac_067 | 南岸の石畳金具 | 南石金具 | cs_tac.5 #497264 #96d0d4 *cat | 930 | 1 | 荷札には入港の印が二つ。装填が速いが、照準が戻りにくい。 | slot=tac fits=long kg=0.26 rld=13 han=7 stl=-14 mount
-    cs_tac_068 | 渡り瀬の細身金具 | 渡細金具 | cs_tac.56 #6e627d #eae5ba *flower | 11400 | 4 | 箱に出荷の日だけを打った。光点で狙う。装填が速いが、歩くと狙いが散る。 | slot=tac fits=hand kg=0.11 rel=11 acc=9 rld=12 mov=-13 laser=1 mount
+    cs_tac_068 | 渡り瀬の細身金具 | 渡細金具 | cs_tac.56 #6e627d #eae5ba *flower | 11400 | 4 | 箱には出荷の日付しかない。光点で狙う。装填が速いが、歩くと狙いが散る。 | slot=tac fits=hand kg=0.11 rel=11 acc=9 rld=12 mov=-13 laser=1 mount
     cs_tac_069 | 浜影の段付き金具 | 浜段金具 | cs_tac.21 #784b43 #e9ce88 *bolt | 18500 | 4 | 船台の職人が選んだ。歩きながら狙いやすいが、不調が出やすい。 | slot=tac fits=long kg=0.13 stl=13 mov=13 han=5 rel=-7 mount
     cs_tac_06a | 岩戸の折り返し金具 | 岩折金具 | cs_tac.14 #667776 #e5ae59 *mount | 5600 | 3 | 海霧の切れ間を縫って運び込んだ。歩いても狙いがぶれにくいが、構えるまで一拍かかる。 | slot=tac fits=long kg=0.06 mov=17 rel=11 han=-12 mount
     cs_tac_06b | 沖針の舟底金具 | 沖舟金具 | cs_tac.6 #346b77 #f59465 *star | 4250 | 3 | 見本市でひときわ目を引いた。すばやく弾を替えられるが、一発ごとに狙いが散る。 | slot=tac fits=hand kg=0.27 rld=15 rec=-11 acc=-10 mount
@@ -236,7 +236,7 @@ export default [
     cs_tac_06f | 水車の伸び脚金具 | 水伸金具 | cs_tac.15 #546551 #d4e9f7 *quarter | 1800 | 2 | 届け先の名だけ塩で消えた。まとまりが良いが、照準が戻りにくい。 | slot=tac fits=long kg=0.23 rld=11 han=8 acc=12 stl=-15 rec=7 mount
     cs_tac_06g | 小舟の斜め金具 | 小斜金具 | cs_tac.13 #784b43 #79bdf1 *crown | 24000 | 4 | 波打ち際の小さな店で売る。装填が速いが、構えるまで一拍かかる。 | slot=tac fits=long kg=0.2 stl=10 rld=13 rel=10 han=-5 mount
     cs_tac_06h | 藍島の舟底金具 | 藍舟金具 | cs_tac.7 #9c5549 #a5d4ad *fish | 5900 | 3 | 藍島製。狙った点に集まる。不調を起こしにくいが、構えるまで一拍かかる。 | slot=tac fits=hand kg=0.18 rel=16 rec=-6 acc=9 han=-8 stl=-8 mount
-    cs_tac_06i | 貝殻の高台金具 | 貝高金具 | cs_tac.28 #4d7569 #deadaf *tower | 3100 | 2 | 積み荷には目印の白い糸が結ばれる。照準がすっと戻るが、一発ごとに狙いが散る。 | slot=tac fits=long kg=0.08 stl=12 rel=7 rec=-10 acc=-5 han=-11 mount
+    cs_tac_06i | 貝殻の高台金具 | 貝高金具 | cs_tac.28 #4d7569 #deadaf *tower | 3100 | 2 | 目印に白い糸が結んである。照準がすっと戻るが、一発ごとに狙いが散る。 | slot=tac fits=long kg=0.08 stl=12 rel=7 rec=-10 acc=-5 han=-11 mount
     cs_tac_06j | 小潮の帯留め金具 | 小帯金具 | cs_tac.28 #596985 #d9d5fe *shield | 3000 | 2 | 運び手は渡し賃をこれで払った。動作が安定するが、照準が戻りにくい。 | slot=tac fits=long kg=0.23 rel=14 acc=11 stl=-14 mount
     cs_tac_06k | 黒瀬の丸窓金具 | 黒丸金具 | cs_tac.7 #997050 #a5d4ad *paw | 440 | 1 | 浮き桟橋の定番品。次の狙いをすぐに定められるが、撃つと強く跳ねる。 | slot=tac fits=hand kg=0.25 stl=11 rel=8 mov=-6 rec=9 mount
     cs_tac_06l | 浜影の穴あき金具 | 浜穴金具 | cs_tac.23 #784b43 #94cbc3 *bolt | 14700 | 4 | 船台の職人が選んだ。抜く手が速くなるが、不調が出やすい。 | slot=tac fits=long kg=0.13 han=17 acc=12 rel=-8 mount
@@ -252,7 +252,7 @@ export default [
     cs_tac_06v | 岩戸の横溝金具 | 岩横金具 | cs_tac.51 #406498 #82d3d5 *mount | 10600 | 4 | 海霧の切れ間を縫って運び込んだ。光点で狙う。歩きながら狙いやすいが、撃つと強く跳ねる。 | slot=tac fits=long kg=0.11 mov=18 han=15 rec=13 laser=1 mount
     cs_tac_06w | 網倉の縦溝金具 | 網縦金具 | cs_tac.0 #596985 #eb886b *helm | 3600 | 2 | 港の倉で整備した。まとまりが良いが、構えるまで一拍かかる。 | slot=tac fits=hand kg=0.11 stl=13 rld=5 acc=13 han=-7 rec=10 mount
     cs_tac_06x | 潮輪の二枚足金具 | 潮二金具 | cs_tac.22 #a98557 #96d0d4 *cat | 1100 | 1 | 船頭が代金の代わりに置いていった。歩きながら狙いやすいが、不調が出やすい。 | slot=tac fits=long kg=0.22 mov=11 acc=6 han=10 rel=-12 rec=9 mount
-    cs_tac_06y | 渡り瀬の石畳金具 | 渡石金具 | cs_tac.25 #5a704e #a5d4ad *flower | 370 | 1 | 箱に出荷の日だけを打った。歩いても狙いがぶれにくいが、撃つと強く跳ねる。 | slot=tac fits=long kg=0.26 mov=12 rld=5 acc=7 han=-9 rec=15 mount
+    cs_tac_06y | 渡り瀬の石畳金具 | 渡石金具 | cs_tac.25 #5a704e #a5d4ad *flower | 370 | 1 | 箱には出荷の日付しかない。歩いても狙いがぶれにくいが、撃つと強く跳ねる。 | slot=tac fits=long kg=0.26 mov=12 rld=5 acc=7 han=-9 rec=15 mount
     cs_tac_06z | 鯨骨の小型金具 | 鯨小金具 | cs_tac.49 #346b77 #a5d4ad *flower | 490 | 1 | 大橋の下の売店が取り寄せた。光点で狙う。装填が速いが、撃つと強く跳ねる。 | slot=tac fits=hand kg=0.2 rld=12 rel=6 rec=9 han=-8 laser=1 mount
     cs_tac_070 | 渡り瀬の片持ち金具 | 渡片金具 | cs_tac.9 #935632 #a5d4ad *flower | 5300 | 3 | 渡り瀬製。すぐに構えられる。歩きながら狙いやすいが、撃つと強く跳ねる。 | slot=tac fits=long kg=0.26 han=17 mov=17 rec=15 mount
     cs_tac_071 | 砂時計の台座金具 | 砂台金具 | cs_tac.8 #406498 #a5d4ad *bird | 420 | 1 | 出荷の日に大雨が降った。不調を起こしにくいが、装填に時間がかかる。 | slot=tac fits=long kg=0.14 rel=14 mov=9 han=-14 rld=-9 mount
@@ -271,7 +271,7 @@ export default [
     cs_tac_07e | 浜影の丸窓金具 | 浜丸金具 | cs_tac.5 #717667 #e9ce88 *bolt | 320 | 1 | 船台の職人が選んだ。抜く手が速くなるが、装填に時間がかかる。 | slot=tac fits=hand kg=0.21 han=13 stl=9 rld=-12 rel=-12 mount
     cs_tac_07f | 水車の板重ね金具 | 水板金具 | cs_tac.10 #5a704e #94cbc3 *quarter | 1400 | 1 | 届け先の名だけ塩で消えた。照準がすっと戻るが、撃つと強く跳ねる。 | slot=tac fits=long kg=0.04 stl=10 acc=8 rec=9 mount
     cs_tac_07g | 潮待ちの板重ね金具 | 潮板金具 | cs_tac.19 #887158 #c1e4be *crab | 8300 | 3 | 潮待ち製。不調を起こしにくい。まとまりが良いが、構えるまで一拍かかる。 | slot=tac fits=long kg=0.24 rel=12 acc=14 han=-9 mount
-    cs_tac_07h | 飛沫の斜め金具 | 飛斜金具 | cs_tac.31 #835245 #e9ce88 *drop | 16100 | 4 | 旧い型を直して作った。動作が安定するが、構えるまで一拍かかる。 | slot=tac fits=hand kg=0.19 rel=16 acc=15 mov=10 han=-6 stl=-15 mount
+    cs_tac_07h | 飛沫の斜め金具 | 飛斜金具 | cs_tac.31 #835245 #e9ce88 *drop | 16100 | 4 | 古い型を直して作った。動作が安定するが、構えるまで一拍かかる。 | slot=tac fits=hand kg=0.19 rel=16 acc=15 mov=10 han=-6 stl=-15 mount
     cs_tac_07i | 岬風の板重ね金具 | 岬板金具 | cs_tac.10 #967f64 #96d0d4 *leaf | 460 | 1 | 船の整備帳に受領の印がある。抜く手が速くなるが、不調が出やすい。 | slot=tac fits=long kg=0.17 han=13 rld=10 rel=-8 acc=-11 mount
     cs_tac_07j | 水車の横付け金具 | 水横金具 | cs_tac.17 #5a704e #94cbc3 *quarter | 1400 | 1 | 届け先の名だけ塩で消えた。すぐに構えられるが、一発ごとに狙いが散る。 | slot=tac fits=long kg=0.24 han=9 rec=-7 acc=-7 mount
     cs_tac_07k | 網倉の中空金具 | 網中金具 | cs_tac.29 #935632 #eae5ba *helm | 1250 | 1 | 港の倉で整備した。照準がすっと戻るが、歩くと狙いが散る。 | slot=tac fits=hand kg=0.11 stl=15 acc=8 rel=8 mov=-10 rec=11 mount
@@ -285,10 +285,10 @@ export default [
     cs_tac_07s | 岩戸の滑り止め金具 | 岩滑金具 | cs_tac.29 #477392 #e5ae59 *mount | 1200 | 1 | 海霧の切れ間を縫って運び込んだ。次の狙いをすぐに定められるが、装填に時間がかかる。 | slot=tac fits=long kg=0.13 stl=12 rec=-7 rel=-7 rld=-6 mount
     cs_tac_07t | 夜波の舟底金具 | 夜舟金具 | cs_tac.29 #927053 #e9ce88 *crab | 1400 | 1 | 桟橋の朝市に並ぶ品。抜く手が速くなるが、装填に時間がかかる。 | slot=tac fits=hand kg=0.1 han=16 acc=10 rec=-7 rel=-14 rld=-15 mount
     cs_tac_07u | 波頭の平台金具 | 波平金具 | cs_tac.42 #685b65 #f59465 *wave | 11500 | 4 | 夜明けの船荷に紛れていた。光点で狙う。すばやく弾を替えられるが、撃つと強く跳ねる。 | slot=tac fits=long kg=0.17 rld=13 stl=8 acc=10 rec=11 laser=1 mount
-    cs_tac_07v | 水先の横溝金具 | 水横金具 | cs_tac.1 #7c5853 #96d0d4 *eye | 12000 | 4 | 三つの島で持ち回りで作る。不調を起こしにくいが、装填に時間がかかる。 | slot=tac fits=long kg=0.2 rel=16 mov=10 stl=7 rld=-5 han=-6 mount
+    cs_tac_07v | 水先の横溝金具 | 水横金具 | cs_tac.1 #7c5853 #96d0d4 *eye | 12000 | 4 | 三つの島が持ち回りで作る。不調を起こしにくいが、装填に時間がかかる。 | slot=tac fits=long kg=0.2 rel=16 mov=10 stl=7 rld=-5 han=-6 mount
     cs_tac_07w | 明け浜の斜め金具 | 明斜金具 | cs_tac.15 #465c67 #fca34e *tri | 1800 | 2 | 船から船へと渡り歩いた。すぐに構えられるが、歩くと狙いが散る。 | slot=tac fits=hand kg=0.23 han=12 acc=11 stl=-9 mov=-6 mount
     cs_tac_07x | 砂時計の横付け金具 | 砂横金具 | cs_tac.9 #835245 #f59465 *bird | 320 | 1 | 出荷の日に大雨が降った。狙った点に集まるが、装填に時間がかかる。 | slot=tac fits=long kg=0.16 stl=8 acc=10 rld=-5 mov=-15 mount
-    cs_tac_07y | 水先の二枚足金具 | 水二金具 | cs_tac.22 #667776 #96d0d4 *eye | 500 | 1 | 三つの島で持ち回りで作る。歩きながら狙いやすいが、一発ごとに狙いが散る。 | slot=tac fits=long kg=0.14 mov=10 rld=7 acc=-13 mount
+    cs_tac_07y | 水先の二枚足金具 | 水二金具 | cs_tac.22 #667776 #96d0d4 *eye | 500 | 1 | 三つの島が持ち回りで作る。歩きながら狙いやすいが、一発ごとに狙いが散る。 | slot=tac fits=long kg=0.14 mov=10 rld=7 acc=-13 mount
     cs_tac_07z | 黒瀬の帯留め金具 | 黒帯金具 | cs_tac.0 #997050 #79bdf1 *paw | 860 | 1 | 浮き桟橋の定番品。不調を起こしにくいが、一発ごとに狙いが散る。 | slot=tac fits=hand kg=0.17 rel=14 mov=5 acc=-11 mount
     cs_tac_080 | 網倉の石畳金具 | 網石金具 | cs_tac.26 #657348 #eae5ba *helm | 11900 | 4 | 港の倉で整備した。動作が安定するが、構えるまで一拍かかる。 | slot=tac fits=long kg=0.2 rel=11 mov=5 acc=9 han=-5 mount
     cs_tac_081 | 黒瀬の横付け金具 | 黒横金具 | cs_tac.14 #784b43 #eb886b *paw | 5500 | 3 | 浮き桟橋の定番品。肩への響きが小さいが、装填に時間がかかる。 | slot=tac fits=long kg=0.12 han=14 rec=-14 rld=-14 mount
@@ -328,7 +328,7 @@ export default [
     cs_tac_08z | 水鏡の平台金具 | 水平金具 | cs_tac.7 #346b77 #79bdf1 *ship | 3400 | 2 | 北向きの工房で一つずつ仕上げる。抜く手が速くなるが、照準が戻りにくい。 | slot=tac fits=hand kg=0.05 han=13 rld=7 stl=-5 mount
     cs_tac_090 | 白湾の高台金具 | 白高金具 | cs_tac.6 #477476 #deadaf *helm | 3600 | 2 | 故障した船の荷から回収した。次の狙いをすぐに定められるが、不調が出やすい。 | slot=tac fits=long kg=0.13 stl=15 rld=6 rel=-6 mount
     cs_tac_091 | 緑湾の板重ね金具 | 緑板金具 | cs_tac.5 #6e627d #c1e4be *anchor | 4250 | 3 | 倉持ちの船主の特注品。不調を起こしにくいが、一発ごとに狙いが散る。 | slot=tac fits=long kg=0.1 rel=18 mov=17 rld=7 acc=-10 han=-15 mount
-    cs_tac_092 | 貝殻の段付き金具 | 貝段金具 | cs_tac.5 #685b65 #fae59f *tower | 28200 | 4 | 積み荷には目印の白い糸が結ばれる。動作が安定するが、装填に時間がかかる。 | slot=tac fits=hand kg=0.26 stl=14 rel=15 mov=12 rld=-14 mount
+    cs_tac_092 | 貝殻の段付き金具 | 貝段金具 | cs_tac.5 #685b65 #fae59f *tower | 28200 | 4 | 目印に白い糸が結んである。動作が安定するが、装填に時間がかかる。 | slot=tac fits=hand kg=0.26 stl=14 rel=15 mov=12 rld=-14 mount
     cs_tac_093 | 南岸の鉄橋金具 | 南鉄金具 | cs_tac.30 #88764a #82d3d5 *cat | 2300 | 2 | 荷札には入港の印が二つ。すぐに構えられるが、歩くと狙いが散る。 | slot=tac fits=long kg=0.24 han=12 rel=8 mov=-7 mount
     cs_tac_094 | 舟番の小型金具 | 舟小金具 | cs_tac.38 #425262 #fca34e *snow | 5900 | 3 | 夜番の腰袋に収まっていた。光点で狙う。すぐに構えられるが、撃つと強く跳ねる。 | slot=tac fits=long kg=0.17 han=13 rel=7 acc=5 rec=9 laser=1 mount
     cs_tac_095 | 塩樽の中空金具 | 塩中金具 | cs_tac.15 #6a7180 #fae59f *maple | 540 | 1 | 長旅の末に浜へ届いた。動作が安定するが、構えるまで一拍かかる。 | slot=tac fits=hand kg=0.1 rel=13 stl=8 rec=5 han=-12 mount
@@ -336,16 +336,16 @@ export default [
     cs_tac_097 | 黒瀬の縦溝金具 | 黒縦金具 | cs_tac.4 #88764a #eae5ba *paw | 950 | 1 | 浮き桟橋の定番品。照準がすっと戻るが、撃つと強く跳ねる。 | slot=tac fits=long kg=0.26 stl=7 rel=6 rld=7 rec=11 mount
     cs_tac_098 | 水鏡の二股金具 | 水二金具 | cs_tac.32 #927053 #a5d4ad *ship | 680 | 1 | 北向きの工房で一つずつ仕上げる。光点で狙う。装填が速いが、一発ごとに狙いが散る。 | slot=tac fits=hand kg=0.23 rld=12 rel=11 acc=-7 stl=-13 laser=1 mount
     cs_tac_099 | 鯨骨の片持ち金具 | 鯨片金具 | cs_tac.11 #546567 #79bdf1 *flower | 39400 | 5 | 大橋の下の売店が取り寄せた。装填が速いが、歩くと狙いが散る。 | slot=tac fits=long kg=0.13 rld=18 rec=-12 rel=12 mov=-12 mount
-    cs_tac_09a | 水先の折り返し金具 | 水折金具 | cs_tac.23 #406498 #f59465 *eye | 1000 | 1 | 三つの島で持ち回りで作る。歩いても狙いがぶれにくいが、撃つと強く跳ねる。 | slot=tac fits=long kg=0.14 mov=9 rld=9 rec=10 mount
+    cs_tac_09a | 水先の折り返し金具 | 水折金具 | cs_tac.23 #406498 #f59465 *eye | 1000 | 1 | 三つの島が持ち回りで作る。歩いても狙いがぶれにくいが、撃つと強く跳ねる。 | slot=tac fits=long kg=0.14 mov=9 rld=9 rec=10 mount
     cs_tac_09b | 潮輪の伸び脚金具 | 潮伸金具 | cs_tac.30 #667776 #c1e4be *cat | 5100 | 3 | 船頭が代金の代わりに置いていった。不調を起こしにくいが、歩くと狙いが散る。 | slot=tac fits=hand kg=0.12 rel=16 rec=-12 rld=-8 mov=-5 mount
     cs_tac_09c | 油桟橋の肉抜き金具 | 油肉金具 | cs_tac.34 #5b7374 #deadaf *star4 | 3300 | 2 | 月に一便の小船で届く。光点で狙う。すばやく弾を替えられるが、歩くと狙いが散る。 | slot=tac fits=long kg=0.18 rld=15 han=12 stl=7 mov=-7 rel=-15 laser=1 mount
     cs_tac_09d | 塩樽の二枚足金具 | 塩二金具 | cs_tac.5 #6a7180 #fca34e *maple | 3250 | 2 | 長旅の末に浜へ届いた。動作が安定するが、照準が戻りにくい。 | slot=tac fits=long kg=0.25 rel=12 rld=8 rec=-6 stl=-13 mount
     cs_tac_09e | 明け浜の低床金具 | 明低金具 | cs_tac.31 #465c67 #c1e4be *tri | 370 | 1 | 船から船へと渡り歩いた。すばやく弾を替えられるが、撃つと強く跳ねる。 | slot=tac fits=hand kg=0.21 rld=13 mov=6 rel=-11 rec=7 mount
     cs_tac_09f | 水鏡の細身金具 | 水細金具 | cs_tac.12 #887158 #a5d4ad *ship | 760 | 1 | 北向きの工房で一つずつ仕上げる。次の狙いをすぐに定められるが、不調が出やすい。 | slot=tac fits=long kg=0.04 stl=9 mov=5 han=5 rel=-15 mount
-    cs_tac_09g | 水先の低床金具 | 水低金具 | cs_tac.18 #667776 #82d3d5 *eye | 500 | 1 | 三つの島で持ち回りで作る。すぐに構えられるが、歩くと狙いが散る。 | slot=tac fits=long kg=0.13 han=10 stl=8 mov=-9 rel=-6 mount
+    cs_tac_09g | 水先の低床金具 | 水低金具 | cs_tac.18 #667776 #82d3d5 *eye | 500 | 1 | 三つの島が持ち回りで作る。すぐに構えられるが、歩くと狙いが散る。 | slot=tac fits=long kg=0.13 han=10 stl=8 mov=-9 rel=-6 mount
     cs_tac_09h | 灰波の板重ね金具 | 灰板金具 | cs_tac.30 #657348 #94cbc3 *paw | 1800 | 2 | 浜の組合が数をそろえた。装填が速いが、構えるまで一拍かかる。 | slot=tac fits=hand kg=0.1 rld=13 rec=-7 han=-11 mount
     cs_tac_09i | 検潮の横溝金具 | 検横金具 | cs_tac.29 #935632 #f59465 *sun | 11100 | 4 | 油紙に包んで船で送る。歩いても狙いがぶれにくいが、不調が出やすい。 | slot=tac fits=long kg=0.12 mov=18 rec=-15 acc=-7 rel=-8 mount
-    cs_tac_09j | 貝殻の格子金具 | 貝格金具 | cs_tac.22 #835245 #fae59f *tower | 510 | 1 | 積み荷には目印の白い糸が結ばれる。照準がすっと戻るが、歩くと狙いが散る。 | slot=tac fits=long kg=0.05 stl=15 rec=-9 mov=-10 rel=-13 mount
+    cs_tac_09j | 貝殻の格子金具 | 貝格金具 | cs_tac.22 #835245 #fae59f *tower | 510 | 1 | 目印に白い糸が結んである。照準がすっと戻るが、歩くと狙いが散る。 | slot=tac fits=long kg=0.05 stl=15 rec=-9 mov=-10 rel=-13 mount
     cs_tac_09k | 銀笛の石畳金具 | 銀石金具 | cs_tac.1 #927053 #f59465 *wave | 7400 | 3 | あの夜、波止場に残された一品。すばやく弾を替えられるが、照準が戻りにくい。 | slot=tac fits=hand kg=0.27 rld=13 rel=10 rec=-6 mov=-5 stl=-5 mount
     cs_tac_09l | 浜影の小型金具 | 浜小金具 | cs_tac.3 #497264 #94cbc3 *bolt | 5700 | 3 | 船台の職人が選んだ。すぐに構えられるが、一発ごとに狙いが散る。 | slot=tac fits=long kg=0.27 rel=16 han=17 acc=-12 mount
     cs_tac_09m | 砂舟の中空金具 | 砂中金具 | cs_tac.13 #7c5853 #d4e9f7 *crane | 2250 | 2 | 倉の床板の下から出てきた。歩きながら狙いやすいが、一発ごとに狙いが散る。 | slot=tac fits=long kg=0.27 mov=17 stl=9 acc=-13 mount
@@ -357,7 +357,7 @@ export default [
     cs_tac_09s | 灰波の二枚足金具 | 灰二金具 | cs_tac.30 #425262 #e9ce88 *paw | 23400 | 4 | 浜の組合が数をそろえた。次の狙いをすぐに定められるが、撃つと強く跳ねる。 | slot=tac fits=long kg=0.06 stl=17 rel=12 acc=15 mov=-9 rec=8 mount
     cs_tac_09t | 港外の二股金具 | 港二金具 | cs_tac.0 #465c67 #d4e9f7 *sun | 320 | 1 | 川を下って浜へ届く。すばやく弾を替えられるが、撃つと強く跳ねる。 | slot=tac fits=hand kg=0.27 rld=18 mov=6 rec=12 acc=-9 mount
     cs_tac_09u | 銀笛の斜め金具 | 銀斜金具 | cs_tac.16 #927053 #f59465 *wave | 34200 | 5 | あの夜、波止場に残された一品。歩いても狙いがぶれにくいが、不調が出やすい。 | slot=tac fits=long kg=0.22 mov=18 han=7 rec=-13 rel=-14 mount
-    cs_tac_09v | 長浜の斜め金具 | 長斜金具 | cs_tac.57 #9c5549 #deadaf *maple | 2850 | 2 | 係留索の切れ端で包んであった。光点で狙う。すぐに構えられるが、不調が出やすい。 | slot=tac fits=long kg=0.14 han=12 rld=12 rel=-5 acc=-7 laser=1 mount
+    cs_tac_09v | 長浜の斜め金具 | 長斜金具 | cs_tac.57 #9c5549 #deadaf *maple | 2850 | 2 | 係留索の切れ端で縛ってあった。光点で狙う。すぐに構えられるが、不調が出やすい。 | slot=tac fits=long kg=0.14 han=12 rld=12 rel=-5 acc=-7 laser=1 mount
     cs_tac_09w | 橋守の伸び脚金具 | 橋伸金具 | cs_tac.29 #7c5853 #c1e4be *flame | 5900 | 3 | 波をかぶる職場からの注文品。不調を起こしにくいが、撃つと強く跳ねる。 | slot=tac fits=hand kg=0.16 rel=12 han=6 stl=9 rec=7 mount
     cs_tac_09x | 藍島の石畳金具 | 藍石金具 | cs_tac.7 #9c5549 #e9ce88 *fish | 1850 | 2 | 代金は港を出た時に払う約束だった。抜く手が速くなるが、一発ごとに狙いが散る。 | slot=tac fits=long kg=0.13 rld=11 han=11 acc=-9 mount
     cs_tac_09y | 波頭の板重ね金具 | 波板金具 | cs_tac.28 #6d7b92 #a5d4ad *wave | 3350 | 2 | 夜明けの船荷に紛れていた。すぐに構えられるが、歩くと狙いが散る。 | slot=tac fits=long kg=0.26 han=12 rec=-9 mov=-8 mount
@@ -370,12 +370,12 @@ export default [
     cs_tac_0a5 | 雨宿りの二階金具 | 雨二金具 | cs_tac.2 #417573 #deadaf *bolt | 860 | 1 | 入江の奥の工場で作られる。すぐに構えられるが、撃つと強く跳ねる。 | slot=tac fits=hand kg=0.19 han=8 stl=5 rec=6 mount
     cs_tac_0a6 | 雲間の斜め金具 | 雲斜金具 | cs_tac.28 #7c5853 #d9d5fe *star4 | 4200 | 3 | その昔、灯台行きの船に積まれた。すばやく弾を替えられるが、一発ごとに狙いが散る。 | slot=tac fits=long kg=0.04 mov=12 rld=13 acc=-8 mount
     cs_tac_0a7 | 浮き橋の板重ね金具 | 浮板金具 | cs_tac.30 #7c5853 #fca34e *drop | 430 | 1 | 小島の工場の最後の出荷品。装填が速いが、撃つと強く跳ねる。 | slot=tac fits=long kg=0.21 rld=12 mov=8 rec=7 stl=-11 mount
-    cs_tac_0a8 | 麦舟の低床金具 | 麦低金具 | cs_tac.15 #717667 #79bdf1 *eye | 13800 | 4 | 港の決める検査を通った品。すばやく弾を替えられるが、撃つと強く跳ねる。 | slot=tac fits=hand kg=0.08 rld=18 rel=14 rec=6 mount
+    cs_tac_0a8 | 麦舟の低床金具 | 麦低金具 | cs_tac.15 #717667 #79bdf1 *eye | 13800 | 4 | 港の検査を通った品。すばやく弾を替えられるが、撃つと強く跳ねる。 | slot=tac fits=hand kg=0.08 rld=18 rel=14 rec=6 mount
     cs_tac_0a9 | 灰波の滑り止め金具 | 灰滑金具 | cs_tac.11 #425262 #deadaf *paw | 36000 | 5 | 浜の組合が数をそろえた。動作が安定するが、照準が戻りにくい。 | slot=tac fits=long kg=0.2 rel=17 han=7 mov=11 stl=-6 mount
     cs_tac_0aa | 雨宿りの丸窓金具 | 雨丸金具 | cs_tac.6 #546551 #deadaf *bolt | 16100 | 4 | 入江の奥の工場で作られる。肩への響きが小さいが、構えるまで一拍かかる。 | slot=tac fits=long kg=0.11 rel=10 acc=6 rec=-10 han=-5 mount
     cs_tac_0ab | 浜影の片持ち金具 | 浜片金具 | cs_tac.13 #997050 #a5d4ad *bolt | 16000 | 4 | 浜影製。狙った点に集まる。抜く手が速くなるが、装填に時間がかかる。 | slot=tac fits=hand kg=0.07 han=18 rel=6 acc=13 rld=-8 rec=6 mount
     cs_tac_0ac | 明け浜の舟底金具 | 明舟金具 | cs_tac.16 #967f64 #c1e4be *tri | 760 | 1 | 船から船へと渡り歩いた。すぐに構えられるが、照準が戻りにくい。 | slot=tac fits=long kg=0.12 han=12 rel=8 rld=6 stl=-7 acc=-11 mount
-    cs_tac_0ad | 水先の横付け金具 | 水横金具 | cs_tac.8 #7c5853 #82d3d5 *eye | 890 | 1 | 三つの島で持ち回りで作る。動作が安定するが、一発ごとに狙いが散る。 | slot=tac fits=long kg=0.17 rel=16 stl=15 rec=-5 han=-15 acc=-13 mount
+    cs_tac_0ad | 水先の横付け金具 | 水横金具 | cs_tac.8 #7c5853 #82d3d5 *eye | 890 | 1 | 三つの島が持ち回りで作る。動作が安定するが、一発ごとに狙いが散る。 | slot=tac fits=long kg=0.17 rel=16 stl=15 rec=-5 han=-15 acc=-13 mount
     cs_tac_0ae | 白湾の細身金具 | 白細金具 | cs_tac.7 #546567 #e9ce88 *helm | 1950 | 2 | 故障した船の荷から回収した。照準がすっと戻るが、歩くと狙いが散る。 | slot=tac fits=hand kg=0.2 rld=10 stl=12 mov=-10 mount
     cs_tac_0af | 白湾の丸窓金具 | 白丸金具 | cs_tac.2 #546567 #94cbc3 *helm | 1300 | 1 | 故障した船の荷から回収した。次の狙いをすぐに定められるが、構えるまで一拍かかる。 | slot=tac fits=long kg=0.18 stl=17 rld=13 rel=-12 han=-10 mount
     cs_tac_0ag | 残月の横付け金具 | 残横金具 | cs_tac.9 #5a704e #94cbc3 *hex | 320 | 1 | 出港前の船へ運ぶはずの品。抜く手が速くなるが、照準が戻りにくい。 | slot=tac fits=long kg=0.23 rld=10 han=12 mov=-7 stl=-15 mount
@@ -384,7 +384,7 @@ export default [
     cs_tac_0aj | 黒瀬の二股金具 | 黒二金具 | cs_tac.28 #88764a #e9ce88 *paw | 4950 | 3 | 浮き桟橋の定番品。動作が安定するが、構えるまで一拍かかる。 | slot=tac fits=long kg=0.13 rld=9 rec=-6 rel=10 han=-9 mount
     cs_tac_0ak | 造船台の中空金具 | 造中金具 | cs_tac.20 #88764a #f59465 *band | 1900 | 2 | 埠頭の仲買が押さえた品。すぐに構えられるが、不調が出やすい。 | slot=tac fits=hand kg=0.2 han=12 acc=5 rel=-8 mount
     cs_tac_0al | 塩樽の台座金具 | 塩台金具 | cs_tac.16 #927053 #fca34e *maple | 10200 | 3 | 長旅の末に浜へ届いた。すぐに構えられるが、一発ごとに狙いが散る。 | slot=tac fits=long kg=0.1 han=13 stl=12 rel=8 acc=-9 mount
-    cs_tac_0am | 飛沫の肉抜き金具 | 飛肉金具 | cs_tac.53 #685b65 #d4e9f7 *drop | 14100 | 4 | 旧い型を直して作った。光点で狙う。すぐに構えられるが、装填に時間がかかる。 | slot=tac fits=long kg=0.15 han=13 stl=5 rel=11 rld=-8 laser=1 mount
+    cs_tac_0am | 飛沫の肉抜き金具 | 飛肉金具 | cs_tac.53 #685b65 #d4e9f7 *drop | 14100 | 4 | 古い型を直して作った。光点で狙う。すぐに構えられるが、装填に時間がかかる。 | slot=tac fits=long kg=0.15 han=13 stl=5 rel=11 rld=-8 laser=1 mount
     cs_tac_0an | 岩戸の舟底金具 | 岩舟金具 | cs_tac.25 #667776 #82d3d5 *mount | 39100 | 5 | 海霧の切れ間を縫って運び込んだ。すぐに構えられるが、不調が出やすい。 | slot=tac fits=hand kg=0.22 han=14 rec=-12 mov=12 rel=-12 mount
     cs_tac_0ao | 小舟の段付き金具 | 小段金具 | cs_tac.29 #784b43 #94cbc3 *crown | 6600 | 3 | 波打ち際の小さな店で売る。次の狙いをすぐに定められるが、一発ごとに狙いが散る。 | slot=tac fits=long kg=0.1 rel=9 stl=12 rld=12 acc=-11 mount
     cs_tac_0ap | 帆綱の斜め金具 | 帆斜金具 | cs_tac.5 #60738a #deadaf *bars | 340 | 1 | 保管箱には小さな潮だまりの跡。歩いても狙いがぶれにくいが、一発ごとに狙いが散る。 | slot=tac fits=long kg=0.07 han=8 mov=8 acc=-14 mount
@@ -393,7 +393,7 @@ export default [
     cs_tac_0as | 小潮の角脚金具 | 小角金具 | cs_tac.29 #6e627d #d9d5fe *shield | 16600 | 4 | 運び手は渡し賃をこれで払った。次の狙いをすぐに定められるが、装填に時間がかかる。 | slot=tac fits=long kg=0.07 stl=15 mov=11 acc=10 rld=-5 han=-10 mount
     cs_tac_0at | 塩樽の斜め金具 | 塩斜金具 | cs_tac.6 #6a7180 #c1e4be *maple | 8800 | 3 | 長旅の末に浜へ届いた。抜く手が速くなるが、歩くと狙いが散る。 | slot=tac fits=hand kg=0.22 han=12 rel=5 acc=11 mov=-9 mount
     cs_tac_0au | 小舟の石畳金具 | 小石金具 | cs_tac.49 #784b43 #94cbc3 *crown | 6300 | 3 | 波打ち際の小さな店で売る。光点で狙う。肩への響きが小さいが、歩くと狙いが散る。 | slot=tac fits=long kg=0.16 rel=10 rec=-13 mov=-9 laser=1 mount
-    cs_tac_0av | 麦舟の丸窓金具 | 麦丸金具 | cs_tac.19 #353b45 #82d3d5 *eye | 32500 | 5 | 港の決める検査を通った品。撃った時の跳ねが浅いが、一発ごとに狙いが散る。 | slot=tac fits=long kg=0.26 stl=11 han=7 rec=-14 acc=-5 mount
+    cs_tac_0av | 麦舟の丸窓金具 | 麦丸金具 | cs_tac.19 #353b45 #82d3d5 *eye | 32500 | 5 | 港の検査を通った品。撃った時の跳ねが浅いが、一発ごとに狙いが散る。 | slot=tac fits=long kg=0.26 stl=11 han=7 rec=-14 acc=-5 mount
     cs_tac_0aw | 深瀬の小型金具 | 深小金具 | cs_tac.8 #346b77 #d9d5fe *anchor | 2350 | 2 | 油染みの荷札が古さを語る。動作が安定するが、構えるまで一拍かかる。 | slot=tac fits=hand kg=0.12 rel=11 acc=5 han=-5 mount
     cs_tac_0ax | 油桟橋の段付き金具 | 油段金具 | cs_tac.2 #685b65 #94cbc3 *star4 | 3300 | 2 | 月に一便の小船で届く。装填が速いが、一発ごとに狙いが散る。 | slot=tac fits=long kg=0.04 rld=16 rel=13 acc=-11 mount
     cs_tac_0ay | 夜波の横溝金具 | 夜横金具 | cs_tac.13 #927053 #d4e9f7 *crab | 850 | 1 | 桟橋の朝市に並ぶ品。狙った点に集まるが、撃つと強く跳ねる。 | slot=tac fits=long kg=0.14 mov=10 acc=10 stl=9 rec=10 han=-15 mount
@@ -401,7 +401,7 @@ export default [
     cs_tac_0b0 | 西堤の鉄橋金具 | 西鉄金具 | cs_tac.30 #477392 #f59465 *dot | 12700 | 4 | 船具屋の棚に長く置かれていた。すぐに構えられるが、照準が戻りにくい。 | slot=tac fits=long kg=0.22 han=18 acc=13 stl=-11 mount
     cs_tac_0b1 | 鯨骨の丸窓金具 | 鯨丸金具 | cs_tac.14 #346b77 #79bdf1 *flower | 8800 | 3 | 大橋の下の売店が取り寄せた。照準がすっと戻るが、構えるまで一拍かかる。 | slot=tac fits=long kg=0.21 rld=12 rel=5 stl=12 han=-8 mount
     cs_tac_0b2 | 残月の舟底金具 | 残舟金具 | cs_tac.13 #657348 #eb886b *hex | 990 | 1 | 出港前の船へ運ぶはずの品。装填が速いが、構えるまで一拍かかる。 | slot=tac fits=hand kg=0.25 rld=9 mov=5 rel=7 han=-15 mount
-    cs_tac_0b3 | 水先の片持ち金具 | 水片金具 | cs_tac.28 #667776 #d9d5fe *eye | 1050 | 1 | 三つの島で持ち回りで作る。照準がすっと戻るが、装填に時間がかかる。 | slot=tac fits=long kg=0.18 stl=13 han=8 mov=11 acc=-10 rld=-14 mount
+    cs_tac_0b3 | 水先の片持ち金具 | 水片金具 | cs_tac.28 #667776 #d9d5fe *eye | 1050 | 1 | 三つの島が持ち回りで作る。照準がすっと戻るが、装填に時間がかかる。 | slot=tac fits=long kg=0.18 stl=13 han=8 mov=11 acc=-10 rld=-14 mount
     cs_tac_0b4 | 砂舟の二股金具 | 砂二金具 | cs_tac.19 #6d7b92 #e9ce88 *crane | 900 | 1 | 倉の床板の下から出てきた。歩いても狙いがぶれにくいが、構えるまで一拍かかる。 | slot=tac fits=long kg=0.05 mov=8 rel=5 acc=5 han=-7 stl=-7 mount
     cs_tac_0b5 | 雲間の丸窓金具 | 雲丸金具 | cs_tac.25 #667776 #d9d5fe *star4 | 1400 | 1 | その昔、灯台行きの船に積まれた。すぐに構えられるが、不調が出やすい。 | slot=tac fits=hand kg=0.22 han=12 rec=-7 rel=-12 mount
     cs_tac_0b6 | 鯨骨の三角座金具 | 鯨三金具 | cs_tac.27 #346b77 #eb886b *flower | 400 | 1 | 大橋の下の売店が取り寄せた。抜く手が速くなるが、撃つと強く跳ねる。 | slot=tac fits=long kg=0.13 han=9 acc=7 rec=14 mount
@@ -409,7 +409,7 @@ export default [
     cs_tac_0b8 | 岬風の折り返し金具 | 岬折金具 | cs_tac.18 #6e627d #c1e4be *leaf | 22100 | 4 | 船の整備帳に受領の印がある。抜く手が速くなるが、装填に時間がかかる。 | slot=tac fits=hand kg=0.06 han=14 mov=10 rec=-7 rld=-7 mount
     cs_tac_0b9 | 丸石の段付き金具 | 丸段金具 | cs_tac.14 #5b7374 #a5d4ad *star | 2500 | 2 | 一年越しに注文主へ届いた。歩きながら狙いやすいが、装填に時間がかかる。 | slot=tac fits=long kg=0.2 mov=17 stl=14 rel=-12 rld=-9 mount
     cs_tac_0ba | 白湾の鉄橋金具 | 白鉄金具 | cs_tac.10 #465c67 #d4e9f7 *helm | 900 | 1 | 故障した船の荷から回収した。不調を起こしにくいが、撃つと強く跳ねる。 | slot=tac fits=long kg=0.26 rel=15 han=6 rec=12 mount
-    cs_tac_0bb | 貝殻の鉄橋金具 | 貝鉄金具 | cs_tac.1 #4d7569 #deadaf *tower | 1800 | 2 | 積み荷には目印の白い糸が結ばれる。撃った時の跳ねが浅いが、一発ごとに狙いが散る。 | slot=tac fits=hand kg=0.23 stl=11 rec=-13 mov=7 acc=-14 han=-7 mount
+    cs_tac_0bb | 貝殻の鉄橋金具 | 貝鉄金具 | cs_tac.1 #4d7569 #deadaf *tower | 1800 | 2 | 目印に白い糸が結んである。撃った時の跳ねが浅いが、一発ごとに狙いが散る。 | slot=tac fits=hand kg=0.23 stl=11 rec=-13 mov=7 acc=-14 han=-7 mount
     cs_tac_0bc | 藻浜の帯留め金具 | 藻帯金具 | cs_tac.21 #7e7261 #c1e4be *leaf | 770 | 1 | 渡し舟で島から届く。次の狙いをすぐに定められるが、歩くと狙いが散る。 | slot=tac fits=long kg=0.08 stl=16 rld=14 rec=11 mov=-10 mount
     cs_tac_0bd | 港外の小型金具 | 港小金具 | cs_tac.44 #9c5549 #79bdf1 *sun | 2900 | 2 | 川を下って浜へ届く。光点で狙う。すばやく弾を替えられるが、撃つと強く跳ねる。 | slot=tac fits=long kg=0.18 rld=15 han=11 mov=10 stl=-13 rec=11 laser=1 mount
     cs_tac_0be | 塩樽の片持ち金具 | 塩片金具 | cs_tac.25 #5b7374 #fae59f *maple | 680 | 1 | 長旅の末に浜へ届いた。歩いても狙いがぶれにくいが、一発ごとに狙いが散る。 | slot=tac fits=hand kg=0.12 mov=11 rec=-9 stl=-8 acc=-9 mount
@@ -425,7 +425,7 @@ export default [
     cs_tac_0bo | 造船台の石畳金具 | 造石金具 | cs_tac.18 #7e7261 #82d3d5 *band | 1850 | 2 | 埠頭の仲買が押さえた品。動作が安定するが、構えるまで一拍かかる。 | slot=tac fits=long kg=0.05 rel=12 mov=7 han=-9 mount
     cs_tac_0bp | 検潮の舟底金具 | 検舟金具 | cs_tac.11 #5a704e #eb886b *sun | 4400 | 3 | 油紙に包んで船で送る。装填が速いが、構えるまで一拍かかる。 | slot=tac fits=long kg=0.23 rld=12 mov=11 acc=5 han=-14 mount
     cs_tac_0bq | 名残浦の横付け金具 | 名横金具 | cs_tac.31 #4d7569 #96d0d4 *bird | 1250 | 1 | 海沿いの作業場で仕上げた。照準がすっと戻るが、一発ごとに狙いが散る。 | slot=tac fits=hand kg=0.17 stl=11 rec=-9 acc=-5 han=-8 mount
-    cs_tac_0br | 貝殻の帯留め金具 | 貝帯金具 | cs_tac.14 #4d7569 #fca34e *tower | 1950 | 2 | 積み荷には目印の白い糸が結ばれる。抜く手が速くなるが、装填に時間がかかる。 | slot=tac fits=long kg=0.16 han=12 rec=-7 rld=-10 mount
+    cs_tac_0br | 貝殻の帯留め金具 | 貝帯金具 | cs_tac.14 #4d7569 #fca34e *tower | 1950 | 2 | 目印に白い糸が結んである。抜く手が速くなるが、装填に時間がかかる。 | slot=tac fits=long kg=0.16 han=12 rec=-7 rld=-10 mount
     cs_tac_0bs | 白湾の二階金具 | 白二金具 | cs_tac.18 #6e627d #e9ce88 *helm | 2650 | 2 | 故障した船の荷から回収した。照準がすっと戻るが、一発ごとに狙いが散る。 | slot=tac fits=long kg=0.2 stl=13 rec=-8 han=10 acc=-8 rld=-10 mount
     cs_tac_0bt | 藍島の片持ち金具 | 藍片金具 | cs_tac.14 #346b77 #e9ce88 *fish | 6800 | 3 | 代金は港を出た時に払う約束だった。装填が速いが、歩くと狙いが散る。 | slot=tac fits=hand kg=0.2 rld=16 rec=-8 mov=-6 mount
     cs_tac_0bu | 沖針の折り返し金具 | 沖折金具 | cs_tac.28 #655446 #f59465 *star | 7000 | 3 | 見本市でひときわ目を引いた。抜く手が速くなるが、撃つと強く跳ねる。 | slot=tac fits=long kg=0.18 han=17 stl=13 mov=13 rec=15 rld=-7 mount
@@ -454,17 +454,17 @@ export default [
     cs_tac_0ch | 浮き橋の鉄橋金具 | 浮鉄金具 | cs_tac.0 #a98557 #c1e4be *drop | 490 | 1 | 小島の工場の最後の出荷品。次の狙いをすぐに定められるが、一発ごとに狙いが散る。 | slot=tac fits=hand kg=0.08 stl=14 rel=10 han=-13 acc=-7 mount
     cs_tac_0ci | 丸石の平台金具 | 丸平金具 | cs_tac.14 #6d7b92 #a5d4ad *star | 7300 | 3 | 一年越しに注文主へ届いた。肩への響きが小さいが、照準が戻りにくい。 | slot=tac fits=long kg=0.21 rld=14 rec=-15 stl=-8 rel=-5 mount
     cs_tac_0cj | 千鳥の肉抜き金具 | 千肉金具 | cs_tac.29 #60738a #d4e9f7 *key | 3100 | 2 | 時化で遅れていた荷の一つ。歩きながら狙いやすいが、一発ごとに狙いが散る。 | slot=tac fits=long kg=0.11 mov=13 rec=-8 rel=11 rld=-13 acc=-7 mount
-    cs_tac_0ck | 長浜の中空金具 | 長中金具 | cs_tac.24 #477476 #94cbc3 *maple | 2100 | 2 | 係留索の切れ端で包んであった。すばやく弾を替えられるが、構えるまで一拍かかる。 | slot=tac fits=hand kg=0.17 stl=10 mov=9 rld=11 rec=11 han=-6 mount
+    cs_tac_0ck | 長浜の中空金具 | 長中金具 | cs_tac.24 #477476 #94cbc3 *maple | 2100 | 2 | 係留索の切れ端で縛ってあった。すばやく弾を替えられるが、構えるまで一拍かかる。 | slot=tac fits=hand kg=0.17 stl=10 mov=9 rld=11 rec=11 han=-6 mount
     cs_tac_0cl | 藻浜の片脚金具 | 藻片金具 | cs_tac.7 #417573 #c1e4be *leaf | 5900 | 3 | 渡し舟で島から届く。次の狙いをすぐに定められるが、装填に時間がかかる。 | slot=tac fits=long kg=0.25 stl=12 rel=8 mov=11 rld=-8 rec=5 mount
     cs_tac_0cm | 水鏡の高台金具 | 水高金具 | cs_tac.9 #6a7180 #82d3d5 *ship | 2000 | 2 | 北向きの工房で一つずつ仕上げる。歩きながら狙いやすいが、撃つと強く跳ねる。 | slot=tac fits=long kg=0.2 rld=10 han=6 mov=10 rec=13 mount
     cs_tac_0cn | 砂舟の舟底金具 | 砂舟金具 | cs_tac.12 #406498 #79bdf1 *crane | 560 | 1 | 倉の床板の下から出てきた。歩いても狙いがぶれにくいが、撃つと強く跳ねる。 | slot=tac fits=hand kg=0.18 mov=17 han=16 rec=12 acc=-14 mount
     cs_tac_0co | 小潮の低床金具 | 小低金具 | cs_tac.0 #465c67 #fca34e *shield | 10200 | 3 | 運び手は渡し賃をこれで払った。歩きながら狙いやすいが、撃つと強く跳ねる。 | slot=tac fits=long kg=0.12 mov=17 rel=14 rec=9 mount
     cs_tac_0cp | 水脈の縦溝金具 | 水縦金具 | cs_tac.22 #60738a #deadaf *crane | 1450 | 1 | 新しい包み紙の端に潮の跡。動作が安定するが、撃つと強く跳ねる。 | slot=tac fits=long kg=0.08 rel=18 han=15 rec=9 acc=-10 mount
-    cs_tac_0cq | 渡り瀬の板重ね金具 | 渡板金具 | cs_tac.22 #935632 #eae5ba *flower | 1750 | 2 | 箱に出荷の日だけを打った。すぐに構えられるが、不調が出やすい。 | slot=tac fits=hand kg=0.1 han=12 acc=7 mov=11 stl=-9 rel=-14 mount
+    cs_tac_0cq | 渡り瀬の板重ね金具 | 渡板金具 | cs_tac.22 #935632 #eae5ba *flower | 1750 | 2 | 箱には出荷の日付しかない。すぐに構えられるが、不調が出やすい。 | slot=tac fits=hand kg=0.1 han=12 acc=7 mov=11 stl=-9 rel=-14 mount
     cs_tac_0cr | 霧明けのすそ広金具 | 霧す金具 | cs_tac.12 #477476 #fca34e *moon | 320 | 1 | 橋のたもとの工員が分けてくれた。抜く手が速くなるが、歩くと狙いが散る。 | slot=tac fits=long kg=0.18 han=14 rel=6 mov=-13 rec=5 mount
     cs_tac_0cs | 浮き橋の中空金具 | 浮中金具 | cs_tac.0 #477392 #d4e9f7 *drop | 1550 | 2 | 小島の工場の最後の出荷品。肩への響きが小さいが、不調が出やすい。 | slot=tac fits=long kg=0.17 rld=10 rec=-10 mov=9 han=-10 rel=-13 mount
     cs_tac_0ct | 灰波の丸窓金具 | 灰丸金具 | cs_tac.30 #417573 #94cbc3 *paw | 74000 | 5 | 浜の組合が数をそろえた。すぐに構えられるが、装填に時間がかかる。 | slot=tac fits=hand kg=0.21 han=17 mov=13 stl=13 rld=-10 mount
-    cs_tac_0cu | 麦舟の角脚金具 | 麦角金具 | cs_tac.14 #717667 #79bdf1 *eye | 1150 | 1 | 港の決める検査を通った品。歩きながら狙いやすいが、撃つと強く跳ねる。 | slot=tac fits=long kg=0.18 mov=12 rel=5 rec=9 mount
+    cs_tac_0cu | 麦舟の角脚金具 | 麦角金具 | cs_tac.14 #717667 #79bdf1 *eye | 1150 | 1 | 港の検査を通った品。歩きながら狙いやすいが、撃つと強く跳ねる。 | slot=tac fits=long kg=0.18 mov=12 rel=5 rec=9 mount
     cs_tac_0cv | 岩戸の横付け金具 | 岩横金具 | cs_tac.61 #406498 #96d0d4 *mount | 2700 | 2 | 海霧の切れ間を縫って運び込んだ。光点で狙う。照準がすっと戻るが、構えるまで一拍かかる。 | slot=tac fits=long kg=0.08 rld=9 stl=13 han=-12 laser=1 mount
     cs_tac_0cw | 小潮の片持ち金具 | 小片金具 | cs_tac.8 #967f64 #e5ae59 *shield | 6000 | 3 | 運び手は渡し賃をこれで払った。歩きながら狙いやすいが、一発ごとに狙いが散る。 | slot=tac fits=hand kg=0.14 mov=17 rld=12 acc=-10 mount
     cs_tac_0cx | 底引きの斜め金具 | 底斜金具 | cs_tac.24 #425262 #fae59f *crown | 1150 | 1 | 渡りの船が浜へ残した。歩いても狙いがぶれにくいが、構えるまで一拍かかる。 | slot=tac fits=long kg=0.04 mov=14 rec=-8 stl=-11 han=-7 mount
@@ -490,7 +490,7 @@ export default [
     cs_tac_0dh | 小舟の小型金具 | 小小金具 | cs_tac.19 #60738a #94cbc3 *crown | 1500 | 2 | 波打ち際の小さな店で売る。不調を起こしにくいが、装填に時間がかかる。 | slot=tac fits=hand kg=0.22 rel=16 stl=8 han=-8 rld=-7 mount
     cs_tac_0di | 名残浦の中空金具 | 名中金具 | cs_tac.11 #5b7374 #e5ae59 *bird | 970 | 1 | 海沿いの作業場で仕上げた。動作が安定するが、照準が戻りにくい。 | slot=tac fits=long kg=0.16 rel=11 han=9 acc=6 rld=-11 stl=-10 mount
     cs_tac_0dj | 夕貝の二股金具 | 夕二金具 | cs_tac.30 #927053 #d9d5fe *moon | 4050 | 3 | 夜市にだけ荷を出す職人の品。次の狙いをすぐに定められるが、装填に時間がかかる。 | slot=tac fits=long kg=0.18 rel=8 stl=11 acc=6 rld=-11 mount
-    cs_tac_0dk | 麦舟の鉄橋金具 | 麦鉄金具 | cs_tac.21 #784b43 #82d3d5 *eye | 26600 | 4 | 港の決める検査を通った品。肩への響きが小さいが、一発ごとに狙いが散る。 | slot=tac fits=hand kg=0.05 rld=11 rec=-14 stl=13 acc=-5 rel=-7 mount
+    cs_tac_0dk | 麦舟の鉄橋金具 | 麦鉄金具 | cs_tac.21 #784b43 #82d3d5 *eye | 26600 | 4 | 港の検査を通った品。肩への響きが小さいが、一発ごとに狙いが散る。 | slot=tac fits=hand kg=0.05 rld=11 rec=-14 stl=13 acc=-5 rel=-7 mount
     cs_tac_0dl | 造船台の折り返し金具 | 造折金具 | cs_tac.9 #7e7261 #82d3d5 *band | 610 | 1 | 埠頭の仲買が押さえた品。歩いても狙いがぶれにくいが、一発ごとに狙いが散る。 | slot=tac fits=long kg=0.07 mov=12 rec=-7 acc=-11 han=-5 mount
     cs_tac_0dm | 緑湾の縦溝金具 | 緑縦金具 | cs_tac.59 #6e627d #fae59f *anchor | 10600 | 4 | 倉持ちの船主の特注品。光点で狙う。装填が速いが、不調が出やすい。 | slot=tac fits=long kg=0.08 stl=11 rld=14 mov=9 rel=-10 rec=5 laser=1 mount
     cs_tac_0dn | 舟渡しの滑り止め金具 | 舟滑金具 | cs_tac.31 #417573 #82d3d5 *gear | 3100 | 2 | 海辺で働く人に先に回された。すばやく弾を替えられるが、不調が出やすい。 | slot=tac fits=hand kg=0.21 rld=16 mov=9 rel=-12 mount
@@ -502,21 +502,21 @@ export default [
     cs_tac_0dt | 緑湾の肉抜き金具 | 緑肉金具 | cs_tac.10 #967f64 #c1e4be *anchor | 6600 | 3 | 倉持ちの船主の特注品。動作が安定するが、撃つと強く跳ねる。 | slot=tac fits=hand kg=0.26 rel=14 rld=9 acc=10 rec=13 mount
     cs_tac_0du | 小潮のすそ広金具 | 小す金具 | cs_tac.61 #465c67 #fca34e *shield | 680 | 1 | 運び手は渡し賃をこれで払った。光点で狙う。抜く手が速くなるが、照準が戻りにくい。 | slot=tac fits=long kg=0.07 han=7 rld=5 stl=-11 laser=1 mount
     cs_tac_0dv | 残月の二股金具 | 残二金具 | cs_tac.19 #417573 #94cbc3 *hex | 350 | 1 | 出港前の船へ運ぶはずの品。照準がすっと戻るが、不調が出やすい。 | slot=tac fits=long kg=0.25 stl=11 rld=6 rel=-12 mov=-5 mount
-    cs_tac_0dw | 貝殻の縦溝金具 | 貝縦金具 | cs_tac.30 #835245 #d4e9f7 *tower | 2600 | 2 | 積み荷には目印の白い糸が結ばれる。次の狙いをすぐに定められるが、一発ごとに狙いが散る。 | slot=tac fits=hand kg=0.06 han=10 stl=14 rec=-7 acc=-8 rel=-10 mount
+    cs_tac_0dw | 貝殻の縦溝金具 | 貝縦金具 | cs_tac.30 #835245 #d4e9f7 *tower | 2600 | 2 | 目印に白い糸が結んである。次の狙いをすぐに定められるが、一発ごとに狙いが散る。 | slot=tac fits=hand kg=0.06 han=10 stl=14 rec=-7 acc=-8 rel=-10 mount
     cs_tac_0dx | 西堤の舟底金具 | 西舟金具 | cs_tac.28 #477392 #a5d4ad *dot | 2000 | 2 | 船具屋の棚に長く置かれていた。すばやく弾を替えられるが、不調が出やすい。 | slot=tac fits=long kg=0.16 rld=16 acc=15 rel=-15 rec=7 mount
     cs_tac_0dy | 潮待ちの低床金具 | 潮低金具 | cs_tac.11 #5b7374 #fae59f *crab | 64700 | 5 | 桟橋で拾った品書きにも載っていた。すばやく弾を替えられるが、構えるまで一拍かかる。 | slot=tac fits=long kg=0.19 rld=16 mov=15 rec=-6 han=-6 mount
     cs_tac_0dz | 波頭の舟底金具 | 波舟金具 | cs_tac.4 #6d7b92 #eb886b *wave | 3700 | 2 | 夜明けの船荷に紛れていた。すぐに構えられるが、撃つと強く跳ねる。 | slot=tac fits=hand kg=0.23 han=16 acc=8 rec=5 rel=-5 mount
     cs_tac_0e0 | 緑湾の三角座金具 | 緑三金具 | cs_tac.9 #465c67 #deadaf *anchor | 400 | 1 | 倉持ちの船主の特注品。照準がすっと戻るが、一発ごとに狙いが散る。 | slot=tac fits=long kg=0.25 stl=11 rec=-9 rel=-13 acc=-7 mount
-    cs_tac_0e1 | 水先の斜め金具 | 水斜金具 | cs_tac.24 #477392 #d9d5fe *eye | 610 | 1 | 三つの島で持ち回りで作る。すばやく弾を替えられるが、歩くと狙いが散る。 | slot=tac fits=long kg=0.25 stl=9 rld=11 mov=-15 mount
+    cs_tac_0e1 | 水先の斜め金具 | 水斜金具 | cs_tac.24 #477392 #d9d5fe *eye | 610 | 1 | 三つの島が持ち回りで作る。すばやく弾を替えられるが、歩くと狙いが散る。 | slot=tac fits=long kg=0.25 stl=9 rld=11 mov=-15 mount
     cs_tac_0e2 | 名残浦の鉄橋金具 | 名鉄金具 | cs_tac.14 #887158 #96d0d4 *bird | 23900 | 4 | 海沿いの作業場で仕上げた。次の狙いをすぐに定められるが、一発ごとに狙いが散る。 | slot=tac fits=hand kg=0.07 stl=18 rld=11 rec=-8 acc=-9 mount
     cs_tac_0e3 | 漁り火の格子金具 | 漁格金具 | cs_tac.7 #6a7180 #f59465 *arrow | 2900 | 2 | 埠頭の修理会に出た品。装填が速いが、撃つと強く跳ねる。 | slot=tac fits=long kg=0.22 rld=12 acc=11 rec=10 mount
-    cs_tac_0e4 | 麦舟の細身金具 | 麦細金具 | cs_tac.11 #353b45 #f59465 *eye | 320 | 1 | 港の決める検査を通った品。不調を起こしにくいが、装填に時間がかかる。 | slot=tac fits=long kg=0.14 rel=13 rec=-12 acc=-11 rld=-15 mount
-    cs_tac_0e5 | 渡り瀬の格子金具 | 渡格金具 | cs_tac.4 #596985 #a5d4ad *flower | 410 | 1 | 箱に出荷の日だけを打った。装填が速いが、照準が戻りにくい。 | slot=tac fits=hand kg=0.05 rld=14 han=7 mov=-7 stl=-12 mount
+    cs_tac_0e4 | 麦舟の細身金具 | 麦細金具 | cs_tac.11 #353b45 #f59465 *eye | 320 | 1 | 港の検査を通った品。不調を起こしにくいが、装填に時間がかかる。 | slot=tac fits=long kg=0.14 rel=13 rec=-12 acc=-11 rld=-15 mount
+    cs_tac_0e5 | 渡り瀬の格子金具 | 渡格金具 | cs_tac.4 #596985 #a5d4ad *flower | 410 | 1 | 箱には出荷の日付しかない。装填が速いが、照準が戻りにくい。 | slot=tac fits=hand kg=0.05 rld=14 han=7 mov=-7 stl=-12 mount
     cs_tac_0e6 | 橋守の段付き金具 | 橋段金具 | cs_tac.28 #7c5853 #82d3d5 *flame | 620 | 1 | 波をかぶる職場からの注文品。すぐに構えられるが、歩くと狙いが散る。 | slot=tac fits=long kg=0.16 han=18 rld=6 mov=-11 stl=-8 mount
     cs_tac_0e7 | 丸石の台座金具 | 丸台金具 | cs_tac.21 #685b65 #eb886b *star | 2450 | 2 | 丸石製。照準がすっと戻る。不調を起こしにくいが、撃つと強く跳ねる。 | slot=tac fits=long kg=0.25 rel=11 stl=10 acc=8 rec=6 han=-11 mount
     cs_tac_0e8 | 砂舟の肉抜き金具 | 砂肉金具 | cs_tac.4 #406498 #d4e9f7 *crane | 860 | 1 | 倉の床板の下から出てきた。照準がすっと戻るが、一発ごとに狙いが散る。 | slot=tac fits=hand kg=0.19 han=8 stl=10 acc=-10 mount
     cs_tac_0e9 | 灰島の鉄橋金具 | 灰鉄金具 | cs_tac.8 #657348 #f59465 *snow | 640 | 1 | 木箱の内側に届け先の地図がある。すぐに構えられるが、撃つと強く跳ねる。 | slot=tac fits=long kg=0.16 han=11 mov=5 rld=8 rec=11 acc=-6 mount
-    cs_tac_0ea | 長浜の小型金具 | 長小金具 | cs_tac.31 #346b77 #94cbc3 *maple | 40800 | 5 | 係留索の切れ端で包んであった。照準がすっと戻るが、不調が出やすい。 | slot=tac fits=long kg=0.25 rld=15 rec=-14 stl=15 rel=-9 acc=-6 mount
+    cs_tac_0ea | 長浜の小型金具 | 長小金具 | cs_tac.31 #346b77 #94cbc3 *maple | 40800 | 5 | 係留索の切れ端で縛ってあった。照準がすっと戻るが、不調が出やすい。 | slot=tac fits=long kg=0.25 rld=15 rec=-14 stl=15 rel=-9 acc=-6 mount
     cs_tac_0eb | 西堤の中空金具 | 西中金具 | cs_tac.2 #406498 #a5d4ad *dot | 730 | 1 | 船具屋の棚に長く置かれていた。不調を起こしにくいが、照準が戻りにくい。 | slot=tac fits=hand kg=0.27 rel=8 mov=5 stl=-9 mount
     cs_tac_0ec | 灰島のすそ広金具 | 灰す金具 | cs_tac.3 #657348 #f59465 *snow | 450 | 1 | 木箱の内側に届け先の地図がある。不調を起こしにくいが、装填に時間がかかる。 | slot=tac fits=long kg=0.13 rel=15 mov=10 rld=-14 stl=-11 mount
     cs_tac_0ed | 夕映の小型金具 | 夕小金具 | cs_tac.49 #88764a #c1e4be *note | 630 | 1 | 引き揚げ船の整備班に好まれた。光点で狙う。抜く手が速くなるが、装填に時間がかかる。 | slot=tac fits=long kg=0.23 han=15 rec=-11 rld=-15 rel=-14 laser=1 mount
@@ -527,7 +527,7 @@ export default [
     cs_tac_0ei | 朝凪の平台金具 | 朝平金具 | cs_tac.22 #6e627d #eae5ba *fish | 470 | 1 | 潮が引いた時だけ開く工房から来た。照準がすっと戻るが、歩くと狙いが散る。 | slot=tac fits=long kg=0.14 stl=10 rec=-5 mov=-13 mount
     cs_tac_0ej | 砂時計のすそ広金具 | 砂す金具 | cs_tac.26 #835245 #eae5ba *bird | 320 | 1 | 出荷の日に大雨が降った。次の狙いをすぐに定められるが、構えるまで一拍かかる。 | slot=tac fits=long kg=0.13 stl=16 rel=7 han=-9 rld=-15 mount
     cs_tac_0ek | 水脈の横溝金具 | 水横金具 | cs_tac.11 #477392 #fae59f *crane | 9000 | 3 | 新しい包み紙の端に潮の跡。撃った時の跳ねが浅いが、装填に時間がかかる。 | slot=tac fits=hand kg=0.15 stl=11 rel=11 rec=-11 acc=-7 rld=-6 mount
-    cs_tac_0el | 麦舟の段付き金具 | 麦段金具 | cs_tac.63 #60738a #eae5ba *eye | 4250 | 3 | 港の決める検査を通った品。光点で狙う。歩いても狙いがぶれにくいが、照準が戻りにくい。 | slot=tac fits=long kg=0.16 rel=10 mov=11 han=6 stl=-15 laser=1 mount
+    cs_tac_0el | 麦舟の段付き金具 | 麦段金具 | cs_tac.63 #60738a #eae5ba *eye | 4250 | 3 | 港の検査を通った品。光点で狙う。歩いても狙いがぶれにくいが、照準が戻りにくい。 | slot=tac fits=long kg=0.16 rel=10 mov=11 han=6 stl=-15 laser=1 mount
     cs_tac_0em | 片帆の格子金具 | 片格金具 | cs_tac.31 #497264 #a5d4ad *flame | 5100 | 3 | 船の道具部屋で手入れされていた。歩きながら狙いやすいが、不調が出やすい。 | slot=tac fits=long kg=0.14 han=9 mov=12 stl=11 rel=-9 rec=6 mount
     cs_tac_0en | 夕映の鉄橋金具 | 夕鉄金具 | cs_tac.19 #425262 #c1e4be *note | 550 | 1 | 引き揚げ船の整備班に好まれた。照準がすっと戻るが、歩くと狙いが散る。 | slot=tac fits=hand kg=0.04 stl=7 rec=-6 han=5 mov=-15 mount
     cs_tac_0eo | 黒瀬のすそ広金具 | 黒す金具 | cs_tac.21 #717667 #a5d4ad *paw | 29600 | 5 | 浮き桟橋の定番品。次の狙いをすぐに定められるが、歩くと狙いが散る。 | slot=tac fits=long kg=0.16 stl=13 acc=10 han=10 mov=-6 mount
@@ -547,7 +547,7 @@ export default [
     cs_tac_0f2 | 丸石の横付け金具 | 丸横金具 | cs_tac.19 #4d7569 #e9ce88 *star | 15000 | 4 | 一年越しに注文主へ届いた。装填が速いが、撃つと強く跳ねる。 | slot=tac fits=hand kg=0.19 rld=18 acc=16 rec=11 mount
     cs_tac_0f3 | 水鏡の台座金具 | 水台金具 | cs_tac.14 #9c5549 #82d3d5 *ship | 410 | 1 | 北向きの工房で一つずつ仕上げる。照準がすっと戻るが、不調が出やすい。 | slot=tac fits=long kg=0.24 stl=13 mov=12 han=-13 rel=-13 mount
     cs_tac_0f4 | 藍島の二階金具 | 藍二金具 | cs_tac.51 #927053 #e9ce88 *fish | 2000 | 2 | 代金は港を出た時に払う約束だった。光点で狙う。照準がすっと戻るが、不調が出やすい。 | slot=tac fits=long kg=0.25 han=9 stl=11 rec=-10 rel=-14 rld=-11 laser=1 mount
-    cs_tac_0f5 | 長浜の二枚足金具 | 長二金具 | cs_tac.28 #9c5549 #fae59f *maple | 370 | 1 | 係留索の切れ端で包んであった。次の狙いをすぐに定められるが、装填に時間がかかる。 | slot=tac fits=hand kg=0.13 stl=9 mov=5 rld=-15 mount
+    cs_tac_0f5 | 長浜の二枚足金具 | 長二金具 | cs_tac.28 #9c5549 #fae59f *maple | 370 | 1 | 係留索の切れ端で縛ってあった。次の狙いをすぐに定められるが、装填に時間がかかる。 | slot=tac fits=hand kg=0.13 stl=9 mov=5 rld=-15 mount
     cs_tac_0f6 | 千鳥の角脚金具 | 千角金具 | cs_tac.10 #353b45 #94cbc3 *key | 9300 | 3 | 千鳥製。撃った時の跳ねが浅い。抜く手が速くなるが、不調が出やすい。 | slot=tac fits=long kg=0.13 han=10 rec=-9 mov=8 rel=-9 mount
     cs_tac_0f7 | 水脈の石畳金具 | 水石金具 | cs_tac.31 #667776 #fae59f *crane | 2800 | 2 | 新しい包み紙の端に潮の跡。歩きながら狙いやすいが、構えるまで一拍かかる。 | slot=tac fits=long kg=0.16 rld=10 mov=12 han=-10 mount
     cs_tac_0f8 | 東浜の斜め金具 | 東斜金具 | cs_tac.53 #5b7374 #c1e4be *ring | 5400 | 3 | 沖合の船団から届いた。光点で狙う。不調を起こしにくいが、歩くと狙いが散る。 | slot=tac fits=hand kg=0.09 stl=11 rel=13 mov=-8 laser=1 mount
@@ -556,7 +556,7 @@ export default [
     cs_tac_0fb | 深瀬の細身金具 | 深細金具 | cs_tac.6 #927053 #e5ae59 *anchor | 1050 | 1 | 油染みの荷札が古さを語る。次の狙いをすぐに定められるが、構えるまで一拍かかる。 | slot=tac fits=hand kg=0.2 stl=12 acc=10 rld=6 rel=-13 han=-11 mount
     cs_tac_0fc | 霧明けの片持ち金具 | 霧片金具 | cs_tac.52 #9c5549 #fca34e *moon | 970 | 1 | 橋のたもとの工員が分けてくれた。光点で狙う。歩きながら狙いやすいが、撃つと強く跳ねる。 | slot=tac fits=long kg=0.17 mov=14 acc=11 han=-10 rec=13 laser=1 mount
     cs_tac_0fd | 水車のすそ広金具 | 水す金具 | cs_tac.23 #546551 #eb886b *quarter | 1650 | 2 | 届け先の名だけ塩で消えた。動作が安定するが、撃つと強く跳ねる。 | slot=tac fits=long kg=0.24 rel=15 acc=7 rec=11 mount
-    cs_tac_0fe | 長浜の板重ね金具 | 長板金具 | cs_tac.25 #546567 #fca34e *maple | 400 | 1 | 係留索の切れ端で包んであった。歩きながら狙いやすいが、不調が出やすい。 | slot=tac fits=hand kg=0.09 mov=18 stl=7 acc=-15 rel=-8 mount
+    cs_tac_0fe | 長浜の板重ね金具 | 長板金具 | cs_tac.25 #546567 #fca34e *maple | 400 | 1 | 係留索の切れ端で縛ってあった。歩きながら狙いやすいが、不調が出やすい。 | slot=tac fits=hand kg=0.09 mov=18 stl=7 acc=-15 rel=-8 mount
     cs_tac_0ff | 名残浦の三角座金具 | 名三金具 | cs_tac.8 #4d7569 #96d0d4 *bird | 460 | 1 | 海沿いの作業場で仕上げた。歩いても狙いがぶれにくいが、構えるまで一拍かかる。 | slot=tac fits=long kg=0.16 mov=16 rel=8 han=-12 rec=10 mount
     cs_tac_0fg | 造船台の台座金具 | 造台金具 | cs_tac.6 #784b43 #d9d5fe *band | 1050 | 1 | 造船台製。装填が速い。歩いても狙いがぶれにくいが、不調が出やすい。 | slot=tac fits=long kg=0.22 mov=12 rld=8 rel=-15 mount
     cs_tac_0fh | 南岸の滑り止め金具 | 南滑金具 | cs_tac.15 #784b43 #e5ae59 *cat | 550 | 1 | 南岸製。装填が速い。照準がすっと戻るが、一発ごとに狙いが散る。 | slot=tac fits=hand kg=0.24 stl=14 rld=6 acc=-14 mount
@@ -571,7 +571,7 @@ export default [
     cs_tac_0fq | 藻浜の横付け金具 | 藻横金具 | cs_tac.1 #7e7261 #deadaf *leaf | 2050 | 2 | 渡し舟で島から届く。すばやく弾を替えられるが、不調が出やすい。 | slot=tac fits=hand kg=0.24 rld=15 han=8 rel=-12 mount
     cs_tac_0fr | 緑湾の格子金具 | 緑格金具 | cs_tac.23 #477476 #c1e4be *anchor | 10500 | 4 | 倉持ちの船主の特注品。まとまりが良いが、歩くと狙いが散る。 | slot=tac fits=long kg=0.07 han=11 rec=-12 acc=12 stl=-11 mov=-7 mount
     cs_tac_0fs | 夕貝の鉄橋金具 | 夕鉄金具 | cs_tac.2 #655446 #e5ae59 *moon | 1350 | 1 | 夜市にだけ荷を出す職人の品。不調を起こしにくいが、照準が戻りにくい。 | slot=tac fits=long kg=0.07 rld=11 han=14 rel=15 mov=-15 stl=-14 mount
-    cs_tac_0ft | 貝殻の舟底金具 | 貝舟金具 | cs_tac.25 #5b7374 #fca34e *tower | 4900 | 3 | 積み荷には目印の白い糸が結ばれる。抜く手が速くなるが、歩くと狙いが散る。 | slot=tac fits=hand kg=0.18 han=13 rec=-5 rld=11 stl=-5 mov=-7 mount
+    cs_tac_0ft | 貝殻の舟底金具 | 貝舟金具 | cs_tac.25 #5b7374 #fca34e *tower | 4900 | 3 | 目印に白い糸が結んである。抜く手が速くなるが、歩くと狙いが散る。 | slot=tac fits=hand kg=0.18 han=13 rec=-5 rld=11 stl=-5 mov=-7 mount
     cs_tac_0fu | 底引きの鉄橋金具 | 底鉄金具 | cs_tac.30 #7e7261 #deadaf *crown | 27900 | 4 | 底引き製。装填が速い。歩いても狙いがぶれにくいが、構えるまで一拍かかる。 | slot=tac fits=long kg=0.09 rel=9 mov=14 rld=11 han=-7 mount
     cs_tac_0fv | 検潮の片持ち金具 | 検片金具 | cs_tac.33 #657348 #eae5ba *sun | 7200 | 3 | 油紙に包んで船で送る。光点で狙う。装填が速いが、撃つと強く跳ねる。 | slot=tac fits=long kg=0.08 rld=17 rel=11 mov=9 rec=9 acc=-8 laser=1 mount
     cs_tac_0fw | 水車の帯留め金具 | 水帯金具 | cs_tac.15 #417573 #94cbc3 *quarter | 570 | 1 | 届け先の名だけ塩で消えた。すばやく弾を替えられるが、一発ごとに狙いが散る。 | slot=tac fits=hand kg=0.22 rel=12 rld=13 acc=-10 mov=-8 mount
@@ -605,15 +605,15 @@ export default [
     cs_tac_0go | 舟番の二枚足金具 | 舟二金具 | cs_tac.18 #417573 #fca34e *snow | 860 | 1 | 夜番の腰袋に収まっていた。抜く手が速くなるが、装填に時間がかかる。 | slot=tac fits=long kg=0.17 mov=9 han=12 rel=-7 rld=-10 mount
     cs_tac_0gp | 造船台の二枚足金具 | 造二金具 | cs_tac.2 #717667 #82d3d5 *band | 540 | 1 | 埠頭の仲買が押さえた品。すばやく弾を替えられるが、構えるまで一拍かかる。 | slot=tac fits=long kg=0.14 rel=9 mov=8 rld=11 stl=-13 han=-13 mount
     cs_tac_0gq | 波頭の肉抜き金具 | 波肉金具 | cs_tac.41 #406498 #eb886b *wave | 890 | 1 | 夜明けの船荷に紛れていた。光点で狙う。不調を起こしにくいが、構えるまで一拍かかる。 | slot=tac fits=hand kg=0.06 mov=9 rel=10 acc=-5 han=-11 laser=1 mount
-    cs_tac_0gr | 長浜の石畳金具 | 長石金具 | cs_tac.8 #346b77 #d4e9f7 *maple | 430 | 1 | 係留索の切れ端で包んであった。まとまりが良いが、構えるまで一拍かかる。 | slot=tac fits=long kg=0.05 rel=11 acc=13 rld=-13 han=-13 mount
+    cs_tac_0gr | 長浜の石畳金具 | 長石金具 | cs_tac.8 #346b77 #d4e9f7 *maple | 430 | 1 | 係留索の切れ端で縛ってあった。まとまりが良いが、構えるまで一拍かかる。 | slot=tac fits=long kg=0.05 rel=11 acc=13 rld=-13 han=-13 mount
     cs_tac_0gs | 底引きの二階金具 | 底二金具 | cs_tac.13 #7e7261 #d4e9f7 *crown | 2250 | 2 | 渡りの船が浜へ残した。歩きながら狙いやすいが、一発ごとに狙いが散る。 | slot=tac fits=long kg=0.21 rld=15 han=9 mov=16 rec=10 acc=-14 mount
     cs_tac_0gt | 沖針の石畳金具 | 沖石金具 | cs_tac.3 #927053 #82d3d5 *star | 15700 | 4 | 見本市でひときわ目を引いた。次の狙いをすぐに定められるが、撃つと強く跳ねる。 | slot=tac fits=hand kg=0.22 stl=18 rel=7 rld=6 rec=5 mount
-    cs_tac_0gu | 貝殻の片持ち金具 | 貝片金具 | cs_tac.55 #5b7374 #fca34e *tower | 830 | 1 | 積み荷には目印の白い糸が結ばれる。光点で狙う。抜く手が速くなるが、装填に時間がかかる。 | slot=tac fits=long kg=0.16 han=10 rel=5 rld=-13 laser=1 mount
+    cs_tac_0gu | 貝殻の片持ち金具 | 貝片金具 | cs_tac.55 #5b7374 #fca34e *tower | 830 | 1 | 目印に白い糸が結んである。光点で狙う。抜く手が速くなるが、装填に時間がかかる。 | slot=tac fits=long kg=0.16 han=10 rel=5 rld=-13 laser=1 mount
     cs_tac_0gv | 砂時計の縦溝金具 | 砂縦金具 | cs_tac.29 #835245 #a5d4ad *bird | 570 | 1 | 出荷の日に大雨が降った。すばやく弾を替えられるが、撃つと強く跳ねる。 | slot=tac fits=long kg=0.04 rld=16 mov=7 rel=7 han=-10 rec=14 mount
     cs_tac_0gw | 浜影の帯留め金具 | 浜帯金具 | cs_tac.11 #784b43 #eb886b *bolt | 350 | 1 | 船台の職人が選んだ。装填が速いが、撃つと強く跳ねる。 | slot=tac fits=hand kg=0.23 rld=13 han=11 mov=-6 rec=14 mount
     cs_tac_0gx | 南岸の角脚金具 | 南角金具 | cs_tac.21 #997050 #eae5ba *cat | 1250 | 1 | 荷札には入港の印が二つ。次の狙いをすぐに定められるが、撃つと強く跳ねる。 | slot=tac fits=long kg=0.27 han=10 stl=12 rel=9 rec=14 mov=-5 mount
     cs_tac_0gy | 岬風の二枚足金具 | 岬二金具 | cs_tac.6 #967f64 #96d0d4 *leaf | 1300 | 1 | 船の整備帳に受領の印がある。すぐに構えられるが、照準が戻りにくい。 | slot=tac fits=long kg=0.26 han=11 rec=-5 stl=-9 mount
-    cs_tac_0gz | 水先の縦溝金具 | 水縦金具 | cs_tac.22 #7c5853 #96d0d4 *eye | 2450 | 2 | 三つの島で持ち回りで作る。撃った時の跳ねが浅いが、一発ごとに狙いが散る。 | slot=tac fits=hand kg=0.21 mov=8 rec=-13 acc=-10 mount
+    cs_tac_0gz | 水先の縦溝金具 | 水縦金具 | cs_tac.22 #7c5853 #96d0d4 *eye | 2450 | 2 | 三つの島が持ち回りで作る。撃った時の跳ねが浅いが、一発ごとに狙いが散る。 | slot=tac fits=hand kg=0.21 mov=8 rec=-13 acc=-10 mount
     cs_tac_0h0 | 朝凪の丸窓金具 | 朝丸金具 | cs_tac.25 #6e627d #e5ae59 *fish | 4700 | 3 | 潮が引いた時だけ開く工房から来た。すぐに構えられるが、一発ごとに狙いが散る。 | slot=tac fits=long kg=0.24 han=18 rld=9 acc=-8 mount
     cs_tac_0h1 | 舟番の台座金具 | 舟台金具 | cs_tac.8 #546551 #96d0d4 *snow | 1350 | 1 | 舟番製。不調を起こしにくい。歩いても狙いがぶれにくいが、一発ごとに狙いが散る。 | slot=tac fits=long kg=0.13 mov=16 rld=5 rel=6 acc=-9 stl=-9 mount
     cs_tac_0h2 | 橋守のすそ広金具 | 橋す金具 | cs_tac.23 #667776 #c1e4be *flame | 14200 | 4 | 波をかぶる職場からの注文品。不調を起こしにくいが、一発ごとに狙いが散る。 | slot=tac fits=hand kg=0.12 rel=18 mov=6 rld=6 acc=-5 mount
@@ -653,7 +653,7 @@ export default [
     cs_tac_0i0 | 漁り火の台座金具 | 漁台金具 | cs_tac.8 #346b77 #f59465 *arrow | 1350 | 1 | 漁り火製。照準がすっと戻る。すばやく弾を替えられるが、撃つと強く跳ねる。 | slot=tac fits=long kg=0.07 stl=10 rld=11 rec=10 mount
     cs_tac_0i1 | 漁り火の縦溝金具 | 漁縦金具 | cs_tac.10 #6a7180 #eb886b *arrow | 15100 | 4 | 埠頭の修理会に出た品。装填が速いが、構えるまで一拍かかる。 | slot=tac fits=long kg=0.08 rld=18 acc=11 han=-7 mount
     cs_tac_0i2 | 朝凪の段付き金具 | 朝段金具 | cs_tac.1 #465c67 #e5ae59 *fish | 3650 | 2 | 朝凪製。装填が速い。すぐに構えられるが、一発ごとに狙いが散る。 | slot=tac fits=hand kg=0.12 han=18 rld=6 acc=-7 mount
-    cs_tac_0i3 | 麦舟のすそ広金具 | 麦す金具 | cs_tac.30 #60738a #eae5ba *eye | 570 | 1 | 港の決める検査を通った品。装填が速いが、一発ごとに狙いが散る。 | slot=tac fits=long kg=0.26 rld=17 stl=5 acc=-15 mount
+    cs_tac_0i3 | 麦舟のすそ広金具 | 麦す金具 | cs_tac.30 #60738a #eae5ba *eye | 570 | 1 | 港の検査を通った品。装填が速いが、一発ごとに狙いが散る。 | slot=tac fits=long kg=0.26 rld=17 stl=5 acc=-15 mount
     cs_tac_0i4 | 橋守の板重ね金具 | 橋板金具 | cs_tac.41 #667776 #82d3d5 *flame | 1300 | 1 | 波をかぶる職場からの注文品。光点で狙う。動作が安定するが、歩くと狙いが散る。 | slot=tac fits=long kg=0.07 rel=18 rec=-12 mov=-11 rld=-15 laser=1 mount
     cs_tac_0i5 | 砂舟のすそ広金具 | 砂す金具 | cs_tac.11 #835245 #d4e9f7 *crane | 10400 | 4 | 砂舟製。撃った時の跳ねが浅い。歩いても狙いがぶれにくいが、構えるまで一拍かかる。 | slot=tac fits=hand kg=0.07 mov=14 rec=-9 han=-5 mount
     cs_tac_0i6 | 雨宿りの細身金具 | 雨細金具 | cs_tac.31 #88764a #deadaf *bolt | 34700 | 5 | 入江の奥の工場で作られる。次の狙いをすぐに定められるが、歩くと狙いが散る。 | slot=tac fits=long kg=0.18 rel=11 han=14 stl=14 mov=-8 mount
@@ -663,9 +663,9 @@ export default [
     cs_tac_0ia | 油桟橋の穴あき金具 | 油穴金具 | cs_tac.30 #4d7569 #94cbc3 *star4 | 750 | 1 | 月に一便の小船で届く。歩いても狙いがぶれにくいが、一発ごとに狙いが散る。 | slot=tac fits=long kg=0.06 mov=15 stl=13 acc=-10 rec=10 mount
     cs_tac_0ib | 潮輪のすそ広金具 | 潮す金具 | cs_tac.20 #667776 #fca34e *cat | 26400 | 4 | 船頭が代金の代わりに置いていった。抜く手が速くなるが、装填に時間がかかる。 | slot=tac fits=hand kg=0.25 han=18 stl=10 rec=-7 rld=-9 mount
     cs_tac_0ic | 砂舟の格子金具 | 砂格金具 | cs_tac.52 #406498 #79bdf1 *crane | 4050 | 3 | 倉の床板の下から出てきた。光点で狙う。歩いても狙いがぶれにくいが、一発ごとに狙いが散る。 | slot=tac fits=long kg=0.17 mov=16 rec=-6 stl=12 han=-6 acc=-15 laser=1 mount
-    cs_tac_0id | 飛沫の小型金具 | 飛小金具 | cs_tac.16 #6d7b92 #deadaf *drop | 2550 | 2 | 旧い型を直して作った。抜く手が速くなるが、撃つと強く跳ねる。 | slot=tac fits=long kg=0.19 han=14 rld=10 rel=6 rec=14 mount
+    cs_tac_0id | 飛沫の小型金具 | 飛小金具 | cs_tac.16 #6d7b92 #deadaf *drop | 2550 | 2 | 古い型を直して作った。抜く手が速くなるが、撃つと強く跳ねる。 | slot=tac fits=long kg=0.19 han=14 rld=10 rel=6 rec=14 mount
     cs_tac_0ie | 名残浦の片持ち金具 | 名片金具 | cs_tac.6 #4d7569 #82d3d5 *bird | 1000 | 1 | 海沿いの作業場で仕上げた。抜く手が速くなるが、撃つと強く跳ねる。 | slot=tac fits=hand kg=0.08 stl=12 han=13 rec=15 mount
-    cs_tac_0if | 長浜の格子金具 | 長格金具 | cs_tac.5 #9c5549 #fae59f *maple | 2250 | 2 | 係留索の切れ端で包んであった。照準がすっと戻るが、構えるまで一拍かかる。 | slot=tac fits=long kg=0.15 rel=7 stl=11 rld=5 han=-11 mount
+    cs_tac_0if | 長浜の格子金具 | 長格金具 | cs_tac.5 #9c5549 #fae59f *maple | 2250 | 2 | 係留索の切れ端で縛ってあった。照準がすっと戻るが、構えるまで一拍かかる。 | slot=tac fits=long kg=0.15 rel=7 stl=11 rld=5 han=-11 mount
     cs_tac_0ig | 検潮の鉄橋金具 | 検鉄金具 | cs_tac.15 #596985 #a5d4ad *sun | 1750 | 2 | 油紙に包んで船で送る。歩きながら狙いやすいが、不調が出やすい。 | slot=tac fits=long kg=0.22 mov=18 rld=9 stl=-12 rel=-7 mount
     cs_tac_0ih | 丸石の板重ね金具 | 丸板金具 | cs_tac.15 #4d7569 #a5d4ad *star | 5300 | 3 | 一年越しに注文主へ届いた。次の狙いをすぐに定められるが、不調が出やすい。 | slot=tac fits=hand kg=0.11 rld=12 stl=12 rec=-7 rel=-5 han=-10 mount
     cs_tac_0ii | 灰島の舟底金具 | 灰舟金具 | cs_tac.2 #5a704e #82d3d5 *snow | 2250 | 2 | 灰島製。歩きながら狙いやすい。すぐに構えられるが、撃つと強く跳ねる。 | slot=tac fits=long kg=0.06 mov=12 han=14 rel=8 rld=-5 rec=15 mount
@@ -675,7 +675,7 @@ export default [
     cs_tac_0im | 深瀬の穴あき金具 | 深穴金具 | cs_tac.13 #927053 #d9d5fe *anchor | 580 | 1 | 油染みの荷札が古さを語る。すばやく弾を替えられるが、歩くと狙いが散る。 | slot=tac fits=long kg=0.27 rld=9 rec=-7 mov=-13 mount
     cs_tac_0in | 舟渡しの片脚金具 | 舟片金具 | cs_tac.3 #5a704e #96d0d4 *gear | 2150 | 2 | 海辺で働く人に先に回された。すぐに構えられるが、撃つと強く跳ねる。 | slot=tac fits=hand kg=0.24 han=10 rel=5 stl=9 rec=10 mount
     cs_tac_0io | 舟渡しの折り返し金具 | 舟折金具 | cs_tac.14 #5a704e #96d0d4 *gear | 1250 | 1 | 海辺で働く人に先に回された。動作が安定するが、撃つと強く跳ねる。 | slot=tac fits=long kg=0.19 rel=14 stl=9 han=10 rec=9 mov=-12 mount
-    cs_tac_0ip | 渡り瀬の斜め金具 | 渡斜金具 | cs_tac.16 #596985 #79bdf1 *flower | 1650 | 2 | 箱に出荷の日だけを打った。動作が安定するが、照準が戻りにくい。 | slot=tac fits=long kg=0.14 han=9 rel=13 mov=10 stl=-12 acc=-9 mount
+    cs_tac_0ip | 渡り瀬の斜め金具 | 渡斜金具 | cs_tac.16 #596985 #79bdf1 *flower | 1650 | 2 | 箱には出荷の日付しかない。動作が安定するが、照準が戻りにくい。 | slot=tac fits=long kg=0.14 han=9 rel=13 mov=10 stl=-12 acc=-9 mount
     cs_tac_0iq | 潮待ちの片持ち金具 | 潮片金具 | cs_tac.24 #5b7374 #fae59f *crab | 3950 | 3 | 桟橋で拾った品書きにも載っていた。抜く手が速くなるが、一発ごとに狙いが散る。 | slot=tac fits=hand kg=0.21 rld=11 han=12 mov=9 acc=-14 mount
     cs_tac_0ir | 片帆の二股金具 | 片二金具 | cs_tac.13 #784b43 #a5d4ad *flame | 760 | 1 | 船の道具部屋で手入れされていた。照準がすっと戻るが、構えるまで一拍かかる。 | slot=tac fits=long kg=0.15 stl=14 rec=-10 rld=-9 han=-13 mount
     cs_tac_0is | 夜波の肉抜き金具 | 夜肉金具 | cs_tac.12 #346b77 #94cbc3 *crab | 7500 | 3 | 桟橋の朝市に並ぶ品。照準がすっと戻るが、撃つと強く跳ねる。 | slot=tac fits=long kg=0.14 stl=18 rel=8 rec=5 mount
@@ -697,7 +697,7 @@ export default [
     cs_tac_0j8 | 潮待ちの格子金具 | 潮格金具 | cs_tac.20 #4d7569 #c1e4be *crab | 700 | 1 | 桟橋で拾った品書きにも載っていた。すばやく弾を替えられるが、照準が戻りにくい。 | slot=tac fits=hand kg=0.19 rld=15 mov=10 stl=-7 han=-15 mount
     cs_tac_0j9 | 岬風の縦溝金具 | 岬縦金具 | cs_tac.28 #596985 #d9d5fe *leaf | 11000 | 4 | 船の整備帳に受領の印がある。すばやく弾を替えられるが、一発ごとに狙いが散る。 | slot=tac fits=long kg=0.12 mov=12 rel=9 rld=15 acc=-7 stl=-6 mount
     cs_tac_0ja | 片帆の石畳金具 | 片石金具 | cs_tac.19 #784b43 #82d3d5 *flame | 3000 | 2 | 船の道具部屋で手入れされていた。次の狙いをすぐに定められるが、歩くと狙いが散る。 | slot=tac fits=long kg=0.24 han=13 rec=-6 stl=14 rel=-13 mov=-7 mount
-    cs_tac_0jb | 貝殻の角脚金具 | 貝角金具 | cs_tac.31 #685b65 #94cbc3 *tower | 520 | 1 | 積み荷には目印の白い糸が結ばれる。歩きながら狙いやすいが、一発ごとに狙いが散る。 | slot=tac fits=hand kg=0.04 mov=13 rel=11 acc=-12 han=-8 mount
+    cs_tac_0jb | 貝殻の角脚金具 | 貝角金具 | cs_tac.31 #685b65 #94cbc3 *tower | 520 | 1 | 目印に白い糸が結んである。歩きながら狙いやすいが、一発ごとに狙いが散る。 | slot=tac fits=hand kg=0.04 mov=13 rel=11 acc=-12 han=-8 mount
     cs_tac_0jc | 潮待ちの中空金具 | 潮中金具 | cs_tac.13 #6a7180 #d9d5fe *crab | 540 | 1 | 桟橋で拾った品書きにも載っていた。不調を起こしにくいが、撃つと強く跳ねる。 | slot=tac fits=long kg=0.15 rel=13 stl=6 rec=13 mount
     cs_tac_0jd | 浮き橋の横溝金具 | 浮横金具 | cs_tac.2 #a98557 #c1e4be *drop | 8300 | 3 | 小島の工場の最後の出荷品。歩いても狙いがぶれにくいが、照準が戻りにくい。 | slot=tac fits=long kg=0.06 mov=18 acc=10 stl=-12 mount
     cs_tac_0je | 夕映の平台金具 | 夕平金具 | cs_tac.7 #88764a #e5ae59 *note | 4550 | 3 | 夕映製。歩きながら狙いやすい。抜く手が速くなるが、一発ごとに狙いが散る。 | slot=tac fits=hand kg=0.07 han=18 rel=6 mov=17 acc=-9 rec=12 mount
@@ -709,7 +709,7 @@ export default [
     cs_tac_0jk | 潮待ちの伸び脚金具 | 潮伸金具 | cs_tac.6 #5b7374 #fca34e *crab | 12800 | 4 | 桟橋で拾った品書きにも載っていた。動作が安定するが、一発ごとに狙いが散る。 | slot=tac fits=hand kg=0.19 stl=12 mov=10 rel=13 acc=-10 mount
     cs_tac_0jl | 岩戸の格子金具 | 岩格金具 | cs_tac.13 #6d7b92 #f59465 *mount | 19500 | 4 | 海霧の切れ間を縫って運び込んだ。抜く手が速くなるが、装填に時間がかかる。 | slot=tac fits=long kg=0.26 han=16 rec=-8 rel=6 rld=-6 mount
     cs_tac_0jm | 水脈の穴あき金具 | 水穴金具 | cs_tac.63 #667776 #94cbc3 *crane | 8400 | 3 | 新しい包み紙の端に潮の跡。光点で狙う。不調を起こしにくいが、照準が戻りにくい。 | slot=tac fits=long kg=0.19 rel=15 acc=6 stl=-5 laser=1 mount
-    cs_tac_0jn | 貝殻の肉抜き金具 | 貝肉金具 | cs_tac.29 #655446 #deadaf *tower | 320 | 1 | 積み荷には目印の白い糸が結ばれる。すばやく弾を替えられるが、歩くと狙いが散る。 | slot=tac fits=hand kg=0.12 rld=11 acc=7 rel=-12 mov=-8 mount
+    cs_tac_0jn | 貝殻の肉抜き金具 | 貝肉金具 | cs_tac.29 #655446 #deadaf *tower | 320 | 1 | 目印に白い糸が結んである。すばやく弾を替えられるが、歩くと狙いが散る。 | slot=tac fits=hand kg=0.12 rld=11 acc=7 rel=-12 mov=-8 mount
     cs_tac_0jo | 藍島の肉抜き金具 | 藍肉金具 | cs_tac.0 #9c5549 #eb886b *fish | 6900 | 3 | 代金は港を出た時に払う約束だった。まとまりが良いが、撃つと強く跳ねる。 | slot=tac fits=long kg=0.06 rld=11 acc=12 mov=9 stl=-9 rec=6 mount
     cs_tac_0jp | 油桟橋の鉄橋金具 | 油鉄金具 | cs_tac.25 #6d7b92 #fae59f *star4 | 1600 | 2 | 月に一便の小船で届く。すばやく弾を替えられるが、構えるまで一拍かかる。 | slot=tac fits=long kg=0.07 rld=13 rec=-8 stl=5 han=-11 rel=-7 mount
     cs_tac_0jq | 浮き橋の斜め金具 | 浮斜金具 | cs_tac.43 #a98557 #fae59f *drop | 4400 | 3 | 小島の工場の最後の出荷品。光点で狙う。次の狙いをすぐに定められるが、装填に時間がかかる。 | slot=tac fits=hand kg=0.22 stl=17 rel=8 mov=13 acc=-10 rld=-14 laser=1 mount
@@ -718,7 +718,7 @@ export default [
     cs_tac_0jt | 白湾の二股金具 | 白二金具 | cs_tac.16 #477476 #eb886b *helm | 320 | 1 | 故障した船の荷から回収した。歩きながら狙いやすいが、一発ごとに狙いが散る。 | slot=tac fits=hand kg=0.05 mov=7 stl=5 acc=-11 mount
     cs_tac_0ju | 検潮の平台金具 | 検平金具 | cs_tac.36 #935632 #eb886b *sun | 950 | 1 | 油紙に包んで船で送る。光点で狙う。まとまりが良いが、撃つと強く跳ねる。 | slot=tac fits=long kg=0.23 han=13 acc=13 rec=13 mov=-9 laser=1 mount
     cs_tac_0jv | 織潮の伸び脚金具 | 織伸金具 | cs_tac.18 #546551 #c1e4be *gear | 2850 | 2 | 織潮製。歩きながら狙いやすい。装填が速いが、不調が出やすい。 | slot=tac fits=long kg=0.05 rld=17 mov=6 rel=-10 mount
-    cs_tac_0jw | 貝殻の丸窓金具 | 貝丸金具 | cs_tac.0 #5b7374 #fca34e *tower | 4200 | 3 | 積み荷には目印の白い糸が結ばれる。装填が速いが、一発ごとに狙いが散る。 | slot=tac fits=hand kg=0.06 rld=15 stl=9 acc=-6 mount
+    cs_tac_0jw | 貝殻の丸窓金具 | 貝丸金具 | cs_tac.0 #5b7374 #fca34e *tower | 4200 | 3 | 目印に白い糸が結んである。装填が速いが、一発ごとに狙いが散る。 | slot=tac fits=hand kg=0.06 rld=15 stl=9 acc=-6 mount
     cs_tac_0jx | 南岸の横付け金具 | 南横金具 | cs_tac.6 #717667 #82d3d5 *cat | 740 | 1 | 荷札には入港の印が二つ。動作が安定するが、照準が戻りにくい。 | slot=tac fits=long kg=0.13 mov=12 rel=15 acc=-11 stl=-10 mount
     cs_tac_0jy | 舟番の縦溝金具 | 舟縦金具 | cs_tac.3 #417573 #fca34e *snow | 4950 | 3 | 夜番の腰袋に収まっていた。次の狙いをすぐに定められるが、撃つと強く跳ねる。 | slot=tac fits=long kg=0.22 stl=12 acc=11 han=5 rec=11 mount
     cs_tac_0jz | 潮待ちの細身金具 | 潮細金具 | cs_tac.31 #4d7569 #fca34e *crab | 12300 | 4 | 潮待ち製。装填が速い。まとまりが良いが、構えるまで一拍かかる。 | slot=tac fits=hand kg=0.08 rld=12 acc=13 han=-5 mount
@@ -747,7 +747,7 @@ export default [
     cs_tac_0km | 沖針の中空金具 | 沖中金具 | cs_tac.20 #927053 #f59465 *star | 1500 | 2 | 見本市でひときわ目を引いた。肩への響きが小さいが、歩くと狙いが散る。 | slot=tac fits=long kg=0.16 stl=10 rec=-14 rel=-6 mov=-11 mount
     cs_tac_0kn | 水脈の細身金具 | 水細金具 | cs_tac.9 #353b45 #fae59f *crane | 7200 | 3 | 新しい包み紙の端に潮の跡。装填が速いが、歩くと狙いが散る。 | slot=tac fits=hand kg=0.18 rld=12 han=9 rel=11 mov=-11 mount
     cs_tac_0ko | 藍島の二枚足金具 | 藍二金具 | cs_tac.22 #346b77 #eae5ba *fish | 3550 | 2 | 代金は港を出た時に払う約束だった。歩いても狙いがぶれにくいが、不調が出やすい。 | slot=tac fits=long kg=0.07 han=10 mov=10 acc=9 rel=-7 rld=-11 mount
-    cs_tac_0kp | 麦舟の肉抜き金具 | 麦肉金具 | cs_tac.23 #784b43 #a5d4ad *eye | 11800 | 4 | 港の決める検査を通った品。撃った時の跳ねが浅いが、装填に時間がかかる。 | slot=tac fits=long kg=0.08 rel=10 rec=-12 han=8 rld=-10 mount
+    cs_tac_0kp | 麦舟の肉抜き金具 | 麦肉金具 | cs_tac.23 #784b43 #a5d4ad *eye | 11800 | 4 | 港の検査を通った品。撃った時の跳ねが浅いが、装填に時間がかかる。 | slot=tac fits=long kg=0.08 rel=10 rec=-12 han=8 rld=-10 mount
     cs_tac_0kq | 丸石の小型金具 | 丸小金具 | cs_tac.6 #4d7569 #e9ce88 *star | 660 | 1 | 一年越しに注文主へ届いた。次の狙いをすぐに定められるが、一発ごとに狙いが散る。 | slot=tac fits=hand kg=0.27 stl=11 rec=-9 mov=9 acc=-15 han=-10 mount
     cs_tac_0kr | 白湾の肉抜き金具 | 白肉金具 | cs_tac.15 #6e627d #eb886b *helm | 320 | 1 | 故障した船の荷から回収した。抜く手が速くなるが、撃つと強く跳ねる。 | slot=tac fits=long kg=0.05 rld=9 han=11 stl=-7 rec=12 mount
     cs_tac_0ks | 黒瀬の小型金具 | 黒小金具 | cs_tac.27 #497264 #e9ce88 *paw | 500 | 1 | 黒瀬製。すぐに構えられる。歩きながら狙いやすいが、照準が戻りにくい。 | slot=tac fits=long kg=0.11 mov=14 han=8 rld=-12 stl=-10 mount
@@ -766,7 +766,7 @@ export default [
     cs_tac_0l5 | 夕映の横付け金具 | 夕横金具 | cs_tac.30 #7e7261 #96d0d4 *note | 1150 | 1 | 引き揚げ船の整備班に好まれた。照準がすっと戻るが、装填に時間がかかる。 | slot=tac fits=hand kg=0.22 rel=7 stl=9 han=6 mov=-7 rld=-7 mount
     cs_tac_0l6 | 雨宿りの石畳金具 | 雨石金具 | cs_tac.10 #88764a #fae59f *bolt | 5000 | 3 | 入江の奥の工場で作られる。動作が安定するが、歩くと狙いが散る。 | slot=tac fits=long kg=0.24 rel=18 han=5 mov=-5 mount
     cs_tac_0l7 | 銀笛の折り返し金具 | 銀折金具 | cs_tac.12 #5b7374 #eae5ba *wave | 700 | 1 | あの夜、波止場に残された一品。不調を起こしにくいが、構えるまで一拍かかる。 | slot=tac fits=long kg=0.07 stl=7 acc=7 rel=9 han=-10 mov=-9 mount
-    cs_tac_0l8 | 水先の片脚金具 | 水片金具 | cs_tac.44 #667776 #f59465 *eye | 1950 | 2 | 三つの島で持ち回りで作る。光点で狙う。歩いても狙いがぶれにくいが、照準が戻りにくい。 | slot=tac fits=hand kg=0.23 mov=12 rld=12 han=7 stl=-13 acc=-9 laser=1 mount
+    cs_tac_0l8 | 水先の片脚金具 | 水片金具 | cs_tac.44 #667776 #f59465 *eye | 1950 | 2 | 三つの島が持ち回りで作る。光点で狙う。歩いても狙いがぶれにくいが、照準が戻りにくい。 | slot=tac fits=hand kg=0.23 mov=12 rld=12 han=7 stl=-13 acc=-9 laser=1 mount
     cs_tac_0l9 | 橋守の横付け金具 | 橋横金具 | cs_tac.6 #667776 #e5ae59 *flame | 1600 | 2 | 波をかぶる職場からの注文品。抜く手が速くなるが、照準が戻りにくい。 | slot=tac fits=long kg=0.17 han=14 mov=13 rel=-9 stl=-10 mount
     cs_tac_0la | 雲間の伸び脚金具 | 雲伸金具 | cs_tac.6 #406498 #d9d5fe *star4 | 3700 | 2 | 雲間製。照準がすっと戻る。歩きながら狙いやすいが、一発ごとに狙いが散る。 | slot=tac fits=long kg=0.11 stl=11 rld=9 mov=13 acc=-9 rel=-8 mount
     cs_tac_0lb | 南岸の横溝金具 | 南横金具 | cs_tac.26 #784b43 #eae5ba *cat | 430 | 1 | 荷札には入港の印が二つ。動作が安定するが、撃つと強く跳ねる。 | slot=tac fits=hand kg=0.09 rel=12 mov=6 rec=14 mount
@@ -776,8 +776,8 @@ export default [
     cs_tac_0lf | 夜波の穴あき金具 | 夜穴金具 | cs_tac.3 #927053 #e9ce88 *crab | 1200 | 1 | 桟橋の朝市に並ぶ品。すばやく弾を替えられるが、不調が出やすい。 | slot=tac fits=long kg=0.04 rld=16 acc=8 stl=-9 rel=-9 mount
     cs_tac_0lg | 塩樽の細身金具 | 塩細金具 | cs_tac.30 #927053 #c1e4be *maple | 5700 | 3 | 長旅の末に浜へ届いた。肩への響きが小さいが、一発ごとに狙いが散る。 | slot=tac fits=long kg=0.23 rld=13 rec=-13 mov=7 acc=-15 mount
     cs_tac_0lh | 丸石の格子金具 | 丸格金具 | cs_tac.28 #835245 #eb886b *star | 14100 | 4 | 丸石製。歩きながら狙いやすい。次の狙いをすぐに定められるが、一発ごとに狙いが散る。 | slot=tac fits=hand kg=0.09 stl=17 rld=10 mov=13 acc=-10 han=-5 mount
-    cs_tac_0li | 飛沫の低床金具 | 飛低金具 | cs_tac.10 #4d7569 #d4e9f7 *drop | 410 | 1 | 旧い型を直して作った。撃った時の跳ねが浅いが、装填に時間がかかる。 | slot=tac fits=long kg=0.25 han=9 rec=-13 rel=-15 rld=-10 mount
-    cs_tac_0lj | 水先の三角座金具 | 水三金具 | cs_tac.20 #477392 #82d3d5 *eye | 8100 | 3 | 三つの島で持ち回りで作る。狙った点に集まるが、不調が出やすい。 | slot=tac fits=long kg=0.04 rld=9 stl=9 acc=9 rel=-9 mount
+    cs_tac_0li | 飛沫の低床金具 | 飛低金具 | cs_tac.10 #4d7569 #d4e9f7 *drop | 410 | 1 | 古い型を直して作った。撃った時の跳ねが浅いが、装填に時間がかかる。 | slot=tac fits=long kg=0.25 han=9 rec=-13 rel=-15 rld=-10 mount
+    cs_tac_0lj | 水先の三角座金具 | 水三金具 | cs_tac.20 #477392 #82d3d5 *eye | 8100 | 3 | 三つの島が持ち回りで作る。狙った点に集まるが、不調が出やすい。 | slot=tac fits=long kg=0.04 rld=9 stl=9 acc=9 rel=-9 mount
     cs_tac_0lk | 水鏡の横付け金具 | 水横金具 | cs_tac.31 #6a7180 #eae5ba *ship | 7900 | 3 | 北向きの工房で一つずつ仕上げる。次の狙いをすぐに定められるが、構えるまで一拍かかる。 | slot=tac fits=hand kg=0.25 rld=8 rec=-8 stl=9 han=-7 mount
     cs_tac_0ll | 岩戸の段付き金具 | 岩段金具 | cs_tac.19 #7c5853 #f59465 *mount | 880 | 1 | 岩戸製。装填が速い。不調を起こしにくいが、照準が戻りにくい。 | slot=tac fits=long kg=0.19 rel=17 rld=13 stl=-10 acc=-11 mount
     cs_tac_0lm | 雨宿りの斜め金具 | 雨斜金具 | cs_tac.25 #425262 #deadaf *bolt | 330 | 1 | 入江の奥の工場で作られる。すぐに構えられるが、歩くと狙いが散る。 | slot=tac fits=long kg=0.24 han=12 rel=7 rld=8 stl=-13 mov=-13 mount
@@ -792,8 +792,8 @@ export default [
     cs_tac_0lv | 雲間の折り返し金具 | 雲折金具 | cs_tac.58 #406498 #fae59f *star4 | 7900 | 3 | その昔、灯台行きの船に積まれた。光点で狙う。抜く手が速くなるが、不調が出やすい。 | slot=tac fits=long kg=0.16 rld=10 han=13 rel=-6 laser=1 mount
     cs_tac_0lw | 小舟の舟底金具 | 小舟金具 | cs_tac.27 #497264 #79bdf1 *crown | 2700 | 2 | 波打ち際の小さな店で売る。すばやく弾を替えられるが、不調が出やすい。 | slot=tac fits=hand kg=0.22 rld=12 stl=6 rel=-5 mount
     cs_tac_0lx | 織潮の中空金具 | 織中金具 | cs_tac.26 #546551 #c1e4be *gear | 39200 | 5 | 古い作業日誌の図案を起こした。歩きながら狙いやすいが、撃つと強く跳ねる。 | slot=tac fits=long kg=0.26 mov=16 rld=13 han=7 rec=6 mount
-    cs_tac_0ly | 貝殻の穴あき金具 | 貝穴金具 | cs_tac.15 #4d7569 #d4e9f7 *tower | 620 | 1 | 積み荷には目印の白い糸が結ばれる。歩きながら狙いやすいが、構えるまで一拍かかる。 | slot=tac fits=long kg=0.06 mov=13 rel=5 rld=-7 han=-9 mount
-    cs_tac_0lz | 長浜の舟底金具 | 長舟金具 | cs_tac.57 #346b77 #fae59f *maple | 550 | 1 | 係留索の切れ端で包んであった。光点で狙う。歩きながら狙いやすいが、撃つと強く跳ねる。 | slot=tac fits=hand kg=0.17 stl=9 mov=11 acc=6 rec=15 rld=-11 laser=1 mount
+    cs_tac_0ly | 貝殻の穴あき金具 | 貝穴金具 | cs_tac.15 #4d7569 #d4e9f7 *tower | 620 | 1 | 目印に白い糸が結んである。歩きながら狙いやすいが、構えるまで一拍かかる。 | slot=tac fits=long kg=0.06 mov=13 rel=5 rld=-7 han=-9 mount
+    cs_tac_0lz | 長浜の舟底金具 | 長舟金具 | cs_tac.57 #346b77 #fae59f *maple | 550 | 1 | 係留索の切れ端で縛ってあった。光点で狙う。歩きながら狙いやすいが、撃つと強く跳ねる。 | slot=tac fits=hand kg=0.17 stl=9 mov=11 acc=6 rec=15 rld=-11 laser=1 mount
     cs_tac_0m0 | 港外の細身金具 | 港細金具 | cs_tac.29 #6e627d #d4e9f7 *sun | 570 | 1 | 川を下って浜へ届く。肩への響きが小さいが、一発ごとに狙いが散る。 | slot=tac fits=long kg=0.25 stl=8 rec=-11 mov=6 acc=-11 rel=-12 mount
     cs_tac_0m1 | 造船台の斜め金具 | 造斜金具 | cs_tac.4 #717667 #f59465 *band | 480 | 1 | 埠頭の仲買が押さえた品。すばやく弾を替えられるが、歩くと狙いが散る。 | slot=tac fits=long kg=0.15 rld=10 rec=-7 han=-9 mov=-7 mount
     cs_tac_0m2 | 西堤の格子金具 | 西格金具 | cs_tac.22 #477392 #82d3d5 *dot | 21500 | 4 | 船具屋の棚に長く置かれていた。動作が安定するが、歩くと狙いが散る。 | slot=tac fits=hand kg=0.08 rel=18 acc=12 han=11 mov=-15 mount
@@ -802,17 +802,17 @@ export default [
     cs_tac_0m5 | 砂舟の斜め金具 | 砂斜金具 | cs_tac.23 #835245 #e9ce88 *crane | 320 | 1 | 倉の床板の下から出てきた。抜く手が速くなるが、照準が戻りにくい。 | slot=tac fits=hand kg=0.21 han=13 mov=6 rec=5 stl=-15 mount
     cs_tac_0m6 | 朝凪の三角座金具 | 朝三金具 | cs_tac.28 #935632 #f59465 *fish | 30800 | 5 | 潮が引いた時だけ開く工房から来た。すばやく弾を替えられるが、構えるまで一拍かかる。 | slot=tac fits=long kg=0.06 rld=17 rec=-14 han=-5 mount
     cs_tac_0m7 | 網倉の平台金具 | 網平金具 | cs_tac.12 #596985 #a5d4ad *helm | 9600 | 3 | 港の倉で整備した。狙った点に集まるが、不調が出やすい。 | slot=tac fits=long kg=0.23 mov=13 acc=14 rel=-11 mount
-    cs_tac_0m8 | 長浜の段付き金具 | 長段金具 | cs_tac.25 #346b77 #fca34e *maple | 30000 | 5 | 係留索の切れ端で包んであった。装填が速いが、撃つと強く跳ねる。 | slot=tac fits=hand kg=0.11 rld=18 mov=17 stl=9 rec=8 han=-7 mount
-    cs_tac_0m9 | 水先の板重ね金具 | 水板金具 | cs_tac.5 #477392 #e5ae59 *eye | 24500 | 4 | 三つの島で持ち回りで作る。肩への響きが小さいが、照準が戻りにくい。 | slot=tac fits=long kg=0.13 rel=11 han=12 rec=-12 stl=-10 mount
-    cs_tac_0ma | 飛沫の舟底金具 | 飛舟金具 | cs_tac.23 #406498 #eb886b *drop | 5500 | 3 | 旧い型を直して作った。抜く手が速くなるが、装填に時間がかかる。 | slot=tac fits=long kg=0.05 han=10 mov=7 rel=9 rld=-9 mount
+    cs_tac_0m8 | 長浜の段付き金具 | 長段金具 | cs_tac.25 #346b77 #fca34e *maple | 30000 | 5 | 係留索の切れ端で縛ってあった。装填が速いが、撃つと強く跳ねる。 | slot=tac fits=hand kg=0.11 rld=18 mov=17 stl=9 rec=8 han=-7 mount
+    cs_tac_0m9 | 水先の板重ね金具 | 水板金具 | cs_tac.5 #477392 #e5ae59 *eye | 24500 | 4 | 三つの島が持ち回りで作る。肩への響きが小さいが、照準が戻りにくい。 | slot=tac fits=long kg=0.13 rel=11 han=12 rec=-12 stl=-10 mount
+    cs_tac_0ma | 飛沫の舟底金具 | 飛舟金具 | cs_tac.23 #406498 #eb886b *drop | 5500 | 3 | 古い型を直して作った。抜く手が速くなるが、装填に時間がかかる。 | slot=tac fits=long kg=0.05 han=10 mov=7 rel=9 rld=-9 mount
     cs_tac_0mb | 潮輪の格子金具 | 潮格金具 | cs_tac.30 #a98557 #fca34e *cat | 4950 | 3 | 船頭が代金の代わりに置いていった。すばやく弾を替えられるが、不調が出やすい。 | slot=tac fits=hand kg=0.07 han=11 rld=15 stl=5 rel=-14 mount
     cs_tac_0mc | 南岸の肉抜き金具 | 南肉金具 | cs_tac.2 #497264 #f59465 *cat | 1050 | 1 | 南岸製。装填が速い。歩いても狙いがぶれにくいが、照準が戻りにくい。 | slot=tac fits=long kg=0.14 mov=13 rld=8 acc=5 stl=-7 han=-15 mount
-    cs_tac_0md | 長浜の鉄橋金具 | 長鉄金具 | cs_tac.12 #9c5549 #fca34e *maple | 8000 | 3 | 係留索の切れ端で包んであった。肩への響きが小さいが、不調が出やすい。 | slot=tac fits=long kg=0.19 stl=10 rec=-13 mov=7 rel=-14 mount
+    cs_tac_0md | 長浜の鉄橋金具 | 長鉄金具 | cs_tac.12 #9c5549 #fca34e *maple | 8000 | 3 | 係留索の切れ端で縛ってあった。肩への響きが小さいが、不調が出やすい。 | slot=tac fits=long kg=0.19 stl=10 rec=-13 mov=7 rel=-14 mount
     cs_tac_0me | 潮輪の板重ね金具 | 潮板金具 | cs_tac.7 #353b45 #d9d5fe *cat | 19900 | 4 | 船頭が代金の代わりに置いていった。抜く手が速くなるが、一発ごとに狙いが散る。 | slot=tac fits=hand kg=0.18 stl=11 han=13 rel=11 acc=-7 mount
     cs_tac_0mf | 小潮の中空金具 | 小中金具 | cs_tac.15 #596985 #fca34e *shield | 2000 | 2 | 運び手は渡し賃をこれで払った。不調を起こしにくいが、歩くと狙いが散る。 | slot=tac fits=long kg=0.09 rel=17 han=13 mov=-12 stl=-5 mount
     cs_tac_0mg | 小潮の二階金具 | 小二金具 | cs_tac.27 #596985 #d9d5fe *shield | 2850 | 2 | 運び手は渡し賃をこれで払った。まとまりが良いが、装填に時間がかかる。 | slot=tac fits=long kg=0.08 rel=8 acc=10 rld=-7 mount
-    cs_tac_0mh | 長浜の二階金具 | 長二金具 | cs_tac.12 #477476 #d4e9f7 *maple | 450 | 1 | 係留索の切れ端で包んであった。歩きながら狙いやすいが、一発ごとに狙いが散る。 | slot=tac fits=hand kg=0.11 mov=16 rec=-9 rel=-13 acc=-12 mount
-    cs_tac_0mi | 貝殻の横付け金具 | 貝横金具 | cs_tac.8 #835245 #d4e9f7 *tower | 680 | 1 | 積み荷には目印の白い糸が結ばれる。狙った点に集まるが、撃つと強く跳ねる。 | slot=tac fits=long kg=0.25 rld=11 stl=10 acc=11 han=-12 rec=15 mount
+    cs_tac_0mh | 長浜の二階金具 | 長二金具 | cs_tac.12 #477476 #d4e9f7 *maple | 450 | 1 | 係留索の切れ端で縛ってあった。歩きながら狙いやすいが、一発ごとに狙いが散る。 | slot=tac fits=hand kg=0.11 mov=16 rec=-9 rel=-13 acc=-12 mount
+    cs_tac_0mi | 貝殻の横付け金具 | 貝横金具 | cs_tac.8 #835245 #d4e9f7 *tower | 680 | 1 | 目印に白い糸が結んである。狙った点に集まるが、撃つと強く跳ねる。 | slot=tac fits=long kg=0.25 rld=11 stl=10 acc=11 han=-12 rec=15 mount
     cs_tac_0mj | 緑湾の伸び脚金具 | 緑伸金具 | cs_tac.4 #477476 #fca34e *anchor | 2200 | 2 | 倉持ちの船主の特注品。歩いても狙いがぶれにくいが、一発ごとに狙いが散る。 | slot=tac fits=long kg=0.18 rld=14 mov=15 stl=9 acc=-13 rel=-12 mount
     cs_tac_0mk | 小潮の滑り止め金具 | 小滑金具 | cs_tac.20 #596985 #c1e4be *shield | 35100 | 5 | 運び手は渡し賃をこれで払った。照準がすっと戻るが、歩くと狙いが散る。 | slot=tac fits=hand kg=0.07 stl=18 rec=-15 mov=-6 mount
     cs_tac_0ml | 丸石の滑り止め金具 | 丸滑金具 | cs_tac.18 #685b65 #e9ce88 *star | 63300 | 5 | 一年越しに注文主へ届いた。歩いても狙いがぶれにくいが、構えるまで一拍かかる。 | slot=tac fits=long kg=0.24 mov=17 rel=14 stl=14 han=-13 mount
@@ -824,7 +824,7 @@ export default [
     cs_tac_0mr | 丸石の丸窓金具 | 丸丸金具 | cs_tac.8 #5b7374 #a5d4ad *star | 18200 | 4 | 一年越しに注文主へ届いた。装填が速いが、歩くと狙いが散る。 | slot=tac fits=long kg=0.26 han=12 stl=12 rld=15 mov=-12 mount
     cs_tac_0ms | 夜波の板重ね金具 | 夜板金具 | cs_tac.14 #477476 #94cbc3 *crab | 19600 | 4 | 夜波製。狙った点に集まる。抜く手が速くなるが、装填に時間がかかる。 | slot=tac fits=long kg=0.25 han=17 acc=15 rld=-10 mount
     cs_tac_0mt | 水先の小型金具 | 水小金具 | cs_tac.31 #477392 #96d0d4 *eye | 620 | 1 | 水先製。すぐに構えられる。動作が安定するが、撃つと強く跳ねる。 | slot=tac fits=hand kg=0.22 rel=9 han=8 rec=11 mount
-    cs_tac_0mu | 長浜の折り返し金具 | 長折金具 | cs_tac.50 #546567 #fae59f *maple | 8000 | 3 | 係留索の切れ端で包んであった。光点で狙う。すぐに構えられるが、歩くと狙いが散る。 | slot=tac fits=long kg=0.05 han=18 stl=15 mov=-14 laser=1 mount
+    cs_tac_0mu | 長浜の折り返し金具 | 長折金具 | cs_tac.50 #546567 #fae59f *maple | 8000 | 3 | 係留索の切れ端で縛ってあった。光点で狙う。すぐに構えられるが、歩くと狙いが散る。 | slot=tac fits=long kg=0.05 han=18 stl=15 mov=-14 laser=1 mount
     cs_tac_0mv | 小潮の舟底金具 | 小舟金具 | cs_tac.9 #465c67 #96d0d4 *shield | 13100 | 4 | 運び手は渡し賃をこれで払った。すばやく弾を替えられるが、不調が出やすい。 | slot=tac fits=long kg=0.25 rld=14 rec=-13 han=6 rel=-13 mount
     cs_tac_0mw | 南岸の低床金具 | 南低金具 | cs_tac.5 #88764a #e5ae59 *cat | 38800 | 5 | 荷札には入港の印が二つ。抜く手が速くなるが、撃つと強く跳ねる。 | slot=tac fits=hand kg=0.08 rel=13 rld=13 han=15 rec=8 mount
     cs_tac_0mx | 東浜の小型金具 | 東小金具 | cs_tac.24 #685b65 #c1e4be *ring | 510 | 1 | 東浜製。不調を起こしにくい。次の狙いをすぐに定められるが、一発ごとに狙いが散る。 | slot=tac fits=long kg=0.26 stl=10 rel=10 acc=-14 mount
@@ -834,7 +834,7 @@ export default [
     cs_tac_0n1 | 小潮の板重ね金具 | 小板金具 | cs_tac.20 #6e627d #d9d5fe *shield | 320 | 1 | 小潮製。装填が速い。照準がすっと戻るが、一発ごとに狙いが散る。 | slot=tac fits=long kg=0.11 stl=12 rld=9 acc=-13 rec=5 mount
     cs_tac_0n2 | 小舟の滑り止め金具 | 小滑金具 | cs_tac.27 #717667 #d4e9f7 *crown | 1350 | 1 | 波打ち際の小さな店で売る。すぐに構えられるが、撃つと強く跳ねる。 | slot=tac fits=hand kg=0.18 han=12 rld=11 stl=-7 rec=6 mount
     cs_tac_0n3 | 網倉の滑り止め金具 | 網滑金具 | cs_tac.6 #417573 #79bdf1 *helm | 620 | 1 | 港の倉で整備した。歩いても狙いがぶれにくいが、一発ごとに狙いが散る。 | slot=tac fits=long kg=0.16 rel=10 han=5 mov=11 rec=8 acc=-11 mount
-    cs_tac_0n4 | 麦舟の舟底金具 | 麦舟金具 | cs_tac.25 #353b45 #82d3d5 *eye | 3850 | 2 | 港の決める検査を通った品。すばやく弾を替えられるが、不調が出やすい。 | slot=tac fits=long kg=0.25 rld=18 mov=16 rel=-7 acc=-11 mount
+    cs_tac_0n4 | 麦舟の舟底金具 | 麦舟金具 | cs_tac.25 #353b45 #82d3d5 *eye | 3850 | 2 | 港の検査を通った品。すばやく弾を替えられるが、不調が出やすい。 | slot=tac fits=long kg=0.25 rld=18 mov=16 rel=-7 acc=-11 mount
     cs_tac_0n5 | 港外の三角座金具 | 港三金具 | cs_tac.18 #6e627d #eb886b *sun | 3700 | 2 | 川を下って浜へ届く。歩きながら狙いやすいが、撃つと強く跳ねる。 | slot=tac fits=hand kg=0.16 mov=18 han=9 rel=7 rec=10 rld=-9 mount
     cs_tac_0n6 | 水車の穴あき金具 | 水穴金具 | cs_tac.31 #657348 #eb886b *quarter | 32500 | 5 | 届け先の名だけ塩で消えた。歩きながら狙いやすいが、装填に時間がかかる。 | slot=tac fits=long kg=0.26 mov=15 acc=10 rec=-11 rld=-14 mount
     cs_tac_0n7 | 明け浜の平台金具 | 明平金具 | cs_tac.23 #967f64 #96d0d4 *tri | 2050 | 2 | 船から船へと渡り歩いた。抜く手が速くなるが、装填に時間がかかる。 | slot=tac fits=long kg=0.25 stl=9 han=13 rld=-11 mount
@@ -846,12 +846,12 @@ export default [
     cs_tac_0nd | 西堤の段付き金具 | 西段金具 | cs_tac.35 #477392 #82d3d5 *dot | 960 | 1 | 船具屋の棚に長く置かれていた。光点で狙う。抜く手が速くなるが、不調が出やすい。 | slot=tac fits=long kg=0.2 han=14 stl=11 rel=-11 mov=-10 laser=1 mount
     cs_tac_0ne | 岩戸の帯留め金具 | 岩帯金具 | cs_tac.24 #477392 #82d3d5 *mount | 19500 | 4 | 海霧の切れ間を縫って運び込んだ。次の狙いをすぐに定められるが、不調が出やすい。 | slot=tac fits=hand kg=0.09 han=11 rec=-7 stl=14 rel=-8 mount
     cs_tac_0nf | 緑湾の台座金具 | 緑台金具 | cs_tac.8 #465c67 #d9d5fe *anchor | 38900 | 5 | 倉持ちの船主の特注品。狙った点に集まるが、歩くと狙いが散る。 | slot=tac fits=long kg=0.16 han=11 acc=11 rec=-9 mov=-5 mount
-    cs_tac_0ng | 飛沫の石畳金具 | 飛石金具 | cs_tac.19 #685b65 #eb886b *drop | 4400 | 3 | 旧い型を直して作った。すぐに構えられるが、歩くと狙いが散る。 | slot=tac fits=long kg=0.06 han=13 acc=9 rec=-8 rld=-8 mov=-9 mount
+    cs_tac_0ng | 飛沫の石畳金具 | 飛石金具 | cs_tac.19 #685b65 #eb886b *drop | 4400 | 3 | 古い型を直して作った。すぐに構えられるが、歩くと狙いが散る。 | slot=tac fits=long kg=0.06 han=13 acc=9 rec=-8 rld=-8 mov=-9 mount
     cs_tac_0nh | 南岸の平台金具 | 南平金具 | cs_tac.52 #717667 #82d3d5 *cat | 2400 | 2 | 荷札には入港の印が二つ。光点で狙う。すぐに構えられるが、歩くと狙いが散る。 | slot=tac fits=hand kg=0.09 han=14 stl=11 mov=-14 laser=1 mount
     cs_tac_0ni | 小舟の格子金具 | 小格金具 | cs_tac.28 #784b43 #eb886b *crown | 66100 | 5 | 波打ち際の小さな店で売る。装填が速いが、一発ごとに狙いが散る。 | slot=tac fits=long kg=0.22 rel=12 stl=14 rld=16 acc=-6 mount
     cs_tac_0nj | 西堤の石畳金具 | 西石金具 | cs_tac.18 #7c5853 #e5ae59 *dot | 920 | 1 | 船具屋の棚に長く置かれていた。装填が速いが、不調が出やすい。 | slot=tac fits=long kg=0.24 rld=16 mov=13 rec=12 rel=-10 mount
     cs_tac_0nk | 浮き橋の平台金具 | 浮平金具 | cs_tac.24 #353b45 #fca34e *drop | 2300 | 2 | 小島の工場の最後の出荷品。すばやく弾を替えられるが、照準が戻りにくい。 | slot=tac fits=hand kg=0.24 rld=13 acc=6 han=12 mov=-12 stl=-7 mount
-    cs_tac_0nl | 長浜の穴あき金具 | 長穴金具 | cs_tac.63 #477476 #94cbc3 *maple | 4700 | 3 | 係留索の切れ端で包んであった。光点で狙う。すばやく弾を替えられるが、構えるまで一拍かかる。 | slot=tac fits=long kg=0.22 rld=13 rel=10 mov=10 han=-8 stl=-12 laser=1 mount
+    cs_tac_0nl | 長浜の穴あき金具 | 長穴金具 | cs_tac.63 #477476 #94cbc3 *maple | 4700 | 3 | 係留索の切れ端で縛ってあった。光点で狙う。すばやく弾を替えられるが、構えるまで一拍かかる。 | slot=tac fits=long kg=0.22 rld=13 rel=10 mov=10 han=-8 stl=-12 laser=1 mount
     cs_tac_0nm | 潮輪の三角座金具 | 潮三金具 | cs_tac.3 #667776 #e5ae59 *cat | 1100 | 1 | 船頭が代金の代わりに置いていった。抜く手が速くなるが、不調が出やすい。 | slot=tac fits=long kg=0.12 han=12 stl=10 rel=-7 rld=-8 mount
     cs_tac_0nn | 網倉の横付け金具 | 網横金具 | cs_tac.21 #5a704e #79bdf1 *helm | 11200 | 4 | 港の倉で整備した。次の狙いをすぐに定められるが、装填に時間がかかる。 | slot=tac fits=hand kg=0.2 stl=18 rel=7 han=12 rld=-15 mount
     cs_tac_0no | 麦舟の石畳金具 | 麦石金具 | cs_tac.20 #353b45 #eae5ba *eye | 2700 | 2 | 麦舟製。狙った点に集まる。歩きながら狙いやすいが、撃つと強く跳ねる。 | slot=tac fits=long kg=0.05 mov=17 acc=13 rec=6 rld=-15 mount
@@ -860,10 +860,10 @@ export default [
     cs_tac_0nr | 漁り火の低床金具 | 漁低金具 | cs_tac.0 #9c5549 #f59465 *arrow | 25900 | 4 | 埠頭の修理会に出た品。すばやく弾を替えられるが、照準が戻りにくい。 | slot=tac fits=long kg=0.25 rld=14 han=9 rec=-9 stl=-6 mount
     cs_tac_0ns | 岩戸の肉抜き金具 | 岩肉金具 | cs_tac.1 #6d7b92 #f59465 *mount | 4100 | 3 | 海霧の切れ間を縫って運び込んだ。狙った点に集まるが、照準が戻りにくい。 | slot=tac fits=long kg=0.18 rel=12 acc=12 stl=-5 rld=-6 mount
     cs_tac_0nt | 舟番の格子金具 | 舟格金具 | cs_tac.14 #546551 #d9d5fe *snow | 370 | 1 | 夜番の腰袋に収まっていた。照準がすっと戻るが、一発ごとに狙いが散る。 | slot=tac fits=hand kg=0.08 stl=9 rld=5 rel=5 rec=7 acc=-8 mount
-    cs_tac_0nu | 渡り瀬の横付け金具 | 渡横金具 | cs_tac.6 #596985 #79bdf1 *flower | 3050 | 2 | 箱に出荷の日だけを打った。動作が安定するが、一発ごとに狙いが散る。 | slot=tac fits=long kg=0.12 rel=13 han=9 stl=7 acc=-12 mount
+    cs_tac_0nu | 渡り瀬の横付け金具 | 渡横金具 | cs_tac.6 #596985 #79bdf1 *flower | 3050 | 2 | 箱には出荷の日付しかない。動作が安定するが、一発ごとに狙いが散る。 | slot=tac fits=long kg=0.12 rel=13 han=9 stl=7 acc=-12 mount
     cs_tac_0nv | 浜影の板重ね金具 | 浜板金具 | cs_tac.22 #997050 #eb886b *bolt | 15600 | 4 | 船台の職人が選んだ。動作が安定するが、撃つと強く跳ねる。 | slot=tac fits=long kg=0.04 rel=14 mov=5 rld=12 rec=5 mount
     cs_tac_0nw | 水脈の二股金具 | 水二金具 | cs_tac.20 #a98557 #fae59f *crane | 610 | 1 | 新しい包み紙の端に潮の跡。不調を起こしにくいが、撃つと強く跳ねる。 | slot=tac fits=hand kg=0.11 rel=7 acc=5 rec=8 mount
-    cs_tac_0nx | 渡り瀬の縦溝金具 | 渡縦金具 | cs_tac.24 #967f64 #a5d4ad *flower | 12800 | 4 | 箱に出荷の日だけを打った。すぐに構えられるが、撃つと強く跳ねる。 | slot=tac fits=long kg=0.09 han=16 rel=15 rec=6 mount
+    cs_tac_0nx | 渡り瀬の縦溝金具 | 渡縦金具 | cs_tac.24 #967f64 #a5d4ad *flower | 12800 | 4 | 箱には出荷の日付しかない。すぐに構えられるが、撃つと強く跳ねる。 | slot=tac fits=long kg=0.09 han=16 rel=15 rec=6 mount
     cs_tac_0ny | 塩樽の段付き金具 | 塩段金具 | cs_tac.1 #6a7180 #fae59f *maple | 490 | 1 | 塩樽製。すぐに構えられる。次の狙いをすぐに定められるが、不調が出やすい。 | slot=tac fits=long kg=0.12 stl=16 han=14 mov=-13 rel=-14 mount
     cs_tac_0nz | 緑湾の鉄橋金具 | 緑鉄金具 | cs_tac.3 #477476 #deadaf *anchor | 4450 | 3 | 倉持ちの船主の特注品。動作が安定するが、歩くと狙いが散る。 | slot=tac fits=hand kg=0.17 rel=16 han=9 acc=15 rld=-15 mov=-11 mount
     cs_tac_0o0 | 朝凪の縦溝金具 | 朝縦金具 | cs_tac.26 #465c67 #f59465 *fish | 10200 | 3 | 潮が引いた時だけ開く工房から来た。歩いても狙いがぶれにくいが、撃つと強く跳ねる。 | slot=tac fits=long kg=0.18 mov=12 rel=12 rld=9 rec=6 han=-5 mount
@@ -880,7 +880,7 @@ export default [
     cs_tac_0ob | 銀笛の片脚金具 | 銀片金具 | cs_tac.21 #6a7180 #96d0d4 *wave | 4050 | 3 | あの夜、波止場に残された一品。照準がすっと戻るが、撃つと強く跳ねる。 | slot=tac fits=hand kg=0.05 stl=13 han=12 rel=9 rec=8 mov=-7 mount
     cs_tac_0oc | 朝凪の台座金具 | 朝台金具 | cs_tac.42 #935632 #82d3d5 *fish | 1900 | 2 | 潮が引いた時だけ開く工房から来た。光点で狙う。照準がすっと戻るが、撃つと強く跳ねる。 | slot=tac fits=long kg=0.18 stl=14 rel=13 rld=7 han=-10 rec=13 laser=1 mount
     cs_tac_0od | 丸石の石畳金具 | 丸石金具 | cs_tac.26 #6d7b92 #eb886b *star | 4850 | 3 | 丸石製。狙った点に集まる。装填が速いが、歩くと狙いが散る。 | slot=tac fits=long kg=0.18 rld=18 acc=12 mov=-14 mount
-    cs_tac_0oe | 貝殻の滑り止め金具 | 貝滑金具 | cs_tac.14 #655446 #fca34e *tower | 4100 | 3 | 積み荷には目印の白い糸が結ばれる。動作が安定するが、構えるまで一拍かかる。 | slot=tac fits=hand kg=0.12 rel=18 acc=8 han=-7 rld=-5 mount
+    cs_tac_0oe | 貝殻の滑り止め金具 | 貝滑金具 | cs_tac.14 #655446 #fca34e *tower | 4100 | 3 | 目印に白い糸が結んである。動作が安定するが、構えるまで一拍かかる。 | slot=tac fits=hand kg=0.12 rel=18 acc=8 han=-7 rld=-5 mount
     cs_tac_0of | 小舟の中空金具 | 小中金具 | cs_tac.19 #784b43 #e9ce88 *crown | 940 | 1 | 小舟製。照準がすっと戻る。歩きながら狙いやすいが、一発ごとに狙いが散る。 | slot=tac fits=long kg=0.14 mov=17 rel=5 stl=5 acc=-11 han=-9 mount
     cs_tac_0og | 水脈の小型金具 | 水小金具 | cs_tac.6 #667776 #94cbc3 *crane | 18300 | 4 | 新しい包み紙の端に潮の跡。歩いても狙いがぶれにくいが、不調が出やすい。 | slot=tac fits=long kg=0.09 mov=16 acc=10 rel=-5 mount
     cs_tac_0oh | 舟渡しの低床金具 | 舟低金具 | cs_tac.29 #935632 #eae5ba *gear | 1350 | 1 | 海辺で働く人に先に回された。歩きながら狙いやすいが、不調が出やすい。 | slot=tac fits=hand kg=0.05 mov=15 rec=-6 rld=-6 rel=-10 mount
@@ -893,16 +893,16 @@ export default [
     cs_tac_0oo | 帆綱の肉抜き金具 | 帆肉金具 | cs_tac.25 #667776 #deadaf *bars | 540 | 1 | 保管箱には小さな潮だまりの跡。すばやく弾を替えられるが、一発ごとに狙いが散る。 | slot=tac fits=long kg=0.06 mov=14 rld=15 acc=-15 han=-9 mount
     cs_tac_0op | 漁り火の二枚足金具 | 漁二金具 | cs_tac.15 #927053 #a5d4ad *arrow | 2000 | 2 | 埠頭の修理会に出た品。抜く手が速くなるが、歩くと狙いが散る。 | slot=tac fits=long kg=0.12 han=11 rld=5 acc=6 mov=-11 mount
     cs_tac_0oq | 港外の高台金具 | 港高金具 | cs_tac.8 #6e627d #94cbc3 *sun | 510 | 1 | 港外製。照準がすっと戻る。すぐに構えられるが、撃つと強く跳ねる。 | slot=tac fits=hand kg=0.19 han=11 stl=7 rec=13 mount
-    cs_tac_0or | 飛沫の片持ち金具 | 飛片金具 | cs_tac.4 #6d7b92 #94cbc3 *drop | 610 | 1 | 旧い型を直して作った。次の狙いをすぐに定められるが、構えるまで一拍かかる。 | slot=tac fits=long kg=0.14 stl=12 mov=8 acc=-6 han=-10 mount
+    cs_tac_0or | 飛沫の片持ち金具 | 飛片金具 | cs_tac.4 #6d7b92 #94cbc3 *drop | 610 | 1 | 古い型を直して作った。次の狙いをすぐに定められるが、構えるまで一拍かかる。 | slot=tac fits=long kg=0.14 stl=12 mov=8 acc=-6 han=-10 mount
     cs_tac_0os | 藍島の板重ね金具 | 藍板金具 | cs_tac.29 #9c5549 #eb886b *fish | 3950 | 3 | 代金は港を出た時に払う約束だった。不調を起こしにくいが、撃つと強く跳ねる。 | slot=tac fits=long kg=0.15 rel=18 mov=6 rec=7 mount
     cs_tac_0ot | 雨宿りの帯留め金具 | 雨帯金具 | cs_tac.4 #425262 #d4e9f7 *bolt | 4650 | 3 | 雨宿り製。すぐに構えられる。不調を起こしにくいが、撃つと強く跳ねる。 | slot=tac fits=hand kg=0.09 rel=17 han=10 rec=8 mount
-    cs_tac_0ou | 水先の中空金具 | 水中金具 | cs_tac.11 #406498 #82d3d5 *eye | 4100 | 3 | 三つの島で持ち回りで作る。狙った点に集まるが、装填に時間がかかる。 | slot=tac fits=long kg=0.21 han=9 acc=14 rld=-11 mount
+    cs_tac_0ou | 水先の中空金具 | 水中金具 | cs_tac.11 #406498 #82d3d5 *eye | 4100 | 3 | 三つの島が持ち回りで作る。狙った点に集まるが、装填に時間がかかる。 | slot=tac fits=long kg=0.21 han=9 acc=14 rld=-11 mount
     cs_tac_0ov | 砂時計の片持ち金具 | 砂片金具 | cs_tac.43 #685b65 #82d3d5 *bird | 520 | 1 | 出荷の日に大雨が降った。光点で狙う。狙った点に集まるが、歩くと狙いが散る。 | slot=tac fits=long kg=0.23 rel=11 acc=11 mov=-13 stl=-11 laser=1 mount
     cs_tac_0ow | 水鏡の中空金具 | 水中金具 | cs_tac.28 #887158 #eae5ba *ship | 1000 | 1 | 北向きの工房で一つずつ仕上げる。歩いても狙いがぶれにくいが、撃つと強く跳ねる。 | slot=tac fits=hand kg=0.07 mov=9 han=5 acc=7 rec=14 mount
     cs_tac_0ox | 沖針の伸び脚金具 | 沖伸金具 | cs_tac.8 #346b77 #f59465 *star | 470 | 1 | 見本市でひときわ目を引いた。抜く手が速くなるが、装填に時間がかかる。 | slot=tac fits=long kg=0.21 han=13 rec=-8 rld=-6 mov=-14 mount
     cs_tac_0oy | 名残浦の肉抜き金具 | 名肉金具 | cs_tac.16 #6a7180 #e5ae59 *bird | 370 | 1 | 海沿いの作業場で仕上げた。抜く手が速くなるが、一発ごとに狙いが散る。 | slot=tac fits=long kg=0.17 han=13 rld=12 stl=5 rel=-15 acc=-12 mount
     cs_tac_0oz | 浜影の台座金具 | 浜台金具 | cs_tac.55 #997050 #eb886b *bolt | 23900 | 4 | 船台の職人が選んだ。光点で狙う。照準がすっと戻るが、歩くと狙いが散る。 | slot=tac fits=hand kg=0.12 stl=15 rel=10 rld=12 mov=-11 laser=1 mount
-    cs_tac_0p0 | 飛沫の平台金具 | 飛平金具 | cs_tac.6 #6d7b92 #eb886b *drop | 29200 | 5 | 旧い型を直して作った。不調を起こしにくいが、照準が戻りにくい。 | slot=tac fits=long kg=0.09 rel=15 rld=9 rec=-9 stl=-6 mount
+    cs_tac_0p0 | 飛沫の平台金具 | 飛平金具 | cs_tac.6 #6d7b92 #eb886b *drop | 29200 | 5 | 古い型を直して作った。不調を起こしにくいが、照準が戻りにくい。 | slot=tac fits=long kg=0.09 rel=15 rld=9 rec=-9 stl=-6 mount
     cs_tac_0p1 | 織潮の肉抜き金具 | 織肉金具 | cs_tac.1 #88764a #96d0d4 *gear | 1100 | 1 | 古い作業日誌の図案を起こした。次の狙いをすぐに定められるが、一発ごとに狙いが散る。 | slot=tac fits=long kg=0.1 stl=14 rld=7 acc=-11 mount
     cs_tac_0p2 | 港外の横溝金具 | 港横金具 | cs_tac.31 #546567 #79bdf1 *sun | 7300 | 3 | 川を下って浜へ届く。歩きながら狙いやすいが、不調が出やすい。 | slot=tac fits=hand kg=0.07 mov=16 acc=6 han=8 rel=-14 mount
     cs_tac_0p3 | 緑湾の滑り止め金具 | 緑滑金具 | cs_tac.52 #967f64 #fae59f *anchor | 600 | 1 | 倉持ちの船主の特注品。光点で狙う。抜く手が速くなるが、装填に時間がかかる。 | slot=tac fits=long kg=0.08 han=13 acc=7 rec=8 rld=-12 laser=1 mount
@@ -915,7 +915,7 @@ export default [
     cs_tac_0pa | 鯨骨の穴あき金具 | 鯨穴金具 | cs_tac.10 #9c5549 #a5d4ad *flower | 78800 | 5 | 大橋の下の売店が取り寄せた。狙った点に集まるが、不調が出やすい。 | slot=tac fits=long kg=0.25 han=11 rec=-11 acc=16 rel=-10 mount
     cs_tac_0pb | 造船台の細身金具 | 造細金具 | cs_tac.15 #7e7261 #d9d5fe *band | 1050 | 1 | 造船台製。装填が速い。照準がすっと戻るが、構えるまで一拍かかる。 | slot=tac fits=hand kg=0.21 stl=8 rld=6 han=-7 mount
     cs_tac_0pc | 造船台の縦溝金具 | 造縦金具 | cs_tac.14 #997050 #e5ae59 *band | 26700 | 4 | 埠頭の仲買が押さえた品。歩きながら狙いやすいが、照準が戻りにくい。 | slot=tac fits=long kg=0.21 mov=15 rec=-14 han=7 stl=-13 mount
-    cs_tac_0pd | 麦舟の三角座金具 | 麦三金具 | cs_tac.6 #784b43 #82d3d5 *eye | 3300 | 2 | 港の決める検査を通った品。抜く手が速くなるが、歩くと狙いが散る。 | slot=tac fits=long kg=0.15 han=16 rld=12 rel=14 mov=-15 acc=-8 mount
+    cs_tac_0pd | 麦舟の三角座金具 | 麦三金具 | cs_tac.6 #784b43 #82d3d5 *eye | 3300 | 2 | 港の検査を通った品。抜く手が速くなるが、歩くと狙いが散る。 | slot=tac fits=long kg=0.15 han=16 rld=12 rel=14 mov=-15 acc=-8 mount
     cs_tac_0pe | 舟渡しの横付け金具 | 舟横金具 | cs_tac.19 #935632 #e5ae59 *gear | 3700 | 2 | 舟渡し製。歩きながら狙いやすい。狙った点に集まるが、撃つと強く跳ねる。 | slot=tac fits=hand kg=0.07 mov=11 stl=11 acc=13 rec=15 han=-6 mount
     cs_tac_0pf | 黒瀬の細身金具 | 黒細金具 | cs_tac.21 #717667 #79bdf1 *paw | 420 | 1 | 浮き桟橋の定番品。すばやく弾を替えられるが、一発ごとに狙いが散る。 | slot=tac fits=long kg=0.19 rel=8 rld=8 stl=5 mov=-10 acc=-7 mount
     cs_tac_0pg | 造船台の角脚金具 | 造角金具 | cs_tac.24 #88764a #f59465 *band | 18100 | 4 | 埠頭の仲買が押さえた品。抜く手が速くなるが、装填に時間がかかる。 | slot=tac fits=long kg=0.24 han=18 acc=9 mov=9 rld=-14 mount
@@ -932,17 +932,17 @@ export default [
     cs_tac_0pr | 名残浦の細身金具 | 名細金具 | cs_tac.19 #6a7180 #82d3d5 *bird | 710 | 1 | 海沿いの作業場で仕上げた。すぐに構えられるが、照準が戻りにくい。 | slot=tac fits=long kg=0.19 han=18 rec=-11 mov=-11 stl=-15 mount
     cs_tac_0ps | 西堤の片脚金具 | 西片金具 | cs_tac.15 #6d7b92 #a5d4ad *dot | 1750 | 2 | 船具屋の棚に長く置かれていた。すぐに構えられるが、一発ごとに狙いが散る。 | slot=tac fits=long kg=0.23 mov=12 rld=5 han=14 acc=-14 rel=-5 mount
     cs_tac_0pt | 深瀬の台座金具 | 深台金具 | cs_tac.28 #887158 #d9d5fe *anchor | 6000 | 3 | 油染みの荷札が古さを語る。次の狙いをすぐに定められるが、撃つと強く跳ねる。 | slot=tac fits=hand kg=0.04 rld=10 stl=11 mov=9 rec=5 acc=-5 mount
-    cs_tac_0pu | 飛沫の横溝金具 | 飛横金具 | cs_tac.61 #406498 #deadaf *drop | 810 | 1 | 旧い型を直して作った。光点で狙う。歩いても狙いがぶれにくいが、撃つと強く跳ねる。 | slot=tac fits=long kg=0.1 mov=9 rel=9 han=-8 rec=7 laser=1 mount
+    cs_tac_0pu | 飛沫の横溝金具 | 飛横金具 | cs_tac.61 #406498 #deadaf *drop | 810 | 1 | 古い型を直して作った。光点で狙う。歩いても狙いがぶれにくいが、撃つと強く跳ねる。 | slot=tac fits=long kg=0.1 mov=9 rel=9 han=-8 rec=7 laser=1 mount
     cs_tac_0pv | 砂時計の板重ね金具 | 砂板金具 | cs_tac.27 #685b65 #82d3d5 *bird | 770 | 1 | 出荷の日に大雨が降った。狙った点に集まるが、照準が戻りにくい。 | slot=tac fits=long kg=0.22 rel=8 rld=8 acc=11 stl=-10 mov=-13 mount
     cs_tac_0pw | 底引きの肉抜き金具 | 底肉金具 | cs_tac.27 #7e7261 #fae59f *crown | 440 | 1 | 渡りの船が浜へ残した。照準がすっと戻るが、一発ごとに狙いが散る。 | slot=tac fits=hand kg=0.22 stl=15 rld=6 rel=-10 acc=-8 mount
     cs_tac_0px | 水脈の丸窓金具 | 水丸金具 | cs_tac.12 #477392 #94cbc3 *crane | 11900 | 4 | 新しい包み紙の端に潮の跡。照準がすっと戻るが、構えるまで一拍かかる。 | slot=tac fits=long kg=0.23 stl=18 acc=14 han=-5 mov=-7 mount
     cs_tac_0py | 織潮の高台金具 | 織高金具 | cs_tac.11 #997050 #d9d5fe *gear | 26200 | 4 | 古い作業日誌の図案を起こした。抜く手が速くなるが、不調が出やすい。 | slot=tac fits=long kg=0.17 han=13 rld=7 acc=11 rel=-6 mount
     cs_tac_0pz | 残月のすそ広金具 | 残す金具 | cs_tac.15 #5a704e #94cbc3 *hex | 10400 | 4 | 出港前の船へ運ぶはずの品。照準がすっと戻るが、構えるまで一拍かかる。 | slot=tac fits=hand kg=0.25 rld=16 stl=16 han=-10 mount
-    cs_tac_0q0 | 麦舟の片脚金具 | 麦片金具 | cs_tac.26 #497264 #eae5ba *eye | 4850 | 3 | 港の決める検査を通った品。歩きながら狙いやすいが、不調が出やすい。 | slot=tac fits=long kg=0.1 mov=15 acc=6 han=9 rel=-8 rec=7 mount
+    cs_tac_0q0 | 麦舟の片脚金具 | 麦片金具 | cs_tac.26 #497264 #eae5ba *eye | 4850 | 3 | 港の検査を通った品。歩きながら狙いやすいが、不調が出やすい。 | slot=tac fits=long kg=0.1 mov=15 acc=6 han=9 rel=-8 rec=7 mount
     cs_tac_0q1 | 岩戸の高台金具 | 岩高金具 | cs_tac.18 #477392 #e5ae59 *mount | 1800 | 2 | 海霧の切れ間を縫って運び込んだ。まとまりが良いが、構えるまで一拍かかる。 | slot=tac fits=long kg=0.18 mov=12 acc=14 han=-12 rec=7 mount
     cs_tac_0q2 | 帆綱の平台金具 | 帆平金具 | cs_tac.11 #a98557 #e9ce88 *bars | 1050 | 1 | 保管箱には小さな潮だまりの跡。次の狙いをすぐに定められるが、構えるまで一拍かかる。 | slot=tac fits=hand kg=0.08 stl=13 rel=9 han=-9 rec=5 mount
     cs_tac_0q3 | 砂舟の平台金具 | 砂平金具 | cs_tac.19 #406498 #79bdf1 *crane | 1700 | 2 | 倉の床板の下から出てきた。歩きながら狙いやすいが、不調が出やすい。 | slot=tac fits=long kg=0.24 mov=9 rec=-5 acc=5 rel=-13 mount
-    cs_tac_0q4 | 飛沫の穴あき金具 | 飛穴金具 | cs_tac.5 #835245 #e9ce88 *drop | 18400 | 4 | 旧い型を直して作った。歩きながら狙いやすいが、構えるまで一拍かかる。 | slot=tac fits=long kg=0.22 rel=13 mov=16 han=-5 mount
+    cs_tac_0q4 | 飛沫の穴あき金具 | 飛穴金具 | cs_tac.5 #835245 #e9ce88 *drop | 18400 | 4 | 古い型を直して作った。歩きながら狙いやすいが、構えるまで一拍かかる。 | slot=tac fits=long kg=0.22 rel=13 mov=16 han=-5 mount
     cs_tac_0q5 | 残月の鉄橋金具 | 残鉄金具 | cs_tac.30 #546551 #79bdf1 *hex | 22400 | 4 | 出港前の船へ運ぶはずの品。歩いても狙いがぶれにくいが、装填に時間がかかる。 | slot=tac fits=hand kg=0.21 mov=12 han=12 acc=5 rld=-5 mount
     cs_tac_0q6 | 霧明けの穴あき金具 | 霧穴金具 | cs_tac.21 #6e627d #fca34e *moon | 360 | 1 | 橋のたもとの工員が分けてくれた。次の狙いをすぐに定められるが、装填に時間がかかる。 | slot=tac fits=long kg=0.23 mov=7 rel=8 stl=8 rld=-10 han=-14 mount
     cs_tac_0q7 | 波頭の滑り止め金具 | 波滑金具 | cs_tac.28 #835245 #79bdf1 *wave | 320 | 1 | 夜明けの船荷に紛れていた。歩いても狙いがぶれにくいが、撃つと強く跳ねる。 | slot=tac fits=long kg=0.25 mov=10 han=7 rel=-9 rec=9 mount
@@ -975,7 +975,7 @@ export default [
     cs_tac_0qy | 潮輪の穴あき金具 | 潮穴金具 | cs_tac.10 #477392 #c1e4be *cat | 1500 | 2 | 船頭が代金の代わりに置いていった。抜く手が速くなるが、照準が戻りにくい。 | slot=tac fits=long kg=0.22 han=11 rel=9 rld=-6 stl=-5 mount
     cs_tac_0qz | 港外の鉄橋金具 | 港鉄金具 | cs_tac.22 #6e627d #d4e9f7 *sun | 2600 | 2 | 川を下って浜へ届く。次の狙いをすぐに定められるが、歩くと狙いが散る。 | slot=tac fits=hand kg=0.26 han=11 stl=15 rel=12 rec=15 mov=-6 mount
     cs_tac_0r0 | 砂舟の台座金具 | 砂台金具 | cs_tac.27 #6d7b92 #eb886b *crane | 4550 | 3 | 倉の床板の下から出てきた。照準がすっと戻るが、装填に時間がかかる。 | slot=tac fits=long kg=0.18 stl=18 han=9 rld=-11 mount
-    cs_tac_0r1 | 飛沫の横付け金具 | 飛横金具 | cs_tac.25 #6d7b92 #eb886b *drop | 690 | 1 | 旧い型を直して作った。抜く手が速くなるが、一発ごとに狙いが散る。 | slot=tac fits=long kg=0.21 stl=10 mov=8 han=11 rec=6 acc=-15 mount
+    cs_tac_0r1 | 飛沫の横付け金具 | 飛横金具 | cs_tac.25 #6d7b92 #eb886b *drop | 690 | 1 | 古い型を直して作った。抜く手が速くなるが、一発ごとに狙いが散る。 | slot=tac fits=long kg=0.21 stl=10 mov=8 han=11 rec=6 acc=-15 mount
     cs_tac_0r2 | 底引きの帯留め金具 | 底帯金具 | cs_tac.19 #88764a #deadaf *crown | 380 | 1 | 渡りの船が浜へ残した。撃った時の跳ねが浅いが、歩くと狙いが散る。 | slot=tac fits=hand kg=0.25 rld=9 rec=-11 mov=-14 rel=-7 mount
     cs_tac_0r3 | 波頭の伸び脚金具 | 波伸金具 | cs_tac.25 #685b65 #eb886b *wave | 9000 | 3 | 夜明けの船荷に紛れていた。不調を起こしにくいが、照準が戻りにくい。 | slot=tac fits=long kg=0.06 rel=13 han=9 mov=11 stl=-13 mount
     cs_tac_0r4 | 南岸の細身金具 | 南細金具 | cs_tac.41 #784b43 #f59465 *cat | 3800 | 2 | 荷札には入港の印が二つ。光点で狙う。撃った時の跳ねが浅いが、歩くと狙いが散る。 | slot=tac fits=long kg=0.07 han=10 rec=-14 stl=5 rel=-10 mov=-9 laser=1 mount
@@ -988,7 +988,7 @@ export default [
     cs_tac_0rb | 帆綱の石畳金具 | 帆石金具 | cs_tac.25 #353b45 #e9ce88 *bars | 50500 | 5 | 保管箱には小さな潮だまりの跡。すばやく弾を替えられるが、不調が出やすい。 | slot=tac fits=hand kg=0.21 rld=13 acc=10 han=12 rel=-5 mount
     cs_tac_0rc | 明け浜の片脚金具 | 明片金具 | cs_tac.51 #465c67 #96d0d4 *tri | 790 | 1 | 船から船へと渡り歩いた。光点で狙う。歩きながら狙いやすいが、構えるまで一拍かかる。 | slot=tac fits=long kg=0.07 stl=7 rel=6 mov=8 han=-9 rld=-11 laser=1 mount
     cs_tac_0rd | 千鳥の格子金具 | 千格金具 | cs_tac.20 #497264 #deadaf *key | 320 | 1 | 時化で遅れていた荷の一つ。まとまりが良いが、構えるまで一拍かかる。 | slot=tac fits=long kg=0.12 rel=9 acc=9 mov=5 han=-14 stl=-14 mount
-    cs_tac_0re | 貝殻の斜め金具 | 貝斜金具 | cs_tac.21 #685b65 #deadaf *tower | 890 | 1 | 積み荷には目印の白い糸が結ばれる。次の狙いをすぐに定められるが、不調が出やすい。 | slot=tac fits=hand kg=0.06 mov=11 stl=16 han=-8 rel=-15 mount
+    cs_tac_0re | 貝殻の斜め金具 | 貝斜金具 | cs_tac.21 #685b65 #deadaf *tower | 890 | 1 | 目印に白い糸が結んである。次の狙いをすぐに定められるが、不調が出やすい。 | slot=tac fits=hand kg=0.06 mov=11 stl=16 han=-8 rel=-15 mount
     cs_tac_0rf | 緑湾の石畳金具 | 緑石金具 | cs_tac.15 #477476 #deadaf *anchor | 3650 | 2 | 倉持ちの船主の特注品。照準がすっと戻るが、装填に時間がかかる。 | slot=tac fits=long kg=0.13 stl=17 rec=-9 mov=9 acc=-10 rld=-11 mount
     cs_tac_0rg | 夕映の中空金具 | 夕中金具 | cs_tac.4 #425262 #96d0d4 *note | 1650 | 2 | 引き揚げ船の整備班に好まれた。すばやく弾を替えられるが、照準が戻りにくい。 | slot=tac fits=long kg=0.16 rld=10 han=9 rel=6 stl=-15 mount
     cs_tac_0rh | 千鳥の伸び脚金具 | 千伸金具 | cs_tac.31 #60738a #e9ce88 *key | 4000 | 3 | 時化で遅れていた荷の一つ。不調を起こしにくいが、撃つと強く跳ねる。 | slot=tac fits=hand kg=0.27 rel=18 rld=14 stl=-6 rec=8 mount
@@ -996,9 +996,9 @@ export default [
     cs_tac_0rj | 夕貝の滑り止め金具 | 夕滑金具 | cs_tac.28 #927053 #d9d5fe *moon | 1050 | 1 | 夜市にだけ荷を出す職人の品。歩きながら狙いやすいが、不調が出やすい。 | slot=tac fits=long kg=0.09 mov=11 acc=8 rld=-7 rel=-9 mount
     cs_tac_0rk | 銀笛の二股金具 | 銀二金具 | cs_tac.21 #655446 #e5ae59 *wave | 4050 | 3 | あの夜、波止場に残された一品。照準がすっと戻るが、歩くと狙いが散る。 | slot=tac fits=hand kg=0.24 stl=9 rel=9 han=8 mov=-9 mount
     cs_tac_0rl | 黒瀬の平台金具 | 黒平金具 | cs_tac.29 #497264 #79bdf1 *paw | 1500 | 2 | 浮き桟橋の定番品。抜く手が速くなるが、照準が戻りにくい。 | slot=tac fits=long kg=0.22 mov=13 han=15 acc=-10 stl=-8 mount
-    cs_tac_0rm | 飛沫の段付き金具 | 飛段金具 | cs_tac.24 #4d7569 #d4e9f7 *drop | 12200 | 4 | 旧い型を直して作った。狙った点に集まるが、照準が戻りにくい。 | slot=tac fits=long kg=0.15 mov=16 acc=16 stl=-15 mount
+    cs_tac_0rm | 飛沫の段付き金具 | 飛段金具 | cs_tac.24 #4d7569 #d4e9f7 *drop | 12200 | 4 | 古い型を直して作った。狙った点に集まるが、照準が戻りにくい。 | slot=tac fits=long kg=0.15 mov=16 acc=16 stl=-15 mount
     cs_tac_0rn | 油桟橋の板重ね金具 | 油板金具 | cs_tac.14 #5b7374 #fae59f *star4 | 53100 | 5 | 月に一便の小船で届く。まとまりが良いが、不調が出やすい。 | slot=tac fits=hand kg=0.21 han=13 mov=10 acc=16 rel=-12 mount
-    cs_tac_0ro | 麦舟の横付け金具 | 麦横金具 | cs_tac.10 #784b43 #eae5ba *eye | 430 | 1 | 港の決める検査を通った品。動作が安定するが、装填に時間がかかる。 | slot=tac fits=long kg=0.11 han=11 rel=15 rec=15 rld=-6 mount
+    cs_tac_0ro | 麦舟の横付け金具 | 麦横金具 | cs_tac.10 #784b43 #eae5ba *eye | 430 | 1 | 港の検査を通った品。動作が安定するが、装填に時間がかかる。 | slot=tac fits=long kg=0.11 han=11 rel=15 rec=15 rld=-6 mount
     cs_tac_0rp | 千鳥のすそ広金具 | 千す金具 | cs_tac.11 #784b43 #deadaf *key | 1350 | 1 | 時化で遅れていた荷の一つ。歩いても狙いがぶれにくいが、撃つと強く跳ねる。 | slot=tac fits=long kg=0.13 rel=10 rld=5 mov=12 stl=-12 rec=6 mount
     cs_tac_0rq | 造船台の滑り止め金具 | 造滑金具 | cs_tac.14 #784b43 #e5ae59 *band | 320 | 1 | 埠頭の仲買が押さえた品。装填が速いが、撃つと強く跳ねる。 | slot=tac fits=hand kg=0.27 rld=15 mov=10 rec=14 rel=-10 mount
     cs_tac_0rr | 砂舟の片脚金具 | 砂片金具 | cs_tac.17 #6d7b92 #d4e9f7 *crane | 38200 | 5 | 倉の床板の下から出てきた。歩いても狙いがぶれにくいが、不調が出やすい。 | slot=tac fits=long kg=0.26 mov=16 acc=13 han=10 stl=-7 rel=-7 mount
@@ -1006,7 +1006,7 @@ export default [
     cs_tac_0rt | 銀笛の低床金具 | 銀低金具 | cs_tac.21 #927053 #f59465 *wave | 580 | 1 | あの夜、波止場に残された一品。抜く手が速くなるが、装填に時間がかかる。 | slot=tac fits=hand kg=0.12 han=9 rec=-7 rld=-15 mount
     cs_tac_0ru | 夜波の片脚金具 | 夜片金具 | cs_tac.17 #346b77 #94cbc3 *crab | 33000 | 5 | 桟橋の朝市に並ぶ品。歩きながら狙いやすいが、構えるまで一拍かかる。 | slot=tac fits=long kg=0.1 mov=15 rec=-11 rld=5 han=-6 mount
     cs_tac_0rv | 雲間の格子金具 | 雲格金具 | cs_tac.34 #7c5853 #c1e4be *star4 | 4050 | 3 | その昔、灯台行きの船に積まれた。光点で狙う。狙った点に集まるが、装填に時間がかかる。 | slot=tac fits=long kg=0.18 rel=10 acc=10 han=5 rld=-15 laser=1 mount
-    cs_tac_0rw | 麦舟の穴あき金具 | 麦穴金具 | cs_tac.1 #60738a #a5d4ad *eye | 2250 | 2 | 港の決める検査を通った品。不調を起こしにくいが、構えるまで一拍かかる。 | slot=tac fits=hand kg=0.12 rel=16 rec=-9 han=-9 stl=-6 mount
+    cs_tac_0rw | 麦舟の穴あき金具 | 麦穴金具 | cs_tac.1 #60738a #a5d4ad *eye | 2250 | 2 | 港の検査を通った品。不調を起こしにくいが、構えるまで一拍かかる。 | slot=tac fits=hand kg=0.12 rel=16 rec=-9 han=-9 stl=-6 mount
     cs_tac_0rx | 緑湾の舟底金具 | 緑舟金具 | cs_tac.26 #546567 #fca34e *anchor | 2100 | 2 | 倉持ちの船主の特注品。次の狙いをすぐに定められるが、装填に時間がかかる。 | slot=tac fits=long kg=0.07 stl=14 acc=5 rld=-9 mount
     cs_tac_0ry | 砂舟の伸び脚金具 | 砂伸金具 | cs_tac.25 #406498 #79bdf1 *crane | 560 | 1 | 倉の床板の下から出てきた。不調を起こしにくいが、装填に時間がかかる。 | slot=tac fits=long kg=0.23 rel=11 rec=-8 rld=-8 stl=-10 mount
     cs_tac_0rz | 潮輪の石畳金具 | 潮石金具 | cs_tac.47 #60738a #e5ae59 *cat | 22200 | 4 | 船頭が代金の代わりに置いていった。光点で狙う。動作が安定するが、歩くと狙いが散る。 | slot=tac fits=hand kg=0.21 rel=12 stl=11 rec=-9 mov=-9 laser=1 mount

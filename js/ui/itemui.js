@@ -11,7 +11,7 @@ import { handoverList, ownedItems } from '../game/profile.js';
 import { isMarked, setMarked, setStates } from '../game/dex.js';
 import { findTags } from '../game/shop.js';
 import { levelData, MODULE_IDS, moduleLevel } from '../game/hideout.js';
-import { CALIBER_NAMES, CAT_NAMES, RARITY_NAMES, TYPE_NAMES } from '../data/items.js';
+import { CALIBER_NAMES, RARITY_NAMES } from '../data/items.js';
 import { WCLASS } from '../data/gunsys.js';
 import { CONTAINERS, LOOT_TABLES, TAG_TABLES } from '../data/loot.js';
 import { VAULT_BY_ID } from '../data/vaults.js';
@@ -24,12 +24,12 @@ import { BARTER } from '../data/barter.js';
 import { ALL_TASKS } from '../data/tasks.js';
 import { SETS } from '../data/sets.js';
 import { NET_TABLES, RECIPES } from '../data/hideout.js';
-import { factRows, fitsText, gunBars, gunsFor, hands, usesOf } from './itemfacts.js';
+import { factRows, fitsText, goodsName, gunBars, gunsFor, hands, usesOf } from './itemfacts.js';
 import { nm, ph, tx } from './dialog.js';
 import { itemImg, safe, sheet, svg } from './kitui.js';
 
 /** 「突撃銃」 of a gun, 「貴金属・宝石」 of goods: the finest word there is for the kind of an item. */
-export const kindName = (d) => (d.type === 'weapon' ? WCLASS[d.wclass].name : CAT_NAMES[d.cat] || TYPE_NAMES[d.type] || '');
+export const kindName = (d) => (d.type === 'weapon' ? WCLASS[d.wclass].name : goodsName(d));
 export const rarityTag = (d) => '<span class="rar r' + d.rarity + '">' + esc(RARITY_NAMES[d.rarity] || '') + '</span>';
 /** How many the player has, wherever they lie (rounds count singly). */
 export function ownedCount(p, id) {

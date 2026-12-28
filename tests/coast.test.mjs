@@ -10,15 +10,21 @@ import { COAST } from '../js/data/coast.js';
 import { ITEMS } from '../js/data/items.js';
 import { PAGES } from '../js/data/dexpages.js';
 import { MAPS } from '../js/data/maps.js';
-import { SIGNAL_TASKS } from '../js/data/tasks.js';
+import { ALL_TASKS, SIGNAL_TASKS } from '../js/data/tasks.js';
+import { BROKER } from '../js/data/traders.js';
 import { LOCK_BY_ID } from '../js/data/locks.js';
-import { newProfile, buy } from '../js/game/profile.js';
+import { CONTAINERS, SUPPLY_CRATE } from '../js/data/loot.js';
+import { newProfile, buy, handoverList, isHotItem } from '../js/game/profile.js';
 import { autoPlace, makeGrid, pouchRefuses } from '../js/game/inventory.js';
 import { def, newItem, itemWeight } from '../js/game/itemutil.js';
 import { dexAdd, dexCode, inDex } from '../js/game/dex.js';
 import { gunDef, partFits } from '../js/game/gun.js';
+import { CALIBERS } from '../js/data/gunsys.js';
 import { contentsOf, unseal } from '../js/game/unseal.js';
 import { fitsOwned, marketGroup, marketOffer, marketLevel } from '../js/game/coastshop.js';
+import { factRows, usesOf } from '../js/ui/itemfacts.js';
+import { facets } from '../js/ui/invlist.js';
+import { kindName } from '../js/ui/itemui.js';
 
 const all = Object.values(ITEMS);
 const boxes = COAST.filter(d => d.parcel);
@@ -104,6 +110,34 @@ test('every sealed kit has a unique bill of goods. No nesting, gated weapons, ma
   }
   assert.equal(guns, 361);
   assert.equal(seen.size, 1698 + 189);
+});
+
+test('a carton names its calibre as the guns and the rounds in it do', () => {
+  for (const d of group('rounds')) {
+    const cal = CALIBERS[def(d.parcel[0].id).caliber].name;
+    assert.ok(d.name.startsWith(cal + '・'), d.name + ' / ' + cal);
+  }
+});
+
+test('what is still sealed counts as no kind of goods: the card says so, and no job for parts, no demand and no filter takes it', () => {
+  const p = newProfile(), lunch = boxes.find(d => marketGroup(d) === 'kits' && d.rarity < 5), rounds = group('rounds')[0];
+  for (const d of boxes) {
+    const word = marketGroup(d) === 'rounds' ? '弾薬箱' : '封入品';
+    assert.equal(kindName(d), word, d.id);
+    assert.deepEqual(factRows(newItem(d.id)).filter(r => r.k === '種類').map(r => r.v), [word], d.id);
+  }
+  const jobs = ALL_TASKS.filter(t => t.goal.cat);
+  assert.ok(jobs.some(t => t.goal.cat === lunch.cat));
+  for (const t of jobs) {
+    const real = all.find(d => !d.coast && d.cat === t.goal.cat && d.rarity < 5);
+    p.stash.items = [];
+    for (const d of [lunch, rounds, real]) assert.ok(autoPlace(p.stash, newItem(d.id)));
+    p.tasks[t.id] = { state: 'active', progress: 0 };
+    assert.deepEqual(handoverList(p, t), [real.id], t.id);
+    assert.ok(usesOf(p, real.id).some(u => u.id === t.id) && !usesOf(p, lunch.id).some(u => u.kind === 'task'), t.id);
+  }
+  for (p.flags.demand = 0; p.flags.demand < BROKER.hotCats.length * 3; p.flags.demand += 3) assert.ok(!isHotItem(p, lunch.id) && !isHotItem(p, rounds.id));
+  assert.ok(facets([newItem(lunch.id), newItem(rounds.id)]).cats.every(r => r[2] === 0));
 });
 
 test('open all 1,887 boxes, including split stacks. Each item lands in the warehouse once and is discovered', () => {
@@ -212,6 +246,9 @@ test('coastal marks point to real boxes on the right coast. Equipment has distin
       assert.equal(d.points.length, new Set(d.points).size);
       for (const id of d.points) assert.equal(LOCK_BY_ID[id].map, d.map);
     } else assert.ok(d.survey === 'near' || (d.survey && [38, 68, 105].includes(d.radius)));
+    // a gauge calls what it looks for by the name that stands on the thing itself
+    const thing = d.survey === 'supply' ? SUPPLY_CRATE.name : CONTAINERS[d.survey]?.name;
+    if (thing) assert.ok(d.desc.includes(thing), d.name + ' / ' + thing);
   }
   for (const d of group('blade')) assert.ok(d.blade && d.pick && d.uses > 1);
   for (const d of group('throw')) assert.ok(d.cast && d.thr >= 13);
@@ -235,6 +272,31 @@ test('the ten market categories are available as one discovery chapter, without 
   assert.equal(dexRows(p, { ...q, q: d.name }).filter(r => r.d.id === d.id).length, 0);
   dexAdd(p, [d.id]);
   assert.equal(dexRows(p, { ...q, q: d.name })[0].d.id, d.id);
+});
+
+test('short names are whole words: they label the strike button in a raid and the list of marks on the map', () => {
+  for (const [name, word] of [['船大工の斧', '斧'], ['鉄のくさび', 'くさび'], ['危険区図', '危険図'], ['西中区図', '西中図'], ['東中区図', '東中図']]) {
+    const list = COAST.filter(d => d.name.endsWith(name));
+    assert.ok(list.length >= 4, name);
+    for (const d of list) assert.ok(d.short.endsWith(word), d.name + ' → ' + d.short);
+  }
+  const guides = [...group('chart'), ...group('scope')];
+  assert.equal(new Set(guides.map(d => d.short)).size, guides.length);
+});
+
+test('the drawing of a close-combat tool shows the shape its name speaks of', () => {
+  // js/render/ico_coastkit.js draws by iv >> 3: 0, 1 and 3 a slim blade, 2 a broad one, 4 an axe head, 5 and up a hook or bar
+  const shapes = [[/斧|おの/, [4]], [/なた$/, [2]], [/切り$|小刀$|包丁$/, [0, 1, 3]], [/かぎ$|鉤$|かき$|棒$|くぎ抜き$/, [5, 6, 7, 8]]];
+  let seen = 0;
+  for (const d of group('blade')) for (const [word, forms] of shapes) if (word.test(d.name)) { seen++; assert.ok(forms.includes(d.iv >> 3), d.name + ' .' + d.iv); }
+  assert.equal(seen, 81);   // the rest are wedges
+});
+
+test('a mount is drawn with a lamp exactly when it brings an aiming light', () => {
+  for (const d of group('tac')) {
+    assert.equal(d.iv >= 32, !!d.laser, d.name);
+    assert.equal(/光点/.test(d.desc), !!d.laser, d.name);
+  }
 });
 
 test('the winter crossing keeps the first 3,279 entries and adds exactly three choices per new use reference', () => {
