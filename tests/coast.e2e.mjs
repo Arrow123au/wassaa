@@ -24,7 +24,10 @@ async function ashore(page, touch, click, shot) {
   const chart = COAST.find(d => d.map === 'port' && d.points);
   const blade = COAST.find(d => d.blade && d.blade.reach >= 1.1);
   const press = async action => {
-    if (!touch) { await page.keyboard.press(action === 'map' ? 'm' : 'f'); return; }
+    if (!touch) {
+      await page.waitForFunction(() => window.__fog.Input.state.on);      // as the buttons, the keys of the raid count from the first frame after the map has closed: on a slow machine that is a while
+      await page.keyboard.press(action === 'map' ? 'm' : 'f'); return;
+    }
     await page.waitForSelector('.tc-layer.is-show:not(.is-off) .tc-btn-' + action + ':not(.is-hide)');
     const { x, y } = await page.evaluate(k => window.__fog.Input.getLayout().buttons[k], action);
     await page.touchscreen.tap(x, y);
@@ -107,7 +110,7 @@ async function visit(width, height, full) {
   };
   const settled = () => page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
   const hub = () => page.waitForFunction(() => window.__fogBooted && window.__fog?.G.screen === 'hub');
-  const count = () => page.locator('.cm-filters span').evaluate(e => +e.textContent.replace(/[^0-9]/g, ''));
+  const count = () => page.locator('.cm-filters > span').evaluate(e => +e.textContent.replace(/[^0-9]/g, ''));
   const search = async text => {
     await page.locator('.cm-search input').fill(text); await page.keyboard.press('Enter');
     await settled();

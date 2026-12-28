@@ -81,6 +81,10 @@ const FINGERS = `if (!window.__finger) { const under = new Map(); window.__finge
   const far = 58 * (Math.min(innerWidth, innerHeight) >= 700 ? 1.15 * (+document.documentElement.style.getPropertyValue('--z') || 1) : 1);   // the sticks of an iPad are drawn larger
 `;
 
+// Under white-space: nowrap Chromium still breaks a line at <wbr>, and Safari does not: a label that fits there can stick out of its button here.
+const CUT = `return [...document.querySelectorAll('#scr-hub button, #scr-hub select, #scr-hub summary')].filter((e) => e.clientWidth && (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 3))
+  .map((e) => e.className + ' ' + e.textContent.trim().slice(0, 30));`;
+
 async function play(width, height, driverPort) {
   const w = await open(width, height, driverPort), t0 = Date.now(), base = 'http://localhost:' + port + '/index.html?dev=1&seed=73&god';
   const booted = async (screen) => {
@@ -109,6 +113,13 @@ async function play(width, height, driverPort) {
         for (let q = e.parentElement; q; q = q.parentElement) if (/auto|scroll|hidden/.test(getComputedStyle(q).overflowX)) return false;
         return true; }).map((e) => e.className + ' ' + e.textContent.trim().slice(0, 30));`);
       assert.deepEqual(out, [], tab + ': inside the window');
+      assert.deepEqual(await w.js(CUT), [], tab + ': every label fits into its button');
+      if (tab !== 'trade') continue;
+      await w.click('.tr-mode [data-v="coast"]');
+      await w.until('document.querySelector(".cm-row")');
+      await sleep(350);
+      await w.shot('coast');
+      assert.deepEqual(await w.js(CUT), [], '沿岸市: every label fits into its button');
     }
     const place = () => w.js('return JSON.stringify(window.__fog.G.profile.stash.items.map((e) => [e.it.u, e.x, e.y]).sort())');
     const from = await w.js('const r = document.querySelector(".ist-scroll .ii").getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2];');

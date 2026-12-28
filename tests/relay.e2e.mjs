@@ -46,7 +46,10 @@ async function trip(width, height, number, slot) {
   page.setDefaultTimeout(22000);
   const hit = s => touch ? page.locator(s).tap() : page.locator(s).click();
   const act = async (name, key) => {
-    if (!touch) return page.keyboard.press(key);
+    if (!touch) {
+      await page.waitForFunction(() => window.__fog.Input.state.on);      // as the buttons, the keys of the raid count from the first frame after the map has closed: on a slow machine that is a while
+      return page.keyboard.press(key);
+    }
     await page.waitForSelector('.tc-layer.is-show:not(.is-off) .tc-btn-' + name + ':not(.is-hide)');
     const { x, y } = await page.evaluate(n => window.__fog.Input.getLayout().buttons[n], name);
     await page.touchscreen.tap(x, y);
@@ -138,7 +141,7 @@ async function trip(width, height, number, slot) {
       assert.ok((await page.locator('.hm-h.relay').textContent()).includes(item.name));
       assert.equal(await page.locator('.hm-h.dive').count(), 1, 'the investigation beside it');
       if (step) await photo('map');
-      if (touch) await hit('.hm-x'); else await act('map', 'm');
+      if (touch) await hit('.hm-x'); else await page.keyboard.press('m');
       await page.waitForSelector('.hm-dive', { state: 'hidden' });
       if (!step) {
         // the arrow goes on to the investigation, the button on the map comes back to the parcel

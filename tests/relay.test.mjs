@@ -14,6 +14,7 @@ import { Raid } from '../js/raid/raid.js';
 import { guidePin, guidePins, handleRelay, relayTarget } from '../js/raid/relay.js';
 import { worldHash } from '../js/raid/party.js';
 import { diveRoute } from '../js/ui/signalnav.js';
+import { pages } from './copages.mjs';
 
 function profile(level = 12) {
   const p = newProfile();
@@ -241,4 +242,28 @@ test('an active investigation remains accessible, and a route does not change ro
     assert.equal(group[2].relay.step, 0);
     assert.equal(group[3].relay, null);
   }
+});
+
+test('three people over the line: everybody carries his own parcel, two of them the same, and each is stamped for his own way out', () => {
+  const ids = ['relay_01a', 'relay_01a', 'relay_01b'], w = pages(3, { calm: true, kit: (p, seat) => { bookRelay(p, ids[seat]); beginRaid(p); } }), [a, b, c] = w.pages;
+  const goods = () => w.pages.map(({ raid }) => JSON.stringify(raid.containers.map((x) => [x.id, x.opened, x.grid.items.map((e) => e.it.id)]))), steps = () => w.pages.map((p) => p.raid.relay.step);
+  const press = (p) => { const { to } = p.raid.relay; w.put(p.me, to.x, to.y); w.run(0.3); p.input.press('interact'); w.run(0.3); };
+  w.run(2);
+  const was = goods();
+  assert.equal(new Set(was).size, 1);
+  assert.deepEqual(w.pages.map((p) => p.raid.relay.item.id), ids);
+  // the first has the lid open while the second lifts the same parcel from it
+  press(a); assert.deepEqual(steps(), [1, 0, 0]);
+  a.input.press('interact'); w.run(1); assert.ok(a.raid.looting, 'the box behind the parcel can be searched at once');
+  press(b); assert.deepEqual(steps(), [1, 1, 0]);
+  assert.ok(a.raid.looting && !b.raid.looting);
+  a.raid.closeLoot(); w.run(0.5);
+  press(c); press(b); press(a); press(c); assert.deepEqual(steps(), [2, 2, 2]);
+  assert.deepEqual(goods().map((g) => JSON.parse(g).map((x) => x[2])), was.map((g) => JSON.parse(g).map((x) => x[2])), 'nothing has moved in or out of a box');
+  // one gets out, one lies dead, one gets out later
+  const out = (p) => { const ex = p.raid.extracts.find((e) => e.open && e.kind === 'always'); w.put(p.me, ex.x + ex.w / 2, ex.y + ex.h / 2); assert.ok(w.until(() => p.raid.result, 20) !== null); };
+  out(a); c.raid.end('dead'); w.run(1); out(b);
+  const ends = w.pages.map((p) => applyRaidResult(p.profile, p.raid.result).relay);
+  assert.deepEqual(ends.map((e) => [e.item.id, e.stamped]), [['relay_01a', true], ['relay_01a', true], ['relay_01b', false]]);
+  assert.deepEqual(w.pages.map((p) => [...receipts(p.profile)]), [['relay_01a'], ['relay_01a'], []]);
 });

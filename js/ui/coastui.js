@@ -83,14 +83,14 @@ export function coastHTML(p, guns) {
   const main = '<div class="cm-search">' +
     '<input type="search" aria-label="沿岸市で探す" enterkeyhint="search" placeholder="品名・口径・効果" maxlength="48" value="' + esc(query.text) + '">' +
     '<select aria-label="品の種類">' + groups.map(option).join('') + '</select></div>' +
-    '<div class="cm-filters">' + toggle('ready', '買える品') + toggle('fit', '手持ちの<wbr>銃に合う') + '<span aria-live="polite"></span></div>' +
+    '<div class="cm-filters">' + toggle('ready', '買える品') + toggle('fit', ph('手持ちの|銃に合う')) + '<span aria-live="polite"></span></div>' +
     '<div class="tr-list scroll cm-list" data-sk="coast">' + hint + '<div class="tr-win"></div><p class="empty" hidden>' + ph('合う品がない。|条件を減らしてみよう') + '</p></div>';
   const side = '<div class="cm-side"><b>沿岸市</b><span>港に届く ' + fmt(COAST.length) +
     ' 点</span><p>' + tx('品を選んで注文すると倉庫に届く。箱は倉庫で中身を確かめてから開けよう。') + '</p></div>';
   return { main, side, mount(pane) {
     const input = pane.querySelector('.cm-search input'), group = pane.querySelector('.cm-search select');
     const host = pane.querySelector('.cm-list'), box = host.querySelector('.tr-win'), empty = host.querySelector('.empty');
-    const count = pane.querySelector('.cm-filters span');
+    const count = pane.querySelector('.cm-filters > span');
     let live = null, later;
     function draw() {
       if (live) {

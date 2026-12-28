@@ -27,7 +27,10 @@ async function route(map, width, height) {
   const until = (f, a) => page.waitForFunction(f, a);
   const tap = s => touch ? page.locator(s).first().tap() : page.locator(s).first().click();
   const press = async action => {
-    if (!touch) { await page.keyboard.press(action === 'map' ? 'm' : 'f'); return; }
+    if (!touch) {
+      await until(() => window.__fog.Input.state.on);      // as the buttons, the keys of the raid count from the first frame after the map has closed: on a slow machine that is a while
+      await page.keyboard.press(action === 'map' ? 'm' : 'f'); return;
+    }
     await page.waitForSelector('.tc-layer.is-show:not(.is-off) .tc-btn-' + action + ':not(.is-hide)');
     const { x, y } = await ev(a => window.__fog.Input.getLayout().buttons[a], action);
     await page.touchscreen.tap(x, y);
