@@ -211,11 +211,11 @@ test('依頼: goods that somebody else wants are offered last and not chosen', (
 test('記録: a raid adds locks, time outside, heads, the farthest kill and the guns; old saves get the fields', () => {
   const p = newProfile();
   beginRaid(p);
-  applyRaidResult(p, { state: 'extracted', map: 'port', kills: { stray: 2 }, xp: 0, switches: [], time: 754.4, unlocked: 3, lootValue: 0, log: [['stray', 'smg', 1, 12], ['stray', 'throw', 0, 21]] }, { net: false });
+  applyRaidResult(p, { state: 'extracted', map: 'port', kills: { stray: 3 }, xp: 0, switches: [], time: 754.4, unlocked: 3, lootValue: 0, log: [['stray', 'smg', 1, 12], ['stray', 'throw', 0, 21], ['stray', 'blade', 0, 1]] }, { net: false });
   const s = p.stats;
-  assert.deepEqual([s.unlocked, s.time, s.heads, s.far, s.guns], [3, 754, 1, 21, { smg: 1, throw: 1 }]);
+  assert.deepEqual([s.unlocked, s.time, s.heads, s.far, s.guns], [3, 754, 1, 21, { smg: 1, throw: 1, blade: 1 }]);
   const html = text(statsHTML(p));
-  for (const w of ['3か所', '霧の中に12分', '短機関銃', '投げ物', '最も遠い一発 21m']) assert.ok(html.includes(w), w);
+  for (const w of ['3か所', '霧の中に12分', '短機関銃', '投げ物', '近接用具', '最も遠い一発 21m']) assert.ok(html.includes(w), w);
   const old = newProfile();
   for (const k of ['unlocked', 'time', 'heads', 'far', 'guns']) delete old.stats[k];
   assert.deepEqual(migrate(old).stats.guns, {});

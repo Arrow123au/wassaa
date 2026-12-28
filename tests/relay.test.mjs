@@ -11,7 +11,7 @@ import { activeRelay, bookRelay, receipts } from '../js/game/relay.js';
 import { pinDive, activeDive } from '../js/game/dive.js';
 import { newProfile, migrate, beginRaid, applyRaidResult, recoverInterruptedRaid } from '../js/game/profile.js';
 import { Raid } from '../js/raid/raid.js';
-import { guidePin, handleRelay, relayTarget } from '../js/raid/relay.js';
+import { guidePin, guidePins, handleRelay, relayTarget } from '../js/raid/relay.js';
 import { worldHash } from '../js/raid/party.js';
 import { diveRoute } from '../js/ui/signalnav.js';
 
@@ -192,14 +192,37 @@ test('all 42 earlier receipts still leave 24 new choices, with a route after cop
   assert.equal(PARCELS.filter(x => !receipts(q.p).has(x.id)).length, 23);
 });
 
+test('whoever walks up to one of the 132 lids is offered the parcel first, not the box', () => {
+  for (const item of PARCELS) {
+    const p = profile(); assert.ok(bookRelay(p, item.id));
+    const r = start(p);
+    for (const step of [0, 1]) {
+      const { box, to } = r.relay, x = (to.x - box.x) / TILE, y = (to.y - box.y) / TILE;
+      let first = null;
+      for (let d = 90; d > TILE && !first; d -= 2) {
+        const at = { x: box.x + x * d, y: box.y + y * d };
+        if (!r.map.walkable(Math.floor(at.x / TILE), Math.floor(at.y / TILE))) continue;
+        moveTo(r, at);
+        if (r.interactTarget?.obj === box) first = r.interactTarget.type;
+      }
+      assert.equal(first, step ? 'deliver' : 'collect', item.id);
+      act(r, step);
+    }
+  }
+});
+
 test('an active investigation remains accessible, and a route does not change rolls or public state', () => {
   const p = profile(), file = DIVES.find(x => x.map === 'port' && !x.need);
   assert.ok(pinDive(p, file.id));
   bookRelay(p, PARCELS[1].id);
   const r = start(p);
   assert.ok(r.dive && !r.dive.tracking);
-  act(r, 0); act(r, 1);
+  assert.deepEqual(guidePins(r), [r.relay, r.dive], 'both have a pin, the parcel first');
+  act(r, 0);
+  assert.deepEqual(guidePins(r), [r.relay, r.dive]);
+  act(r, 1);
   assert.equal(guidePin(r), r.dive);
+  assert.deepEqual(guidePins(r), [r.dive]);
   assert.ok(r.dive.tracking && diveRoute(r)?.pts.length);
   finish(r);
   assert.equal(activeDive(p).id, file.id);

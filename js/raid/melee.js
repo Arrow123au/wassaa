@@ -1,6 +1,8 @@
 // The normal interaction button doubles as a close strike when facing an enemy.
 // It stays on the target during recovery so a second tap cannot open a nearby crate.
+// Nor does loading hide it: that is when he comes close. The strike breaks it off, as changing guns does.
 import { TILE } from '../config.js';
+import { emit } from '../core/events.js';
 import { def } from '../game/itemutil.js';
 import { allItems } from '../game/inventory.js';
 
@@ -9,7 +11,7 @@ export const REACH = 1.55, POWER = 44, DENT = .2, SWING = .28;
 export function strikeTarget(raid) {
   const p = raid.player;
   if (!p.hasBlade || raid.trial || raid.quiet > 0 || raid.state !== 'play' || raid.helping || raid.unlocking || raid.looting ||
-      p.dead || p.down || p.away || p.left || (p.busy() && !(p.swing > 0)) || p.stun > 0) return null;
+      p.dead || p.down || p.away || p.left || p.heal || p.swap || p.toss || p.stun > 0) return null;
   let blades, best = null;
   for (const a of raid.enemies) {
     if (!a || a.dead || a.left || a.remote || a.fallen || !raid.hostile(p, a)) continue;
@@ -36,7 +38,7 @@ export function strike(raid, prompt) {
   const hit = strikeTarget(raid);
   if (!hit || hit.obj !== prompt.obj || hit.it !== prompt.it) return false;
   const { it, obj: a, d } = hit, { power, rest } = def(it).blade;
-  p.fireCd = rest; p.swing = SWING; p.sprinting = false;
+  p.fireCd = rest; p.swing = SWING; p.sprinting = false; p.reload = null;
   useCharge(raid, it);
   const ang = Math.atan2(a.y - p.y, a.x - p.x);
   const res = a.takeHit(raid, { dmg: power, pen: 9, armorDmg: DENT, cls: 'blade', m: d / TILE,
@@ -49,7 +51,7 @@ export function strike(raid, prompt) {
 function useCharge(raid, it) {
   const left = (it.q ?? def(it).uses) - 1;
   if (left) it.q = left;
-  else { raid.player.removeCarried(it); raid.onInventoryChanged(); }
+  else { raid.player.removeCarried(it); emit('toast', { msg: def(it).name + 'を使い切った', kind: 'info' }); raid.onInventoryChanged(); }
 }
 
 /** The first fitted insert in a worn rig takes one fifth of a body armour impact. The pellets of one shell (`shot`) are one impact:

@@ -47,15 +47,13 @@ function trail(c, raid, pts, k, color) {
   c.setLineDash([]);
 }
 
-/** A hollow diamond leaves a coincident key number readable. */
-export function drawDiveOnMap(c, raid, k, width, height, keyed) {
-  const d = guidePin(raid);
-  if (!diveTarget(d)) return;
+/** d: the parcel or the investigation. A hollow diamond leaves a coincident key number readable. */
+export function drawDiveOnMap(c, raid, d, k, width, height, keyed) {
   const color = d.item ? '#80eed3' : '#cbb3fa', r = d.tracking || keyed ? 12 : 10;
   const x = Math.max(r, Math.min(width - r, d.box.x * k));
   const y = Math.max(r, Math.min(height - r, d.box.y * k));
   c.save();
-  if (d.tracking) trail(c, raid, diveRoute(raid).pts, k, color);
+  if (d.tracking) trail(c, raid, diveRoute(raid, d).pts, k, color);
   c.translate(x, y); c.rotate(Math.PI / 4);
   const a = r * Math.SQRT1_2;
   c.beginPath(); c.rect(-a, -a, a * 2, a * 2);

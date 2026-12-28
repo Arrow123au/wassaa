@@ -2,12 +2,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { TILE as T } from '../js/config.js';
-import { clearAll } from '../js/core/events.js';
+import { clearAll, on } from '../js/core/events.js';
 import { makeRng } from '../js/core/util.js';
 import { COAST } from '../js/data/coast.js';
 import { ITEMS } from '../js/data/items.js';
 import { MAPS } from '../js/data/maps.js';
+import { PARCELS } from '../js/data/relay.js';
 import { newProfile } from '../js/game/profile.js';
+import { bookRelay } from '../js/game/relay.js';
 import { def, newItem } from '../js/game/itemutil.js';
 import { autoPlace, allItems, makeGrid } from '../js/game/inventory.js';
 import { surveyMarks } from '../js/game/survey.js';
@@ -184,9 +186,40 @@ test('the second tap waits for recovery. The last use is removed and only real d
   r.updateInteract(); assert.equal(r.interactTarget.type, 'strike');
   assert.equal(r.interact(), false); assert.equal(b.q, 1);
   for (let j = 0; j < 100; j++) p.tick(r, 1 / 60);
+  const said = []; on('toast', t => said.push(t.msg));
   r.updateInteract(); assert.ok(r.interact());
   assert.ok(!allItems(p.carriedGrids()).includes(b));
+  assert.deepEqual(said, [def(b).name + 'を使い切った']);
   r.updateInteract(); assert.notEqual(r.interactTarget?.type, 'strike');
+});
+
+test('an enemy at arm\'s length goes before a parcel, on the way in and between the two taps at the lid', () => {
+  clearAll();
+  const profile = newProfile(); profile.level = 18; profile.flags.tutorial = false;
+  const item = PARCELS[0]; assert.ok(bookRelay(profile, item.id));
+  const r = new Raid({ profile, mapDef: item.map, seed: 81, inv: profile.loadout }), p = r.player, a = r.enemies.find(a => a.faction === 'stray');
+  const b = newItem(tool.id, { q: 3 });
+  p.inv.backpack.g.items = []; assert.ok(autoPlace(p.inv.backpack.g, b)); r.onInventoryChanged();
+  Object.assign(p, r.relay.to);
+  const side = [[1, 0], [-1, 0], [0, 1], [0, -1]].find(([x, y]) => r.map.walkable(Math.floor(p.x / T + x), Math.floor(p.y / T + y)));
+  Object.assign(a, { x: p.x + side[0] * T, y: p.y + side[1] * T, hp: 500, maxHp: 500 });
+  const turn = to => { p.aim = p.face = Math.atan2(side[1], side[0]) + (to ? 0 : Math.PI); r.updateInteract(); return r.interactTarget?.type; };
+  const rest = () => { for (let i = 0; i < 100; i++) p.tick(r, 1 / 60); };
+  assert.equal(turn(true), 'strike'); assert.ok(r.interact()); assert.equal(b.q, 2); assert.equal(r.relay.step, 0);
+  rest(); assert.equal(turn(false), 'collect'); assert.ok(r.interact()); assert.equal(r.relay.step, 1);
+  assert.equal(turn(true), 'strike'); assert.ok(r.interact()); assert.equal(b.q, 1); assert.ok(!r.looting);
+  assert.equal(turn(false), 'container', 'and the lid is still under his hand');
+});
+
+test('loading does not hide the strike, and the strike breaks it off. What is in the gun stays in it', () => {
+  const { r, p, a, b } = setup(), w = p.activeWeapon();
+  w.ld.n = 2;
+  assert.ok(p.startReload(r)); r.updateInteract();
+  assert.equal(r.interactTarget?.type, 'strike'); assert.ok(r.interact());
+  assert.equal(p.reload, null); assert.equal(w.ld.n, 2); assert.equal(b.q, 1); assert.ok(a.hp < 120);
+  assert.equal(p.startReload(r), false, 'not in the middle of the swing');
+  for (let i = 0; i < 30; i++) p.tick(r, 1 / 60);
+  assert.ok(p.startReload(r));
 });
 
 test('a fitted insert takes 20% of the wear on the worn body armor, never changes injury or protects the helmet', () => {
