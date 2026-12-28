@@ -1,5 +1,9 @@
 # FOGLINE — spec (shared contract for all contributors)
 
+> BETA 1.7 沿岸市と図書船: 3,558 goods of ten new uses in a market of their own (sealed boxes, close-combat tools, launchers, inserts, special packs, survey tools),
+> courier runs from box to box with letters as the reward, twelve floating vaults, thirty treasures of the coast, the investigations of the cape, sixteen more jobs, and
+> 「回転」, marks and moving many items at once in the stash. Maps, enemies and the atoll are those of 1.6. Wire format 4.
+>
 > BETA 1.6 遠凪環礁へ: the atoll, a fifth destination that a card key opens for one crossing. Four chiefs whose attacks are announced on the ground, one way out behind
 > them, and equipment of a seventh rarity. Alone, or two to four people with one card (§20, `docs/SYSTEMS.md` §23). The four ordinary maps are the same but for the cards in their boxes.
 >
