@@ -338,7 +338,7 @@ test('a mount is drawn with a lamp exactly when it brings an aiming light', () =
   }
 });
 
-test('the winter crossing keeps the first 3,279 entries and adds exactly three choices per new use reference', () => {
+test('the winter crossing keeps the first 3,279 entries and adds exactly three choices for every new use', () => {
   const old = COAST.slice(0, 3279);
   const totals = (list) => Object.fromEntries([...new Set(list.map(marketGroup))].map(k => [k, list.filter(d => marketGroup(d) === k).length]));
   assert.equal(old.length, 3279);
