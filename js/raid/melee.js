@@ -39,6 +39,7 @@ export function strike(raid, prompt) {
   if (!hit || hit.obj !== prompt.obj || hit.it !== prompt.it) return false;
   const { it, obj: a, d } = hit, { power, rest } = def(it).blade;
   p.fireCd = rest; p.swing = SWING; p.sprinting = false; p.reload = null;
+  raid.blow = { t: raid.t, rest }; emit('swing', { a: p });
   useCharge(raid, it);
   const ang = Math.atan2(a.y - p.y, a.x - p.x);
   const res = a.takeHit(raid, { dmg: power, pen: 9, armorDmg: DENT, cls: 'blade', m: d / TILE,

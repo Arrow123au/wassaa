@@ -84,6 +84,7 @@ export class Raid {
     this.extracting = null;
     this.looting = null;       // { type: 'container'|'corpse'|'ground', obj, grid, name }
     this.unlocking = null;     // lock.js
+    this.blow = null;          // melee.js: the last strike { t, rest }
     this.lying = null; this.helping = null;      // down.js: I lie on the ground; I am helping somebody up
     this.interactTarget = null;
     this.suppress = 0;

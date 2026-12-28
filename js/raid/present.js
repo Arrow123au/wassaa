@@ -176,6 +176,11 @@ export function initPresent() {
   });
 
   on('swap', ({ a, phase }) => { if (phase === 'start' && isPlayer(a)) play('swap'); });
+  // a strike at arm's length: the sleeve, and the air it cuts (the whizz of a heavy round, slowed down). Whether it landed says 'hit'
+  on('swing', ({ a }) => {
+    if (isPlayer(a)) { play('cloth', { vol: 1.8, rate: 1.15 }); play('whiz', { heavy: true, vol: 0.45, rate: 0.6 }); }
+    else if (d2(a.x, a.y) < 300 * 300) play('whiz', { x: a.x, y: a.y, heavy: true, vol: 0.4, rate: 0.6, occluded: occluded(a.x, a.y) });
+  });
 
   on('heal', ({ a, phase, it }) => {
     if (!isPlayer(a) || !it) return;

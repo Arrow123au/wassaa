@@ -1495,7 +1495,8 @@ function updateButtons(raid, p) {
   B_INT.label = label;
   B_INT.img = iWay ? iImg : null;
   B_INT.tone = iWay && iWay.way === 'force' ? 'warn' : help ? 'care' : '';
-  B_INT.progress = work ? work.t / (work.need || work.total) : 0;
+  const blow = !work && t?.type === 'strike' ? raid.blow : null, since = blow ? (raid.t - blow.t) / blow.rest : 1;   // after a blow the ring says when the next one goes
+  B_INT.progress = work ? work.t / (work.need || work.total) : since < 1 ? Math.max(0.02, since) : 0;
   B_INT.highlight = help && !work;
   // full contextual label beside the button (or above the weapon card without touch controls)
   if (t && introOn && introT > 0.6 && raid.movedFromStart(24)) endIntro(false);   // walked up to something; a start beside a crate is no reason
@@ -2861,14 +2862,6 @@ function updateMapList(raid) {
     if (know.master) h += '<p class="hm-p">親鍵は陸の保管庫と箱に使える</p>';
     if (know.other) h += '<p class="hm-p">ほかの地区の鍵　' + know.other + '本</p>';
   }
-  const hulls = raid.map.doors?.filter(dr => dr.vault);
-  if (hulls?.length) {
-    h += '<h4 class="hm-h">水上保管庫</h4><p class="hm-p">鍵・カード専用。貴重以上の品が少し出やすい</p>';
-    for (const { vault: v, open } of hulls) {
-      h += '<div class="hm-vault"><b style="color:' + v.color + '">' + phrase(vaultLabel(v)) + '</b>' +
-        '<span>' + (open ? '開錠済み' : phrase(def(v.key).name)) + '</span></div>';
-    }
-  }
   if (know.survey.length) {
     h += '<h4 class="hm-h">手持ちの資料・測量器具</h4>';
     for (const q of know.survey) h += '<div class="hm-row k hm-survey"><i>' + q.n + '</i><span class="ml-n">' + esc(q.name) + '</span><span class="ml-l">' + esc(q.source) + '</span>' + metres(q.dist) + '</div>';
@@ -2878,6 +2871,15 @@ function updateMapList(raid) {
     h += '<h4 class="hm-h j">依頼</h4>';
     for (const j of know.jobs.slice(0, JOBS_SHOWN)) h += '<div class="hm-job' + (j.now >= j.of ? ' done' : '') + '"><span>' + textHTML(j.text) + '</span>' + (j.of > 1 ? '<span class="ml-d num">' + fmt(j.now) + '/' + fmt(j.of) + '</span>' : '') + '</div>';
     if (know.jobs.length > JOBS_SHOWN) h += '<p class="hm-p">ほか' + (know.jobs.length - JOBS_SHOWN) + '件</p>';
+  }
+  // last: without a key they are only worth knowing about, and the jobs have to be in sight
+  const hulls = raid.map.doors?.filter(dr => dr.vault);
+  if (hulls?.length) {
+    h += '<h4 class="hm-h">水上保管庫</h4><p class="hm-p">鍵・カード専用。貴重以上の品が少し出やすい</p>';
+    for (const { vault: v, open } of hulls) {
+      h += '<div class="hm-vault"><b style="color:' + v.color + '">' + phrase(vaultLabel(v)) + '</b>' +
+        '<span>' + (open ? '開錠済み' : phrase(def(v.key).name)) + '</span></div>';
+    }
   }
   if (h !== E.mMore._h) { E.mMore._h = h; E.mMore.innerHTML = h; mapFade(); }
   const t = raid.tide ? '白潮' : fmtTime(raid.timeLeft);

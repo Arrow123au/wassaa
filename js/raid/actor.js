@@ -276,7 +276,7 @@ export class Actor {
    * most of them. tick() leaves these three alone where somebody is only shown, so nothing comes of them here. Does not touch `doing`.
    */
   showHands(act, dt) {
-    if (act === 'strike' && !this.swingShown) this.swing = SWING;
+    if (act === 'strike' && !this.swingShown) { this.swing = SWING; emit('swing', { a: this }); }
     this.swingShown = act === 'strike';
     for (const [k, word] of [['reload', 'reload'], ['heal', 'heal'], ['toss', 'throw']]) {
       const o = this[k];

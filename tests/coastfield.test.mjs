@@ -179,12 +179,14 @@ test('strike requires a hostile target within reach, in front, through no wall. 
 });
 
 test('the second tap waits for recovery. The last use is removed and only real damage is booked', () => {
-  const { r, p, a, b } = setup();
+  const { r, p, a, b } = setup(), swung = []; on('swing', e => swung.push(e.a));
   r.updateInteract(); assert.ok(r.interact());
   assert.equal(b.q, 1); assert.equal(a.lastHit.cls, 'blade'); assert.ok(p.swing > 0);
+  assert.deepEqual(r.blow, { t: r.t, rest: def(b).blade.rest });   // the ring on the button fills by it
   assert.ok(Math.abs(120 - a.hp - r.stats.dmgDealt) < 1e-8);
   r.updateInteract(); assert.equal(r.interactTarget.type, 'strike');
   assert.equal(r.interact(), false); assert.equal(b.q, 1);
+  assert.deepEqual(swung, [p], 'one swing is heard, not two');
   for (let j = 0; j < 100; j++) p.tick(r, 1 / 60);
   const said = []; on('toast', t => said.push(t.msg));
   r.updateInteract(); assert.ok(r.interact());
