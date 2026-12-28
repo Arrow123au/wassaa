@@ -52,12 +52,15 @@ function useCharge(raid, it) {
   else { raid.player.removeCarried(it); raid.onInventoryChanged(); }
 }
 
-/** The first fitted insert in a worn rig takes one fifth of a body armour impact.
+/** The first fitted insert in a worn rig takes one fifth of a body armour impact. The pellets of one shell (`shot`) are one impact:
+ * they cost one charge, or a single shell would empty an insert.
  * Penetration, damage to the wearer and the ordinary repair action are unchanged. */
-export function plateWear(raid, wearer, armor) {
+export function plateWear(raid, wearer, armor, shot = null) {
   if (wearer !== raid.player || armor !== wearer.armor) return 1;
+  if (shot != null && wearer.fended === shot) return .8;
   const entry = wearer.inv.rig?.g?.items.find(({ it }) => def(it).plate && (it.q ?? 1) > 0);
   if (!entry) return 1;
+  wearer.fended = shot;
   useCharge(raid, entry.it);
   return .8;
 }

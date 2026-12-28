@@ -674,7 +674,7 @@ export class Actor {
     let dmg = h.dmg * (BODY[part].limb ? WOUND.limb : 1) * (1 - clamp(this.fit.res, -50, 60) / 100), blocked = false;
     if (raid.stations && h.from?.kind === 'ai') dmg *= 1 - ward(this.inv) / 100;
     if (cover) {
-      if (this.pierce(rng, cover, h, h.dmg && h.armorDmg !== 0 ? plateWear(raid, this, cover) : 1)) dmg *= COMBAT.penDmgMul;
+      if (this.pierce(rng, cover, h, h.dmg && h.armorDmg !== 0 ? plateWear(raid, this, cover, h.shot) : 1)) dmg *= COMBAT.penDmgMul;
       else { blocked = true; dmg *= WOUND.blunt * (1 + this.sk.wear.blunt); }
     }
     this.hurtT = 0;

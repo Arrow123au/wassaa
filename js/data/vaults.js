@@ -1,9 +1,11 @@
 // Three floating vaults on each open coast. A door faces a walkable quay. The hull only occupies water.
 // The position in this list is also the permanent order of doors 1–3 after the old vault (door 0).
+// each: how many of every kind of its goods lie on the shelf. With one of each a vault held less than the open boxes on its quay,
+// and the golden card was worth as much at the counter as both of its openings.
 export const GRADES = [
-  { mark: '青', color: '#6ac8f8', points: 1, rate: .004, uses: 6 },
-  { mark: '紫', color: '#cc98ff', points: 2, rate: .0025, uses: 4 },
-  { mark: '金', color: '#f5c342', points: 3, rate: .0012, uses: 2 },
+  { mark: '青', color: '#6ac8f8', points: 1, rate: .004, uses: 6, each: 2 },
+  { mark: '紫', color: '#cc98ff', points: 2, rate: .0025, uses: 4, each: 3 },
+  { mark: '金', color: '#f5c342', points: 3, rate: .0012, uses: 2, each: 5 },
 ];
 
 const coast = {
@@ -23,9 +25,10 @@ const coast = {
     ['model', '試験水槽', '試作船', 122, 100, 1, 0, 'sea coll elec'],
     ['loft', '現図場', '原図', 114, 36, 1, 0, 'doc tool art'],
   ],
+  // Tools on two of its shelves: the card of the map names them among what lies there often, and the shelves of the other coasts are full of them.
   cape: [
-    ['staff', '検潮所', '潮位', 112, 139, -1, 0, 'elec doc sea'],
-    ['flotsam', '座礁した検疫船', '船荷', 199, 57, -1, 0, 'coll cloth jewel'],
+    ['staff', '検潮所', '潮位', 112, 139, -1, 0, 'elec tool sea'],
+    ['flotsam', '座礁した検疫船', '船荷', 199, 57, -1, 0, 'coll tool jewel'],
     ['ward', '離れ病棟', '診療録', 127, 58, 1, 0, 'medsup doc elec'],
   ],
 };

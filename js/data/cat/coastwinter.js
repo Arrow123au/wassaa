@@ -70,9 +70,9 @@ export default [
     cs_hold_041 | 氷上便の銃袋 | 氷銃袋 | cs_hold.70 #355873 #d7e9f5 *rime | 5700 | 2 | 雪原で中身を探しやすい白い内張り。銃を中に入れると、さらに13％軽くなる。 | kg=1.59 3x2 grid=6x3 load=-4 spd=-2 fx=search:9,stam:6,aim:-6 cradle=weapon relief=13
     cs_hold_042 | 氷上便の弾薬袋 | 氷弾袋 | cs_hold.1 #254c63 #d7e9f5 *skiff | 10700 | 3 | 雪原で中身を探しやすい白い内張り。弾薬を中に入れると、さらに14％軽くなる。 | kg=2.02 3x2 grid=6x4 load=-6 spd=-3 fx=search:9,stam:6,aim:-6 cradle=ammo relief=14
     cs_hold_043 | 氷上便の投げ物袋 | 氷投袋 | cs_hold.1 #5b607f #d4c6f4 *rime | 23300 | 4 | 雪原で中身を探しやすい白い内張り。投げ物を中に入れると、さらに15％軽くなる。 | kg=2.45 3x3 grid=7x5 load=-8 spd=-4 fx=search:9,stam:6,aim:-6 cradle=throw relief=15
-    cs_hold_044 | 雪洞便の部品袋 | 雪部袋 | cs_hold.51 #5b607f #f7ba74 *spire | 10800 | 3 | 雪穴で夜を明かす人の荷。部品を中に入れると、さらに14％軽くなる。 | kg=2.11 3x2 grid=6x4 load=-7 spd=-4 fx=res:6,hunger:14,search:-9 cradle=part relief=14
-    cs_hold_045 | 雪洞便の薬袋 | 雪薬袋 | cs_hold.24 #676951 #9ae1da *gale | 23000 | 4 | 雪穴で夜を明かす人の荷。薬を中に入れると、さらに15％軽くなる。 | kg=2.54 3x3 grid=7x5 load=-9 spd=-5 fx=res:6,hunger:14,search:-9 cradle=med relief=15
-    cs_hold_046 | 雪洞便の工具袋 | 雪工袋 | cs_hold.74 #356472 #f2ce91 *petrel | 33800 | 4 | 雪穴で夜を明かす人の荷。工具を中に入れると、さらに16％軽くなる。 | kg=3.47 4x3 grid=8x5 load=-11 spd=-3 fx=res:6,hunger:14,search:-9 cradle=tool relief=16
+    cs_hold_044 | 雪洞便の部品袋 | 雪部袋 | cs_hold.51 #5b607f #f7ba74 *spire | 10800 | 3 | 雪穴で夜を明かす人の荷。部品を中に入れると、さらに14％軽くなる。 | kg=2.11 3x2 grid=6x4 load=-7 spd=-4 fx=res:3,hunger:14,search:-9 cradle=part relief=14
+    cs_hold_045 | 雪洞便の薬袋 | 雪薬袋 | cs_hold.24 #676951 #9ae1da *gale | 23000 | 4 | 雪穴で夜を明かす人の荷。薬を中に入れると、さらに15％軽くなる。 | kg=2.54 3x3 grid=7x5 load=-9 spd=-5 fx=res:3,hunger:14,search:-9 cradle=med relief=15
+    cs_hold_046 | 雪洞便の工具袋 | 雪工袋 | cs_hold.74 #356472 #f2ce91 *petrel | 33800 | 4 | 雪穴で夜を明かす人の荷。工具を中に入れると、さらに16％軽くなる。 | kg=3.47 4x3 grid=8x5 load=-11 spd=-3 fx=res:3,hunger:14,search:-9 cradle=tool relief=16
     cs_hold_047 | 近海便のリグ袋 | 近リ袋 | cs_hold.55 #556b79 #f7ba74 *gale | 6200 | 2 | ぬれた甲板に置いても滑りにくい。リグを中に入れると、さらに15％軽くなる。 | kg=1.77 3x2 grid=6x3 load=-6 spd=-2 fx=stam:12,med:11,swap:-11 cradle=rig relief=15
     cs_hold_048 | 近海便の飲食物袋 | 近飲袋 | cs_hold.5 #254c63 #e3917a *petrel | 11300 | 3 | ぬれた甲板に置いても滑りにくい。飲食物を中に入れると、さらに16％軽くなる。 | kg=2.2 3x2 grid=6x4 load=-8 spd=-3 fx=stam:12,med:11,swap:-11 cradle=food relief=16
     cs_hold_049 | 近海便の鍵袋 | 近鍵袋 | cs_hold.80 #7f5e51 #f7ba74 *gale | 24900 | 4 | ぬれた甲板に置いても滑りにくい。鍵を中に入れると、さらに17％軽くなる。 | kg=2.63 3x3 grid=7x5 load=-10 spd=-4 fx=stam:12,med:11,swap:-11 cradle=key relief=17

@@ -14,7 +14,7 @@ import { ALL_TASKS, SIGNAL_TASKS } from '../js/data/tasks.js';
 import { BROKER } from '../js/data/traders.js';
 import { LOCK_BY_ID } from '../js/data/locks.js';
 import { CONTAINERS, SUPPLY_CRATE } from '../js/data/loot.js';
-import { newProfile, buy, handoverList, isHotItem } from '../js/game/profile.js';
+import { newProfile, buy, handover, handoverList, handoverWarning, isHotItem, taskDef } from '../js/game/profile.js';
 import { autoPlace, makeGrid, pouchRefuses } from '../js/game/inventory.js';
 import { def, newItem, itemWeight } from '../js/game/itemutil.js';
 import { dexAdd, dexCode, inDex } from '../js/game/dex.js';
@@ -256,6 +256,14 @@ test('coastal marks point to real boxes on the right coast. Equipment has distin
   for (const d of group('band')) assert.ok(d.band && Object.values(d.fx).some(v => v > 0));
 });
 
+test('nothing from the market takes more off every hit than the best older gear of its rarities', () => {
+  const res = d => d.fx?.res || 0, top = Math.max(...all.filter(d => !d.coast && !d.issue && d.rarity <= 5).map(res));
+  assert.equal(top, 4);
+  const strong = COAST.filter(d => res(d) > top).map(d => d.id + ' ' + res(d));
+  assert.deepEqual(strong, [], 'an armband for 2,000 CR must not outdo a 幻 vest');
+  assert.ok(COAST.filter(d => res(d) > 0).length >= 27);
+});
+
 test('the ten market categories are available as one discovery chapter, without giving away unknown names', async () => {
   const { dexRows, dexTally } = await import('../js/ui/dexui.js');
   const { MARKET_GROUPS } = await import('../js/game/coastshop.js');
@@ -341,5 +349,30 @@ test('the two winter gauges combine their readings before choosing three markers
     r.stations = [];
     assert.deepEqual(marks('return'), []);
     assert.deepEqual(marks('sealed'), []);
+  }
+});
+
+test('a sealed box is called what it is, and no delivery takes it for its kind of goods', () => {
+  const p = newProfile(), t = taskDef('to_parts');
+  p.level = t.minLevel; p.credits = 1e6; p.stash.items = [];
+  p.tasks[t.id] = { state: 'active', progress: 0 };
+  // six boxes of meals used to be the six machine parts: 10,248 CR at the counter for 15,000 CR and a welding set
+  const like = boxes.filter(d => d.cat === t.goal.cat && d.rarity < 5);
+  const cheap = like.reduce((a, b) => (marketOffer(p, a.id).price < marketOffer(p, b.id).price ? a : b));
+  assert.ok(marketLevel(cheap) <= p.level);
+  for (let i = 0; i < t.goal.n; i++) assert.ok(buy(p, marketOffer(p, cheap.id)).ok);
+  assert.deepEqual(handoverList(p, t), []);
+  assert.equal(handover(p, t.id).ok, false);
+  assert.equal(p.stash.items.length, t.goal.n);
+  assert.equal(handoverWarning(p, newItem(cheap.id)), '');
+  assert.ok(!usesOf(p, cheap.id).some(u => u.kind === 'task'));
+  const part = all.find(d => d.cat === t.goal.cat && !d.coast && d.rarity < 5);
+  assert.ok(autoPlace(p.stash, newItem(part.id)));
+  assert.deepEqual(handoverList(p, t), [part.id]);
+  assert.ok(usesOf(p, part.id).some(u => u.kind === 'task' && u.id === t.id));
+  for (const d of boxes) {
+    const name = marketGroup(d) === 'rounds' ? '弾薬箱' : '封入品';
+    assert.equal(kindName(d), name, d.id);
+    assert.equal(factRows(newItem(d.id)).find(r => r.k === '種類').v, name, d.id);
   }
 });

@@ -208,6 +208,19 @@ test('a fitted insert takes 20% of the wear on the worn body armor, never change
   assert.ok(hit('head', 'rig').kept);
 });
 
+test('the pellets of one shell cost an insert one charge, the next shell another', () => {
+  const k = COAST.find(d => d.plate && d.uses === 5), { r, p } = setup();
+  p.inv.armor = newItem(Object.values(ITEMS).find(d => d.type === 'armor' && d.dur > 60).id); p.inv.rig = newItem('rig_chest');
+  const it = newItem(k.id);
+  assert.ok(autoPlace(p.inv.rig.g, it)); r.onInventoryChanged(); p.god = true;
+  const wear = (shot) => { const d = p.armor.d; r.rng = () => .01; p.takeHit(r, { part: 'chest', pen: 70, dmg: 12, armorDmg: .2, shot }); return d - p.armor.d; };
+  const first = Array.from({ length: 8 }, () => wear(71));
+  assert.equal(it.q, 4);
+  for (const w of first) assert.ok(Math.abs(w - first[0]) < 1e-8, 'the insert stands behind all eight');
+  wear(72); assert.equal(it.q, 3);
+  wear(null); wear(null); assert.equal(it.q, 1, 'hits without a number count one by one');
+});
+
 test('42 casters including throw numbers above 127, identical times and arcs on a second page', () => {
   const r = build(), p = r.player;
   const [x, y] = lane(r.map);

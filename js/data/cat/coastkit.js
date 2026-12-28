@@ -6,7 +6,7 @@ export default [
     cs_band_001 | 片帆の休憩番腕章 | 片休腕章 | cs_band.5 #60738a #f59465 *flame | 3700 | 2 | 船の道具部屋で手入れされていた。息が戻りやすいが、投げる距離は短い。補助装備として使う。 | kg=0.2 fx=stam:19,hunger:8,toss:-9 band
     cs_band_002 | 片帆の記録手腕章 | 片記腕章 | cs_band.8 #497264 #f59465 *flame | 1250 | 1 | 船の道具部屋で手入れされていた。照準がぶれにくいが、息の戻りは遅い。補助装備として使う。 | kg=0.22 fx=aim:11,search:7,stam:-12 band
     cs_band_003 | 舟渡しの荷役隊腕章 | 舟荷腕章 | cs_band.18 #657348 #e5ae59 *gear | 1900 | 1 | 海辺で働く人に先に回された。荷を多く持てるが、傷は重くなりやすい。補助装備として使う。 | kg=0.26 fx=carry:4,hunger:13,res:-4 band
-    cs_band_004 | 砂時計の警備係腕章 | 砂警腕章 | cs_band.28 #835245 #a5d4ad *bird | 1700 | 1 | 出荷の日に大雨が降った。負傷に強くなるが、腹が減りやすい。補助装備として使う。 | kg=0.13 fx=res:4,med:17,hunger:-14 band
+    cs_band_004 | 砂時計の警備係腕章 | 砂警腕章 | cs_band.28 #835245 #a5d4ad *bird | 1700 | 1 | 出荷の日に大雨が降った。負傷に強くなるが、腹が減りやすい。補助装備として使う。 | kg=0.13 fx=res:2,med:17,hunger:-14 band
     cs_band_005 | 砂時計の捜索員腕章 | 砂捜腕章 | cs_band.39 #7c5853 #82d3d5 *bird | 2350 | 1 | 出荷の日に大雨が降った。捜索が速くなるが、手当てには手間取る。補助装備として使う。 | kg=0.13 fx=search:8,quiet:13,med:-15 band
     cs_band_006 | 波頭の風待ち腕章 | 波風腕章 | cs_band.45 #835245 #eae5ba *wave | 2300 | 1 | 夜明けの船荷に紛れていた。足音が小さくなるが、腹が減りやすい。補助装備として使う。 | kg=0.24 fx=quiet:18,med:8,hunger:-14 band
     cs_band_007 | 渡り瀬の給水係腕章 | 渡給腕章 | cs_band.51 #5a704e #a5d4ad *flower | 2000 | 1 | 箱には出荷の日付しかない。喉が渇きにくいが、腹が減りやすい。補助装備として使う。 | kg=0.17 fx=thirst:22,aim:4,hunger:-9 band
@@ -15,14 +15,14 @@ export default [
     cs_band_00a | 帆綱の退避係腕章 | 帆退腕章 | cs_band.75 #60738a #fae59f *bars | 3550 | 2 | 保管箱には小さな潮だまりの跡。爆風に強いが、照準はぶれやすい。補助装備として使う。 | kg=0.09 fx=blast:16,stam:11,aim:-5 band
     cs_band_00b | 藍島の手当番腕章 | 藍手腕章 | cs_band.80 #546567 #79bdf1 *fish | 930 | 1 | 代金は港を出た時に払う約束だった。血が止まりやすいが、傷は重くなりやすい。補助装備として使う。 | kg=0.05 fx=clot:30,aim:7,res:-6 band
     cs_band_00c | 潮輪の乗組員腕章 | 潮乗腕章 | cs_band.93 #a98557 #96d0d4 *cat | 2400 | 1 | 船頭が代金の代わりに置いていった。持ち替えが速いが、腹が減りやすい。補助装備として使う。 | kg=0.09 fx=swap:16,med:13,hunger:-15 band
-    cs_band_00d | 南岸の投索手腕章 | 南投腕章 | cs_band.102 #88764a #96d0d4 *cat | 3000 | 2 | 荷札には入港の印が二つ。遠くに投げられるが、血が止まりにくい。補助装備として使う。 | kg=0.14 fx=toss:7,res:8,clot:-24 band
+    cs_band_00d | 南岸の投索手腕章 | 南投腕章 | cs_band.102 #88764a #96d0d4 *cat | 3000 | 2 | 荷札には入港の印が二つ。遠くに投げられるが、血が止まりにくい。補助装備として使う。 | kg=0.14 fx=toss:7,res:4,clot:-24 band
     cs_band_00e | 底引きの休憩番腕章 | 底休腕章 | cs_band.5 #425262 #d4e9f7 *crown | 2400 | 1 | 渡りの船が浜へ残した。息が戻りやすいが、投げる距離は短い。補助装備として使う。 | kg=0.1 fx=stam:15,aim:5,toss:-7 band
     cs_band_00f | 織潮の記録手腕章 | 織記腕章 | cs_band.9 #7e7261 #fca34e *gear | 1950 | 1 | 古い作業日誌の図案を起こした。照準がぶれにくいが、走るには向かない。補助装備として使う。 | kg=0.26 fx=aim:10,toss:13,run:-4 band
     cs_band_00g | 灰島の荷役隊腕章 | 灰荷腕章 | cs_band.19 #935632 #d9d5fe *snow | 900 | 1 | 木箱の内側に届け先の地図がある。荷を多く持てるが、捜索は遅くなる。補助装備として使う。 | kg=0.12 fx=carry:4,clot:15,search:-9 band
-    cs_band_00h | 水先の警備係腕章 | 水警腕章 | cs_band.29 #477392 #96d0d4 *eye | 2550 | 1 | 三つの島が持ち回りで作る。負傷に強くなるが、足音が響く。補助装備として使う。 | kg=0.19 fx=res:8,hunger:20,quiet:-13 band
+    cs_band_00h | 水先の警備係腕章 | 水警腕章 | cs_band.29 #477392 #96d0d4 *eye | 2550 | 1 | 三つの島が持ち回りで作る。負傷に強くなるが、足音が響く。補助装備として使う。 | kg=0.19 fx=res:4,hunger:20,quiet:-13 band
     cs_band_00i | 藻浜の捜索員腕章 | 藻捜腕章 | cs_band.35 #417573 #d9d5fe *leaf | 2750 | 1 | 渡し舟で島から届く。捜索が速くなるが、荷物は控えめに。補助装備として使う。 | kg=0.06 fx=search:15,aim:7,carry:-3 band
     cs_band_00j | 網倉の風待ち腕章 | 網風腕章 | cs_band.45 #657348 #79bdf1 *helm | 4200 | 2 | 港の倉で整備した。足音が小さくなるが、喉は渇きやすい。補助装備として使う。 | kg=0.23 fx=quiet:12,search:18,thirst:-11 band
-    cs_band_00k | 舟番の給水係腕章 | 舟給腕章 | cs_band.52 #546551 #fae59f *snow | 3400 | 2 | 夜番の腰袋に収まっていた。喉が渇きにくいが、血が止まりにくい。補助装備として使う。 | kg=0.05 fx=thirst:22,res:9,clot:-25 band
+    cs_band_00k | 舟番の給水係腕章 | 舟給腕章 | cs_band.52 #546551 #fae59f *snow | 3400 | 2 | 夜番の腰袋に収まっていた。喉が渇きにくいが、血が止まりにくい。補助装備として使う。 | kg=0.05 fx=thirst:22,res:4,clot:-25 band
     cs_band_00l | 明け浜の炊事番腕章 | 明炊腕章 | cs_band.56 #465c67 #d9d5fe *tri | 3900 | 2 | 船から船へと渡り歩いた。腹が減りにくいが、傷は重くなりやすい。補助装備として使う。 | kg=0.05 fx=hunger:16,swap:22,res:-6 band
     cs_band_00m | 霧明けの救護班腕章 | 霧救腕章 | cs_band.68 #6e627d #d4e9f7 *moon | 1600 | 1 | 橋のたもとの工員が分けてくれた。手当てが早まるが、足音が響く。補助装備として使う。 | kg=0.19 fx=med:22,clot:21,quiet:-10 band
     cs_band_00n | 長浜の退避係腕章 | 長退腕章 | cs_band.76 #465c67 #d4e9f7 *maple | 3050 | 2 | 係留索の切れ端で縛ってあった。爆風に強いが、走るには向かない。補助装備として使う。 | kg=0.09 fx=blast:30,hunger:12,run:-3 band
@@ -32,9 +32,9 @@ export default [
     cs_band_00r | 雨宿りの休憩番腕章 | 雨休腕章 | cs_band.7 #417573 #deadaf *bolt | 4500 | 2 | 入江の奥の工場で作られる。息が戻りやすいが、足音が響く。補助装備として使う。 | kg=0.25 fx=stam:19,thirst:22,quiet:-14 band
     cs_band_00s | 底引きの記録手腕章 | 底記腕章 | cs_band.15 #7e7261 #fca34e *crown | 2200 | 1 | 渡りの船が浜へ残した。照準がぶれにくいが、投げる距離は短い。補助装備として使う。 | kg=0.11 fx=aim:9,search:18,toss:-13 band
     cs_band_00t | 夜波の荷役隊腕章 | 夜荷腕章 | cs_band.18 #927053 #e9ce88 *crab | 1650 | 1 | 桟橋の朝市に並ぶ品。荷を多く持てるが、走るには向かない。補助装備として使う。 | kg=0.15 fx=carry:5,med:18,run:-3 band
-    cs_band_00u | 織潮の警備係腕章 | 織警腕章 | cs_band.26 #997050 #e5ae59 *gear | 4550 | 2 | 古い作業日誌の図案を起こした。負傷に強くなるが、荷物は控えめに。補助装備として使う。 | kg=0.19 fx=res:8,stam:14,carry:-6 band
+    cs_band_00u | 織潮の警備係腕章 | 織警腕章 | cs_band.26 #997050 #e5ae59 *gear | 4550 | 2 | 古い作業日誌の図案を起こした。負傷に強くなるが、荷物は控えめに。補助装備として使う。 | kg=0.19 fx=res:4,stam:14,carry:-6 band
     cs_band_00v | 南岸の捜索員腕章 | 南捜腕章 | cs_band.39 #784b43 #f59465 *cat | 3300 | 2 | 荷札には入港の印が二つ。捜索が速くなるが、足音が響く。補助装備として使う。 | kg=0.24 fx=search:16,run:5,quiet:-14 band
-    cs_band_00w | 織潮の風待ち腕章 | 織風腕章 | cs_band.40 #7e7261 #d9d5fe *gear | 1800 | 1 | 古い作業日誌の図案を起こした。足音が小さくなるが、捜索は遅くなる。補助装備として使う。 | kg=0.27 fx=quiet:7,res:6,search:-9 band
+    cs_band_00w | 織潮の風待ち腕章 | 織風腕章 | cs_band.40 #7e7261 #d9d5fe *gear | 1800 | 1 | 古い作業日誌の図案を起こした。足音が小さくなるが、捜索は遅くなる。補助装備として使う。 | kg=0.27 fx=quiet:7,res:4,search:-9 band
     cs_band_00x | 白湾の給水係腕章 | 白給腕章 | cs_band.55 #465c67 #e9ce88 *helm | 1850 | 1 | 故障した船の荷から回収した。喉が渇きにくいが、爆風には弱い。補助装備として使う。 | kg=0.15 fx=thirst:8,stam:12,blast:-23 band
     cs_band_00y | 帆綱の炊事番腕章 | 帆炊腕章 | cs_band.58 #60738a #d4e9f7 *bars | 3700 | 2 | 保管箱には小さな潮だまりの跡。腹が減りにくいが、血が止まりにくい。補助装備として使う。 | kg=0.12 fx=hunger:20,quiet:11,clot:-14 band
     cs_band_00z | 漁り火の救護班腕章 | 漁救腕章 | cs_band.67 #927053 #a5d4ad *arrow | 3050 | 2 | 埠頭の修理会に出た品。手当てが早まるが、持ち替えにもたつく。補助装備として使う。 | kg=0.11 fx=med:18,search:18,swap:-10 band
@@ -45,12 +45,12 @@ export default [
     cs_band_014 | 白湾の休憩番腕章 | 白休腕章 | cs_band.2 #465c67 #deadaf *helm | 8500 | 3 | 故障した船の荷から回収した。息が戻りやすいが、荷物は控えめに。補助装備として使う。 | kg=0.12 fx=stam:18,search:18,carry:-6 band
     cs_band_015 | 橋守の記録手腕章 | 橋記腕章 | cs_band.9 #667776 #96d0d4 *flame | 1500 | 1 | 波をかぶる職場からの注文品。照準がぶれにくいが、荷物は控えめに。補助装備として使う。 | kg=0.19 fx=aim:9,clot:22,carry:-4 band
     cs_band_016 | 南岸の荷役隊腕章 | 南荷腕章 | cs_band.18 #997050 #eae5ba *cat | 1800 | 1 | 荷札には入港の印が二つ。荷を多く持てるが、走るには向かない。補助装備として使う。 | kg=0.23 fx=carry:5,toss:14,run:-4 band
-    cs_band_017 | 名残浦の警備係腕章 | 名警腕章 | cs_band.31 #4d7569 #e5ae59 *bird | 1200 | 1 | 海沿いの作業場で仕上げた。負傷に強くなるが、腹が減りやすい。補助装備として使う。 | kg=0.1 fx=res:4,clot:22,hunger:-9 band
+    cs_band_017 | 名残浦の警備係腕章 | 名警腕章 | cs_band.31 #4d7569 #e5ae59 *bird | 1200 | 1 | 海沿いの作業場で仕上げた。負傷に強くなるが、腹が減りやすい。補助装備として使う。 | kg=0.1 fx=res:2,clot:22,hunger:-9 band
     cs_band_018 | 夕映の捜索員腕章 | 夕捜腕章 | cs_band.34 #7e7261 #c1e4be *note | 2950 | 2 | 引き揚げ船の整備班に好まれた。捜索が速くなるが、血が止まりにくい。補助装備として使う。 | kg=0.09 fx=search:14,aim:8,clot:-16 band
     cs_band_019 | 夜波の風待ち腕章 | 夜風腕章 | cs_band.41 #927053 #94cbc3 *crab | 2650 | 1 | 桟橋の朝市に並ぶ品。足音が小さくなるが、爆風には弱い。補助装備として使う。 | kg=0.27 fx=quiet:14,stam:10,blast:-19 band
     cs_band_01a | 織潮の給水係腕章 | 織給腕章 | cs_band.54 #425262 #e5ae59 *gear | 3150 | 2 | 古い作業日誌の図案を起こした。喉が渇きにくいが、荷物は控えめに。補助装備として使う。 | kg=0.08 fx=thirst:12,swap:12,carry:-4 band
     cs_band_01b | 織潮の炊事番腕章 | 織炊腕章 | cs_band.63 #997050 #fca34e *gear | 1850 | 1 | 古い作業日誌の図案を起こした。腹が減りにくいが、捜索は遅くなる。補助装備として使う。 | kg=0.08 fx=hunger:22,med:22,search:-15 band
-    cs_band_01c | 雲間の救護班腕章 | 雲救腕章 | cs_band.68 #a98557 #fca34e *star4 | 1400 | 1 | その昔、灯台行きの船に積まれた。手当てが早まるが、持ち替えにもたつく。補助装備として使う。 | kg=0.15 fx=med:21,res:4,swap:-16 band
+    cs_band_01c | 雲間の救護班腕章 | 雲救腕章 | cs_band.68 #a98557 #fca34e *star4 | 1400 | 1 | その昔、灯台行きの船に積まれた。手当てが早まるが、持ち替えにもたつく。補助装備として使う。 | kg=0.15 fx=med:21,res:2,swap:-16 band
     cs_band_01d | 黒瀬の退避係腕章 | 黒退腕章 | cs_band.79 #997050 #e9ce88 *paw | 3050 | 2 | 浮き桟橋の定番品。爆風に強いが、喉は渇きやすい。補助装備として使う。 | kg=0.05 fx=blast:30,med:16,thirst:-9 band
     cs_band_01e | 岬風の手当番腕章 | 岬手腕章 | cs_band.81 #596985 #c1e4be *leaf | 1650 | 1 | 船の整備帳に受領の印がある。血が止まりやすいが、照準はぶれやすい。補助装備として使う。 | kg=0.22 fx=clot:28,run:2,aim:-7 band
     cs_band_01f | 帆綱の乗組員腕章 | 帆乗腕章 | cs_band.94 #60738a #fae59f *bars | 2600 | 1 | 保管箱には小さな潮だまりの跡。持ち替えが速いが、投げる距離は短い。補助装備として使う。 | kg=0.19 fx=swap:15,med:15,toss:-13 band
@@ -58,7 +58,7 @@ export default [
     cs_band_01h | 岩戸の休憩番腕章 | 岩休腕章 | cs_band.4 #6d7b92 #f59465 *mount | 2950 | 2 | 海霧の切れ間を縫って運び込んだ。息が戻りやすいが、喉は渇きやすい。補助装備として使う。 | kg=0.09 fx=stam:15,run:3,thirst:-11 band
     cs_band_01i | 銀笛の記録手腕章 | 銀記腕章 | cs_band.11 #887158 #e5ae59 *wave | 960 | 1 | あの夜、波止場に残された一品。照準がぶれにくいが、持ち替えにもたつく。補助装備として使う。 | kg=0.24 fx=aim:10,carry:5,swap:-12 band
     cs_band_01j | 黒瀬の荷役隊腕章 | 黒荷腕章 | cs_band.18 #717667 #a5d4ad *paw | 2800 | 2 | 浮き桟橋の定番品。荷を多く持てるが、血が止まりにくい。補助装備として使う。 | kg=0.15 fx=carry:5,swap:14,clot:-13 band
-    cs_band_01k | 貝殻の警備係腕章 | 貝警腕章 | cs_band.27 #655446 #fae59f *tower | 2350 | 1 | 目印に白い糸が結んである。負傷に強くなるが、捜索は遅くなる。補助装備として使う。 | kg=0.18 fx=res:8,swap:10,search:-7 band
+    cs_band_01k | 貝殻の警備係腕章 | 貝警腕章 | cs_band.27 #655446 #fae59f *tower | 2350 | 1 | 目印に白い糸が結んである。負傷に強くなるが、捜索は遅くなる。補助装備として使う。 | kg=0.18 fx=res:4,swap:10,search:-7 band
     cs_band_01l | 漁り火の捜索員腕章 | 漁捜腕章 | cs_band.36 #9c5549 #eb886b *arrow | 2900 | 2 | 埠頭の修理会に出た品。捜索が速くなるが、照準はぶれやすい。補助装備として使う。 | kg=0.07 fx=search:10,quiet:11,aim:-5 band
     cs_band_01m | 港外の風待ち腕章 | 港風腕章 | cs_band.43 #9c5549 #79bdf1 *sun | 1350 | 1 | 川を下って浜へ届く。足音が小さくなるが、持ち替えにもたつく。補助装備として使う。 | kg=0.21 fx=quiet:13,clot:30,swap:-9 band
     cs_band_01n | 朝凪の給水係腕章 | 朝給腕章 | cs_band.51 #6e627d #e5ae59 *fish | 1550 | 1 | 潮が引いた時だけ開く工房から来た。喉が渇きにくいが、傷は重くなりやすい。補助装備として使う。 | kg=0.25 fx=thirst:11,clot:16,res:-5 band
@@ -71,12 +71,12 @@ export default [
     cs_band_01u | 岬風の休憩番腕章 | 岬休腕章 | cs_band.7 #6e627d #96d0d4 *leaf | 5900 | 2 | 船の整備帳に受領の印がある。息が戻りやすいが、爆風には弱い。補助装備として使う。 | kg=0.18 fx=stam:17,swap:22,blast:-17 band
     cs_band_01v | 灰波の記録手腕章 | 灰記腕章 | cs_band.9 #417573 #d4e9f7 *paw | 1500 | 1 | 浜の組合が数をそろえた。照準がぶれにくいが、血が止まりにくい。補助装備として使う。 | kg=0.1 fx=aim:9,carry:6,clot:-16 band
     cs_band_01w | 千鳥の荷役隊腕章 | 千荷腕章 | cs_band.17 #353b45 #d4e9f7 *key | 1500 | 1 | 時化で遅れていた荷の一つ。荷を多く持てるが、捜索は遅くなる。補助装備として使う。 | kg=0.15 fx=carry:6,stam:10,search:-10 band
-    cs_band_01x | 浮き橋の警備係腕章 | 浮警腕章 | cs_band.25 #a98557 #c1e4be *drop | 2200 | 1 | 小島の工場の最後の出荷品。負傷に強くなるが、走るには向かない。補助装備として使う。 | kg=0.09 fx=res:6,toss:14,run:-3 band
+    cs_band_01x | 浮き橋の警備係腕章 | 浮警腕章 | cs_band.25 #a98557 #c1e4be *drop | 2200 | 1 | 小島の工場の最後の出荷品。負傷に強くなるが、走るには向かない。補助装備として使う。 | kg=0.09 fx=res:3,toss:14,run:-3 band
     cs_band_01y | 雲間の捜索員腕章 | 雲捜腕章 | cs_band.39 #477392 #d9d5fe *star4 | 1650 | 1 | その昔、灯台行きの船に積まれた。捜索が速くなるが、腹が減りやすい。補助装備として使う。 | kg=0.1 fx=search:8,run:3,hunger:-18 band
     cs_band_01z | 貝殻の風待ち腕章 | 貝風腕章 | cs_band.46 #685b65 #fca34e *tower | 970 | 1 | 目印に白い糸が結んである。足音が小さくなるが、息の戻りは遅い。補助装備として使う。 | kg=0.06 fx=quiet:11,carry:4,stam:-13 band
     cs_band_020 | 造船台の給水係腕章 | 造給腕章 | cs_band.55 #997050 #82d3d5 *band | 1900 | 1 | 埠頭の仲買が押さえた品。喉が渇きにくいが、投げる距離は短い。補助装備として使う。 | kg=0.08 fx=thirst:19,med:17,toss:-12 band
     cs_band_021 | 緑湾の炊事番腕章 | 緑炊腕章 | cs_band.59 #477476 #fca34e *anchor | 1650 | 1 | 倉持ちの船主の特注品。腹が減りにくいが、爆風には弱い。補助装備として使う。 | kg=0.25 fx=hunger:15,toss:8,blast:-27 band
-    cs_band_022 | 潮輪の救護班腕章 | 潮救腕章 | cs_band.65 #477392 #c1e4be *cat | 1850 | 1 | 船頭が代金の代わりに置いていった。手当てが早まるが、喉は渇きやすい。補助装備として使う。 | kg=0.17 fx=med:21,res:4,thirst:-17 band
+    cs_band_022 | 潮輪の救護班腕章 | 潮救腕章 | cs_band.65 #477392 #c1e4be *cat | 1850 | 1 | 船頭が代金の代わりに置いていった。手当てが早まるが、喉は渇きやすい。補助装備として使う。 | kg=0.17 fx=med:21,res:2,thirst:-17 band
     cs_band_023 | 網倉の退避係腕章 | 網退腕章 | cs_band.78 #417573 #eb886b *helm | 3950 | 2 | 港の倉で整備した。爆風に強いが、捜索は遅くなる。補助装備として使う。 | kg=0.06 fx=blast:23,swap:22,search:-9 band
     cs_band_024 | 飛沫の手当番腕章 | 飛手腕章 | cs_band.83 #685b65 #eb886b *drop | 900 | 1 | 古い型を直して作った。血が止まりやすいが、持ち替えにもたつく。補助装備として使う。 | kg=0.05 fx=clot:30,toss:14,swap:-17 band
     cs_band_025 | 丸石の乗組員腕章 | 丸乗腕章 | cs_band.91 #6d7b92 #79bdf1 *star | 3750 | 2 | 一年越しに注文主へ届いた。持ち替えが速いが、腹が減りやすい。補助装備として使う。 | kg=0.24 fx=swap:15,thirst:21,hunger:-10 band
@@ -84,7 +84,7 @@ export default [
     cs_band_027 | 小舟の休憩番腕章 | 小休腕章 | cs_band.0 #497264 #e9ce88 *crown | 2600 | 1 | 波打ち際の小さな店で売る。息が戻りやすいが、足音が響く。補助装備として使う。 | kg=0.21 fx=stam:19,aim:8,quiet:-14 band
     cs_band_028 | 水先の記録手腕章 | 水記腕章 | cs_band.10 #406498 #f59465 *eye | 1050 | 1 | 三つの島が持ち回りで作る。照準がぶれにくいが、足音が響く。補助装備として使う。 | kg=0.15 fx=aim:7,carry:5,quiet:-12 band
     cs_band_029 | 網倉の荷役隊腕章 | 網荷腕章 | cs_band.16 #935632 #a5d4ad *helm | 2000 | 1 | 港の倉で整備した。荷を多く持てるが、投げる距離は短い。補助装備として使う。 | kg=0.11 fx=carry:5,swap:19,toss:-12 band
-    cs_band_02a | 水鏡の警備係腕章 | 水警腕章 | cs_band.29 #887158 #f59465 *ship | 3950 | 2 | 北向きの工房で一つずつ仕上げる。負傷に強くなるが、荷物は控えめに。補助装備として使う。 | kg=0.23 fx=res:7,search:13,carry:-4 band
+    cs_band_02a | 水鏡の警備係腕章 | 水警腕章 | cs_band.29 #887158 #f59465 *ship | 3950 | 2 | 北向きの工房で一つずつ仕上げる。負傷に強くなるが、荷物は控えめに。補助装備として使う。 | kg=0.23 fx=res:3,search:13,carry:-4 band
     cs_band_02b | 検潮の捜索員腕章 | 検捜腕章 | cs_band.37 #5a704e #eae5ba *sun | 1700 | 1 | 油紙に包んで船で送る。捜索が速くなるが、爆風には弱い。補助装備として使う。 | kg=0.07 fx=search:11,med:11,blast:-21 band
     cs_band_02c | 水車の風待ち腕章 | 水風腕章 | cs_band.41 #417573 #eb886b *quarter | 3650 | 2 | 届け先の名だけ塩で消えた。足音が小さくなるが、荷物は控えめに。補助装備として使う。 | kg=0.13 fx=quiet:14,swap:10,carry:-5 band
     cs_band_02d | 潮待ちの給水係腕章 | 潮給腕章 | cs_band.52 #4d7569 #deadaf *crab | 1450 | 1 | 桟橋で拾った品書きにも載っていた。喉が渇きにくいが、捜索は遅くなる。補助装備として使う。 | kg=0.16 fx=thirst:12,toss:7,search:-13 band
@@ -97,7 +97,7 @@ export default [
     cs_band_02k | 藻浜の休憩番腕章 | 藻休腕章 | cs_band.5 #7e7261 #deadaf *leaf | 2050 | 1 | 渡し舟で島から届く。息が戻りやすいが、持ち替えにもたつく。補助装備として使う。 | kg=0.2 fx=stam:15,thirst:13,swap:-18 band
     cs_band_02l | 浜影の記録手腕章 | 浜記腕章 | cs_band.8 #60738a #94cbc3 *bolt | 1350 | 1 | 船台の職人が選んだ。照準がぶれにくいが、傷は重くなりやすい。補助装備として使う。 | kg=0.07 fx=aim:11,quiet:7,res:-5 band
     cs_band_02m | 水車の荷役隊腕章 | 水荷腕章 | cs_band.20 #657348 #79bdf1 *quarter | 1900 | 1 | 届け先の名だけ塩で消えた。荷を多く持てるが、照準はぶれやすい。補助装備として使う。 | kg=0.04 fx=carry:4,quiet:14,aim:-5 band
-    cs_band_02n | 明け浜の警備係腕章 | 明警腕章 | cs_band.28 #967f64 #fae59f *tri | 1150 | 1 | 船から船へと渡り歩いた。負傷に強くなるが、捜索は遅くなる。補助装備として使う。 | kg=0.14 fx=res:4,quiet:10,search:-15 band
+    cs_band_02n | 明け浜の警備係腕章 | 明警腕章 | cs_band.28 #967f64 #fae59f *tri | 1150 | 1 | 船から船へと渡り歩いた。負傷に強くなるが、捜索は遅くなる。補助装備として使う。 | kg=0.14 fx=res:2,quiet:10,search:-15 band
     cs_band_02o | 浮き橋の捜索員腕章 | 浮捜腕章 | cs_band.34 #477392 #fca34e *drop | 3550 | 2 | 小島の工場の最後の出荷品。捜索が速くなるが、腹が減りやすい。補助装備として使う。 | kg=0.22 fx=search:12,stam:12,hunger:-14 band
     cs_band_02p | 飛沫の風待ち腕章 | 飛風腕章 | cs_band.40 #6d7b92 #d4e9f7 *drop | 2000 | 1 | 古い型を直して作った。足音が小さくなるが、息の戻りは遅い。補助装備として使う。 | kg=0.17 fx=quiet:10,swap:17,stam:-16 band
     cs_band_02q | 丸石の給水係腕章 | 丸給腕章 | cs_band.55 #5b7374 #a5d4ad *star | 4700 | 2 | 一年越しに注文主へ届いた。喉が渇きにくいが、照準はぶれやすい。補助装備として使う。 | kg=0.23 fx=thirst:15,search:17,aim:-7 band
@@ -110,14 +110,14 @@ export default [
     cs_band_02x | 漁り火の休憩番腕章 | 漁休腕章 | cs_band.6 #346b77 #a5d4ad *arrow | 1850 | 1 | 埠頭の修理会に出た品。息が戻りやすいが、腹が減りやすい。補助装備として使う。 | kg=0.04 fx=stam:17,clot:30,hunger:-13 band
     cs_band_02y | 丸石の記録手腕章 | 丸記腕章 | cs_band.15 #835245 #eae5ba *star | 1600 | 1 | 一年越しに注文主へ届いた。照準がぶれにくいが、手当てには手間取る。補助装備として使う。 | kg=0.13 fx=aim:5,toss:8,med:-11 band
     cs_band_02z | 西堤の荷役隊腕章 | 西荷腕章 | cs_band.18 #477392 #eae5ba *dot | 1450 | 1 | 船具屋の棚に長く置かれていた。荷を多く持てるが、手当てには手間取る。補助装備として使う。 | kg=0.06 fx=carry:5,hunger:16,med:-14 band
-    cs_band_030 | 水車の警備係腕章 | 水警腕章 | cs_band.24 #546551 #d4e9f7 *quarter | 2300 | 1 | 届け先の名だけ塩で消えた。負傷に強くなるが、投げる距離は短い。補助装備として使う。 | kg=0.04 fx=res:7,search:12,toss:-9 band
+    cs_band_030 | 水車の警備係腕章 | 水警腕章 | cs_band.24 #546551 #d4e9f7 *quarter | 2300 | 1 | 届け先の名だけ塩で消えた。負傷に強くなるが、投げる距離は短い。補助装備として使う。 | kg=0.04 fx=res:3,search:12,toss:-9 band
     cs_band_031 | 沖針の捜索員腕章 | 沖捜腕章 | cs_band.37 #655446 #e5ae59 *star | 2100 | 1 | 見本市でひときわ目を引いた。捜索が速くなるが、息の戻りは遅い。補助装備として使う。 | kg=0.08 fx=search:11,run:5,stam:-10 band
     cs_band_032 | 丸石の風待ち腕章 | 丸風腕章 | cs_band.44 #4d7569 #79bdf1 *star | 1450 | 1 | 一年越しに注文主へ届いた。足音が小さくなるが、腹が減りやすい。補助装備として使う。 | kg=0.24 fx=quiet:8,aim:11,hunger:-14 band
-    cs_band_033 | 油桟橋の給水係腕章 | 油給腕章 | cs_band.51 #835245 #deadaf *star4 | 1900 | 1 | 月に一便の小船で届く。喉が渇きにくいが、爆風には弱い。補助装備として使う。 | kg=0.25 fx=thirst:15,res:8,blast:-24 band
+    cs_band_033 | 油桟橋の給水係腕章 | 油給腕章 | cs_band.51 #835245 #deadaf *star4 | 1900 | 1 | 月に一便の小船で届く。喉が渇きにくいが、爆風には弱い。補助装備として使う。 | kg=0.25 fx=thirst:15,res:4,blast:-24 band
     cs_band_034 | 舟渡しの炊事番腕章 | 舟炊腕章 | cs_band.60 #935632 #82d3d5 *gear | 2150 | 1 | 海辺で働く人に先に回された。腹が減りにくいが、傷は重くなりやすい。補助装備として使う。 | kg=0.22 fx=hunger:10,quiet:11,res:-7 band
     cs_band_035 | 丸石の救護班腕章 | 丸救腕章 | cs_band.66 #4d7569 #79bdf1 *star | 2000 | 1 | 一年越しに注文主へ届いた。手当てが早まるが、息の戻りは遅い。補助装備として使う。 | kg=0.27 fx=med:11,swap:18,stam:-16 band
     cs_band_036 | 貝殻の退避係腕章 | 貝退腕章 | cs_band.73 #835245 #94cbc3 *tower | 5100 | 2 | 目印に白い糸が結んである。爆風に強いが、血が止まりにくい。補助装備として使う。 | kg=0.16 fx=blast:28,quiet:18,clot:-15 band
-    cs_band_037 | 浜影の手当番腕章 | 浜手腕章 | cs_band.84 #997050 #79bdf1 *bolt | 1450 | 1 | 船台の職人が選んだ。血が止まりやすいが、喉は渇きやすい。補助装備として使う。 | kg=0.22 fx=clot:21,res:8,thirst:-14 band
+    cs_band_037 | 浜影の手当番腕章 | 浜手腕章 | cs_band.84 #997050 #79bdf1 *bolt | 1450 | 1 | 船台の職人が選んだ。血が止まりやすいが、喉は渇きやすい。補助装備として使う。 | kg=0.22 fx=clot:21,res:4,thirst:-14 band
     cs_band_038 | 南岸の乗組員腕章 | 南乗腕章 | cs_band.95 #784b43 #f59465 *cat | 2100 | 1 | 荷札には入港の印が二つ。持ち替えが速いが、爆風には弱い。補助装備として使う。 | kg=0.05 fx=swap:17,run:4,blast:-25 band
     cs_band_039 | 霧明けの投索手腕章 | 霧投腕章 | cs_band.97 #465c67 #deadaf *moon | 1650 | 1 | 橋のたもとの工員が分けてくれた。遠くに投げられるが、足音が響く。補助装備として使う。 | kg=0.23 fx=toss:12,carry:5,quiet:-12 band
   `),
@@ -132,9 +132,9 @@ export default [
     cs_hold_008 | 東浜の食糧庫 | 東食糧 | cs_hold.59 #5b7374 #c1e4be *ring | 21200 | 4 | 沖合の船団から届いた。食料は中に収めるとさらに22％軽い。喉が渇きにくい。 | kg=1.47 2x3 grid=7x4 load=-9 spd=-4 fx=thirst:11,run:5,toss:-12 cradle=food relief=22
     cs_hold_009 | 夕貝の鍵納め | 夕鍵箱 | cs_hold.66 #887158 #fca34e *moon | 38700 | 4 | 夜市にだけ荷を出す職人の品。鍵は中に収めるとさらに15％軽い。足音が小さくなる。 | kg=1.34 4x4 grid=6x6 load=-13 spd=-4 fx=quiet:17,swap:19,hunger:-9 cradle=key relief=15
     cs_hold_00a | 南岸の収集箱 | 南収集 | cs_hold.76 #784b43 #e5ae59 *cat | 16700 | 4 | 荷札には入港の印が二つ。売り物は中に収めるとさらに11％軽い。腹が減りにくい。 | kg=2.18 3x4 grid=7x4 load=-7 spd=-3 fx=hunger:10,run:4,search:-13 cradle=valuable relief=11
-    cs_hold_00b | 潮待ちの防具箱 | 潮防具 | cs_hold.82 #887158 #d9d5fe *crab | 11200 | 3 | 桟橋で拾った品書きにも載っていた。防具は中に収めるとさらに11％軽い。爆風に強い。 | kg=1.41 3x3 grid=5x4 load=-6 spd=-3 fx=blast:21,res:9 cradle=armor relief=11
+    cs_hold_00b | 潮待ちの防具箱 | 潮防具 | cs_hold.82 #887158 #d9d5fe *crab | 11200 | 3 | 桟橋で拾った品書きにも載っていた。防具は中に収めるとさらに11％軽い。爆風に強い。 | kg=1.41 3x3 grid=5x4 load=-6 spd=-3 fx=blast:21,res:4 cradle=armor relief=11
     cs_hold_00c | 造船台の鉢かご | 造頭具 | cs_hold.93 #7e7261 #96d0d4 *band | 31500 | 4 | 埠頭の仲買が押さえた品。頭部防具は中に収めるとさらに11％軽い。荷を多く持てる。 | kg=3.78 3x2 grid=5x6 load=-15 spd=-5 fx=carry:7,search:14,aim:-7 cradle=helmet relief=11
-    cs_hold_00d | 銀笛の銃架箱 | 銀銃架 | cs_hold.0 #887158 #eae5ba *wave | 15100 | 3 | あの夜、波止場に残された一品。銃は中に収めるとさらに20％軽い。持ち替えが速い。 | kg=3.92 3x4 grid=8x4 load=-4 spd=-5 fx=swap:10,res:5,med:-15 cradle=weapon relief=20
+    cs_hold_00d | 銀笛の銃架箱 | 銀銃架 | cs_hold.0 #887158 #eae5ba *wave | 15100 | 3 | あの夜、波止場に残された一品。銃は中に収めるとさらに20％軽い。持ち替えが速い。 | kg=3.92 3x4 grid=8x4 load=-4 spd=-5 fx=swap:10,res:2,med:-15 cradle=weapon relief=20
     cs_hold_00e | 残月の弾納め | 残弾納 | cs_hold.14 #546551 #eb886b *hex | 16000 | 3 | 出港前の船へ運ぶはずの品。弾薬は中に収めるとさらに15％軽い。照準がぶれにくい。 | kg=2.62 3x4 grid=7x4 load=-7 spd=-2 fx=aim:11,thirst:12,quiet:-11 cradle=ammo relief=15
     cs_hold_00f | 灰島の投具かご | 灰投具 | cs_hold.20 #657348 #82d3d5 *snow | 42000 | 5 | 木箱の内側に届け先の地図がある。投げ物は中に収めるとさらに14％軽い。遠くに投げられる。 | kg=2.19 3x4 grid=8x5 load=-12 spd=-3 fx=toss:17,med:17,run:-2 cradle=throw relief=14
     cs_hold_00g | 残月のねじ棚 | 残部品 | cs_hold.28 #546551 #79bdf1 *hex | 20000 | 4 | 出港前の船へ運ぶはずの品。部品は中に収めるとさらに13％軽い。捜索が速くなる。 | kg=1.36 4x4 grid=5x6 load=-12 spd=-6 fx=search:14,toss:16,quiet:-13 cradle=part relief=13
@@ -176,16 +176,16 @@ export default [
     cs_hold_01g | 名残浦のねじ棚 | 名部品 | cs_hold.25 #4d7569 #e5ae59 *bird | 29600 | 4 | 海沿いの作業場で仕上げた。部品は中に収めるとさらに21％軽い。捜索が速くなる。 | kg=3.62 3x4 grid=6x6 load=-14 spd=-1 fx=search:15,toss:9,carry:-4 cradle=part relief=21
     cs_hold_01h | 灰波の救急包み | 灰救急 | cs_hold.36 #657348 #deadaf *paw | 13200 | 3 | 浜の組合が数をそろえた。薬は中に収めるとさらに19％軽い。手当てが早まる。 | kg=2.52 3x4 grid=5x5 load=-15 spd=-6 fx=med:16,clot:20,stam:-12 cradle=med relief=19
     cs_hold_01i | 残月の工具棚 | 残工具 | cs_hold.44 #657348 #a5d4ad *hex | 5400 | 2 | 出港前の船へ運ぶはずの品。工具は中に収めるとさらに15％軽い。血が止まりやすい。 | kg=1 2x3 grid=4x5 load=-7 spd=-5 fx=clot:17,stam:9,carry:-5 cradle=tool relief=15
-    cs_hold_01j | 水鏡の胴巻き入れ | 水胴巻 | cs_hold.48 #346b77 #eae5ba *ship | 14300 | 3 | 北向きの工房で一つずつ仕上げる。リグは中に収めるとさらに18％軽い。息が戻りやすい。 | kg=2.71 2x3 grid=5x5 load=-11 spd=-2 fx=stam:9,res:8,quiet:-9 cradle=rig relief=18
+    cs_hold_01j | 水鏡の胴巻き入れ | 水胴巻 | cs_hold.48 #346b77 #eae5ba *ship | 14300 | 3 | 北向きの工房で一つずつ仕上げる。リグは中に収めるとさらに18％軽い。息が戻りやすい。 | kg=2.71 2x3 grid=5x5 load=-11 spd=-2 fx=stam:9,res:4,quiet:-9 cradle=rig relief=18
     cs_hold_01k | 長浜の食糧庫 | 長食糧 | cs_hold.60 #546567 #fca34e *maple | 22700 | 4 | 係留索の切れ端で縛ってあった。食料は中に収めるとさらに16％軽い。喉が渇きにくい。 | kg=2.24 4x4 grid=6x6 load=-13 spd=-5 fx=thirst:10,swap:12,search:-12 cradle=food relief=16
-    cs_hold_01l | 名残浦の鍵納め | 名鍵箱 | cs_hold.71 #4d7569 #f59465 *bird | 28300 | 4 | 海沿いの作業場で仕上げた。鍵は中に収めるとさらに19％軽い。足音が小さくなる。 | kg=3.78 2x3 grid=7x5 load=-12 spd=-4 fx=quiet:9,res:8,swap:-10 cradle=key relief=19
+    cs_hold_01l | 名残浦の鍵納め | 名鍵箱 | cs_hold.71 #4d7569 #f59465 *bird | 28300 | 4 | 海沿いの作業場で仕上げた。鍵は中に収めるとさらに19％軽い。足音が小さくなる。 | kg=3.78 2x3 grid=7x5 load=-12 spd=-4 fx=quiet:9,res:4,swap:-10 cradle=key relief=19
     cs_hold_01m | 舟渡しの収集箱 | 舟収集 | cs_hold.78 #417573 #f59465 *gear | 16000 | 3 | 海辺で働く人に先に回された。売り物は中に収めるとさらに16％軽い。腹が減りにくい。 | kg=2.15 3x3 grid=7x4 load=-9 spd=-1 fx=hunger:13,swap:22,carry:-4 cradle=valuable relief=16
     cs_hold_01n | 底引きの防具箱 | 底防具 | cs_hold.84 #546551 #94cbc3 *crown | 19600 | 4 | 渡りの船が浜へ残した。防具は中に収めるとさらに13％軽い。爆風に強い。 | kg=4.1 4x4 grid=6x5 load=-4 spd=-4 fx=blast:29,quiet:8,hunger:-11 cradle=armor relief=13
     cs_hold_01o | 藍島の鉢かご | 藍頭具 | cs_hold.89 #9c5549 #eb886b *fish | 36900 | 4 | 代金は港を出た時に払う約束だった。頭部防具は中に収めるとさらに19％軽い。荷を多く持てる。 | kg=3.58 2x3 grid=6x6 load=-9 spd=-4 fx=carry:6,swap:10,thirst:-12 cradle=helmet relief=19
     cs_hold_01p | 藻浜の銃架箱 | 藻銃架 | cs_hold.3 #417573 #deadaf *leaf | 17000 | 4 | 渡し舟で島から届く。銃は中に収めるとさらに18％軽い。持ち替えが速い。 | kg=3.45 4x4 grid=5x5 load=-4 spd=-2 fx=swap:22,clot:30 cradle=weapon relief=18
     cs_hold_01q | 渡り瀬の弾納め | 渡弾納 | cs_hold.8 #935632 #eae5ba *flower | 11900 | 3 | 箱には出荷の日付しかない。弾薬は中に収めるとさらに16％軽い。照準がぶれにくい。 | kg=2.31 4x4 grid=5x5 load=-4 spd=-4 fx=aim:6,blast:25,med:-14 cradle=ammo relief=16
     cs_hold_01r | 水先の投具かご | 水投具 | cs_hold.16 #406498 #f59465 *eye | 11900 | 3 | 三つの島が持ち回りで作る。投げ物は中に収めるとさらに15％軽い。遠くに投げられる。 | kg=3.06 4x4 grid=5x5 load=-6 spd=-1 fx=toss:12,clot:16,quiet:-14 cradle=throw relief=15
-    cs_hold_01s | 造船台のねじ棚 | 造部品 | cs_hold.24 #88764a #f59465 *band | 20800 | 4 | 埠頭の仲買が押さえた品。部品は中に収めるとさらに18％軽い。捜索が速くなる。 | kg=2.65 3x4 grid=6x5 load=-8 spd=-2 fx=search:16,res:6,clot:-26 cradle=part relief=18
+    cs_hold_01s | 造船台のねじ棚 | 造部品 | cs_hold.24 #88764a #f59465 *band | 20800 | 4 | 埠頭の仲買が押さえた品。部品は中に収めるとさらに18％軽い。捜索が速くなる。 | kg=2.65 3x4 grid=6x5 load=-8 spd=-2 fx=search:16,res:3,clot:-26 cradle=part relief=18
     cs_hold_01t | 名残浦の救急包み | 名救急 | cs_hold.34 #655446 #f59465 *bird | 29000 | 4 | 海沿いの作業場で仕上げた。薬は中に収めるとさらに17％軽い。手当てが早まる。 | kg=2 3x2 grid=6x6 load=-3 spd=-1 fx=med:11,run:4,blast:-27 cradle=med relief=17
     cs_hold_01u | 小舟の工具棚 | 小工具 | cs_hold.46 #60738a #e9ce88 *crown | 10500 | 3 | 波打ち際の小さな店で売る。工具は中に収めるとさらに17％軽い。血が止まりやすい。 | kg=2.71 4x4 grid=5x4 load=-10 spd=-6 fx=clot:30,search:18 cradle=tool relief=17
     cs_hold_01v | 麦舟の胴巻き入れ | 麦胴巻 | cs_hold.52 #784b43 #82d3d5 *eye | 11500 | 3 | 港の検査を通った品。リグは中に収めるとさらに13％軽い。息が戻りやすい。 | kg=3.63 3x2 grid=6x4 load=-4 spd=-2 fx=stam:17,search:10,toss:-8 cradle=rig relief=13
@@ -193,7 +193,7 @@ export default [
     cs_hold_01x | 貝殻の鍵納め | 貝鍵箱 | cs_hold.65 #5b7374 #deadaf *tower | 21500 | 4 | 目印に白い糸が結んである。鍵は中に収めるとさらに12％軽い。足音が小さくなる。 | kg=1.89 3x3 grid=8x4 load=-13 spd=-4 fx=quiet:10,stam:11,hunger:-16 cradle=key relief=12
     cs_hold_01y | 藻浜の収集箱 | 藻収集 | cs_hold.74 #425262 #d9d5fe *leaf | 12400 | 3 | 渡し舟で島から届く。売り物は中に収めるとさらに17％軽い。腹が減りにくい。 | kg=3.2 4x4 grid=5x5 load=-4 spd=-1 fx=hunger:13,clot:17,quiet:-9 cradle=valuable relief=17
     cs_hold_01z | 水車の防具箱 | 水防具 | cs_hold.83 #657348 #e9ce88 *quarter | 18200 | 4 | 届け先の名だけ塩で消えた。防具は中に収めるとさらに14％軽い。爆風に強い。 | kg=3.56 4x4 grid=6x5 load=-15 spd=-3 fx=blast:30,med:16,carry:-6 cradle=armor relief=14
-    cs_hold_020 | 潮待ちの鉢かご | 潮頭具 | cs_hold.95 #4d7569 #c1e4be *crab | 9300 | 3 | 桟橋で拾った品書きにも載っていた。頭部防具は中に収めるとさらに15％軽い。荷を多く持てる。 | kg=3.04 2x3 grid=4x5 load=-8 spd=-4 fx=carry:6,res:9,run:-3 cradle=helmet relief=15
+    cs_hold_020 | 潮待ちの鉢かご | 潮頭具 | cs_hold.95 #4d7569 #c1e4be *crab | 9300 | 3 | 桟橋で拾った品書きにも載っていた。頭部防具は中に収めるとさらに15％軽い。荷を多く持てる。 | kg=3.04 2x3 grid=4x5 load=-8 spd=-4 fx=carry:6,res:4,run:-3 cradle=helmet relief=15
     cs_hold_021 | 水車の銃架箱 | 水銃架 | cs_hold.7 #657348 #d4e9f7 *quarter | 43300 | 5 | 届け先の名だけ塩で消えた。銃は中に収めるとさらに19％軽い。持ち替えが速い。 | kg=1.3 3x4 grid=6x6 load=-13 spd=-2 fx=swap:16,blast:26,thirst:-17 cradle=weapon relief=19
     cs_hold_022 | 岩戸の弾納め | 岩弾納 | cs_hold.15 #6d7b92 #eae5ba *mount | 66800 | 5 | 海霧の切れ間を縫って運び込んだ。弾薬は中に収めるとさらに19％軽い。照準がぶれにくい。 | kg=1.82 4x4 grid=8x5 load=-14 spd=-1 fx=aim:6,run:5,toss:-7 cradle=ammo relief=19
     cs_hold_023 | 渡り瀬の投具かご | 渡投具 | cs_hold.19 #6e627d #f59465 *flower | 9100 | 3 | 箱には出荷の日付しかない。投げ物は中に収めるとさらに14％軽い。遠くに投げられる。 | kg=1.15 3x2 grid=5x4 load=-13 spd=-5 fx=toss:14,hunger:19,med:-9 cradle=throw relief=14
@@ -250,14 +250,14 @@ export default [
     cs_hold_03i | 水脈の工具棚 | 水工具 | cs_hold.43 #a98557 #fae59f *crane | 32500 | 4 | 新しい包み紙の端に潮の跡。工具は中に収めるとさらに20％軽い。血が止まりやすい。 | kg=3.85 2x3 grid=8x5 load=-9 spd=-5 fx=clot:21,stam:9,toss:-11 cradle=tool relief=20
     cs_hold_03j | 潮待ちの胴巻き入れ | 潮胴巻 | cs_hold.48 #4d7569 #c1e4be *crab | 28300 | 4 | 桟橋で拾った品書きにも載っていた。リグは中に収めるとさらに11％軽い。息が戻りやすい。 | kg=1.76 3x4 grid=8x5 load=-6 spd=-2 fx=stam:18,clot:20,carry:-6 cradle=rig relief=11
     cs_hold_03k | 港外の食糧庫 | 港食糧 | cs_hold.58 #9c5549 #79bdf1 *sun | 12000 | 3 | 川を下って浜へ届く。食料は中に収めるとさらに11％軽い。喉が渇きにくい。 | kg=3.69 3x3 grid=6x5 load=-2 spd=-2 fx=thirst:13,aim:9,carry:-5 cradle=food relief=11
-    cs_hold_03l | 油桟橋の鍵納め | 油鍵箱 | cs_hold.66 #5b7374 #d4e9f7 *star4 | 18700 | 4 | 月に一便の小船で届く。鍵は中に収めるとさらに22％軽い。足音が小さくなる。 | kg=3.45 2x3 grid=7x4 load=-3 spd=-2 fx=quiet:15,res:7,aim:-4 cradle=key relief=22
+    cs_hold_03l | 油桟橋の鍵納め | 油鍵箱 | cs_hold.66 #5b7374 #d4e9f7 *star4 | 18700 | 4 | 月に一便の小船で届く。鍵は中に収めるとさらに22％軽い。足音が小さくなる。 | kg=3.45 2x3 grid=7x4 load=-3 spd=-2 fx=quiet:15,res:3,aim:-4 cradle=key relief=22
     cs_hold_03m | 砂舟の収集箱 | 砂収集 | cs_hold.79 #406498 #79bdf1 *crane | 37000 | 4 | 倉の床板の下から出てきた。売り物は中に収めるとさらに15％軽い。腹が減りにくい。 | kg=1.73 3x2 grid=8x5 load=-13 spd=-4 fx=hunger:9,run:2,quiet:-11 cradle=valuable relief=15
     cs_hold_03n | 東浜の防具箱 | 東防具 | cs_hold.84 #887158 #deadaf *ring | 32200 | 4 | 沖合の船団から届いた。防具は中に収めるとさらに12％軽い。爆風に強い。 | kg=0.89 3x2 grid=7x5 load=-3 spd=-5 fx=blast:25,med:9 cradle=armor relief=12
     cs_hold_03o | 飛沫の鉢かご | 飛頭具 | cs_hold.89 #685b65 #deadaf *drop | 23500 | 4 | 古い型を直して作った。頭部防具は中に収めるとさらに17％軽い。荷を多く持てる。 | kg=2.5 3x3 grid=7x4 load=-5 spd=-2 fx=carry:5,toss:14 cradle=helmet relief=17
     cs_hold_03p | 浮き橋の銃架箱 | 浮銃架 | cs_hold.6 #a98557 #d4e9f7 *drop | 14200 | 3 | 小島の工場の最後の出荷品。銃は中に収めるとさらに14％軽い。持ち替えが速い。 | kg=3.44 4x4 grid=5x5 load=-13 spd=-6 fx=swap:19,quiet:15 cradle=weapon relief=14
     cs_hold_03q | 浮き橋の弾納め | 浮弾納 | cs_hold.8 #477392 #d4e9f7 *drop | 15700 | 3 | 小島の工場の最後の出荷品。弾薬は中に収めるとさらに18％軽い。照準がぶれにくい。 | kg=3.01 2x3 grid=6x4 load=-15 spd=-3 fx=aim:6,quiet:15 cradle=ammo relief=18
     cs_hold_03r | 西堤の投具かご | 西投具 | cs_hold.17 #7c5853 #eae5ba *dot | 12900 | 3 | 船具屋の棚に長く置かれていた。投げ物は中に収めるとさらに14％軽い。遠くに投げられる。 | kg=2 2x3 grid=7x4 load=-8 spd=-5 fx=toss:14,hunger:11,search:-12 cradle=throw relief=14
-    cs_hold_03s | 藍島のねじ棚 | 藍部品 | cs_hold.31 #9c5549 #eae5ba *fish | 30000 | 4 | 代金は港を出た時に払う約束だった。部品は中に収めるとさらに20％軽い。捜索が速くなる。 | kg=2.18 3x2 grid=6x6 load=-13 spd=-6 fx=search:8,res:8,toss:-8 cradle=part relief=20
+    cs_hold_03s | 藍島のねじ棚 | 藍部品 | cs_hold.31 #9c5549 #eae5ba *fish | 30000 | 4 | 代金は港を出た時に払う約束だった。部品は中に収めるとさらに20％軽い。捜索が速くなる。 | kg=2.18 3x2 grid=6x6 load=-13 spd=-6 fx=search:8,res:4,toss:-8 cradle=part relief=20
     cs_hold_03t | 織潮の救急包み | 織救急 | cs_hold.37 #546551 #d9d5fe *gear | 23500 | 4 | 古い作業日誌の図案を起こした。薬は中に収めるとさらに19％軽い。手当てが早まる。 | kg=3.92 3x2 grid=7x5 load=-4 spd=-5 fx=med:16,hunger:16,toss:-8 cradle=med relief=19
     cs_hold_03u | 水先の工具棚 | 水工具 | cs_hold.45 #a98557 #e5ae59 *eye | 8100 | 3 | 三つの島が持ち回りで作る。工具は中に収めるとさらに18％軽い。血が止まりやすい。 | kg=3.93 3x3 grid=5x4 load=-7 spd=-2 fx=clot:30,run:2,search:-10 cradle=tool relief=18
     cs_hold_03v | 深瀬の胴巻き入れ | 深胴巻 | cs_hold.55 #927053 #96d0d4 *anchor | 17400 | 4 | 油染みの荷札が古さを語る。リグは中に収めるとさらに20％軽い。息が戻りやすい。 | kg=0.97 4x4 grid=5x6 load=-4 spd=-4 fx=stam:21,hunger:11,swap:-18 cradle=rig relief=20
