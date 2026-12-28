@@ -1,4 +1,4 @@
-// Nothing is lost and nothing is copied: 20,000 random moves, swaps, splits, merges, loads, unloads, fits, strips, sorts and drops
+// Nothing is lost and nothing is copied: 20,000 random moves, turns, swaps, splits, merges, loads, unloads, fits, strips, sorts and drops
 // with the session of the inventory itself (js/ui/invui.js, no DOM), at home and in a raid. After every step the multiset of things,
 // rounds (also in magazines) and parts (also on guns) is what it was, free-issue goods counted apart, and every grid is sound.
 import { test } from 'node:test';
@@ -10,6 +10,7 @@ import { def, issuedRounds, itemSize, magOf, newItem } from '../js/game/itemutil
 import { autoPlace, makeGrid, stacksWith } from '../js/game/inventory.js';
 import { fitPart, partFits, sockets, stripPart } from '../js/game/gun.js';
 import { SLOTS, newProfile, stowLoot } from '../js/game/profile.js';
+import { carryGrids, carrySelection } from '../js/game/carry.js';
 import { __invTest } from '../js/ui/invui.js';
 
 App.sfx = () => {}; App.toast = () => {}; App.save = () => {};
@@ -96,7 +97,7 @@ function step(w, mode) {
   const it = one(all), loc = s.locate(it), g = one(grids), guns = all.filter((x) => def(x).type === 'weapon'), from = mode === 'raid' ? s.handGrids() : [s.stash, ...s.handGrids()];
   const drop = (target) => s.applyDrop({ it, loc, target });
   const o = { raid: mode === 'raid' };
-  switch (int(17)) {
+  switch (int(19)) {
     case 0: case 1: drop({ kind: 'cell', grid: g, x: int(g.w), y: int(g.h), r: int(2) }); return 'cell';
     case 2: s.quickMove(it); return 'quick';
     case 3: drop({ kind: 'slot', slot: one(SLOTS) }); return 'slot';
@@ -118,6 +119,8 @@ function step(w, mode) {
     case 13: if (guns.length) { const x = one(guns); if (x.p) stripPart(x, one(Object.keys(x.p).concat('mag')), from, o); } return 'strip';
     case 14: if (mode === 'raid') { if (rnd() < 0.3) s.takeMany(rnd() < 0.5); else s.sortLoot(); } else if (rnd() < 0.3) stowLoot(p); else s.sortSafe(s.stash, one(['', 'kind', 'value', 'rarity', 'cell'])); return 'many';
     case 15: if (mode === 'raid') s.dropToGround(it); else s.sortSafe(g); return 'ground';
+    case 16: s.turnItem(it); return 'turn';
+    case 17: if (mode === 'hub') { const out = rnd() < 0.5, l = (out ? [p.stash] : carryGrids(p)).flatMap((q) => q.items.map((e) => e.it)).filter(() => rnd() < 0.4); carrySelection(p, out, l, carrySelection(p, out, l)); } return 'carry';
     default: s.sortSafe(g); return 'sort';
   }
 }
@@ -138,6 +141,6 @@ for (const mode of ['hub', 'raid']) {
     }
     assert.equal(n, 10000);
     // and the steps were real ones: every kind changed something, many times
-    for (const k of ['cell', 'quick', 'slot', 'equip', 'merge', 'bag', 'store', 'split', 'unload', 'load', 'fit', 'strip', 'many', 'sort']) assert.ok(did.get(k) > 4, k + ' did something only ' + (did.get(k) || 0) + ' times');
+    for (const k of ['cell', 'quick', 'slot', 'equip', 'merge', 'bag', 'store', 'split', 'unload', 'load', 'fit', 'strip', 'many', 'turn', ...(mode === 'hub' ? ['carry'] : []), 'sort']) assert.ok(did.get(k) > 4, k + ' did something only ' + (did.get(k) || 0) + ' times');
   });
 }

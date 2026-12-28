@@ -1181,8 +1181,8 @@ Tests: `tests/resupply.test.mjs`, `tests/econ.test.mjs`, `tests/migrate.test.mjs
   its price. 補充 is a quiet 補充済み when nothing is missing, and stays tappable (`aria-disabled`) when neither the stash nor the
   credits can help, so that the toast can say why. The map card is laid out by the height of its own column (a size container),
   because the home bar and the 支給品 box shorten that column.
-- **倉庫**: what a raid brought home is still in the bags (`packedLoot(p)`: everything carried except medicine, keys and rounds for
-  an equipped gun). 拠点へ opens this tab while there is any, and one button puts it all away (`stowLoot(p)`; what finds no room
+- **倉庫**: what a raid brought home is still in the bags (`packedLoot(p)`: everything carried except medicine, keys, charts, survey tools and
+  rounds for an equipped gun). 拠点へ opens this tab while there is any, and one button puts it all away (`stowLoot(p)`; what finds no room
   stays in place). 売る has the same button above its list.
 - **取引**: the three goods of 今回の特需 are buttons (`data-act="hot"`): one that is in the stash opens 売る at its row, one that is
   worn or packed in a bag leads to 倉庫.

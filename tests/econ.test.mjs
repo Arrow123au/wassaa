@@ -131,7 +131,7 @@ test('[13] free kit puts spare rounds and the bandage in the pockets; soft deplo
 test('loot on the player: found by the deploy notes, moved to the stash in one go, nothing lost on the way', () => {
   const p = newProfile(), lo = p.loadout;
   lo.backpack = newItem('bp_day'); lo.rig = newItem('rig_chest');
-  const kit = [newItem('a9_fmj', { n: 40 }), newItem('hemostat'), newItem('key_vault'), newItem('th_frag_tin'), newItem('food_saba')], loot = [newItem('a556_fmj', { n: 50 }), newItem('v_gauge'), newItem('helm_combat')];
+  const kit = [newItem('a9_fmj', { n: 40 }), newItem('hemostat'), newItem('key_vault'), newItem('th_frag_tin'), newItem('food_saba'), newItem('cs_chart_001'), newItem('cs_scope_001')], loot = [newItem('a556_fmj', { n: 50 }), newItem('v_gauge'), newItem('helm_combat')];
   lo.pockets.items = []; p.stash.items = [];
   autoPlace(p.stash, newItem('a556_fmj', { n: 20 }));
   for (const it of [...kit, ...loot]) assert.ok(autoPlace(lo.backpack.g, it), it.id);

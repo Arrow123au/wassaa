@@ -845,7 +845,7 @@ export function deployNotes(p) {
 
 /**
  * Loot that came home on the player: everything in the pockets, rig, bag and pouch except rounds for an equipped gun and
- * what is taken along on purpose: medicine, food, keys, tools and things to throw.
+ * what is taken along on purpose: medicine, food, keys, tools, things to throw, charts and survey tools.
  * @returns {{ grid: object, it: object }[]}
  */
 const KIT = new Set(['med', 'food', 'key', 'tool', 'throw']);
@@ -855,7 +855,7 @@ export function packedLoot(p) {
   for (const grid of [lo.pockets, lo.rig?.g, lo.backpack?.g, lo.pouch]) {
     for (const { it } of grid?.items || []) {
       const d = def(it);
-      if (d.entry || (!KIT.has(d.type) && !(d.type === 'ammo' && cal.includes(d.caliber)))) out.push({ grid, it });
+      if (d.entry || (!KIT.has(d.type) && !d.points && !d.survey && !(d.type === 'ammo' && cal.includes(d.caliber)))) out.push({ grid, it });
     }
   }
   return out;
