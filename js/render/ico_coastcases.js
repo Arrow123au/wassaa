@@ -1,9 +1,9 @@
 // Crimped ammo cartons and strapped shipping trunks. Exposed edges show which way the lid opens.
 import { P, shade } from './iconkit.js';
-import { plate, box, slit, ribs } from './tidepaint.js';
+import { plate, box, slit, ribs, calibre } from './tidepaint.js';
 import { rubber, iron, cream, ochre, panel, stud, pin, striped } from './coastpaint.js';
 
-plate('cs_carton', 116, 64, (R, a, b, v, m) => {
+plate('cs_carton', 116, 64, (R, a, b, v, m, o) => {
   const pack = v >> 4, t = 32 + (v % 4) * 3, end = 90 - v % 3 * 3;
   panel(R, [8, t, 32, t - 17, 108, t - 17, end, t + 1], shade(a, .3), 2);
   panel(R, [end, t, 108, t - 17, 108, 72, end, 88], shade(a, -.18));
@@ -18,6 +18,7 @@ plate('cs_carton', 116, 64, (R, a, b, v, m) => {
   }
   pin(R, m, 26, 62, 12, b);
   ribs(R, 94, t + 7, 3, 5, 24, rubber);
+  if (o.caliber) calibre(R, o);
 });
 
 plate('cs_parcel', 154, 112, (R, a, b, v, m) => {

@@ -426,7 +426,7 @@ export function iconOpts(def) {
   else if (/slug/i.test(id)) variant = 'slug';
   else if (id === 'smg_tern') variant = 'silenced';
   else if (id === 'sg_cormorant') variant = 'auto';
-  return { tint: def.tint, tint2: def.tint2, v: def.iv | 0, mark: def.mark || '', caliber: def.caliber, variant, id };
+  return { tint: def.tint, tint2: def.tint2, v: def.iv | 0, mark: def.mark || '', caliber: def.caliber || def.rounds, variant, id };
 }
 
 /**

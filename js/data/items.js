@@ -470,3 +470,8 @@ for (const list of [GUNS, PARTS_A, PARTS_B, ARMOR, BAGS, MEDS, GOODS_A, GOODS_B,
     else ITEMS[d.id] = d;
   }
 }
+// a sealed box of ammunition says on its drawing what gun it is for
+for (const d of COAST) {
+  const cal = d.icon === 'cs_carton' && ITEMS[d.parcel[0].id].caliber;
+  if (cal && d.parcel.every((a) => ITEMS[a.id].caliber === cal)) d.rounds = cal;
+}

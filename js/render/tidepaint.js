@@ -4,7 +4,7 @@ import { D, P, C, OUTLINE, shade, tintOr, mark, glint } from './iconkit.js';
 /** Register a 100-unit high design, with secondary colour and emblem. */
 export function plate(key, w, v, draw) {
   D[key] = { w, h: 100, v, draw(R, W, H, o) {
-    draw(R, tintOr(o.tint, C.slate), tintOr(o.tint2, C.khaki), o.v, o.mark);
+    draw(R, tintOr(o.tint, C.slate), tintOr(o.tint2, C.khaki), o.v, o.mark, o);
   }};
 }
 const CAL = { 22: '5.6', '9mm': '9', 45: '11.4', 357: '9.1', 57: '5.7', 545: '5.45', 556: '5.56', '762s': '7.62S', 68: '6.8', 762: '7.62', 86: '8.6', 127: '12.7', '12g': '12G', '20g': '20G' };

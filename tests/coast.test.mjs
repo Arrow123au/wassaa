@@ -25,6 +25,8 @@ import { fitsOwned, marketGroup, marketOffer, marketLevel } from '../js/game/coa
 import { factRows, usesOf } from '../js/ui/itemfacts.js';
 import { facets } from '../js/ui/invlist.js';
 import { kindName } from '../js/ui/itemui.js';
+import { FX_STEP } from '../js/raid/body.js';
+import { iconOpts } from '../js/render/iconkit.js';
 
 const all = Object.values(ITEMS);
 const boxes = COAST.filter(d => d.parcel);
@@ -256,6 +258,35 @@ test('coastal marks point to real boxes on the right coast. Equipment has distin
   for (const d of group('band')) assert.ok(d.band && Object.values(d.fx).some(v => v > 0));
 });
 
+test('a dearer close-combat tool fights better, and every kind of tool has a way of its own', () => {
+  const list = group('blade'), might = d => d.blade.power / d.blade.rest * Math.sqrt(d.blade.reach / 1.3), n = list.length;
+  const rank = f => new Map([...list].sort((a, b) => f(a) - f(b)).map((d, i) => [d, i])), a = rank(d => d.value), b = rank(might);
+  const rho = 1 - 6 * list.reduce((s, d) => s + (a.get(d) - b.get(d)) ** 2, 0) / (n * (n * n - 1));
+  assert.ok(rho > .85, 'price and strength go together only by ' + rho.toFixed(2));
+  const outdone = (d, e) => e.value < d.value / 4 && e.blade.power >= d.blade.power && e.blade.reach >= d.blade.reach && e.blade.rest <= d.blade.rest;
+  assert.deepEqual(list.filter(d => list.some(e => outdone(d, e))).map(d => d.name), []);
+  const mean = (end, f) => { const l = list.filter(d => end.test(d.name)); assert.ok(l.length >= 9, String(end)); return l.reduce((s, d) => s + f(d.blade), 0) / l.length; };
+  assert.ok(mean(/小刀$/, x => x.rest) < mean(/斧$/, x => x.rest) - .15);        // a knife is quick, an axe heavy
+  assert.ok(mean(/くさび$/, x => x.power) > mean(/小刀$/, x => x.power) + 8);    // a wedge hits hard at arm's length
+  assert.ok(mean(/鉤$/, x => x.reach) > mean(/くさび$/, x => x.reach) + .2);     // a hook reaches far
+});
+
+test('an armband gives for its money about what the older auxiliary gear gives', () => {
+  const net = d => [...['hear', 'sight', 'fog', 'aim'].map(k => [k, d[k] || 0]), ...Object.entries(d.fx || {})].reduce((s, [k, v]) => s + v / (FX_STEP[k] || 10), 0);
+  const older = all.filter(d => d.type === 'aux' && !d.coast && !d.nv && !d.heat && !d.flash), mean = l => l.reduce((s, d) => s + net(d), 0) / l.length;
+  for (const r of [1, 2]) {
+    const was = mean(older.filter(d => d.rarity === r)), is = mean(group('band').filter(d => d.rarity === r));
+    assert.ok(is < was * 1.15 && is > was * .6, 'rarity ' + r + ': ' + is.toFixed(2) + ' against ' + was.toFixed(2));
+  }
+});
+
+test('the drawing of a box of ammunition says what gun it is for', () => {
+  for (const d of group('rounds')) {
+    assert.equal(d.rounds, def(d.parcel[0].id).caliber, d.name);
+    assert.equal(iconOpts(d).caliber, d.rounds);
+  }
+});
+
 test('nothing from the market takes more off every hit than the best older gear of its rarities', () => {
   const res = d => d.fx?.res || 0, top = Math.max(...all.filter(d => !d.coast && !d.issue && d.rarity <= 5).map(res));
   assert.equal(top, 4);
@@ -293,11 +324,11 @@ test('short names are whole words: they label the strike button in a raid and th
 });
 
 test('the drawing of a close-combat tool shows the shape its name speaks of', () => {
-  // js/render/ico_coastkit.js draws by iv >> 3: 0, 1 and 3 a slim blade, 2 a broad one, 4 an axe head, 5 and up a hook or bar
-  const shapes = [[/斧|おの/, [4]], [/なた$/, [2]], [/切り$|小刀$|包丁$/, [0, 1, 3]], [/かぎ$|鉤$|かき$|棒$|くぎ抜き$/, [5, 6, 7, 8]]];
+  // js/render/ico_coastkit.js draws by iv >> 3: 0, 1 and 3 a slim blade, 2 a broad one, 4 an axe head, 5 a scraper, 6 a wedge, 7 a bar with a claw, 8 an anchor hook
+  const shapes = [[/斧|おの/, [4]], [/なた$/, [2]], [/切り$|小刀$|包丁$/, [0, 1, 3]], [/かき$/, [5]], [/くさび$/, [6]], [/棒$|くぎ抜き$/, [7]], [/かぎ$|鉤$/, [8]]];
   let seen = 0;
   for (const d of group('blade')) for (const [word, forms] of shapes) if (word.test(d.name)) { seen++; assert.ok(forms.includes(d.iv >> 3), d.name + ' .' + d.iv); }
-  assert.equal(seen, 81);   // the rest are wedges
+  assert.equal(seen, 90);
 });
 
 test('a mount is drawn with a lamp exactly when it brings an aiming light', () => {
