@@ -471,6 +471,43 @@ try {
         });
         if (at) { await page.mouse.click(at.x, at.y); await page.waitForTimeout(450); await page.screenshot({ path: path.join(SHOTS, 'hideout-desktop-card.png') }); }
       }
+      // Two equally small objects, only one of which went out with the player.
+      await page.evaluate(async () => {
+        const F = window.__fog, { autoPlace } = await import('./js/game/inventory.js'), { newItem } = await import('./js/game/itemutil.js');
+        F.reset();
+        const p = F.G.profile;
+        p.level = 10; p.xp = 32000; p.stats.raids = 10; p.flags.tutorial = false; p.flags.map = 'cape';
+        p.loadout.pockets.items = []; p.loadout.backpack.g.items = [];
+        autoPlace(p.loadout.pockets, newItem('key_vault'));
+        F.App.show('hub', 'deploy');
+      });
+      check(D + ' the selected map explains the pouch rule', await waitFor(page, () =>
+        document.querySelector('.dp-pouch')?.textContent.includes('持ち込み専用')));
+      await page.evaluate(() => window.__fog.App.startRaid({ skipChecks: true }));
+      if (check(D + ' the cape raid starts', await waitFor(page, () => window.__fog.G.raid?.map.id === 'cape'))) {
+        await page.evaluate(async () => {
+          const F = window.__fog, r = F.G.raid, { autoPlace } = await import('./js/game/inventory.js'), { newItem } = await import('./js/game/itemutil.js');
+          F.god(true);
+          autoPlace(r.player.inv.backpack.g, newItem('v_drive'));
+          r.onInventoryChanged(); F.InvUI.openRaid(r);
+        });
+        // The grid keeps old, hidden item cells for reuse between raids.
+        const find = '#inv-overlay .igw-bp .ii:not([hidden])', key = '#inv-overlay .igw-pockets .ii:not([hidden])';
+        check(D + ' the drive and the key are in view', await waitFor(page, ([from, carried]) => {
+          const a = document.querySelector(from), b = document.querySelector(carried);
+          return a?._it?.id === 'v_drive' && b?._it?.id === 'key_vault' && a.offsetWidth > 0 && b.offsetWidth > 0;
+        }, [find, key]));
+        const blocked = await drag(find, '#inv-overlay .igw-pouch .ig');
+        const msg = await page.evaluate(() => document.querySelector('#inv-overlay .inv-msg.on')?.textContent);
+        check(D + ' the find stays in the bag, with an extraction hint', blocked && /脱出して持ち帰る/.test(msg) &&
+          await prof(page, p => !p.loadout.pouch.items.length && p.loadout.backpack.g.items[0]?.it.id === 'v_drive'), msg);
+        const owned = await drag(key, '#inv-overlay .igw-pouch .ig');
+        check(D + ' the brought key can be secured', owned && await prof(page, p =>
+          !p.loadout.pockets.items.length && p.loadout.pouch.items[0]?.it.id === 'key_vault'));
+        await page.evaluate(() => { window.__fog.InvUI.close(); window.__fog.G.raid.end('mia'); });
+        check(D + ' giving up keeps just the key', await waitFor(page, () => window.__fog.G.screen === 'result') &&
+          await prof(page, p => !p.loadout.backpack && p.loadout.pouch.items.length === 1 && p.loadout.pouch.items[0].it.id === 'key_vault'));
+      }
       const err = await page.evaluate(() => { const e = document.getElementById('err'); return e && !e.hidden ? e.textContent : ''; });
       check(D + ' no page/console errors, no error banner', !errors.length && !err, errors.slice(0, 3).join(' | ') + err);
     }

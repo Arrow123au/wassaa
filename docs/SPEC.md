@@ -55,8 +55,8 @@ district was sealed. Contractors slip in to salvage valuables and sell them to a
   bosses 「鉄面」 at the port, 「残火」 in the refinery control block, 「鯨骨」 in the shipyard hull assembly hall, and 「霧角」 in the lighthouse of the cape.
 - Traders: ブローカー「ミナト」(Broker Minato: goods, insurance), ヨイチ (guns), ナギ (medicine), カンナ (armour), トウジ (tools), ユラ (keys, curios, rumours).
   Makers and places in item texts: 霧浜工廠, 黒崎精機, 汐路製作所, 三ツ瀬銃砲店; 鴎崎, 汐尾, 砂倉, 三ツ瀬. All invented.
-- Safe pouch: セーフポーチ (2×2, up to 4×3 with the 隠れ家 金庫; survives
-  death; no main weapons or body armor, §12).
+- The セーフポーチ grows from 2×2 to 4×3 with the 隠れ家 金庫 and survives a death. Only the port allows
+  securing new finds. The other four destinations take only items brought on that raid (§12).
 - UI language: Japanese. Short English accents are OK in display type (e.g. FOGLINE, KIA, MIA).
 
 ## 1. Tech conventions
@@ -192,7 +192,7 @@ instance itself), `roomFor(grids, id)`, and for magazines `loadRounds(w, grids, 
 `addRounds(w, id, n, free?)`. Free-issue and ordinary goods never share a stack (`stacksWith(a, b)`).
 `allowedIn(grid,it)` (checked by canPlace/findSpace/autoPlace) holds
 the content rules by grid kind `k`: a bag goes only into the stash, loot or (empty) a backpack, and the safe pouch
-(`k:'pouch'`) never takes main weapons or body armor (`pouchRefuses(it)`, §12).
+(`k:'pouch'`) rejects main weapons, body armor and relics. The active raid can further limit deposits to the starting kit (§12).
 
 ### 3.4 Profile (save data, `js/game/profile.js`, core)
 ```
@@ -962,6 +962,14 @@ The original 11 recipes (bench level, inputs + fee → output; the broker pays �
   a sidearm or a helmet through a death, never a whole kit. Drops, quick moves and `autoPlace` all go through it (the
   inventory says メイン武器とアーマーはセーフポーチに入らない); it gates new placements only, so gear an older save
   already holds in the pouch stays and can be taken out. The 金庫 card's description says so.
+- On a live raid in `refinery`, `shipyard`, `cape` or `atoll`, `guardPouch` in `js/game/pouch.js` marks that player's actual
+  starting items, including worn pieces and bag contents. The map comes from the raid, also for guests. Finds require
+  extraction even when an item with the same catalogue id is already in the safe pouch. The rule covers
+  drops, stack merges, partial moves and automatic storage. In the port the existing restrictions still apply.
+- A split inherits the source's status. Keep carried and found stacks separate until settlement. A gun holding a found
+  attachment or rounds stays outside the pouch. After mixing rounds, empty the magazine to protect the gun again.
+  The mark lives only in memory. Settlement releases it before restoring gear or cards. The save already contains
+  the allowed pouch contents when a raid is interrupted. No new save or network fields. See `tests/pouch.test.mjs`.
 
 **Invariants** (`tests/hideout.test.mjs`):
 - Costs and inputs come from the STASH only (bags stored in the stash included), never the loadout. `it.issued` items
@@ -1224,7 +1232,7 @@ Tests: `tests/hub.test.mjs`, `tests/hub.e2e.mjs` (thirteen window sizes from 320
 - Results carry `dive: { id, n, lock, copied } | null` and `rareKept: string[]`. `applyRaidResult` captures the active
   state before advancing the market. `settleDive` compares map, step, item and lock after counting discoveries. It returns
   `null` or `{ id, phase: 'note' | 'lost' | 'found', n? }`. For these 48 items a pickup left behind cannot close the file.
-  An item kept in the safe pouch or a fitted part brought back counts. Selling later does not reset progress.
+  A find secured in the port's safe pouch or a fitted part brought back counts. Selling later does not reset progress.
 - `node --test tests/dive.test.mjs` covers all 192 steps. `node tests/dive.e2e.mjs --shots` exercises the real UI for six
   four-raid sequences, including reload, guidance, ending conditions and the archive. Tests fix positions, earlier discoveries,
   combat safety and elapsed frames. They do not measure the likelihood of survival.

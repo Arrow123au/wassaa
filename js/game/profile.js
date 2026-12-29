@@ -18,6 +18,7 @@ import { activeDive, mendDive, settleDive } from './dive.js';
 import { dexAdd, dexCount, dexNote, mendDex, rollRumor, setPerk } from './dex.js';
 import { CAT_NAMES, ITEMS } from '../data/items.js';
 import { PASS } from '../data/cat/atoll.js';
+import { releasePouch } from './pouch.js';
 
 export const PROFILE_VERSION = 1;
 export const SLOTS = ['primary', 'secondary', 'helmet', 'aux', 'armor', 'rig', 'backpack'];
@@ -650,6 +651,7 @@ export function recoverInterruptedRaid(p, o = {}) {
     if (p.flags) p.flags.tutorial = false;
     return r && r.protected ? 'protected' : 'mia';
   }
+  releasePouch(p.loadout?.pouch);
   if (p.inRaid.backup) p.loadout = p.inRaid.backup;
   if (typeof p.inRaid.credits === 'number') p.credits = p.inRaid.credits;
   if (p.inRaid.fee > 0 && p.trust) p.trust.minato = Math.max(0, (p.trust.minato || 0) - p.inRaid.fee);   // the fee came back as well
@@ -715,6 +717,7 @@ function partsOnGuns(lo) {
  * Returns { levelUps, tasksDone: [ids], xp, protected, skills: [{ id, from, to, lv0, lv1 }] what was learned, caught: [tray items the drift net added], recording, fee: what the insurance of this raid cost, … }.
  */
 export function applyRaidResult(p, result, opts = {}) {
+  releasePouch(p.loadout?.pouch);
   const before = activeDive(p);
   const done = [];
   const { backup, picked, ins, fee = 0, card } = p.inRaid || {};

@@ -12,6 +12,7 @@ import { VERSION, WEATHER } from '../config.js';
 import { DESTINATIONS, MAPS } from '../data/maps.js';
 import { exitParticle } from '../data/tasks.js';
 import { ATOLL, passCount } from '../game/atoll.js';
+import { kitOnly } from '../game/pouch.js';
 import { commsIntel } from '../game/intel.js';
 import { deployNotes } from '../game/profile.js';
 import { listPrint } from '../net/catalog.js';
@@ -378,8 +379,9 @@ function headHTML(v) { return '<h3 class="dlg-title">部屋 <b class="num">' + v
 function modeHTML(v) {
   if (!v.map) return '';
   const say = MODE[+v.trial], off = v.step.what === 'asking', only = v.map === ATOLL;       // nobody can try out the atoll
-  if (!v.lead) return '<p class="co-is ' + (v.trial ? 'trial' : 'real') + '"><b>' + say[0] + '</b><span>' + tx(say[1]) + '</span></p>';
-  return '<div class="co-modes" role="group" aria-label="本番か試し歩きか">' + [0, 1].map((t) => '<button type="button" class="co-kind ' + (t ? 'trial' : 'real') + '" data-act="mode" data-v="' + t + '" aria-pressed="' + (+v.trial === t) + '"' + (off || (t && only) ? ' disabled' : '') + '>' + MODE[t][0] + '</button>').join('') + '</div><p>' + tx(only ? '遠凪環礁は本番のみ。倒れて助けが間に合わなければ、装備を失う' : say[1]) + '</p>';
+  const rule = !v.trial && kitOnly(v.map) ? '。セーフポーチは持ち込み専用' : '';
+  if (!v.lead) return '<p class="co-is ' + (v.trial ? 'trial' : 'real') + '"><b>' + say[0] + '</b><span>' + tx(say[1] + rule) + '</span></p>';
+  return '<div class="co-modes" role="group" aria-label="本番か試し歩きか">' + [0, 1].map((t) => '<button type="button" class="co-kind ' + (t ? 'trial' : 'real') + '" data-act="mode" data-v="' + t + '" aria-pressed="' + (+v.trial === t) + '"' + (off || (t && only) ? ' disabled' : '') + '>' + MODE[t][0] + '</button>').join('') + '</div><p>' + tx((only ? '遠凪環礁は本番のみ。倒れて助けが間に合わなければ、装備を失う' : say[1]) + rule) + '</p>';
 }
 const STATE = { raid: ['deploy', '出撃中'], quiet: ['clock', '通信待ち'], home: ['', '準備中'], lead: ['star', 'まとめ役'], ready: ['check', '準備よし'], busy: ['', '準備中'] };
 /** ask: the first of the free places, for the one he wants to have here */

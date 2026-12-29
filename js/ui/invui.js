@@ -15,9 +15,10 @@ import { App } from '../core/app.js';
 import { UI, lay, rectOf } from '../core/scale.js';
 import { healSoundOf, itemSoundOf } from '../core/samples.js';
 import { def, gearEffects, newItem, itemSize, itemValue, itemWeight, magOf, wear } from '../game/itemutil.js';
+import { fieldPouch } from '../game/pouch.js';
 import { canPlace, place, findSpace, stacksWith, mergeStack, splitStack, sortGrid, allowedIn, cellOwner, usedCells, pouchRefuses, addRounds, countItem, loadRounds, removeItem, unloadRounds } from '../game/inventory.js';
 import { SLOTS, SLOT_NAMES, slotAccepts, fixBagKind, sell, sellEach, sellPrice, hasIssued, handoverWarning, packedLoot, stowLoot } from '../game/profile.js';
-import { FIELD_SLOTS, fitPart, partFits, stripPart } from '../game/gun.js';
+import { FIELD_SLOTS, fitPart, partFits, pouchFitIssue, stripPart } from '../game/gun.js';
 import { mendWith, readBook, toolFits, useAtHome } from '../game/care.js';
 import { setPerk } from '../game/dex.js';
 import { makeRoom } from '../game/repack.js';
@@ -69,7 +70,13 @@ const ISSUED_NO = '支給品とはまとめられない';   // inventory.js stac
 const PILE_NO = '絞り込みを外すと、好きな場所に置ける';
 const FULL_BAG = '中身の入ったバッグは、ほかの入れ物に入らない。先に中身を出す';
 /** Why `it` never goes into the grid g, whatever room there is ('' = only the room is missing). */
-const refusal = (g, it) => (!g || allowedIn(g, it) ? '' : g.k === 'pouch' && pouchRefuses(it) ? pouchReason(it) : it.g && it.g.items.length ? FULL_BAG : it.g ? 'リグとバッグは、バックパックにだけ入る' : '');
+function refusal(g, it) {
+  if (!g || allowedIn(g, it)) return '';
+  if (g.k === 'pouch' && pouchRefuses(it)) return pouchReason(it);
+  if (it.g) return it.g.items.length ? FULL_BAG : 'リグとバッグは、バックパックにだけ入る';
+  if (fieldPouch(g)) return fieldPouch(it) === g ? '拾った弾や部品を外してからセーフポーチに入れる' : '戦利品はセーフポーチに入らない。脱出して持ち帰る';
+  return '';
+}
 const gridOk = (g) => !!(g && typeof g === 'object' && (g.items || (g.items = [])) && Array.isArray(g.items));
 
 whenReady(() => { for (const s of [raidS, hubS]) if (s && s.root) s.repaint(); });
@@ -371,7 +378,7 @@ class Session {
     const d = def(it);
     if (!d.stack) return it.n || 1;
     for (const g of grids) {
-      if (!gridOk(g)) continue;
+      if (!gridOk(g) || !allowedIn(g, it)) continue;
       const vis = this.visibleCount(g);
       for (let i = 0; i < g.items.length && i < vis; i++) {
         const t = g.items[i] && g.items[i].it;
@@ -1067,7 +1074,9 @@ class Session {
     const shield = h('span', 'igw-ic');
     shield.innerHTML = svg('shield');
     this.carried.pouch.head.insertBefore(shield, this.carried.pouch.lab);
-    this.carried.pouch.el.title = '倒れても中身は残る。秘宝級・メイン武器・アーマーは入らない';
+    this.pouchNote = h('span', 'igw-rule', '持込専用');
+    this.pouchNote.hidden = true;
+    this.carried.pouch.head.appendChild(this.pouchNote);
     this.carriedBox = h('div', 'inv-grids');
     for (const k of ['rig', 'pockets', 'pouch', 'bp']) { this.carriedBox.appendChild(this.carried[k].el); this.views.push(this.carried[k]); }
     root.addEventListener('pointerdown', (e) => {
@@ -1427,6 +1436,10 @@ class Session {
     if (!c) return;
     c.pockets.setGrid(inv && gridOk(inv.pockets) ? inv.pockets : null);
     c.pouch.setGrid(inv && gridOk(inv.pouch) ? inv.pouch : null);
+    const limited = !!fieldPouch(c.pouch.grid);
+    this.pouchNote.hidden = !limited;
+    c.pouch.el.title = (limited ? '持ち込んだ物だけ。戦利品は脱出して持ち帰る。' : '') + '倒れても残る。秘宝級・メイン武器・アーマーは入らない';
+    c.pouch.gridEl.setAttribute('aria-label', limited ? 'セーフポーチ、持ち込み専用' : SLOT_NAMES.pouch);
     c.rig.setGrid(inv && inv.rig && gridOk(inv.rig.g) ? inv.rig.g : null);
     c.bp.setGrid(inv && inv.backpack && gridOk(inv.backpack.g) ? inv.backpack.g : null);
     this.nameBags();
@@ -2086,6 +2099,8 @@ class Session {
     if (!at || this.ownerOf(at) === 'loot') return null;
     if (d.type === 'part' && t.type === 'weapon') {
       if (!partFits(to, d)) return { act: 'fit', ok: false, msg: 'この銃には付かない' };
+      const issue = pouchFitIssue(to, it);
+      if (issue) return { act: 'fit', ok: false, msg: issue };
       return raid && !FIELD_SLOTS.includes(d.slot) ? { act: 'fit', ok: false, msg: 'この部品は拠点でしか替えられない' } : { act: 'fit', ok: true };
     }
     if (d.type === 'ammo' && t.type === 'weapon') return d.caliber !== t.caliber ? { act: 'load', ok: false, msg: 'この銃とは口径が違う' } : raid ? { act: 'load', ok: false, msg: 'レイド中は、装填ボタンで込める' } : { act: 'load', ok: true };
@@ -2127,7 +2142,7 @@ class Session {
     switch (t.kind) {
       case 'cell': ok = this.moveToCell(it, loc, t.grid, t.x, t.y, t.r); break;
       case 'merge': {
-        if (t.item && stacksWith(t.item, it)) {
+        if (t.item && allowedIn(t.grid, it) && stacksWith(t.item, it)) {
           const left = mergeStack(t.item, it);
           if (left <= 0) this.detach(loc, it);
           this.touched.add(t.grid);
@@ -2494,18 +2509,21 @@ function hitTest(d) {
   // cell under the ghost centre: stack merge or a bag to drop into
   const ccx = Math.floor((cx - tg.gl) / c), ccy = Math.floor((cy - tg.gt) / c);
   const own = ccx >= 0 && ccy >= 0 && ccx < g.w && ccy < g.h ? cellOwner(g, ccx, ccy) : null;
-  let mixed = false;   // the same goods, but one of them is free issue
+  let mixed = '';   // same goods, different origin
   if (own && own.it !== it) {
     const idx = g.items.indexOf(own);
     const hidden = idx >= v.vis;
     if (!hidden) {
       const ow = itemSize(own.it);
-      if (stacksWith(own.it, it) && (own.it.n || 1) < dd.stack) {
+      if (stacksWith(own.it, it) && allowedIn(v.real || g, it) && (own.it.n || 1) < dd.stack) {
         v.showHl(own.x, own.y, ow[0], ow[1], true);
         d.target = { kind: 'merge', grid: v.real || g, item: own.it, ok: true };
         return;
       }
-      mixed = !!dd.stack && own.it.id === it.id && !own.it.issued !== !it.issued;
+      if (dd.stack && own.it.id === it.id) {
+        if (!own.it.issued !== !it.issued) mixed = ISSUED_NO;
+        else if (fieldPouch(own.it) !== fieldPouch(it)) mixed = '持ち込んだ物と戦利品は別々にしまう';
+      }
       if (own.it.g) {
         let okb = d.bagCache.get(own.it);
         if (okb === undefined) { okb = s.bagAccepts(own.it, it); d.bagCache.set(own.it, okb); }
@@ -2585,7 +2603,7 @@ function refuse({ s, it, target: t }) {
   if (!t) s.msg('ここには置けない', 'warn');
   else if (t.msg) s.msg(t.msg, t.kind === 'store' ? 'info' : 'warn');
   else if (t.kind === 'slot') s.msg(s.slotShut(t.slot) || (slotAccepts(t.slot, it) ? '入れ替えられない' : t.slot === 'primary' && def(it).type === 'weapon' ? 'この銃はサブ武器にだけ装備できる' : 'そこには装備できない'), 'warn');
-  else if (t.kind === 'cell') s.msg(t.mixed ? ISSUED_NO : refusal(t.grid, it) || 'そこには置けない', 'warn', 3.2);
+  else if (t.kind === 'cell') s.msg(refusal(t.grid, it) || t.mixed || 'そこには置けない', 'warn', 3.2);
 }
 
 /** Finish (commit = drop at the current target) or cancel a drag. */

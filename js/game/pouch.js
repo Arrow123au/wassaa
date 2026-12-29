@@ -1,0 +1,69 @@
+// The destination really entered decides, including when a friend chose it.
+// Previews and walks have no live kit to guard.
+export const kitOnly = map => ['refinery', 'shipyard', 'cape', 'atoll'].includes(map);
+
+// One marker per departure. A second copy of the same key is loot. No new fields
+// on items, saves or the wire. A reload settles the saved kit and never resumes play.
+const kits = new WeakMap(), sockets = new WeakMap(), magazines = new WeakMap();
+export const fieldPouch = it => kits.get(it)?.pouch;
+export const insidePouch = it => !!fieldPouch(it)?.items.some(e => e.it === it);
+
+export function guardPouch(pouch, items) {
+  if (!pouch) return;
+  const kit = { pouch };
+  kits.set(pouch, kit);
+  for (const it of items) {
+    kits.set(it, kit);
+    if (it.ld?.n) magazines.set(it, kit);
+    if (it.p) sockets.set(it, Object.fromEntries(Object.entries(it.p).map(([slot, id]) => [slot, { id, kit }])));
+  }
+}
+
+export function releasePouch(pouch) {
+  const kit = kits.get(pouch);
+  if (kit) {
+    kit.pouch = undefined;   // includes items split off, left elsewhere or brought home
+    kits.delete(pouch);
+  }
+}
+
+// A protected pistol cannot act as a container for a found sight or ammunition.
+export function acceptsKit(pouch, it) {
+  const kit = kits.get(pouch);
+  if (!kit) return true;
+  if (kits.get(it) !== kit || (it.ld?.n && magazines.get(it) !== kit)) return false;
+  for (const slot in it.p) {
+    const part = sockets.get(it)?.[slot];
+    if (part?.kit !== kit || part.id !== it.p[slot]) return false;
+  }
+  return true;
+}
+
+function inherit(piece, kit) {
+  if (kit?.pouch) kits.set(piece, kit);
+  return piece;
+}
+export const splitFrom = (it, piece) => inherit(piece, kits.get(it));
+
+// While fitted, a part is only an id. Keep its origin by socket, even on a found
+// gun. Commit only when the workbench succeeds (no room for a return rolls back).
+export function fitted(w, slot, part) {
+  const parts = sockets.get(w);
+  if (fieldPouch(part)) {
+    const next = parts || {};
+    next[slot] = { id: part.id, kit: kits.get(part) };
+    if (!parts) sockets.set(w, next);
+  } else if (parts) delete parts[slot];
+}
+export function fromSocket(w, slot, part) {
+  const was = sockets.get(w)?.[slot];
+  return was?.id === part.id ? inherit(part, was.kit) : part;
+}
+
+// Topping up with found rounds leaves the entire load unprotected until empty.
+export function loading(w, source) {
+  const kit = kits.get(source);
+  if (kit && (!w.ld?.n || magazines.get(w) === kit)) magazines.set(w, kit);
+  else magazines.delete(w);
+}
+export const fromMag = (w, rounds) => inherit(rounds, magazines.get(w));

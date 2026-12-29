@@ -4,6 +4,7 @@ import { def, newItem, magOf, WEAR_MAX } from './itemutil.js';
 import { PART_SLOTS, socketsOf } from '../data/gunsys.js';
 import { NOISE } from '../config.js';
 import { autoPlaceAny, place, removeItem } from './inventory.js';
+import { fieldPouch, fitted, fromMag, fromSocket, insidePouch } from './pouch.js';
 
 const cache = new Map();
 const MAX = 400;
@@ -77,7 +78,7 @@ export function detach(it, slot) {
   if (!id) return null;
   delete it.p[slot];
   if (!Object.keys(it.p).length) delete it.p;
-  return newItem(id);
+  return fromSocket(it, slot, newItem(id));
 }
 
 /** Rounds above what the magazine holds now (after a smaller one was fitted): the caller unloads them. */
@@ -93,7 +94,7 @@ function spill(it) {
   const out = [], ld = it.ld, over = overfull(it);
   if (!over) return out;
   const size = def(ld.a).stack || 1, ownRounds = ld.i === undefined ? (it.issued ? 0 : ld.n) : Math.max(0, ld.n - ld.i);
-  const put = (n, issued) => { for (; n > 0; n -= size) out.push(newItem(ld.a, { n: Math.min(size, n), issued })); };
+  const put = (n, issued) => { for (; n > 0; n -= size) out.push(fromMag(it, newItem(ld.a, { n: Math.min(size, n), issued }))); };
   const paid = Math.min(over, ownRounds);
   put(paid, false); put(over - paid, true);
   ld.n -= over;
@@ -115,6 +116,9 @@ function rework(it, grids, change) {
   return true;
 }
 
+/** Also used to show a rejected drop before the part leaves the loot grid. */
+export const pouchFitIssue = (it, part) => insidePouch(it) && fieldPouch(it) !== fieldPouch(part) ? '拾った部品を付けるには、先に銃をセーフポーチから出す' : '';
+
 /**
  * Put a part that lies in the grid `from` on a gun. What sat there, and rounds a smaller magazine does not hold, go into `from`
  * and then the other `grids`; without room nothing happens at all. o.raid: only FIELD_SLOTS. Returns { ok, msg }.
@@ -123,9 +127,14 @@ export function fitPart(it, part, from, grids, o) {
   const d = def(part);
   if (!partFits(it, part)) return { ok: false, msg: 'この銃には付かない' };
   if (inRaid(o) && !FIELD_SLOTS.includes(d.slot)) return { ok: false, msg: HOME_ONLY };
+  const issue = pouchFitIssue(it, part);
+  if (issue) return { ok: false, msg: issue };
   const e = removeItem(from, part);
   if (!e) return { ok: false, msg: '' };
-  if (rework(it, [from, ...grids.filter((g) => g && g !== from)], () => attach(it, part))) return { ok: true, msg: d.name + 'を取り付けた' };
+  if (rework(it, [from, ...grids.filter((g) => g && g !== from)], () => attach(it, part))) {
+    fitted(it, d.slot, part);
+    return { ok: true, msg: d.name + 'を取り付けた' };
+  }
   place(from, part, e.x, e.y);
   return { ok: false, msg: NO_ROOM };
 }

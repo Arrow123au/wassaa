@@ -7,6 +7,7 @@ import { onFoot, renewWay } from '../world/ways.js';
 import { mapById } from '../data/maps.js';
 import { def, itemSize, itemValue } from '../game/itemutil.js';
 import { makeGrid, autoPlace, autoPlaceAny, allItems } from '../game/inventory.js';
+import { fieldPouch, guardPouch, kitOnly } from '../game/pouch.js';
 import { CONTAINERS, CHAR_TO_KIND, rollContainer, rollGoods, rollGround, rollLoadout } from '../data/loot.js';
 import { Actor } from './actor.js';
 import { dead as bodyDead, hurtAll, saveBody } from './body.js';
@@ -191,7 +192,9 @@ export class Raid {
         break;
       }
     }
-    this.startUids = new Set(allItems(this.playerGrids(true)).map((it) => it.u));
+    const kit = allItems(this.playerGrids(true));
+    this.startUids = new Set(kit.map((it) => it.u));
+    if (this.profile?.inRaid && !this.trial && kitOnly(this.map.id)) guardPouch(this.player.inv.pouch, kit);
     this.startGuns = [this.player.inv.primary, this.player.inv.secondary].filter(Boolean);
     // found loot is counted per item id (units), so splitting or unloading starting ammo is never "found"
     this.startUnits = unitCounts(this.playerGrids(true));
@@ -294,7 +297,7 @@ export class Raid {
   foundLoot() {
     const grids = this.playerGrids(true);
     const pouch = this.player && this.player.inv ? this.player.inv.pouch : null;
-    const now = unitCounts(grids), inPouch = unitCounts([pouch]);
+    const now = unitCounts(grids), inPouch = fieldPouch(pouch) ? new Map() : unitCounts([pouch]);
     const all = allItems(grids);
     const list = [];
     let value = 0, lostValue = 0;
@@ -312,7 +315,7 @@ export class Raid {
       }
       let v = 0;
       for (let i = 0; i < f; i++) v += unit(i);
-      // found units sitting in the pouch beyond what the pouch held at the start are kept even on death
+      // Only at the port can an increase in the pouch include found units. Moving one's own key is not securing a new one.
       const kept = Math.min(f, Math.max(0, (inPouch.get(id) || 0) - (this.startPouchUnits.get(id) || 0)));
       list.push({ id, n: f });
       value += v;
