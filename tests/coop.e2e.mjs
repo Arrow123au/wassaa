@@ -394,6 +394,7 @@ async function gate(check) {
   await b.tap('.dp-coop'); await b.waitForSelector('.co-entry'); await settled(b); await b.tap('.co-entry'); await people(b, 2); await people(a, 2);
   await cards(b, 1); await a.tap(GATE); check(await says(b, /遠凪環礁 ナギサが決める カードキー まとめ役の1枚で全員が渡れる/), 'the others see where it goes, and whose card pays for it', await text(b));
   check(await a.locator(GATE).getAttribute('aria-pressed') === 'true' && await a.locator(mode(1)).isDisabled() && /遠凪環礁は本番のみ。倒れて助けが間に合わなければ、装備を失う/.test(await text(a)) && /カードキー 1枚で全員が渡れる/.test(await text(a)), 'he sees that one card takes them all, and that nobody can try it out', await text(a));
+  check(/ポーチは持込専用/.test(await text(a)) && /ポーチは持込専用/.test(await text(b)), 'the crossing: both see that the pouch is for what they bring');
   await every(a, 'the crossing, as its leader has it', ALL); await every(b, 'the crossing, as a guest has it', ALL); await b.setViewportSize({ width: 390, height: 844 }); await a.setViewportSize({ width: 390, height: 844 });
   await asks(a); await asks(b); await ready(b); await a.waitForSelector(goes); check(await asks(b) === 'may atoll without a card' && await asks(a) === '', 'the guest is asked whether he comes along, and that costs him no card');
   // the card is gone while all wait for the sign: sold, or used on another device

@@ -1232,7 +1232,7 @@ Tests: `tests/hub.test.mjs`, `tests/hub.e2e.mjs` (thirteen window sizes from 320
 - Results carry `dive: { id, n, lock, copied } | null` and `rareKept: string[]`. `applyRaidResult` captures the active
   state before advancing the market. `settleDive` compares map, step, item and lock after counting discoveries. It returns
   `null` or `{ id, phase: 'note' | 'lost' | 'found', n? }`. For these 48 items a pickup left behind cannot close the file.
-  A find secured in the port's safe pouch or a fitted part brought back counts. Selling later does not reset progress.
+  An item kept in the safe pouch or a fitted part brought back counts. Selling later does not reset progress.
 - `node --test tests/dive.test.mjs` covers all 192 steps. `node tests/dive.e2e.mjs --shots` exercises the real UI for six
   four-raid sequences, including reload, guidance, ending conditions and the archive. Tests fix positions, earlier discoveries,
   combat safety and elapsed frames. They do not measure the likelihood of survival.

@@ -379,9 +379,10 @@ function headHTML(v) { return '<h3 class="dlg-title">部屋 <b class="num">' + v
 function modeHTML(v) {
   if (!v.map) return '';
   const say = MODE[+v.trial], off = v.step.what === 'asking', only = v.map === ATOLL;       // nobody can try out the atoll
-  const rule = !v.trial && kitOnly(v.map) ? '。セーフポーチは持ち込み専用' : '';
-  if (!v.lead) return '<p class="co-is ' + (v.trial ? 'trial' : 'real') + '"><b>' + say[0] + '</b><span>' + tx(say[1] + rule) + '</span></p>';
-  return '<div class="co-modes" role="group" aria-label="本番か試し歩きか">' + [0, 1].map((t) => '<button type="button" class="co-kind ' + (t ? 'trial' : 'real') + '" data-act="mode" data-v="' + t + '" aria-pressed="' + (+v.trial === t) + '"' + (off || (t && only) ? ' disabled' : '') + '>' + MODE[t][0] + '</button>').join('') + '</div><p>' + tx((only ? '遠凪環礁は本番のみ。倒れて助けが間に合わなければ、装備を失う' : say[1]) + rule) + '</p>';
+  const hint = only ? '遠凪環礁は本番のみ。倒れて助けが間に合わなければ、装備を失う。ポーチは持込専用'
+    : !v.trial && kitOnly(v.map) ? '装備も戦利品も本物。倒れて救助が遅れると装備を失う。セーフポーチは持ち込み専用' : say[1];
+  if (!v.lead) return '<p class="co-is ' + (v.trial ? 'trial' : 'real') + '"><b>' + say[0] + '</b><span>' + tx(hint) + '</span></p>';
+  return '<div class="co-modes" role="group" aria-label="本番か試し歩きか">' + [0, 1].map((t) => '<button type="button" class="co-kind ' + (t ? 'trial' : 'real') + '" data-act="mode" data-v="' + t + '" aria-pressed="' + (+v.trial === t) + '"' + (off || (t && only) ? ' disabled' : '') + '>' + MODE[t][0] + '</button>').join('') + '</div><p>' + tx(hint) + '</p>';
 }
 const STATE = { raid: ['deploy', '出撃中'], quiet: ['clock', '通信待ち'], home: ['', '準備中'], lead: ['star', 'まとめ役'], ready: ['check', '準備よし'], busy: ['', '準備中'] };
 /** ask: the first of the free places, for the one he wants to have here */
