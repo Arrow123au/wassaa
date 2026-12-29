@@ -201,7 +201,7 @@
   .dp-go { min-height: 56px; }
   .lo-list { grid-template-columns: minmax(0, 1fr); }
   /* With the crew row on a short phone, put the map and exits before the optional radio mission. */
-  @container (max-height: 440px) or ((max-width: 340px) and (max-height: 470px)) {
+  @container (max-height: 440px) or ((max-width: 340px) and (max-height: 500px)) {
     .dp.crew .dp-map { order: -3; }
   }
   @container (max-height: 580px) {   /* the frequency beside the heading leaves room for the full radio report */
