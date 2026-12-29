@@ -276,6 +276,11 @@
 /* Short, narrow phones: keep the kit warning under the kit and the pouch notice
    with the deploy button. This gives the last exit another full row. */
 @media (orientation: landscape) and (max-height: 410px) and (max-width: 660px) {
+  /* Keep the first gun in sight under the radio on a 640 × 360 phone. */
+  .dp-left { gap: 6px; }
+  .dp-left .sg-banner { padding-block: 4px; row-gap: 2px; }
+  .dp-lo { gap: 4px; }
+  #scr-hub .dp-lo { padding-block: 4px; }
   .dp:has(.dp-state.warn):not(:has(.dp-kit)) .dp-left { grid-row-end: -2; }
   .dp-cta:has(.dp-state.warn):not(:has(.dp-kit)) { grid-column: 1 / -1; }
   .dp-cta:has(.dp-state.warn):not(:has(.dp-kit)) .dp-go-row { display: grid; grid-template-columns: var(--split); gap: 10px; }
