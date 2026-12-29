@@ -222,7 +222,7 @@
 /* phones in landscape: the map buttons, every exit, what is not in order and the deploy button share one view. What a long phone has more in width goes to the map: a
    small picture beside the exits. On a short one it lies below them */
 @media (orientation: landscape) and (max-height: 540px) {
-  .dp { gap: 10px; grid-template-columns: minmax(0, min(47%, clamp(212px, 43%, 270px))) minmax(0, 1fr); }
+  .dp { --split: minmax(0, min(47%, clamp(220px, 43%, 270px))) minmax(0, 1fr); gap: 10px; grid-template-columns: var(--split); }
   @container (max-width: 400px) {
     .dp-ex { --name: 12.5px; --note: 11.5px; --ring: 16px; --gap: 6px; --word: 0; }
     .ex-k .opt { display: none; } .ex-k .brief { display: inline; }
@@ -273,6 +273,23 @@
   .dp-ex { --row: 18px; gap: 5px; }
 }
 @container (max-height: 150px) { .dp-ex { --row: 17px; gap: 4px; } }   /* four of them */
+/* Short, narrow phones: keep the kit warning under the kit and the pouch notice
+   with the deploy button. This gives the last exit another full row. */
+@media (orientation: landscape) and (max-height: 410px) and (max-width: 660px) {
+  .dp:has(.dp-state.warn):not(:has(.dp-kit)) .dp-left { grid-row-end: -2; }
+  .dp-cta:has(.dp-state.warn):not(:has(.dp-kit)) { grid-column: 1 / -1; }
+  .dp-cta:has(.dp-state.warn):not(:has(.dp-kit)) .dp-go-row { display: grid; grid-template-columns: var(--split); gap: 10px; }
+  .dp-state { font-size: 12px; gap: 4px; }
+  .dp-go { gap: 4px; padding-inline: 6px; min-height: 46px; }
+  .dp-go-jp { font-size: 19px; }
+  .dp-map-name { font-size: 13px; }
+  #scr-hub .dp-go .ic { width: 20px; height: 20px; }
+  @container (max-width: 260px) {
+    .dp-ex { --row: 17px; gap: 2px; }
+    .dp-map { gap: 4px; }
+  }
+  @container (max-width: 330px) { .dp-map-body { --pic: 44px; } }
+}
 @media (orientation: portrait) { .dp.cut .dp-scroll { -webkit-mask-image: linear-gradient(#000 calc(100% - 15px), transparent); mask-image: linear-gradient(#000 calc(100% - 15px), transparent); } }
 @media (orientation: landscape) { .dp.cut .dp-right { -webkit-mask-image: linear-gradient(#000 calc(100% - 15px), transparent); mask-image: linear-gradient(#000 calc(100% - 15px), transparent); } }
 @media (orientation: portrait) and (max-width: 380px) {
