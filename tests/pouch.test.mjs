@@ -237,6 +237,28 @@ test('only carried gear survives an interruption in danger; quiet recovery resto
   put(p.loadout.pouch, newItem('v_watch'));
 });
 
+test('first-raid protection in an unlocked district never pays out a second copy of a split stack', () => {
+  for (const closed of [false, true]) {
+    let p = runner();
+    p.flags.tutorial = true;   // a profile with the shield still active
+    const { pockets, pouch } = p.loadout, id = 'a9_fmj';
+    const own = put(pockets, newItem(id, { n: 10 }));
+    const total = () => countItem([p.stash, p.loadout.pockets, p.loadout.pouch], id);
+    const before = total(), r = start(p, 'cape', 1);
+    put(pouch, splitStack(own, 3, newItem));
+    r.onInventoryChanged();
+    put(pockets, newItem(id, { n: 8 }));
+    r.onInventoryChanged();
+    assert.equal(r.picked[id], 8, 'the raid still records the pickup');
+    if (closed) {
+      p = migrate(JSON.parse(JSON.stringify(p)));
+      assert.equal(recoverInterruptedRaid(p, { danger: true }), 'protected');
+    } else end(p, r, 'dead');
+    assert.equal(total(), before);
+    assert.equal(countItem([p.loadout.pouch], id), 0, 'the whole original stack was restored in the pockets');
+  }
+});
+
 test('each person has a separate safe, including a guest without the atoll pass; no preview changes the hub', () => {
   const p = runner(), q = runner();
   assert.ok(partyRaid(p, { map: 'cape', seed: 11, party: 2, seat: 1, trial: true }));

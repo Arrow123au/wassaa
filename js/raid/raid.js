@@ -202,7 +202,12 @@ export class Raid {
     // the profile, so that a save in the middle of the raid holds it together with the loadout.
     this.carried = new Map(this.startUnits);
     this.picked = {};
-    if (this.profile?.inRaid) this.profile.inRaid.picked = this.picked;
+    if (this.profile?.inRaid) {
+      // The first-raid shield already restores the entire kit. A split stack in a
+      // kit-only pouch never earns extra rounds, even if matching loot was picked up.
+      const shielded = this.profile.flags?.tutorial && fieldPouch(this.player.inv.pouch);
+      this.profile.inRaid.picked = shielded ? {} : this.picked;
+    }
     this.startPouchUnits = unitCounts([this.player.inv.pouch]);
     this.startValue = this.carriedValue({ pouch: false }); // what is at stake (the safe pouch is never lost)
     if ((o.dev && o.dev.god) || this.trial) this.player.god = true;
