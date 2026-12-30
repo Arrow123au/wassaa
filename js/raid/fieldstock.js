@@ -16,7 +16,7 @@ export const LEGEND_CHANCE = 1 / 40;
 // cargo: attempts for a box inland, attempts behind a lock, base chance per open attempt.
 // A separate stream on each coast keeps changes to goods out of the simulation.
 const COAST = {
-  port:     { id: 1, fill: 0.43, step: 0.22, cargo: [2, 1, 0.42], local: ['house', 'house', 'coll', 'souv'], keep: [0.003, 0.018, 0.12, 0.15] },
+  port:     { id: 1, fill: 0.43, step: 0.22, cargo: [2, 2, 0.42], local: ['house', 'house', 'coll', 'souv'], keep: [0.003, 0.018, 0.12, 0.15] },
   refinery: { id: 2, fill: 0.50, step: 0.32, cargo: [2, 2, 0.52], local: ['chem', 'medsup', 'ind'], keep: [0.005, 0.026, 0.17, 0.18] },
   shipyard: { id: 3, fill: 0.73, step: 0.57, cargo: [3, 3, 0.42], local: ['sea', 'art', 'jewel'], keep: [0.007, 0.036, 0.23, 0.32] },
   cape:     { id: 4, fill: 0.90, step: 0.75, cargo: [4, 4, 0.42], local: ['elec', 'tool', 'office'], keep: [0.009, 0.048, 0.30, 0.59] },

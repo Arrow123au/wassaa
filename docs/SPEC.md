@@ -388,7 +388,8 @@ outside danger. Ordinary unlocked sites within 22 tiles of the entry at tier 1 o
 Weapon cases still give a working gun and compatible ammunition. A locked site, a red zone or a distance of at least
 38 tiles from entry allows mid-priced regional replacements (rarity up to 3, 2,800–7,400 CR). Under these same
 conditions, crates, file cabinets, toolboxes, safes and lockers can receive additional single-cell local goods in
-free space. Never duplicate a present item or displace original contents. See §6 for the counts by district.
+free space. Never duplicate a present item or displace original contents. Behind locks, try twice at the port
+and refinery, three times at the shipyard, four at the cape (see SYSTEMS §6). These draws cannot award a legendary.
 Workshop materials remain available inland. `node tools/landings.mjs 150 cape --wood` measures actual early sales from wooden crates.
 The atoll, enemies, special cards, scripted rewards, prices and the safe pouch retain their own rules.
 See `docs/SYSTEMS.md` §6 and §14.
