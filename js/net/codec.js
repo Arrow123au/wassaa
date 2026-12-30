@@ -8,7 +8,7 @@
 import { TAU } from '../core/util.js';
 
 /** Goes up with every change of a table below. It stands in the name of the raid's room: pages that write differently never meet. */
-export const PROTOCOL = 3;
+export const PROTOCOL = 4;
 export const roomName = (code) => 'fl' + PROTOCOL + '-' + code.toLowerCase();      // the platform allows ^[a-z0-9][a-z0-9_.-]{0,47}$
 /** A short sum over a list of texts. Items travel as their place in the catalogue, so both pages must have the same one in the same order. */
 export function fingerprint(list) {
@@ -123,7 +123,8 @@ const TYPES = Object.entries({
   lock: { n: num(6) },                                                           // counted like the locks of the world, not like the boxes
   box: { n: must(nth(9, 511)) },                                                 // a rival takes something. In pairs: 255 + his number, then 0 for the crate or the number of the body (coworld.js)
   // when: how late it was in the raid, in s, for a host who slept then (coworld.js died). With the place, so that he lies at the same spot on every page
-  died: { foe: must(foe), by: nth(3, SEATS), head: flag, helpers: row(SEATS, flag), when: num(11), ...place },
+  // stock: charges of the original medicines and throwables at death (raid/remains.js)
+  died: { foe: must(foe), by: nth(3, SEATS), head: flag, helpers: row(SEATS, flag), when: num(11), stock: num(24), ...place },
   toss: { kind: num(7), foe, ...place, tx: num(PLACE), ty: num(PLACE), fuse: num(8, 0.05) },      // foe: null = he himself has thrown it
   noise: { kind: num(4), r: num(6, 32) },
   voice: { foe: must(foe), line: num(4) },

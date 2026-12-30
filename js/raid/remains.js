@@ -3,7 +3,7 @@
 import { GRIDS } from '../config.js';
 import { ammoFor } from '../data/loot.js';
 import { def, magOf, newItem } from '../game/itemutil.js';
-import { autoPlace, makeGrid } from '../game/inventory.js';
+import { allItems, autoPlace, makeGrid, removeItem } from '../game/inventory.js';
 
 // Two reloads for the main weapon (including a lone sidearm), one for the
 // backup. Limit the floor to one common stack per caliber, and to eight
@@ -25,6 +25,61 @@ function reserve(inv, goods) {
   for (const [cal, n] of needs) if (n > 0) goods.push(newItem(ammoFor(cal), { n, issued: true }));
 }
 
+function put(grid, it) {
+  if (autoPlace(grid, it)) return;
+  const d = def(it);
+  grid.w = Math.max(grid.w, Math.min(d.w, d.h));
+  grid.h += grid.w >= d.w ? d.h : d.w;
+  autoPlace(grid, it);
+}
+
+// A toss may have been missed and a treatment interrupted during a change
+// of host. All pages started with the same kit. Count only those original
+// consumables, never the rival's finds, the player's takings or a new id.
+const stocks = new WeakMap();
+export function noteSupplies(inv) {
+  const slots = [];
+  let range = 1;
+  for (const it of allItems([inv.rig?.g, inv.pockets, inv.backpack?.g])) {
+    const d = def(it);
+    if (d.type !== 'throw' && d.type !== 'med') continue;
+    // One digit per piece, 0 to the number of charges it began with.
+    const base = (it.q ?? 1) + 1;
+    slots.push({ it, base, place: range, left: 0, taken: false });
+    range *= base;
+  }
+  if (slots.length && range < 2 ** 24) stocks.set(inv, { slots, range, word: 0 });
+}
+
+// At death, before the first pickup. A repeated report uses this snapshot,
+// even if the new host has since emptied the grid.
+export function deathStock(grid) { return stocks.get(grid)?.word || 0; }
+
+function settle(grid, record, word) {
+  if (word === record.word) return;
+  record.word = word;
+  for (const slot of record.slots) {
+    const { it, place, base, left } = slot;
+    const next = Math.floor((word - 1) / place) % base;
+    if (left === next || slot.taken) continue;
+    // A piece missing from the original grid after death may now be in
+    // somebody else's hands. It can never come back or change there.
+    if (left && !grid.items.some(e => e.it === it)) { slot.taken = true; continue; }
+    slot.left = next;
+    if (!next) { removeItem(grid, it); continue; }
+    if (it.q != null) it.q = next;
+    if (!left) put(grid, it);
+  }
+}
+
+// The event can arrive before the body, after it, or more than once.
+export function matchStock(a, word) {
+  const grid = a.loot || a.info?.remains, record = stocks.get(grid || a.inv);
+  if (!record || !Number.isInteger(word) || word <= 0 || word > record.range) return;
+  if (grid) settle(grid, record, word);
+  else record.pending = word;
+}
+
 export function remains(inv) {
   const grid = makeGrid(...GRIDS.corpse, 'loot');
   const goods = [inv.primary, inv.secondary, inv.armor, inv.helmet, inv.aux, inv.backpack, inv.rig].filter(Boolean);
@@ -35,13 +90,17 @@ export function remains(inv) {
   }
   if (inv.carry) goods.push(...inv.carry.splice(0));
   reserve(inv, goods);
-  for (const it of goods) {
-    if (!autoPlace(grid, it)) {
-      const d = def(it);
-      grid.w = Math.max(grid.w, Math.min(d.w, d.h));
-      grid.h += grid.w >= d.w ? d.h : d.w;
-      autoPlace(grid, it);
+  for (const it of goods) put(grid, it);
+  const record = stocks.get(inv);
+  if (record) {
+    stocks.delete(inv);
+    stocks.set(grid, record);
+    record.word = 1;  // zero on the wire means no report
+    for (const slot of record.slots) {
+      if (goods.includes(slot.it)) slot.left = slot.it.q ?? 1;
+      record.word += slot.left * slot.place;
     }
+    if (record.pending) settle(grid, record, record.pending);
   }
   return grid;
 }

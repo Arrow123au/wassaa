@@ -22,6 +22,7 @@ import { canMark, mark } from '../raid/atoll.js';
 import { aiTake, bearing, boltCue, medFor, pocketBest, radioCall, rummage, stepCue } from '../raid/ai.js';
 import { unlockedBy } from '../raid/lock.js';
 import { counts, partOf } from '../raid/party.js';
+import { deathStock, matchStock } from '../raid/remains.js';
 import { showSignal, tuneIn } from '../raid/signal.js';
 import { callOn, land, lift } from '../raid/supply.js';
 import { carriedThrows, nearing, overdue, showThrow, throwRange } from '../raid/throw.js';
@@ -231,7 +232,7 @@ export class World {
 
   /** That he is dead, since when, where he lies and whose work it was. */
   report(a, killer) {
-    this.co.tell('died', { foe: a.n - 1, by: killer?.kind === 'player' ? killer.seat : null, head: a.lastHit?.zone === 'head', helpers: a.dealt.map((n, seat) => partOf(a, seat)), when: a.diedAt, x: a.x, y: a.y });
+    this.co.tell('died', { foe: a.n - 1, by: killer?.kind === 'player' ? killer.seat : null, head: a.lastHit?.zone === 'head', helpers: a.dealt.map((n, seat) => partOf(a, seat)), when: a.diedAt, stock: deathStock(a.loot), x: a.x, y: a.y });
   }
   /** Where those lie who have died in the last s seconds, and whose work it was. That they are dead is in every message, but not that; and who was away, or had another host, may not know. */
   bodies(s) { for (const a of this.raid.enemies) if (a?.loot && a.dead && a.deathT < s) this.fallen(a, a.slayer); }
@@ -375,8 +376,8 @@ export class World {
     if (a && out) { if (!a.left) this.leave(a); return; }
     if (a && !a.left) { if (!a.dead || a.fallen) this.lay(a); return; }
     if (!a && (f.kind === null || !this.may(i, f.kind))) return;
-    const [x, y] = this.fell[i] || raid.start, who = a ? [a.faction, a.info] : newcomer(raid, f.kind, x, y), body = !out && this.fell[i] && this.bring(i, who, x, y);
-    if (body) this.lay(body); else raid.enemies[i] = { n: i + 1, faction: who[0], info: who[1], dead: true, left: out, loot: null };
+    const [x, y, stock] = this.fell[i] || raid.start, who = a ? [a.faction, a.info] : newcomer(raid, f.kind, x, y), body = !out && this.fell[i] && this.bring(i, who, x, y);
+    if (body) { matchStock(body, stock); this.lay(body); } else raid.enemies[i] = { n: i + 1, faction: who[0], info: who[1], dead: true, left: out, loot: null };
     raid.spawned = raid.enemies.length;
   }
 
@@ -437,13 +438,14 @@ export class World {
     const { raid, w } = this, own = raid.world === 'own', by = e.by === null ? null : raid.party[e.by] || null, here = raid.map.walkable(Math.floor(e.x / T), Math.floor(e.y / T));
     if (w?.seat !== e.seat && this.late.push([e, this.now]) > FOES) this.late.shift();
     if (own ? !a?.inv || e.foe >= this.first || e.when < a.cameAt - 1 : w?.seat !== e.seat) return;
-    if (!own) this.fell[e.foe] = here ? [e.x, e.y] : null;
+    if (!own) this.fell[e.foe] = here ? [e.x, e.y, e.stock] : null;
     if (!a?.inv) { if (a) a.left = true; return; }                                             // (nobody has seen him here yet: now that the place is known, gone lays him there)
     const seen = a.fallen && dist2(a.x, a.y, e.x, e.y) < (2 * T) ** 2;                         // (I have seen him fall, a step from there: nobody shifts him now)
     if (here && !seen && !(own && a.dead && !a.fallen)) { a.x = e.x; a.y = e.y; }
     if (!own && by) overdue(raid, by, e.x, e.y);
     const quiet = e.ago > 1 || raid.t - this.ago(0) - e.when > LATE, fell = !a.dead || a.fallen;      // (it may be said once more long after it has happened: bodies, lies)
     if ((a.thrownAt || nearing(raid, a)) && (raid.isMe(by) || e.helpers?.[raid.seat])) a.lastHit ??= { zone: 'torso', cls: 'throw', m: 0 };      // (a throw of mine has met him over there, though not as I see it: raid/throw.js)
+    if (!own || fell) matchStock(a, e.stock);
     raid.kill(a, raid.isMe(by) && !a.lastHit ? null : by, quiet, !!e.helpers?.[raid.seat] || partOf(a, raid.seat));      // (mine only if I have hit him; and a hit that came too late over there was one)
     a.diedAt = fell ? e.when : Math.min(a.diedAt, e.when);
     if (quiet && fell) this.fallen(a, by);                       // I lead, and there may be somebody for whom the one who says so has never been the host

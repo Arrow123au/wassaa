@@ -2,13 +2,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { clearAll } from '../js/core/events.js';
+import { ITEMS } from '../js/data/items.js';
 import { ammoFor } from '../js/data/loot.js';
 import { DESTINATIONS } from '../js/data/maps.js';
-import { allItems, autoPlace, canPlace, loadRounds, makeGrid, unloadRounds } from '../js/game/inventory.js';
+import { allItems, autoPlace, canPlace, loadRounds, makeGrid, removeItem, unloadRounds } from '../js/game/inventory.js';
 import { def, issuedRounds, magOf, newItem } from '../js/game/itemutil.js';
 import { newProfile, sellPrice } from '../js/game/profile.js';
 import { Raid } from '../js/raid/raid.js';
-import { remains } from '../js/raid/remains.js';
+import { deathStock, matchStock, noteSupplies, remains } from '../js/raid/remains.js';
 import { fittingRounds } from '../js/ui/lootview.js';
 
 const top = (g) => g.items.map(e => e.it);
@@ -123,4 +124,79 @@ test('actual enemies on all five maps have visible compatible reserves and an al
     assert.equal(g.items.length, 0);
   }
   clearAll();
+});
+
+function sharedKit() {
+  const inv = { pockets: makeGrid(8, 3), carry: [newItem('bandage')] };
+  const [one, two, med, wrap] = ['th_smoke_orange', 'th_smoke_orange', 'medkit', 'bandage'].map(id => newItem(id));
+  for (const it of [one, two, med, wrap]) assert.ok(autoPlace(inv.pockets, it));
+  noteSupplies(inv);
+  return { inv, one, two, med, wrap };
+}
+
+test('a missed throw and a partly used kit are corrected before or after the body arrives', () => {
+  const h = sharedKit();
+  h.med.q = 2;
+  removeItem(h.inv.pockets, h.two);
+  removeItem(h.inv.pockets, h.wrap);
+  const word = deathStock(remains(h.inv));
+  assert.ok(Number.isSafeInteger(word) && word > 0 && word < 2 ** 24);
+  for (const early of [true, false]) {
+    const a = sharedKit();
+    removeItem(a.inv.pockets, a.one);
+    removeItem(a.inv.pockets, a.med);
+    a.med.q = 0;
+    const find = a.inv.carry[0];
+    if (early) matchStock(a, word);
+    a.loot = remains(a.inv);
+    if (!early) matchStock(a, word);
+    assert.equal(deathStock(a.loot), word);
+    for (const it of [a.one, a.med, find]) assert.ok(top(a.loot).includes(it));
+    assert.equal(a.med.q, 2);
+    assert.equal(top(a.loot).length, 3);
+    const before = JSON.stringify(a.loot);
+    for (const bad of [word, null, undefined, -1, 0, NaN, 1.1, 2 ** 24 - 1]) matchStock(a, bad);
+    assert.equal(JSON.stringify(a.loot), before);
+    assert.equal(deathStock(a.loot), word);
+  }
+});
+
+test('a late report cannot return a taken item, recharge it in another bag or send a player pickup to others', () => {
+  const a = sharedKit(), b = sharedKit(), c = sharedKit();
+  a.loot = remains(a.inv);
+  b.loot = remains(b.inv);
+  for (const it of [c.one, c.med]) removeItem(c.inv.pockets, it);
+  c.loot = remains(c.inv);
+  const full = deathStock(b.loot), used = deathStock(c.loot);
+  assert.notEqual(used, full);
+  for (const it of [a.one, a.med]) assert.ok(removeItem(a.loot, it));
+  a.med.q = 1;
+  assert.equal(deathStock(a.loot), full);
+  const before = JSON.stringify(a.loot);
+  for (const word of [used, full, full, used, full]) {
+    matchStock({ info: { remains: a.loot } }, word);
+    assert.equal(deathStock(a.loot), word);
+    assert.equal(a.med.q, 1);
+    assert.equal(JSON.stringify(a.loot), before);
+  }
+  // The next guest sees the kit at death and has independently taken nothing.
+  matchStock(c, deathStock(a.loot));
+  assert.equal(top(c.loot).length, top(b.loot).length);
+  assert.ok(top(c.loot).includes(c.one) && top(c.loot).includes(c.med));
+});
+
+test('the largest boss load of throwables and medicines fits in the death message', () => {
+  const inv = { pockets: makeGrid(15, 12) };
+  const meds = ['surgkit', 'medkit', 'antidote', 'adrenaline', 'med_ifak_guard'];
+  const strongest = Object.values(ITEMS).filter(d => d.type === 'med').sort((a, b) => (b.uses || 1) - (a.uses || 1))[0];
+  const ids = [...Array(4).fill('th_smoke_orange'), ...meds, strongest.id, strongest.id];
+  let limit = 1;
+  for (const id of ids) {
+    const it = newItem(id);
+    assert.ok(autoPlace(inv.pockets, it));
+    limit *= (it.q ?? 1) + 1;
+  }
+  assert.ok(limit < 2 ** 24);
+  noteSupplies(inv);
+  assert.equal(deathStock(remains(inv)), limit);
 });

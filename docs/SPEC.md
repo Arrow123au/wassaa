@@ -837,7 +837,11 @@ completed jobs; bag contents count too. After delivery, there is no task warning
   The weapon keeps its magazine, wear and parts. Original loose rounds count towards a reserve of two reloads of the
   main gun (a lone sidearm counts as the main gun) and one of a second gun, pooled per caliber. The target is at most
   one common stack, or eight rounds for 86 / 127. Only a shortfall becomes free issue (`issued`), never reducing
-  original quantities or their value. A repeated death after a world handover keeps `info.remains` as it was.
+  original quantities or their value. A repeated death after a world handover reuses `info.remains`.
+- In a shared raid, `died.stock` (24 bits, protocol 4) records charges left at death in the original medicines
+  and throwables. A host change or a missed throw can make these differ locally. The original gear determines
+  the allowed range. Reports can precede or follow the world state and only correct items still on that body.
+  Local pickups do not change what a new host reports, and a repeated report never refills a looted slot.
 - Container reveal: `raid.revealedCount(c)` is authoritative and keeps `c.grid.items` ordered visible-first. An entry
   is visible if it was revealed by searching (`c.seen` uid set) or put there by the player (uid not in `c.orig`).
   The UI may take, move or add items mid-search; just call `revealedCount(c)` again (it reorders as needed).

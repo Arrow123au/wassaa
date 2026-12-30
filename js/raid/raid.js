@@ -17,7 +17,7 @@ import { HOSTILE } from '../config.js';
 import { raidPerks, moduleLevel } from '../game/hideout.js';
 import { perksOf } from '../game/dex.js';
 import { GUN_SKILL, skillSet, withSkills } from '../game/skills.js';
-import { remains } from './remains.js';
+import { noteSupplies, remains } from './remains.js';
 import { searchable } from './container.js';
 import { isLocked, keyFor, lockAt, lockLabel, startUnlock, stopUnlock, updateUnlock, wearOut } from './lock.js';
 import { createSignal, updateSignal, signalInteraction, interactSignal } from './signal.js';
@@ -55,7 +55,8 @@ export class Raid {
     this.overheard = null;     // (kind, r) => …: told of every noise I make, for the others have to hear it as well (js/net/coraid.js)
     this.pace = 1;             // a guest's clock runs a little faster or slower than time does, until it goes with the host's (js/net/coraid.js)
     this.trial = !!o.trial;    // 試し歩き: nothing is at stake. Nobody attacks the people, they hurt nobody, nothing hurts them, and the end of the time is the end
-    this.co = !this.trial && o.party > 1;      // several people, and it is for real. Whatever hangs on it does not exist in the raid of one
+    this.shared = o.party > 1;                 // same equipment on each page, even in a practice raid
+    this.co = !this.trial && this.shared;      // several people, and it is for real. Whatever hangs on it does not exist in the raid of one
     this.more = Object.fromEntries(['strays', 'rivals', 'wave', 'boss', 'chief', 'guard', 'watch', 'posts'].map((k) => [k, COOP[k][this.co ? o.party : 1]]));
     this.timeLimit = o.timeLimit || this.map.def.timeLimit || RAID.timeLimit;
     this.timeLeft = this.timeLimit;
@@ -348,6 +349,7 @@ export class Raid {
     const boss = faction === 'boss' && (info.post || this.map.def.boss);
     const a = new Actor({ kind: 'ai', faction, name: boss?.boss || boss?.name, hp: info.hp, x: p[0], y: p[1], inv, face: own() * Math.PI * 2 });
     a.n = n; a.info = info; a.cameAt = this.t;
+    if (this.shared && !info.remains) noteSupplies(inv);
     this.enemies[n - 1] = a;
     if (boss) a.bossMap = this.map.id;
     a.infiniteAmmo = true;
