@@ -7,7 +7,7 @@ import { clearAll } from '../js/core/events.js';
 import { MAPS } from '../js/data/maps.js';
 import { GameMap } from '../js/world/map.js';
 import { applyRaidResult, beginRaid, newProfile, sellPrice } from '../js/game/profile.js';
-import { autoPlace, canPlace, removeItem } from '../js/game/inventory.js';
+import { autoPlace, canPlace, makeGrid, removeItem } from '../js/game/inventory.js';
 import { def, itemValue, newItem } from '../js/game/itemutil.js';
 import { LEGEND_CHANCE, looseFind, prizes, stockDistrict } from '../js/raid/fieldstock.js';
 import { Raid } from '../js/raid/raid.js';
@@ -79,6 +79,39 @@ test('a loose find, a second search or a fitted part cannot bypass the district 
     const gun = newItem('smg_wasp', { p: { mag: 'mag_t_wsp_grit' } });
     assert.equal(def(gun.p.mag).rarity, 5);
     assert.notEqual(looseFind(raid, c, gun, rng), gun);
+  }
+});
+
+test('an inland box can pay for a return trip with ordinary cargo, never at the landing or by replacing a find', () => {
+  for (const id of maps) {
+    const map = { id, def: {}, w: 125, zoneAt: () => null };
+    let inland = 0, locked = 0;
+    for (let seed = 1; seed <= 128; seed++) {
+      const site = (tx, lock = null, kind = 'crate') => {
+        const grid = makeGrid(5, 3);
+        const old = newItem('j_bolts');
+        assert.ok(autoPlace(grid, old));
+        return { grid, lock, kind, tx, ty: 5, x: tx * TILE, y: 5 * TILE, tier: 1, old };
+      };
+      const sites = [site(12), site(37), site(38), site(25, { id: 'lock' }), site(51, null, 'med')];
+      stockDistrict({ seed, map, containers: sites, start: [0, 5 * TILE], ground: [] });
+      for (const c of sites) {
+        const items = contents(c);
+        assert.ok(items.includes(c.old));
+        assert.equal(new Set(items.map(it => it.id)).size, items.length);
+        const additions = items.filter(it => it !== c.old);
+        if (c.lock) locked += additions.length;
+        else if (c.tx === 38) inland += additions.length;
+        else assert.equal(additions.length, 0);
+        for (const it of additions) {
+          const d = def(it);
+          assert.ok(!d.map && !d.story && !d.issue && d.w * d.h === 1);
+          assert.ok(d.rarity <= 3 && d.value >= 2800 && d.value <= 7400, it.id);
+        }
+      }
+    }
+    assert.ok(inland >= 64 && inland <= 128 * 4, id);
+    assert.ok(locked >= 128 && locked <= 128 * 4, id);
   }
 });
 

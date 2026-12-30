@@ -386,8 +386,10 @@ One named red district has one chance in 40 of a single legendary find among its
 Neither loose ground nor the extra search skill rerolls this prize. Other high-value finds are less frequent
 outside danger. Ordinary unlocked sites within 22 tiles of the entry at tier 1 or 2 favour modest supplies.
 Weapon cases still give a working gun and compatible ammunition. A locked site, a red zone or a distance of at least
-38 tiles from entry allows mid-priced regional replacements (rarity 2–3, 2,800–7,400 CR). Workshop materials
-remain available inland. `node tools/landings.mjs 150 cape --wood` measures actual early sales from wooden crates.
+38 tiles from entry allows mid-priced regional replacements (rarity up to 3, 2,800–7,400 CR). Under these same
+conditions, crates, file cabinets, toolboxes, safes and lockers can receive additional single-cell local goods in
+free space. Never duplicate a present item or displace original contents. See §6 for the counts by district.
+Workshop materials remain available inland. `node tools/landings.mjs 150 cape --wood` measures actual early sales from wooden crates.
 The atoll, enemies, special cards, scripted rewards, prices and the safe pouch retain their own rules.
 See `docs/SYSTEMS.md` §6 and §14.
 

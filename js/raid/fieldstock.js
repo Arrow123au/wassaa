@@ -13,12 +13,13 @@ import { autoPlace } from '../game/inventory.js';
 export const LEGEND_CHANCE = 1 / 40;
 // keep: chances for a costly candidate (ordinary, guarded, red, lock base).
 // fill: how often to replace a discarded item, step: share of mid-priced local replacements.
+// cargo: attempts for a box inland, attempts behind a lock, base chance per open attempt.
 // A separate stream on each coast keeps changes to goods out of the simulation.
 const COAST = {
-  port:     { id: 1, fill: 0.43, step: 0.22, local: ['house', 'house', 'coll', 'souv'], keep: [0.003, 0.018, 0.12, 0.15] },
-  refinery: { id: 2, fill: 0.50, step: 0.32, local: ['chem', 'medsup', 'ind'], keep: [0.005, 0.026, 0.17, 0.18] },
-  shipyard: { id: 3, fill: 0.73, step: 0.57, local: ['sea', 'art', 'jewel'], keep: [0.007, 0.036, 0.23, 0.32] },
-  cape:     { id: 4, fill: 0.90, step: 0.75, local: ['elec', 'tool', 'office'], keep: [0.009, 0.048, 0.30, 0.59] },
+  port:     { id: 1, fill: 0.43, step: 0.22, cargo: [2, 1, 0.42], local: ['house', 'house', 'coll', 'souv'], keep: [0.003, 0.018, 0.12, 0.15] },
+  refinery: { id: 2, fill: 0.50, step: 0.32, cargo: [2, 2, 0.52], local: ['chem', 'medsup', 'ind'], keep: [0.005, 0.026, 0.17, 0.18] },
+  shipyard: { id: 3, fill: 0.73, step: 0.57, cargo: [3, 3, 0.42], local: ['sea', 'art', 'jewel'], keep: [0.007, 0.036, 0.23, 0.32] },
+  cape:     { id: 4, fill: 0.90, step: 0.75, cargo: [4, 4, 0.42], local: ['elec', 'tool', 'office'], keep: [0.009, 0.048, 0.30, 0.59] },
 };
 const salt = (map, seed) => seed ^ Math.imul(COAST[map.id].id, 0x69f5d3ad);
 const near = (raid, site) => dist2(site.x, site.y, ...raid.start) < (22 * TILE) ** 2;
@@ -169,6 +170,17 @@ function stockBox(raid, c, winner, reserved, seed) {
   grid.items = [];
   if (kind === 'weapon') arm(grid, goods);
   for (const it of goods) if (kind !== 'weapon' || def(it).type !== 'weapon') autoPlace(grid, it);
+  // Keep the local finds affordable and leave every existing item in place.
+  // A full bag from inland can pay for a later trip without a rare drop.
+  if (inland && !['weapon', 'med', 'body'].includes(kind)) {
+    const [open, locked, base] = coast.cargo;
+    for (let i = 0; i < (lock ? locked : open); i++) {
+      if (!lock && !rng.chance(base + tier * 0.11)) continue;
+      const pool = mid.get(rng.pick(coast.local));
+      const choices = pool?.filter(id => !grid.items.some(e => e.it.id === id));
+      if (choices?.length && !autoPlace(grid, newItem(rng.pick(choices)))) break;
+    }
+  }
   if (!grid.items.length) autoPlace(grid, newItem(rng.pick(BASICS[kind])));
   rng.shuffle(grid.items);
   c.orig = new Set(grid.items.map(e => e.it.u));

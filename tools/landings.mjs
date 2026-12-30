@@ -1,4 +1,5 @@
-// node tools/landings.mjs 150 [cape] [--wood] — compare an early exit on identical seeds.
+// node tools/landings.mjs 150 [cape] [--wood] [--log] — compare an early exit on identical seeds.
+// With --log, compare entry tiles and the route too. Adding items can change which spawn a seed draws.
 // No combat, no travel time. Use the actual prompt, inventory constraints, end of
 // raid and broker. Copy just this tool into an older revision to measure it there.
 import assert from 'node:assert/strict';
@@ -14,7 +15,8 @@ import { applyRaidResult, emptyLoadout, newProfile, sellEach, sellPrice } from '
 import { Raid } from '../js/raid/raid.js';
 
 const dirs = [[0, -1], [1, 0], [0, 1], [-1, 0]];
-const wood = process.argv.includes('--wood'), args = process.argv.slice(2).filter(v => v !== '--wood');
+const wood = process.argv.includes('--wood'), trace = process.argv.includes('--log');
+const args = process.argv.slice(2).filter(v => v !== '--wood' && v !== '--log');
 const count = Number(args[0] || 150), maps = args.length > 1 ? args.slice(1) : Object.keys(MAPS);
 assert.ok(Number.isSafeInteger(count) && count > 0 && maps.every(m => Object.hasOwn(MAPS, m)));
 
@@ -23,9 +25,9 @@ assert.ok(Number.isSafeInteger(count) && count > 0 && maps.every(m => Object.has
 function closest(r, available) {
   const { map, player } = r;
   const id = (x, y) => x + map.w * y;
-  const q = [[Math.floor(player.x / TILE), Math.floor(player.y / TILE)]];
+  const q = [[Math.floor(player.x / TILE), Math.floor(player.y / TILE), 0]];
   const seen = new Set([id(...q[0])]);
-  for (const [x, y] of q) for (const [dx, dy] of dirs) {
+  for (const [x, y, steps] of q) for (const [dx, dy] of dirs) {
     const a = x + dx, b = y + dy, i = id(a, b);
     if (!map.inBounds(a, b)) continue;
     const c = available.get(i);
@@ -38,10 +40,10 @@ function closest(r, available) {
         for (let t = 0; !c.searched && t < 500; t++) r.updateLooting(0.1);
         assert.ok(c.searched);
         available.delete(i);
-        return c;
+        return { box: c, steps };
       }
     }
-    if (!seen.has(i) && map.walkable(a, b)) { seen.add(i); q.push([a, b]); }
+    if (!seen.has(i) && map.walkable(a, b)) { seen.add(i); q.push([a, b, steps + 1]); }
   }
   throw Error(map.id + ' ' + r.seed);
 }
@@ -62,10 +64,12 @@ function measure(map) {
     const open = r.containers.slice(0, r.map.containers.filter(c => !c.vault).length).filter(c => !c.lock && !c.door && (!wood || c.kind === 'crate'));
     const sites = new Map(open.map(c => [c.tx + c.ty * r.map.w, c]));
     const pouch = r.player.inv.pouch, perCell = it => sellPrice(it, p) / itemSize(it).reduce((a, b) => a * b);
+    const route = [];
     let legend = false;
     for (let i = 0; i < 3; i++) {
-      const { grid } = closest(r, sites);
-      if (grid.items.some(e => def(e.it).rarity === 5)) legend = true;
+      const { box, steps } = closest(r, sites), { grid } = box;
+      const found = grid.items.some(e => def(e.it).rarity === 5);
+      if (found) legend = true;
       if (!i && legend) firstLegend++;
       if (grid.items.some(e => sellPrice(e.it, p) >= 5000)) rich++;
       if (grid.items.some(e => def(e.it).rarity !== 5 && sellPrice(e.it, p) >= 5000)) other++;
@@ -73,7 +77,9 @@ function measure(map) {
         removeItem(grid, it);
         if (!autoPlace(pouch, it)) place(grid, it, x, y);
       }
-      if (!i) first += pouch.items.reduce((n, e) => n + sellPrice(e.it, p), 0);
+      const value = pouch.items.reduce((n, e) => n + sellPrice(e.it, p), 0);
+      if (!i) first += value;
+      if (trace) route.push({ x: box.tx, y: box.ty, kind: box.kind, tier: box.tier, steps, found, value });
       r.onInventoryChanged();
       r.closeLoot();
     }
@@ -85,6 +91,7 @@ function measure(map) {
     assert.equal(kept.items.length, 0);
     three += p.credits - cash;
     if (p.credits - cash > cost) profit++;
+    if (trace) console.log(JSON.stringify({ map, seed, start: r.start.map(n => Math.floor(n / TILE)), route, sale: p.credits - cash, cost }));
   }
   console.log(MAPS[map].name, wood ? '木箱のみ' : '鍵なし', '1箱目の平均売値', Math.round(first / count), 'CR、3箱の平均売上', Math.round(three / count),
     'CR、1箱目に伝説級', firstLegend + '/' + count + '回、3箱に伝説級', legends + '/' + count + '回、5,000 CR以上の品あり',
