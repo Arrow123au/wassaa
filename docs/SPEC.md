@@ -970,6 +970,9 @@ The original 11 recipes (bench level, inputs + fee â†’ output; the broker pays Ã
   attachment or rounds stays outside the pouch. After mixing rounds, empty the magazine to protect the gun again.
   The mark lives only in memory. Settlement releases it before restoring gear or cards. The save already contains
   the allowed pouch contents when a raid is interrupted. No new save or network fields. See `tests/pouch.test.mjs`.
+- A found replacement cannot be insured under the original attachment's id. During recovery, use the existing
+  `inRaid.map` for the actual destination. On a kit-only map the maximum number of attachments that can come back
+  with insured guns is the starting quantity less the quantity protected in the pouch, counting fitted parts too.
 
 **Invariants** (`tests/hideout.test.mjs`):
 - Costs and inputs come from the STASH only (bags stored in the stash included), never the loadout. `it.issued` items

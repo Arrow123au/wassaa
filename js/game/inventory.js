@@ -272,6 +272,18 @@ export function allItems(grids, out = []) {
   return out;
 }
 
+/** Units per item id across grids (recursing into bags): stack counts, 1 per other item, loaded rounds and fitted parts under their own ids. */
+export function unitCounts(grids) {
+  const m = new Map();
+  const add = (id, n) => m.set(id, (m.get(id) || 0) + n);
+  for (const it of allItems(grids.filter(Boolean))) {
+    add(it.id, def(it).stack ? (it.n || 1) : 1);
+    if (it.ld && it.ld.a && it.ld.n > 0) add(it.ld.a, it.ld.n);
+    if (it.p) for (const s in it.p) add(it.p[s], 1);
+  }
+  return m;
+}
+
 const SORT_ORDER = { weapon: 0, part: 1, armor: 2, helmet: 3, aux: 4, backpack: 5, rig: 6, throw: 7, med: 8, food: 9, ammo: 10, tool: 11, key: 12, valuable: 13, junk: 14 };
 
 /**

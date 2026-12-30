@@ -32,11 +32,21 @@ export function acceptsKit(pouch, it) {
   const kit = kits.get(pouch);
   if (!kit) return true;
   if (kits.get(it) !== kit || (it.ld?.n && magazines.get(it) !== kit)) return false;
-  for (const slot in it.p) {
-    const part = sockets.get(it)?.[slot];
-    if (part?.kit !== kit || part.id !== it.p[slot]) return false;
-  }
+  for (const slot in it.p) if (!kitPart(it, slot, kit)) return false;
   return true;
+}
+
+function kitPart(w, slot, kit) {
+  const part = sockets.get(w)?.[slot];
+  return part?.kit === kit && part.id === w.p[slot];
+}
+
+// Insurance compares part ids. A replacement found here can have the same id
+// as the original that made it into the pouch, but it was never insured.
+export function insuredParts(w) {
+  const kit = kits.get(w), parts = { ...w.p };
+  if (kit?.pouch) for (const slot in parts) if (!kitPart(w, slot, kit)) delete parts[slot];
+  return parts;
 }
 
 function inherit(piece, kit) {

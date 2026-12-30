@@ -6,8 +6,8 @@ import { GameMap } from '../world/map.js';
 import { onFoot, renewWay } from '../world/ways.js';
 import { mapById } from '../data/maps.js';
 import { def, itemSize, itemValue } from '../game/itemutil.js';
-import { makeGrid, autoPlace, autoPlaceAny, allItems } from '../game/inventory.js';
-import { fieldPouch, guardPouch, kitOnly } from '../game/pouch.js';
+import { makeGrid, autoPlace, autoPlaceAny, allItems, unitCounts } from '../game/inventory.js';
+import { fieldPouch, guardPouch, insuredParts, kitOnly } from '../game/pouch.js';
 import { CONTAINERS, CHAR_TO_KIND, rollContainer, rollGoods, rollGround, rollLoadout } from '../data/loot.js';
 import { Actor } from './actor.js';
 import { dead as bodyDead, hurtAll, saveBody } from './body.js';
@@ -194,7 +194,10 @@ export class Raid {
     }
     const kit = allItems(this.playerGrids(true));
     this.startUids = new Set(kit.map((it) => it.u));
-    if (this.profile?.inRaid && !this.trial && kitOnly(this.map.id)) guardPouch(this.player.inv.pouch, kit);
+    if (this.profile?.inRaid && !this.trial && kitOnly(this.map.id)) {
+      guardPouch(this.player.inv.pouch, kit);
+      this.profile.inRaid.map = this.map.id;   // also settle interrupted insurance by the actual destination
+    }
     this.startGuns = [this.player.inv.primary, this.player.inv.secondary].filter(Boolean);
     // found loot is counted per item id (units), so splitting or unloading starting ammo is never "found"
     this.startUnits = unitCounts(this.playerGrids(true));
@@ -1041,23 +1044,11 @@ export class Raid {
       supplyOpened: (this.supplyDrop?.container.seen.size || 0) > 0,
       body: saveBody(this.player.body), unlocked: this.stats.unlocked || 0, keyed: this.stats.keyed || 0, rares: [...this.rares], rareKept,
       picked: Object.keys(this.picked), log: this.stats.log, skills: this.deeds.result(),
-      guns: Object.fromEntries(this.startGuns.map((it) => [it.u, { ...it.p }])),    // what still sits on the guns of the kit, wherever they lie
+      guns: Object.fromEntries(this.startGuns.map((it) => [it.u, insuredParts(it)])),   // still insured on the guns of the kit, wherever they lie
       ...(this.co && { party: this.party.length, assists: { ...assists }, near: { ...near }, helps, downs, home, left: this.stats.left }),      // home: how many of the others are out as well; left: dead because nobody was there who could have helped (down.js)
     };
     emit('raid_end', { state, result: this.result });
   }
-}
-
-/** Units per item id across grids (recursing into bags): stack counts, 1 per other item, loaded rounds and fitted parts under their own ids. */
-function unitCounts(grids) {
-  const m = new Map();
-  const add = (id, n) => m.set(id, (m.get(id) || 0) + n);
-  for (const it of allItems(grids.filter(Boolean))) {
-    add(it.id, def(it).stack ? (it.n || 1) : 1);
-    if (it.ld && it.ld.a && it.ld.n > 0) add(it.ld.a, it.ld.n);
-    if (it.p) for (const s in it.p) add(it.p[s], 1);
-  }
-  return m;
 }
 
 /** Value of one item on its own: no bag contents, no loaded rounds, no fitted parts (those are counted under their own ids). */

@@ -272,3 +272,62 @@ test('each person has a separate safe, including a guest without the atoll pass;
   end(q, b, 'dead');
   assert.equal(q.loadout.pouch.items.length, 0);
 });
+
+// Both the loose original and a same-model replacement count as one part each.
+// With insurance the original must not come back a second time on the returned gun.
+const silencer = 'mz_s_oilcan';
+function insuredKit({ spare, holder, map = 'cape' } = {}) {
+  const p = runner(3), { pockets, pouch } = p.loadout;
+  p.flags.ins = true; p.credits = 1e6;
+  const w = p.loadout.secondary = newItem('pistol_hound', { p: { mz: silencer } });
+  if (spare) put(pouch, newItem(silencer));
+  const second = holder && put(pouch, newItem('pistol_hound'));
+  const r = start(p, map, 1);
+  assert.ok(p.inRaid.ins.includes(w.u));
+  return { p, w, r, pockets, pouch, second };
+}
+function swapAndKeep({ w, r, pockets, pouch }) {
+  const replacement = put(pockets, newItem(silencer));
+  assert.ok(fitPart(w, replacement, pockets, [pouch], { raid: true }).ok);
+  assert.equal(moveUnits(pockets, pockets.items[0].it, 1, [pouch]), 1);
+  r.onInventoryChanged();
+}
+function insurance({ p, r, second }, state) {
+  if (state === 'interrupted') {
+    p = migrate(JSON.parse(JSON.stringify(p)));
+    assert.equal(recoverInterruptedRaid(p, { danger: true }), 'mia');
+  } else {
+    r.end(state);
+    applyRaidResult(p, r.result, { net: false, rng: { chance: () => true, range: a => a } });
+  }
+  const gun = p.returns[0].items.find(it => it.id === 'pistol_hound');
+  assert.ok(gun, 'the gun itself still comes back');
+  if (second) assert.equal(p.loadout.pouch.items.find(e => e.it.u === second.u).it.p.mz, silencer);
+  else assert.equal(countItem([p.loadout.pouch], silencer), 1);
+  return gun.p?.mz;
+}
+
+test('insurance cannot turn a same-model replacement into a second copy of a part kept safe', () => {
+  for (const state of ['mia', 'dead', 'interrupted']) {
+    const swapped = insuredKit();
+    swapAndKeep(swapped);
+    assert.equal(insurance(swapped, state), undefined, state);
+    const spare = insuredKit({ spare: true });
+    assert.equal(insurance(spare, state), silencer, 'a second copy brought from home is legitimate');
+  }
+});
+
+test('an interrupted raid counts a carried part kept on another pistol, and leaves port finds alone', () => {
+  const kit = insuredKit({ holder: true });
+  swapAndKeep(kit);
+  const loose = kit.pouch.items.find(e => e.it.id === silencer).it;
+  assert.ok(fitPart(kit.second, loose, kit.pouch, [], { raid: true }).ok);
+  kit.r.onInventoryChanged();
+  assert.equal(insurance(kit, 'interrupted'), undefined);
+
+  // In port a loose find is still protected, independently of the original on the gun.
+  const port = insuredKit({ map: 'port' });
+  put(port.pouch, newItem(silencer));
+  port.r.onInventoryChanged();
+  assert.equal(insurance(port, 'interrupted'), silencer);
+});
