@@ -17,6 +17,7 @@ import { HOSTILE } from '../config.js';
 import { raidPerks, moduleLevel } from '../game/hideout.js';
 import { perksOf } from '../game/dex.js';
 import { GUN_SKILL, skillSet, withSkills } from '../game/skills.js';
+import { remains } from './remains.js';
 import { searchable } from './container.js';
 import { isLocked, keyFor, lockAt, lockLabel, startUnlock, stopUnlock, updateUnlock, wearOut } from './lock.js';
 import { createSignal, updateSignal, signalInteraction, interactSignal } from './signal.js';
@@ -991,12 +992,7 @@ export class Raid {
   }
 
   buildCorpseLoot(a) {
-    const inv = a.inv;
-    const grid = makeGrid(GRIDS.corpse[0], GRIDS.corpse[1], 'loot');
-    const items = [inv.primary, inv.secondary, inv.armor, inv.helmet, inv.aux, inv.backpack, inv.rig, ...(inv.pockets ? inv.pockets.items.map((e) => e.it) : []), ...(inv.carry || [])].filter(Boolean);
-    for (const it of items) {
-      if (!autoPlace(grid, it)) { grid.h += 2; if (!autoPlace(grid, it)) { grid.h += 4; autoPlace(grid, it); } }
-    }
+    const grid = remains(a.inv);
     if (this.stations) spoils(this, a, grid);
     return grid;
   }

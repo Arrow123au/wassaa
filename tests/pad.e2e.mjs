@@ -273,6 +273,27 @@ async function play(P) {
   s1 = await q();
   check('raid: Options closes the bags, it does not pause behind them', !s1.bags && !s1.modal, s1);
 
+  // ---- the same corpse in two views, both available from the d-pad
+  await ev(async () => {
+    const r = window.__fog.G.raid, p = r.player;
+    const { newItem, def } = await import('/js/game/itemutil.js');
+    const { makeGrid, autoPlace } = await import('/js/game/inventory.js');
+    const { ammoFor } = await import('/js/data/loot.js');
+    const g = makeGrid(8, 8), id = ammoFor(def(p.inv.primary || p.inv.secondary).caliber);
+    autoPlace(g, newItem('bandage'));
+    autoPlace(g, newItem(id, { n: 2 }));
+    r.openLoot({ type: 'corpse', obj: { x: p.x, y: p.y }, grid: g, name: '遺体' });
+  });
+  const list = await until(() => !!document.querySelector('.il-list .ii.fits'));
+  const squares = await P.press('.il-view', 200) && await ev(() => !document.querySelector('.il-list'));
+  const rows = await P.press('.il-view', 200) && await ev(() => !!document.querySelector('.il-list .ii.fits'));
+  const rounds = await P.press('.il-ammo', 250) && await ev(() => {
+    const g = window.__fog.G.raid.looting?.grid;
+    return document.querySelector('.il-ammo')?.disabled && g?.items.length === 1 && g.items[0].it.id === 'bandage';
+  });
+  check('raid: d-pad can change the enemy view and take just the compatible rounds', list && squares && rows && rounds, { list, squares, rows, rounds });
+  await hit('options', 300);
+
   // ---- wounds, a throw
   await ev(() => { const p = window.__fog.G.raid.player; p.god = false; p.body.light.larm = 60; p.body.hp.larm = 12; p.hp = 200; });
   await wait(400); await hit('l1', 250); const h1 = (await q()).heal; await hit('l1', 250);

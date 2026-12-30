@@ -600,6 +600,10 @@ Integration facts (core, already implemented):
   are hidden until revealed: show only the first `raid.revealedCount(container)` entries of `grid.items` (order is
   reveal order); the rest are drawn as unknown placeholders with a progress shimmer. Searching continues while the
   overlay is open; moving away (> 1.7× interact range) auto-closes the loot pane.
+- For corpses, `LootView` groups the same item instances by use. The list and packed view switch in place.
+  `fittingRounds` selects loose stacks for the two equipped guns, main before secondary and ordinary before issued.
+  `takeRounds` fills the worn rig, pockets and backpack, leaving excess on the body. It never uses the pouch or
+  unloads a gun. Both the matching count and the best find track partial stacks. Standard boxes still reveal one by one.
 - After any UI change to the player's carried items during a raid call `raid.onInventoryChanged()`; in the hub call
   `App.save()`.
 - Events the UI may listen to (`on(name, fn)` from `js/core/events.js`): the comment at the end of events.js lists them all.
@@ -822,6 +826,11 @@ completed jobs; bag contents count too. After delivery, there is no task warning
   extended by `setDoorOpen`). `randomFloor` / `nearestFree` only return reachable tiles (nothing spawns in the vault).
 - AI spawn order is shuffled per raid (strays start in every zone). Keys (`type:'key'`) stay in `inv.carry`, so the
   boss's `key_vault` is on the corpse's top level.
+- On the first AI death `remains(inv)` moves loose goods out of both worn bags, pockets and carry into one grid.
+  The weapon keeps its magazine, wear and parts. Original loose rounds count towards a reserve of two reloads of the
+  main gun (a lone sidearm counts as the main gun) and one of a second gun, pooled per caliber. The target is at most
+  one common stack, or eight rounds for 86 / 127. Only a shortfall becomes free issue (`issued`), never reducing
+  original quantities or their value. A repeated death after a world handover keeps `info.remains` as it was.
 - Container reveal: `raid.revealedCount(c)` is authoritative and keeps `c.grid.items` ordered visible-first. An entry
   is visible if it was revealed by searching (`c.seen` uid set) or put there by the player (uid not in `c.orig`).
   The UI may take, move or add items mid-search; just call `revealedCount(c)` again (it reorders as needed).
