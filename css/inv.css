@@ -1439,3 +1439,36 @@ img:not([src]) { visibility: hidden; }   /* a picture still being drawn: browser
 .inv-raid.low .fallen .il-view { font-size: 12px; padding-inline: 6px; gap: 5px; }
 .inv-raid.low .fallen .il-ammo span { font-size: 13px; }
 .inv-raid.port:not(.tall) .inv-loot.fallen { max-height: 54%; }
+
+/* The linked ammunition list stays inside the inventory's scroll area. */
+.ip-reserve { width: min(452px, 100%); }
+.rs-body { min-height: 0; overflow: auto; overscroll-behavior: contain; touch-action: pan-y; padding: 4px 14px 14px; font: 400 13px/1.5 var(--f-jp); color: var(--bone); }
+.rs-top, .rs-row, .rs-ops, .rs-shop { display: flex; align-items: center; gap: 8px; }
+.rs-top { justify-content: space-between; padding: 10px 12px 3px; background: #0d1816; border-radius: 7px 7px 0 0; }
+.rs-top strong { overflow-wrap: anywhere; font-size: 14px; line-height: 1.35; }
+.rs-top .num { flex: none; color: #f4cf8b; font-size: 15px; }
+.rs-current { border-radius: 0 0 7px 7px; padding: 1px 12px 10px; background: #0d1816; }
+.rs-shop { margin-top: 10px; border-top: 1px solid var(--line); padding: 12px 2px 0; }
+.rs-shop .rs-b { flex: none; }
+.rs-next, .rs-on, .rs-info > span { color: #a3dec0; }
+.rs-hint, .rs-empty { margin: 9px 2px; color: #c6d3c9; font-size: 12px; }
+.rs-empty { padding-block: 18px; text-align: center; }
+.rs-row { margin-top: 7px; padding: 8px; border-radius: 7px; border: 1px solid var(--line); background: #101c1a; }
+.rs-row.chosen { background: #1d342c; border-color: #78b595; }
+.rs-img { width: 37px; height: 37px; flex: none; object-fit: contain; }
+.rs-info { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.rs-info strong, .rs-info small, .rs-info > span { display: block; }
+.rs-info small, .rs-info > span { font-size: 12px; }
+.rs-info small { color: #c6d3c9; }
+.rs-ops { flex-direction: column; flex: none; gap: 5px; align-items: stretch; }
+.rs-body .rs-b { margin: 0; min-height: 42px; padding: 4px 9px; border-radius: 6px; font-size: 13px; line-height: 1.25; color: #b8edd5; background: #193c32; border: 1px solid #598e78; }
+.rs-b:focus-visible { outline: 2px solid #f4cf8b; outline-offset: -3px; }
+.rs-b:active { background: #285844; }
+.inv-root.low .rs-hint { margin-block: 6px; }
+.inv-root.low .rs-top { padding-top: 6px; }
+.inv-root.low .rs-current { padding-bottom: 6px; }
+@media (max-width: 360px) {
+  .rs-body { padding-inline: 8px; }
+  .rs-row { gap: 6px; padding: 6px; }
+  .rs-img { width: 29px; height: 29px; }
+}

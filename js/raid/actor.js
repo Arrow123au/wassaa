@@ -511,8 +511,11 @@ export class Actor {
       w.ld.n = Math.min(d.mag, had + most);
     } else {
       const grids = this.carriedGrids();
-      let type = w.ld.a;
-      if (!type || w.ld.n === 0 || countItem(grids, type) === 0) {
+      // Never dump a partly filled magazine to honour a preference.
+      // An empty gun uses the chosen load only while it is still in the bags.
+      const want = !had && this.roundChoice?.get(w);
+      let type = had ? w.ld.a : want && def(want)?.caliber === d.caliber ? want : null;
+      if (!type || countItem(grids, type) === 0) {
         // pick the most plentiful ammo of this caliber
         let best = null, bestN = 0;
         const counts = {};

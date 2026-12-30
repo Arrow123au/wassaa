@@ -600,6 +600,13 @@ Integration facts (core, already implemented):
   are hidden until revealed: show only the first `raid.revealedCount(container)` entries of `grid.items` (order is
   reveal order); the rest are drawn as unknown placeholders with a progress shimmer. Searching continues while the
   overlay is open; moving away (> 1.7× interact range) auto-closes the loot pane.
+- The gun card opens `reservePane` in `js/ui/reserve.js`. It groups compatible loose rounds by ID and keeps loaded
+  rounds separate. In port, choose a specific load, move up to one magazine from storage or highlight standard
+  ammunition on a trader's shelf. The link never buys anything or draws rotating stock. Only the existing trader
+  UI accepts payment. Transfers fill the rig, pockets and backpack, preserving the issued flag and partial stacks.
+- In a raid, `roundChoice` is local to the actor and keyed by the equipped gun instance. It applies when empty and
+  available. The usual selection handles a shortage. `aidChoice` names one carried medicine instance. Both
+  `healPick` and the body view prefer it only when it serves the most urgent need. Neither choice is persisted.
 - For corpses, `LootView` groups the same item instances by use. The list and packed view switch in place.
   `fittingRounds` selects loose stacks for the two equipped guns, main before secondary and ordinary before issued.
   `takeRounds` fills the worn rig, pockets and backpack, leaving excess on the body. It never uses the pouch or

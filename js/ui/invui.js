@@ -23,6 +23,7 @@ import { setPerk } from '../game/dex.js';
 import { makeRoom } from '../game/repack.js';
 import { loadEffect } from '../raid/actor.js';
 import { applyUse } from '../raid/body.js';
+import { reservePane } from './reserve.js';
 import { throwPick } from '../raid/throw.js';
 import { ITEMS } from '../data/items.js';
 import { TRADERS } from '../data/traders.js';
@@ -1032,6 +1033,7 @@ class Session {
     if (this.mode === 'raid' && raid) {
       try { raid.onInventoryChanged(); } catch (e) { /* keep the UI alive */ }
       const p = raid.player;
+      if (p?.aidChoice && !this.isCarried(this.locate(p.aidChoice)?.grid)) p.aidChoice = null;
       if (p && p.heal && p.heal.it) { // the med being used left the carried grids → cancel
         const f = this.locate(p.heal.it);
         if (!f || f.kind !== 'grid' || !this.isCarried(f.grid)) { try { p.cancelHeal(); } catch (e) { p.heal = null; } }
@@ -2084,6 +2086,21 @@ class Session {
       case 'mod': this.openBench(it); break;
       case 'fit': this.openBench(null, { part: it }); break;
       case 'load': this.load(it); break;
+      case 'reserve': {
+        const loc = this.locate(it);
+        if (!loc || (this.mode === 'raid' && loc.kind !== 'slot')) return;
+        this.closeCard(); this.showPane(reservePane(this, it)); App.sfx('ui.tab'); break;
+      }
+      case 'aidfirst': {
+        const p = this.raid?.player;
+        if (!p || p.dead || def(it).type !== 'med' || !this.isCarried(this.locate(it)?.grid)) return;
+        p.aidChoice = p.aidChoice === it ? null : it;
+        this.closeCard();
+        if (this.ins.on) this.ins.sync();
+        App.sfx('ui.equip');
+        this.msg(p.aidChoice ? 'いちばん急ぐ手当てに使える時は' + def(it).name + 'を優先' : '手当ての優先を解除した', 'good');
+        break;
+      }
       case 'mend': this.mend(this.toolFor(it), it); break;
       case 'mendwith': { const to = this.mendable(it); if (to) this.mend(it, to); break; }
       case 'throw': this.raid.player.throwId = it.id; App.sfx('ui.equip'); this.msg('次は ' + def(it).name + ' を投げる', 'good'); this.closeCard(); break;

@@ -9,7 +9,7 @@ import { G } from '../core/state.js';
 import { def } from '../game/itemutil.js';
 import { LOW, bodyNow, bodyReport } from '../game/care.js';
 import { skillSet, skilledUse } from '../game/skills.js';
-import { BODY, FX_NAMES, PARTS, bleeds, condition, destroyed, embody, heavyBleeds, mendable, needs, useScore } from '../raid/body.js';
+import { BODY, FX_NAMES, PARTS, bleeds, condition, destroyed, embody, firstAid, heavyBleeds, mendable, needs, useScore } from '../raid/body.js';
 import { LACK } from '../raid/player.js';
 import { bodyWords, liveFigure, partClass, partsOfBody } from './bodyview.js';
 import { UNIT, factLine, hands } from './itemfacts.js';
@@ -69,7 +69,13 @@ export function helpers(a, stocks, home = false, wanted = null) {
     const it = e.it, d = def(it);
     if (!d.use || (d.type !== 'med' && d.type !== 'food')) continue;
     const r = by.get(it.id);
-    if (r) { r.n += it.n || 1; if (home && r.where === where && (it.q ?? 99) < (r.it.q ?? 99)) { r.it = it; r.grid = grid; } continue; }   // at home the opened one first
+    if (r) {
+      r.n += it.n || 1;
+      // At home prefer the opened one. In a raid, show the exact same
+      // dose as the quick button even when another bag holds a duplicate.
+      if (home ? r.where === where && (it.q ?? 99) < (r.it.q ?? 99) : firstAid(a, it, d, want)) Object.assign(r, { it, grid, where });
+      continue;
+    }
     const cost = d.uses > 1 ? d.value / d.uses : d.value;
     let score = want.length ? useScore(a, d.use, want, cost) : 0;
     if (home && score > 0) score = Math.max(d.rarity >= 6 ? 0 : 0.1, score - homeCost(d, cost));
@@ -78,6 +84,10 @@ export function helpers(a, stocks, home = false, wanted = null) {
   }
   const all = [...by.values()];
   let use = all.filter((r) => r.score > 0).sort((x, y) => y.score - x.score);
+  if (!home && a.aidChoice) {
+    const i = use.findIndex(r => firstAid(a, r.it, r.d, want));
+    if (i > 0) use.unshift(...use.splice(i, 1));
+  }
   if (home) {   // need by need, the best three for each, so that thirty tins do not hide the splint
     const top = new Set();
     for (const n of want) { let k = 0; for (const r of use) if (k < 3 && !r.asked && useScore(a, r.d.use, [n]) > 0) { top.add(r); k++; } }
