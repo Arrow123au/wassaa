@@ -378,10 +378,18 @@ A 900-second raid has 75–99 loose items, up to 45 strays, 3–5 per wave and f
 水先船 calls southwest of 焼却場 with probability 0.45. The signal at 旧砲台 calls 信号船 to the rocks just east of 座礁した検疫船 in 55 seconds. `drawCapeBoat` (js/render/cape.js) draws 水先船 and 海食洞の舟 only in the raids in
 which they call, and lets 信号船 come down the coast once its lamp is lit.
 
-The later maps are harder, so they pay better: `MAP_GOODS` (`js/data/loot.js`) gives a container one more
-find the place is known for (port 30 %; refinery 95 %: catalyst, ampoules, industrial and electronic goods; shipyard always: gold bars, sea,
-jewel and art goods; cape always: fog samples, gold bars, electronics, tools, office and medical goods, auxiliary gear and parts, log books in its filing cabinets; at the last three also gun cases, medicine shelves and bodies). Locked containers roll it three times. The numbers and why:
-`docs/SYSTEMS.md` §14.
+The four public maps use regional candidates (`MAP_GOODS` in `js/data/loot.js`). A regular site rolls for
+one extra candidate on the port (30%), refinery (95%), shipyard and cape (100%), subject to its kind and
+the expanded area's override. A locked site rolls three times. `stockDistrict(raid)` in `js/raid/fieldstock.js`
+decides what stays once the shared entry is known. It uses separate streams by map, site and district.
+One named red district has one chance in 40 of a single legendary find among its fixed sites, locks included.
+Neither loose ground nor the extra search skill rerolls this prize. Other high-value finds are less frequent
+outside danger. Ordinary unlocked sites within 22 tiles of the entry at tier 1 or 2 favour modest supplies.
+Weapon cases still give a working gun and compatible ammunition. A locked site, a red zone or a distance of at least
+38 tiles from entry allows mid-priced regional replacements (rarity 2–3, 2,800–7,400 CR). Workshop materials
+remain available inland. `node tools/landings.mjs 150 cape --wood` measures actual early sales from wooden crates.
+The atoll, enemies, special cards, scripted rewards, prices and the safe pouch retain their own rules.
+See `docs/SYSTEMS.md` §6 and §14.
 
 `js/data/tasks.js` exports `ALL_TASKS` for the hub and progression, combining `TASKS` (port),
 `REFINERY_TASKS`, `SHIPYARD_TASKS`, `CAPE_TASKS`, `SIGNAL_TASKS` and the `TRADER_TASKS` of `js/data/jobs.js`. Raid goals use `goal.map`, with old goals and old results defaulting to
