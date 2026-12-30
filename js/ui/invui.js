@@ -1208,7 +1208,8 @@ class Session {
     this.filterBtn.appendChild(this.filterEl);
     this.tidyBtn = button('ist-t ist-tidy', '整頓', 'tidy');
     this.tidyBtn.setAttribute('aria-label', '倉庫を整頓');
-    sh.append(this.filterBtn, this.chipBox, find, tool('search', 'find', '探す'), this.tidyBtn, this.orderBtn = tool('sort', 'order', '並べ替え'), this.viewBtn, this.bulkBtn = tool('coin', 'bulk', 'まとめて売る'));
+    // Keep search and tidy together on the fixed side of the scrollable categories.
+    sh.append(this.filterBtn, find, tool('search', 'find', '探す'), this.tidyBtn, this.chipBox, this.orderBtn = tool('sort', 'order', '並べ替え'), this.viewBtn, this.bulkBtn = tool('coin', 'bulk', 'まとめて売る'));
     this.stowEl = button('btn ist-stow', '', 'stow');
     this.stowEl.dataset.padfirst = '';                              // home from a raid: the ring starts here (padnav.js)
     this.stowEl.innerHTML = svg('stow') + '<span></span>';
