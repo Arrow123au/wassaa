@@ -399,7 +399,7 @@ function fromTags(rows, tier, R, o) {
 
 function rollContainerRaw(kind, tier, R, o) {
   const tbl = LOOT_TABLES[kind], ct = CT[kind], grid = CONTAINERS[kind].grid;
-  const pick = { tier, locked: o.locked, map: o.map, lies: true, fit: grid };
+  const pick = { tier, locked: o.locked, map: o.map, lies: true, fit: grid, batch: o.batch };
   const out = [];
   const rare = RARE_CHANCE[o.locked ? 'locked' : 'open'][tier - 1];
   if (R.chance(rare)) { const id = rollRare(R, kind, pick); if (id) out.push(newItem(id)); }

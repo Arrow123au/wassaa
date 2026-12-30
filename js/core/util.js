@@ -31,6 +31,8 @@ export function makeRng(seed) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
   rng.seed = seed >>> 0;
+  // Restore the exact next draw (also when the internal state is zero).
+  rng.checkpoint = () => { const at = s; return () => { s = at; }; };
   rng.int = (a, b) => a + Math.floor(rng() * (b - a + 1));
   rng.range = (a, b) => a + rng() * (b - a);
   rng.pick = (arr) => arr[Math.floor(rng() * arr.length)];

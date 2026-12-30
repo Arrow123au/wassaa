@@ -61,6 +61,8 @@ Their new page is `!022`. Earlier numbers belong to other branches. Keep each pa
 intact during integration. All eight drawings are registered by `js/render/ico_soundings.js`. Each has five variants.
 The four ordinary maps and traders carry the shipment. The card-only atoll retains its old loot pool.
 In the field, each old ticket yields an equal share to each new ticket in the same tag, rarity and size class (see `pools.js`).
+A changed fixed box keeps its new contents. Its original draw is replayed only for the map RNG,
+so gun fittings and packing cannot shift later boxes or the landing.
 
 | ID range | Type | Count | Drawing | Rarity 1 / 2 / 3 / 4 / 5 |
 |---|---|---:|---|---|

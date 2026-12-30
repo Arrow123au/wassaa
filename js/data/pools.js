@@ -98,7 +98,7 @@ function listOf(tag, r, map, fit) {
  * One item id for a tag, or null when there is none.
  * @param {Function} R rng (util.makeRng)
  * @param {string} spec '@tag' or '@tag:lo-hi' (rarities)
- * @param {{ tier?: number, locked?: boolean, map?: string, shop?: boolean, lies?: boolean, fit?: [number, number] }} [o] lies: in a container or on the
+ * @param {{ tier?: number, locked?: boolean, map?: string, shop?: boolean, batch?: {original?: boolean, changed?: boolean}, lies?: boolean, fit?: [number, number] }} [o] lies: in a container or on the
  *   ground (MAP_RICH counts), not on somebody
  */
 export function pickTag(R, spec, o = {}) {
@@ -113,7 +113,9 @@ export function pickTag(R, spec, o = {}) {
   // Shop shelves rotate on independent streams. Keep their usual shuffle.
   if (o.shop || !prior || prior === length) return tickets[Math.floor(u * length)];
   const p = u * prior, old = Math.floor(p), share = Math.floor((p - old) * length);
-  return tickets[share < prior ? old : share];
+  if (share < prior || o.batch?.original) return tickets[old];
+  if (o.batch) o.batch.changed = true;
+  return tickets[share];
 }
 
 /** What a kind of container can hold of the 幻 items: a gun case holds guns, a safe jewels. crate and body: anything. */

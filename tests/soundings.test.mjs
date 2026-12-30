@@ -1,12 +1,13 @@
 // node --test tests/soundings.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { makeRng } from '../js/core/util.js';
 import { readCopy, writeCopy } from '../js/core/copy.js';
 import { ITEMS } from '../js/data/items.js';
 import S from '../js/data/cat/soundings.js';
 import { PAGES } from '../js/data/dexpages.js';
 import { pickTag, tagged } from '../js/data/pools.js';
-import { ammoFor } from '../js/data/loot.js';
+import { ammoFor, rollContainer } from '../js/data/loot.js';
 import { autoPlace, loadRounds, makeGrid } from '../js/game/inventory.js';
 import { newItem, magOf } from '../js/game/itemutil.js';
 import { dexAdd, dexCode, inDex } from '../js/game/dex.js';
@@ -70,6 +71,33 @@ test('every new coastal ticket has equal weight, with no reshuffle of existing f
     for (const id of extra) seen.add(id);
   }
   assert.deepEqual(seen, new Set(ids));
+});
+
+test('a changed crate can replay its original draw without changing the actual finds', () => {
+  for (const seed of [0, 1, 0x100000000 - 0x6d2b79f5]) {
+    const R = makeRng(seed);
+    R();
+    const back = R.checkpoint(), draws = [R(), R(), R()];
+    back();
+    assert.deepEqual([R(), R(), R()], draws);
+  }
+  const R = makeRng(4373);
+  let wins = 0;
+  for (let i = 0; i < 400; i++) {
+    const back = R.checkpoint(), batch = {}, draw = (b) => rollContainer(i % 2 ? 'weapon' : 'locker', 1 + i % 3, R, { map: 'cape', batch: b });
+    const actual = draw(batch), found = actual.map(it => it.id), next = R();
+    back();
+    const original = draw({ original: true }), prior = R();
+    assert.ok(!original.some(it => ids.includes(it.id)));
+    if (found.some(id => ids.includes(id))) { assert.ok(batch.changed); wins++; }
+    if (!batch.changed) {
+      assert.deepEqual(found, original.map(it => it.id));
+      assert.equal(next, prior);
+    }
+    // Rewinding only applies to the generator. The first grid is independent.
+    assert.deepEqual(actual.map(it => it.id), found);
+  }
+  assert.ok(wins > 0);
 });
 
 test('the 40 new items actually reach the rotating counters', () => {
