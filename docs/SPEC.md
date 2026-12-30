@@ -182,6 +182,16 @@ Helpers in `js/game/itemutil.js` (core): `def(it|id)` (an unknown id gives a wor
 `newItem(id, opts)`, `itemSize(it) → [w,h]` (rotation aware), `itemValue(it)` (count/durability/loaded-ammo aware),
 `ownValue(it)` (the same without bag contents), `durOf(d)`, `wear(it) → [now, top, max]`, `magOf(it)` (with the magazine that is fitted), `issuedRounds(it)`, `itemWeight(it)` (recursive), `cloneItem(it)`.
 
+#### Stash arrangement
+
+`planTidy(stash, mode, keep, rank)` in `js/game/tidy.js` is only for the outer stash. No item is transferred to or from another grid. The top `keep` rows, including their empty cells and any entry crossing the last protected row, stay intact. Remaining plain stacks are filled to their caps in reading order. Issued goods keep their own stacks. Entries with extra item data are never merged. Surviving entries keep their original traversal order, item identity and contents. Only their coordinates, rotation and stack counts can change.
+
+- `space` compares a bounded set of placements with the merged original. Prefer more empty bottom rows, then the largest empty rectangle, then cells near the top left. This is a heuristic.
+- `kind` uses the same catalogue rank as the existing inventory list. If no complete arrangement is found, do not offer to apply it.
+- `stack` combines eligible goods in place without moving or turning anything.
+
+The preview in `js/ui/tidyui.js` shows the current and proposed positions at the same scale. Both drawings omit the same unused tail. The free cell count covers the entire stash. Choosing this action from a list or a filter applies to the whole stash and opens the actual grid. The previous view and placement can be restored once. Applying or undoing requires the same grid, item identities and contents. Another inventory change or leaving the stash ends that opportunity. Both changes use the usual save path. There is no saved plan, undo history or new profile field. The existing sort tool retains its own view-only behaviour outside the plain grid.
+
 ### 3.3 Grids (`js/game/inventory.js`, core)
 `Grid = { w, h, items: [ { it, x, y } ] }` (x,y = top-left cell). API:
 `makeGrid(w,h)`, `canPlace(grid,it,x,y,ignore?)`, `place(grid,it,x,y)`, `removeItem(grid,it)`,
