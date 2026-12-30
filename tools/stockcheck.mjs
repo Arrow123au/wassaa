@@ -9,6 +9,7 @@ import { KINDS, things, apart, edge, fair } from './balance.mjs';
 import { MODULES } from './catlint.mjs';
 import { FAMILIES, PART_STATS } from '../js/data/gunsys.js';
 import { ITEMS } from '../js/data/items.js';
+import SOUNDINGS from '../js/data/cat/soundings.js';
 import { dexCode } from '../js/game/dex.js';
 import { sockets } from '../js/game/gun.js';
 
@@ -87,6 +88,18 @@ export const TOTAL = 1000;
 const TREK = new Map();                          // module → its items
 for (const m of Object.keys(PLAN)) if (MODULES.includes('trek' + m)) TREK.set(m, (await import(`../js/data/cat/trek${m}.js`)).default);
 const fresh = new Set([...TREK.values()].flat().map((d) => d.id));
+const soundings = new Set(SOUNDINGS.map((d) => d.id));
+// A separate collection. Preserve all five quotas and price checks for
+// 渡りの支度, and apply the same comparisons to every later arrival.
+const surveyPlan = {
+  exact: [
+    ['銃', T('weapon'), [2, 4, 5, 3, 1]],
+    ['防具', T('armor'), [2, 2, 3, 2, 1]],
+    ['ヘルメット', T('helmet'), [2, 3, 2, 2, 1]],
+    ['装甲リグ', T('rig', d => !!d.tier), [0, 1, 2, 1, 1]],
+  ],
+  least: [['小銃', gun('rifle'), 10], ['精密射手銃', gun('dmr'), 5]],
+};
 const READ = new Set((/const READ = `([\s\S]*?)`/.exec(readFileSync(new URL('../js/ui/kana.js', import.meta.url), 'utf8')) || ['', ''])[1].split(/\s+/).map((e) => [...e][0]));
 
 const gap = (a, b) => { const o = []; for (const k of new Set([...Object.keys(a.f), ...Object.keys(b.f)])) { const x = a.f[k], y = b.f[k], w = (x || y).w; o.push((x || y).c !== undefined ? ((x ? x.c : '') !== (y ? y.c : '') ? w : 0) : w * Math.abs((x ? x.v : 0) - (y ? y.v : 0))); } return o.sort((p, q) => q - p); };
@@ -96,7 +109,8 @@ const cellOf = (d) => [d.type, d.wclass || d.slot || d.kind || (d.type === 'tool
 const at = (list, q) => list[Math.min(list.length - 1, Math.floor(q * list.length))];
 /** The price of a new thing keeps to what things of the same kind and rarity cost before this chapter: 10 % … 90 % of them, a quarter to spare. */
 function band(d) {
-  const v = Object.values(ITEMS).filter((x) => !fresh.has(x.id) && !x.issue && x.rarity < 6 && cellOf(x) === cellOf(d)).map((x) => x.value).sort((a, b) => a - b);
+  const chapter = soundings.has(d.id) ? soundings : fresh;
+  const v = Object.values(ITEMS).filter((x) => !chapter.has(x.id) && !x.issue && x.rarity < 6 && cellOf(x) === cellOf(d)).map((x) => x.value).sort((a, b) => a - b);
   return v.length < 4 ? null : [Math.round(at(v, 0.1) * 0.75), Math.round(at(v, 0.9) * 1.3)];
 }
 
@@ -108,7 +122,8 @@ const nothingBetter = (a, b) => a !== b && a.type === b.type && a.slot === b.slo
 
 /** Everything that is wrong with a module: a list of sentences, empty when it is done. rows: collects one line per thing. */
 export function check(m, rows = null) {
-  const list = TREK.get(m) || [], plan = PLAN[m], out = [], r5 = [1, 2, 3, 4, 5];
+  const chapter = m === 'soundings';
+  const list = chapter ? SOUNDINGS : TREK.get(m) || [], plan = chapter ? surveyPlan : PLAN[m], out = [], r5 = [1, 2, 3, 4, 5];
   const counted = new Set();
   for (const [what, is, want] of plan.exact) { const mine = list.filter(is); mine.forEach((d) => counted.add(d)); const have = r5.map((r) => mine.filter((d) => d.rarity === r).length); if (have.join() !== want.join()) out.push(`${what}: r1〜r5 が ${have.join('/')}、決まりは ${want.join('/')}`); }
   for (const d of list) if (!counted.has(d)) out.push(`${d.id}: この分担にない種類`);
@@ -123,7 +138,7 @@ export function check(m, rows = null) {
     const twin = codes[dexCode(d.id)].find((id) => id !== d.id); if (twin) out.push(`${d.id}: 図鑑の符号が ${twin} と同じ（id を変える）`);
     const no = [...d.name + d.short].filter((c) => /[\u3400-\u9fff々]/.test(c) && c !== '々' && !READ.has(c)); if (no.length) out.push(`${d.id}: 読みのない漢字 ${no.join('')}（言いかえる）`);
     const t = d.type + [...d.name].slice(-2).join(''); if (d.type !== 'weapon') (tails[t] = tails[t] || []).push(d.id);
-    if (isNew.test(d.icon)) (forms[d.icon] = forms[d.icon] || []).push(d);
+    if ((chapter ? /^so_/ : isNew).test(d.icon)) (forms[d.icon] = forms[d.icon] || []).push(d);
     if (d.cat === 'book' && !(d.teach && SKILLS.includes(d.teach.id) && d.teach.pt >= 10 && d.teach.pt <= 120 && d.teach.to >= 5 && d.teach.to < 30)) out.push(`${d.id}: teach=<腕前>:<伸び>:<何Lvまで> がない`);
   }
   for (const [t, ids] of Object.entries(tails)) if (ids.length > 4) out.push(`名前の終わりが同じ品が${ids.length}点: ${ids.join(' ')}`);
@@ -167,7 +182,7 @@ export function check(m, rows = null) {
   }
   return out;
 }
-export const size = (m) => (TREK.get(m) || []).length;
+export const size = (m) => m === 'soundings' ? SOUNDINGS.length : (TREK.get(m) || []).length;
 
 /** 1,000 beginnings of a raid on each map, eight boxes without a lock each: how many hold one of the 44 materials of the 潮の記憶 recipes, and the books. */
 async function find(root) {
@@ -192,7 +207,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (args.includes('--find')) await find((args.find((a) => a.startsWith('--root=')) || '--root=' + new URL('..', import.meta.url).pathname).slice(7));
   else {
     let bad = 0;
-    for (const m of named.length ? named : Object.keys(PLAN).filter(size)) {
+    for (const m of named.length ? named : [...Object.keys(PLAN).filter(size), 'soundings']) {
       const rows = args.includes('--rows') ? [] : null, out = check(m, rows); bad += out.length;
       if (rows) console.log(rows.join('\n'));
       console.log(out.length ? out.map((s) => '  ' + s).join('\n') + `\n${m}: ${size(m)}点、直すところ ${out.length}` : `${m}: PASS ${size(m)}点`);

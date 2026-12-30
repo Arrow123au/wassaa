@@ -13,6 +13,7 @@ import { DESTINATIONS } from '../data/maps.js';
 import { DIVE_BY_ID } from '../data/dives.js';
 import { TIDE } from '../data/tide.js';
 import { TREK } from '../data/trek.js';
+import SOUNDINGS from '../data/cat/soundings.js';
 import { perkText } from '../data/sets.js';
 import { TRADERS } from '../data/traders.js';
 import { confirmDialog, nm, ph, tx } from './dialog.js';
@@ -42,6 +43,7 @@ const GROUP = {
 };
 /** { name, ids, subs: { family or district: name } }, the newest first */
 const CHAPTERS = {
+  soundings: { name: '海図の余白', ids: new Set(SOUNDINGS.map(d => d.id)), subs: { weapon: '銃', gear: '防具・装備' } },
   trek: { name: '渡りの支度', ids: new Set(TREK.map((d) => d.id)), subs: GROUP },
   tide: { name: '潮の記憶', ids: new Set(TIDE.map((d) => d.id)), subs: { ...COAST, ...GROUP } },
 };
@@ -56,7 +58,7 @@ export function resetDex() { Object.assign(look, { type: 'all', sub: '', rar: 0,
 
 /** All counters in one pass: { have, of, type: { id: [have, of] }, sub: { 'type:sub': … }, rar: { n: … } } */
 export function dexTally(p, scope = look) {
-  const t = { have: 0, of: ALL.length, type: {}, sub: {}, rar: {}, tide: {}, trek: {}, localRar: {} };
+  const t = { have: 0, of: ALL.length, type: {}, sub: {}, rar: {}, tide: {}, trek: {}, soundings: {}, localRar: {} };
   const add = (o, k, n) => { const c = o[k] || (o[k] = [0, 0]); c[0] += n; c[1]++; };
   for (const { d, sub } of ALL) {
     const n = inDex(p, d.id) ? 1 : 0;
@@ -264,7 +266,10 @@ export function dexClick(act, btn, ctx, e) {
   const p = G.profile, id = btn.dataset.id, v = btn.dataset.v;
   const again = () => { App.sfx('ui.tab'); fromTop = true; ctx.rerender(); };
   switch (act) {
-    case 'kind': look.type = btn.dataset.k; look.sub = v; again(); return true;
+    case 'kind':
+      look.type = btn.dataset.k; look.sub = v;
+      if (look.rar === 7 && CHAPTERS[look.type]) look.rar = 0;
+      again(); return true;
     case 'kinds': App.sfx('ui_click'); kindSheet(p, ctx); return true;
     case 'rar': look.rar = look.rar === Number(v) ? 0 : Number(v); again(); return true;
     case 'own': look.own = look.own === v ? '' : v; again(); return true;

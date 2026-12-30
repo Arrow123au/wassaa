@@ -1,6 +1,6 @@
-# FOGLINE カタログ — how the 4,284 items are written and drawn
+# FOGLINE カタログ — how the 4,324 items are written and drawn
 
-The 1,670 additions of BETA 0.8, the 36 keys of the cape, the 1,500 of 潮の記憶, the 1,000 of 渡りの支度 and the five of 遠凪環礁 live in `js/data/cat/*.js` (one line of text per item) and `js/render/ico_*.js` (their drawings).
+The 1,670 additions of BETA 0.8, the 36 keys of the cape, the 1,500 of 潮の記憶, the 1,000 of 渡りの支度, the five of 遠凪環礁 and the 40 of 海図の余白 live in `js/data/cat/*.js` (one line of text per item) and `js/render/ico_*.js` (their drawings).
 `js/data/items.js` holds the 70 older ones and the other three of the cape (`ar_gannet`, `v_lens`, `v_logbook`), and merges everything into `ITEMS`.
 
 | module | items | id prefixes | drawings (form prefix) |
@@ -53,6 +53,24 @@ A door or container cannot use this card.
 The four `relic_*` entries must match their station ids, have `map=atoll`, and use rarity 7.
 `spoils` puts each one exclusively on its own chief. `ward` checks the corresponding slot and remaining durability.
 Keep the tier of armour (1–6) independent of rarity. The rainbow rim and 秘宝級 label are in `css/card.css`.
+
+### 海図の余白 (40)
+
+`js/data/cat/soundings.js` adds 40 original items to the shared shelves and loot pools. Use the chapter filter in 記録 → 図鑑.
+Their new page is `!022`. Earlier numbers belong to other branches. Keep each page and the order of its existing codes
+intact during integration. All eight drawings are registered by `js/render/ico_soundings.js`. Each has five variants.
+
+| ID range | Type | Count | Drawing | Rarity 1 / 2 / 3 / 4 / 5 |
+|---|---|---:|---|---|
+| `dmr_sc_01` … `ar_sc_15` | Five marksman rifles, ten rifles | 15 | `so_passage`, `so_bank`, `so_buoy` | 2 / 4 / 5 / 3 / 1 |
+| `vest_sc_16` … `vest_sc_25` | Body armour | 10 | `so_cape`, `so_keel` | 2 / 2 / 3 / 2 / 1 |
+| `helm_sc_26` … `helm_sc_35` | Helmets | 10 | `so_dome`, `so_visor` | 2 / 3 / 2 / 2 / 1 |
+| `rig_sc_36` … `rig_sc_40` | Armoured rigs | 5 | `so_frame` | 0 / 1 / 2 / 1 / 1 |
+
+Run `node tools/stockcheck.mjs soundings --rows` on the numeric draft, then again after writing and drawing.
+The five older quotas and their 1,000-item total are separate. Price bands use the other chapters as peers.
+`tests/soundings.test.mjs` checks sources, actual rotating stock, discovery codes, transfer and the filter.
+See [guns](qa/soundings-guns.png) and [gear](qa/soundings-gear.png) in two sizes.
 
 ### Registration
 

@@ -270,4 +270,10 @@ export const PAGES = Object.freeze({
   '!016': table(`
     8v8p 0MBt eY8Q DCg1 6rY-
   `),
+  // 海図の余白: 40 items
+  '!022': table(`
+    vr0a Tt0a H30a LL0a _S0a UlDG GrDG AkCG eqCG zd0G HU0G bp0G vn0G LH0G H9zG 32Xr D9Xr _cYr
+    TjYr OT2q 4N2q mH2q UA2q -61q Q01q fZ5E zX5E X34E Lt4E kEVE KOVE A5UE SDVE 0jVE ClVE hJe7
+    xPe7 dId7 FOd7 0ZR4
+  `),
 });

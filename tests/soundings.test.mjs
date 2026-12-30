@@ -1,0 +1,88 @@
+// node --test tests/soundings.test.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readCopy, writeCopy } from '../js/core/copy.js';
+import { ITEMS } from '../js/data/items.js';
+import S from '../js/data/cat/soundings.js';
+import { PAGES } from '../js/data/dexpages.js';
+import { tagged } from '../js/data/pools.js';
+import { ammoFor } from '../js/data/loot.js';
+import { autoPlace, loadRounds, makeGrid } from '../js/game/inventory.js';
+import { newItem, magOf } from '../js/game/itemutil.js';
+import { dexAdd, dexCode, inDex } from '../js/game/dex.js';
+import { dexRows, dexTally } from '../js/ui/dexui.js';
+import { migrate, newProfile } from '../js/game/profile.js';
+import { sourcesOf } from '../js/ui/itemui.js';
+import { traderStock } from '../js/game/shop.js';
+import { check } from '../tools/stockcheck.mjs';
+
+const ids = S.map(d => d.id), scope = (sub = '', q = '') => ({ type: 'soundings', sub, rar: 0, own: '', q });
+test('eight series of five, with distinct use, prices and discovery codes', () => {
+  assert.equal(ids.length, 40);
+  assert.deepEqual(check('soundings'), []);
+  assert.deepEqual(PAGES['!022'], ids.map(dexCode));
+  for (const field of ['id', 'name', 'short', 'desc']) assert.equal(new Set(S.map(d => d[field])).size, 40, field);
+  assert.equal(new Set(S.map(d => d.tr).filter(Boolean)).size, 15);
+  const tags = new Map();
+  for (const d of S) {
+    assert.equal(ITEMS[d.id], d);
+    tags.set(d.icon, (tags.get(d.icon) || 0) + 1);
+    assert.ok(tagged(d.type)[d.rarity - 1].includes(d.id));
+    assert.ok(sourcesOf(d.id).some(r => r.kind === 'find'), d.id);
+    assert.ok(sourcesOf(d.id).some(r => r.kind === 'shop'), d.id);
+    assert.ok(!d.story && !d.issue && d.rarity >= 1 && d.rarity <= 5);
+    if (d.type === 'rig') assert.ok(d.tier > 0 && d.grid[0] * d.grid[1] > d.w * d.h);
+  }
+  assert.deepEqual([...tags.values()], Array(8).fill(5));
+});
+
+test('the 40 new items actually reach the rotating counters', () => {
+  const p = newProfile(), want = new Set(ids);
+  p.level = 30;
+  // Two careers through the same restocks. Trust 2 carries rarities 1–3,
+  // trust 4 carries 2–5. Every item has to be sold at its actual tier.
+  for (const turnover of [45000, 650000]) {
+    p.trust = { yoichi: turnover, kanna: turnover };
+    p.shop = null;
+    for (let i = 0; i < 900 && want.size; i++) {
+      p.flags.demand = i;
+      for (const who of ['yoichi', 'kanna']) for (const o of traderStock(p, who)) {
+        if (!o.locked && o.left > 0 && o.price > 0) want.delete(o.id);
+      }
+    }
+  }
+  assert.deepEqual([...want], []);
+});
+
+test('all fifteen guns accept existing ammunition and keep their actual capacities', () => {
+  for (const d of S.filter(d => d.type === 'weapon')) {
+    const it = newItem(d.id), g = makeGrid(4, 2), am = ammoFor(d.caliber);
+    const full = magOf(it), stack = ITEMS[am].stack;
+    for (let n = 0; n < full; n += stack) assert.ok(autoPlace(g, newItem(am, { n: Math.min(stack, full - n) })));
+    assert.equal(loadRounds(it, [g], am, full), d.mag, d.id);
+    assert.equal(it.ld.a, am); assert.equal(it.ld.n, d.mag);
+    assert.equal(g.items.length, 0);
+  }
+});
+
+test('older entries remain known and a transfer keeps page 022 and its equipment', async () => {
+  const p = newProfile();
+  p.stats.raids = 1;
+  dexAdd(p, ['bandage', 'key_atoll']);
+  const next = migrate(JSON.parse(JSON.stringify(p)));
+  assert.deepEqual(dexTally(next, scope()).soundings.all, [0, 40]);
+  assert.equal(dexRows(next, scope('weapon', S[0].name)).length, 0);
+  assert.equal(dexAdd(next, ids).length, 40);
+  assert.equal(dexAdd(next, ids).length, 0);
+  next.loadout.primary = newItem(ids[0], { ld: { a: ammoFor(S[0].caliber), n: 4 } });
+  next.loadout.helmet = newItem(ids[25]);
+  const res = readCopy(await writeCopy(next));
+  assert.ok(res.ok, res.why);
+  const r = res.p, stats = dexTally(r, scope());
+  assert.deepEqual(stats.soundings, { all: [40, 40], weapon: [15, 15], gear: [25, 25] });
+  assert.equal(dexRows(r, scope('gear')).length, 25);
+  assert.equal(dexRows(r, scope('weapon', S[0].name))[0].d.id, ids[0]);
+  assert.ok(inDex(r, 'bandage') && inDex(r, 'key_atoll'));
+  assert.equal(r.loadout.primary.id, ids[0]); assert.equal(r.loadout.primary.ld.n, 4);
+  assert.equal(r.loadout.helmet.id, ids[25]);
+});

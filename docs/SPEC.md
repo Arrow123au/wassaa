@@ -168,6 +168,14 @@ Required ids (other modules reference them; the data agent may add more but must
 (rewards of the radio jobs, §13), radio cargo and finds `v_spool, v_chart, v_relay, v_prism, v_mallet, v_axe`, those of the cape (BETA 0.9) `ar_gannet, v_lens, v_logbook`,
 `hemostat, antidote, v_gauge, v_manifest, v_catalyst, v_flarebox, j_valve, j_filter`.
 
+#### 海図の余白
+
+The `soundings` catalogue adds 15 guns and 25 pieces of protective equipment. It uses the existing weapon families,
+traits, sockets, damage, weight, armour and shop rules. Nothing is automatically granted. The new 40-item chapter
+has a separate discovery page `!022` and two filters in 記録 → 図鑑. Its art is registered in `js/render/plates.js`.
+`node tools/stockcheck.mjs soundings --rows` reports the comparisons. The older chapter still has 1,000 items.
+No profile fields change. Existing discovery codes, item IDs, saves and prices stay valid.
+
 ### 3.2 Item instances (saved in profile; plain JSON)
 ```
 { u: 'uid', id: 'defId', n?: count (stackables), r?: 0|1 (rotated 90°), d?: durability (armor/helmet),
