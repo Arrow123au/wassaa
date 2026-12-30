@@ -5,7 +5,7 @@ import { readCopy, writeCopy } from '../js/core/copy.js';
 import { ITEMS } from '../js/data/items.js';
 import S from '../js/data/cat/soundings.js';
 import { PAGES } from '../js/data/dexpages.js';
-import { tagged } from '../js/data/pools.js';
+import { pickTag, tagged } from '../js/data/pools.js';
 import { ammoFor } from '../js/data/loot.js';
 import { autoPlace, loadRounds, makeGrid } from '../js/game/inventory.js';
 import { newItem, magOf } from '../js/game/itemutil.js';
@@ -34,6 +34,42 @@ test('eight series of five, with distinct use, prices and discovery codes', () =
     if (d.type === 'rig') assert.ok(d.tier > 0 && d.grid[0] * d.grid[1] > d.w * d.h);
   }
   assert.deepEqual([...tags.values()], Array(8).fill(5));
+});
+
+test('every new coastal ticket has equal weight, with no reshuffle of existing finds or extra random draw', () => {
+  const seen = new Set(), kinds = new Map();
+  for (const d of S) {
+    for (const tag of [d.type, d.wclass].filter(Boolean)) kinds.set('@' + tag + ':' + d.rarity, [tag, d.rarity]);
+  }
+  for (const [spec, [tag, rarity]] of kinds) {
+    const pool = tagged(tag)[rarity - 1].filter(id => !ITEMS[id].map);
+    const old = pool.filter(id => !ids.includes(id)), extra = pool.filter(id => ids.includes(id));
+    const k = old.length, n = pool.length, counts = new Map();
+    assert.ok(k && n > k, spec);
+    // Sample the middle of every interval. These equipment types have unit weight.
+    let draws = 0;
+    for (let i = 0; i < k; i++) {
+      assert.equal(pickTag(() => (i + 0.5) / k, spec, { map: 'atoll' }), old[i]);
+      for (let j = 0; j < n; j++) {
+        const u = (i + (j + 0.5) / n) / k;
+        const got = pickTag(() => { draws++; return u; }, spec);
+        assert.equal(got, j < k ? old[i] : extra[j - k]);
+        counts.set(got, (counts.get(got) || 0) + 1);
+      }
+    }
+    assert.equal(draws, k * n);
+    for (const id of pool) assert.equal(counts.get(id), k, id);
+    for (const map of ['port', 'refinery', 'shipyard', 'cape']) {
+      const local = tagged(tag)[rarity - 1].flatMap(id => !ITEMS[id].map ? [id] : ITEMS[id].map === map ? [id, id, id] : []);
+      const before = local.length - extra.length;
+      for (const [j, id] of extra.entries()) {
+        const u = (before + j + 0.5) / local.length / before;
+        assert.equal(pickTag(() => u, spec, { map }), id, map);
+      }
+    }
+    for (const id of extra) seen.add(id);
+  }
+  assert.deepEqual(seen, new Set(ids));
 });
 
 test('the 40 new items actually reach the rotating counters', () => {

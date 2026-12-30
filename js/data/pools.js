@@ -4,6 +4,7 @@
 // class, 'part:<slot>', 'ammo:<caliber>' or 'throw:<kind>'. The rarity is rolled first, then every item of that rarity is equally likely, so
 // that adding items to the catalogue never shifts how rich a find is. Rarity 6 (幻) is never picked by a tag: rollRare.
 import { ITEMS } from './items.js';
+import SOUNDINGS from './cat/soundings.js';
 import { wantedWeight } from './wanted.js';
 
 /** Weight of the rarities 1..5 by zone tier 1..3 and for locked containers. */
@@ -63,6 +64,11 @@ export function parseTag(spec) {
 const parsed = new Map();
 const parse = (spec) => { let p = parsed.get(spec); if (!p) parsed.set(spec, p = parseTag(spec)); return p; };
 
+// Keep a seeded draw in its original interval unless a new item actually wins it.
+// With K original tickets and N in total, split each original interval into
+// N equal shares. K stay with the original and each new ticket gets one.
+// Each ticket thus has probability 1/N, without consuming another draw.
+const added = new Set(SOUNDINGS.map((d) => d.id));
 const lists = new Map();
 /** Items of a tag and rarity that may be found on a map and fit w×h cells; those of this map and those somebody asks for lie more often. */
 function listOf(tag, r, map, fit) {
@@ -70,15 +76,20 @@ function listOf(tag, r, map, fit) {
   let l = lists.get(key);
   if (l) return l;
   const all = index.get(tag);
-  l = [];
+  const original = [], extra = [];
   for (const id of all ? all[r - 1] : []) {
     const d = ITEMS[id];
+    // A coastal shipment. The card-only station keeps its previous supply pool.
+    const coastal = added.has(id);
+    if (map === 'atoll' && coastal) continue;
     if (d.map && map && d.map !== map) continue;
     if (d.map && !map) continue;
     if (d.lock && map && d.lock !== 'any' && !String(d.lock).startsWith(map)) continue;     // keys lie where their lock is
     if (fit && !((d.w <= fit[0] && d.h <= fit[1]) || (d.h <= fit[0] && d.w <= fit[1]))) continue;
-    for (let n = d.map ? 3 : wantedWeight(id); n > 0; n--) l.push(id);
+    const tickets = coastal ? extra : original;
+    for (let n = d.map ? 3 : wantedWeight(id); n > 0; n--) tickets.push(id);
   }
+  l = { tickets: original.concat(extra), prior: original.length };
   lists.set(key, l);
   return l;
 }
@@ -87,7 +98,7 @@ function listOf(tag, r, map, fit) {
  * One item id for a tag, or null when there is none.
  * @param {Function} R rng (util.makeRng)
  * @param {string} spec '@tag' or '@tag:lo-hi' (rarities)
- * @param {{ tier?: number, locked?: boolean, map?: string, lies?: boolean, fit?: [number, number] }} [o] lies: in a container or on the
+ * @param {{ tier?: number, locked?: boolean, map?: string, shop?: boolean, lies?: boolean, fit?: [number, number] }} [o] lies: in a container or on the
  *   ground (MAP_RICH counts), not on somebody
  */
 export function pickTag(R, spec, o = {}) {
@@ -95,10 +106,14 @@ export function pickTag(R, spec, o = {}) {
   if (!index.has(tag)) return null;
   const w = (o.locked ? RARITY_LOCKED : RARITY_BY_TIER)[Math.max(1, Math.min(3, o.tier || 1)) - 1];
   const entries = [], rich = o.lies ? MAP_RICH[o.map] || 1 : 1;
-  for (let r = lo; r <= hi; r++) { const l = listOf(tag, r, o.map, o.fit); if (l.length) entries.push([l, w[r - 1] * (r > 2 ? rich : 1)]); }
+  for (let r = lo; r <= hi; r++) { const l = listOf(tag, r, o.map, o.fit); if (l.tickets.length) entries.push([l, w[r - 1] * (r > 2 ? rich : 1)]); }
   if (!entries.length) return null;
   const l = entries.length > 1 ? R.weighted(entries) : entries[0][0];
-  return l[Math.floor(R() * l.length)];
+  const { tickets, prior } = l, length = tickets.length, u = R();
+  // Shop shelves rotate on independent streams. Keep their usual shuffle.
+  if (o.shop || !prior || prior === length) return tickets[Math.floor(u * length)];
+  const p = u * prior, old = Math.floor(p), share = Math.floor((p - old) * length);
+  return tickets[share < prior ? old : share];
 }
 
 /** What a kind of container can hold of the 幻 items: a gun case holds guns, a safe jewels. crate and body: anything. */

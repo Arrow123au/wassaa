@@ -59,6 +59,8 @@ Keep the tier of armour (1–6) independent of rarity. The rainbow rim and 秘�
 `js/data/cat/soundings.js` adds 40 original items to the shared shelves and loot pools. Use the chapter filter in 記録 → 図鑑.
 Their new page is `!022`. Earlier numbers belong to other branches. Keep each page and the order of its existing codes
 intact during integration. All eight drawings are registered by `js/render/ico_soundings.js`. Each has five variants.
+The four ordinary maps and traders carry the shipment. The card-only atoll retains its old loot pool.
+In the field, each old ticket yields an equal share to each new ticket in the same tag, rarity and size class (see `pools.js`).
 
 | ID range | Type | Count | Drawing | Rarity 1 / 2 / 3 / 4 / 5 |
 |---|---|---:|---|---|

@@ -161,7 +161,7 @@ Codex が作った**遠凪環礁**（プルリクエスト #18。1.4 から分�
 
 ### 海図の余白（版番号は据え置き）
 
-- 独自の[銃15挺](qa/soundings-guns.png)と[装備25点](qa/soundings-gear.png)を追加。単独で BETA 1.6 に合わせると図鑑4,324点、銃393挺。希少さ1〜5の装備で、箱や敵、商人に既存の抽選で入る。「記録」→「図鑑」→[「海図の余白」](qa/soundings-dex.png)で新しい40点だけを選べる。[品を選ぶと詳細を表示](qa/soundings-card.png)。
+- 独自の[銃15挺](qa/soundings-guns.png)と[装備25点](qa/soundings-gear.png)を追加。単独で BETA 1.6 に合わせると図鑑4,324点、銃393挺。希少さ1〜5の装備で、通常4マップの箱や敵、店に加わる。遠凪環礁で出る品はこれまでどおり。「記録」→「図鑑」→[「海図の余白」](qa/soundings-dex.png)で新しい40点だけを選べる。[品を選ぶと詳細を表示](qa/soundings-card.png)。
 - `js/data/cat/soundings.js` と `js/render/ico_soundings.js`。図鑑は `!022` の独立したページ。統合のとき、他の枝のページを上書きしない。旧セーブの変換は不要。引き継ぎコード、商人の信頼と在庫、発見済みの数は `tests/soundings.test.mjs`。
 - 次は実機で、高倍率の照準器を付けたときの比較と、銃の持ち味の伝わり方を確かめる。射撃性能の方針は `docs/SYSTEMS.md` §16。
 
