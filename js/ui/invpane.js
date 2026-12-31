@@ -89,7 +89,7 @@ export function orderPane(s, look) {
     el.appendChild(b);
   }
   const p = h('p', 'fp-n'); p.innerHTML = tx(s.plain() ? '倉庫の中身を詰め直す。入りきらないときは元のまま' : '見え方だけが変わり、倉庫の置き場所はそのまま'); el.appendChild(p);
-  return { kind: 'order', title: '整理と移動', el, act: (a, b) => {
+  return { kind: 'order', title: '並べ替えと移動', el, act: (a, b) => {
     if (a === 'sort') s.sortStash(b.dataset.k);
     if (a === 'carry' && s.mode === 'hub') { s.showPane(carryPane(s)); App.sfx('ui.tab'); }
   } };

@@ -36,6 +36,7 @@ import {
 import { SORTS, better, bestFind, bulkSale, facets, filterName, finder, groupKinds, isValuable, isWanted, keeps, kindRank, layOut, packAs, perCell, rarOf, search, sortItems, sortKinds } from './invlist.js';
 import { buildCard, isGear, useWord, wholeRows, wornLike } from './invcard.js';
 import { filterPane, loadPane, loadWords, orderPane, salePane } from './invpane.js';
+import { tidyPane } from './tidyui.js';
 import { bodyPane, stateWord } from './bodyui.js';
 import { focusIn, leaveTo, trapTab } from './invkeys.js';
 import { Hover } from './hover.js';
@@ -1047,6 +1048,7 @@ class Session {
 
   /** After any change: re-render what was touched, notify the game. */
   changed() {
+    this.tidyUndo = null;   // only a successful tidy sets a new handle, after this change has been saved
     const raid = this.raid;
     if (this.mode === 'raid' && raid) {
       try { raid.onInventoryChanged(); } catch (e) { /* keep the UI alive */ }
@@ -1249,7 +1251,10 @@ class Session {
     this.filterBtn = tool('filter', 'filters', '絞り込み');
     this.filterEl = h('span', 'fl');
     this.filterBtn.appendChild(this.filterEl);
-    sh.append(this.filterBtn, this.chipBox, find, tool('search', 'find', '探す'), this.orderBtn = tool('sort', 'order', '整理と移動'), this.viewBtn, this.bulkBtn = tool('coin', 'bulk', 'まとめて売る'));
+    this.tidyBtn = button('ist-t ist-tidy', '整頓', 'tidy');
+    this.tidyBtn.setAttribute('aria-label', '倉庫を整頓');
+    // Keep search and tidy together on the fixed side of the scrollable categories.
+    sh.append(this.filterBtn, find, tool('search', 'find', '探す'), this.tidyBtn, this.chipBox, this.orderBtn = tool('sort', 'order', '並べ替えと移動'), this.viewBtn, this.bulkBtn = tool('coin', 'bulk', 'まとめて売る'));
     this.stowEl = button('btn ist-stow', '', 'stow');
     this.stowEl.dataset.padfirst = '';                              // home from a raid: the ring starts here (padnav.js)
     this.stowEl.innerHTML = svg('stow') + '<span></span>';
@@ -1639,6 +1644,7 @@ class Session {
       if (q) its = search(its, q, reads);
     }
     this.shown = its;
+    this.tidyBtn.disabled = !all.length;
     this.listView.el.hidden = !look.list || !its.length;
     if (look.list) { v.setGrid(null); this.listView.setRows(q ? groupKinds(its) : sortKinds(its, look.sort)); } else {
       if (this.plain()) v.setGrid(g); else v.setGrid(its.length ? layOut(its, g.w, 3) : null, g);
@@ -1898,6 +1904,7 @@ class Session {
     if (a === 'body') { this.showBody(); return; }
     if (a === 'bench') { const g = this.guns()[0]; if (g) this.openBench(g); else { App.sfx('ui_error'); this.msg('改造できる銃が手元にない', 'warn'); } return; }
     if (a === 'filters') { this.closeCard(); this.showPane(filterPane(this, look)); App.sfx('ui.tab'); return; }
+    if (a === 'tidy' && this.stash?.items.length) { this.closeCard(); this.showPane(tidyPane(this, look)); App.sfx('ui.tab'); return; }
     if (a === 'order') { this.closeCard(); this.showPane(orderPane(this, look)); App.sfx('ui.tab'); return; }
     if (a === 'bulk') { this.closeCard(); this.showPane(salePane(this, this.shown || [], this.shownName())); App.sfx('ui.tab'); return; }
     if (a === 'find') { this.showFind(true); App.sfx('ui.tab'); return; }
