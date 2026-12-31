@@ -22,6 +22,7 @@ import { noteSupplies, remains } from './remains.js';
 import { searchable } from './container.js';
 import { strikeTarget, strike } from './melee.js';
 import { leaveShipment } from './coast.js';
+import { looseFind, stockDistrict } from './fieldstock.js';
 import { isLocked, keyFor, lockAt, lockLabel, startUnlock, stopUnlock, updateUnlock, wearOut } from './lock.js';
 import { createSignal, updateSignal, signalInteraction, interactSignal } from './signal.js';
 import { afterHandoff, createRelay, handleRelay, relayTarget } from './relay.js';
@@ -131,7 +132,6 @@ export class Raid {
       this.containers.push(box);
     }
     this.locks = this.containers.filter((c) => c.lock);   // like doors, switches and exits in the same order on every page: js/net/coworld.js
-    placeFind(this, this.profile?.rumor);
 
     // --- loose ground loot
     const zones = this.map.zones.length ? this.map.zones : [{ rect: [0, 0, this.map.w, this.map.h], tier: 1 }];
@@ -174,6 +174,8 @@ export class Raid {
     // One entry for everybody. What is placed by it (the enemies below, the receiver) is measured from the entry itself and never
     // from somebody's own place: every page has to build the same world.
     this.start = this.map.nearestFree(best[0], best[1], 4) || best;
+    stockDistrict(this);
+    placeFind(this, this.profile?.rumor);
     const sk = skillSet(this.profile);                        // 腕前 and finished collections hang on the runner, not on the raid
     this.seat = o.seat || 0;
     this.party = entryPlaces(this.map, this.start, o.party || 1).map(([x, y], seat) => new Actor({ kind: 'player', faction: 'runner', x, y, seat,
@@ -742,7 +744,9 @@ export class Raid {
     if (!this.luck.chance(p)) return;
     let more = [];
     try { more = this.luck.shuffle(rollContainer(c.kind, c.tier, this.luck, { map: this.map.id, locked: !!c.lock }) || []); } catch (e) { console.error(e); }
-    const it = more.find((x) => autoPlace(c.grid, x));
+    const rng = rowOf(this.seed ^ 0x60875c11, c.tx + c.ty * this.map.w);
+    const items = more.map(it => looseFind(this, c, it, rng));
+    const it = items.find((x) => autoPlace(c.grid, x));
     if (!it) return;
     c.seen.add(it.u); c.orig.add(it.u);
     c.total = c.revealed = c.grid.items.length;
