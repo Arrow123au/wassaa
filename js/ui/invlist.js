@@ -121,7 +121,7 @@ function words(d) {
   if (!w) hay.set(d.id, w = { name: fold(d.name), short: fold(d.short), say: d.name + '|' + (d.short || ''), more: null, sayKind: '' });
   return w;
 }
-/** The rest is only written out for things whose name has not matched: the first letter of a search asks for all 7,900 of them at once. */
+/** The rest is only written out for things whose name has not matched: the first letter of a search asks for all 7,940 of them at once. */
 function about(w, d) {
   if (w.more !== null) return w;
   const kind = [TYPE_NAMES[d.type], CAT_NAMES[goodsOf(d)], WCLASS[d.wclass] && WCLASS[d.wclass].name, PART_SLOTS[d.slot] && PART_SLOTS[d.slot].name, traitOf(d) && traitOf(d).name, rarOf(d) >= 6 ? RARITY_NAMES[rarOf(d)] : ''].filter(Boolean);

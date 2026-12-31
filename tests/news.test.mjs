@@ -15,12 +15,14 @@ import { PROTOCOL } from '../js/net/codec.js';
 import { PARTS } from '../js/raid/body.js';
 import { DIVES } from '../js/data/dives.js';
 import { MAPS } from '../js/data/maps.js';
-import { COAST } from '../js/data/coast.js';
-import { RELAYS } from '../js/data/relay.js';
-import { VAULTS } from '../js/data/vaults.js';
-import { TRADER_TASKS } from '../js/data/jobs.js';
-import { SHORE_RATE } from '../js/raid/shore.js';
-import { marketGroup } from '../js/game/coastshop.js';
+import SOUNDINGS from '../js/data/cat/soundings.js';
+import { DESTINATIONS } from '../js/data/maps.js';
+import { kitOnly } from '../js/game/pouch.js';
+import { LEGEND_CHANCE } from '../js/raid/fieldstock.js';
+import { remains } from '../js/raid/remains.js';
+import { Raid } from '../js/raid/raid.js';
+import { clearAll } from '../js/core/events.js';
+import { def } from '../js/game/itemutil.js';
 
 const text = NEWS.rows.map((r) => r.join('：')).join('\n');
 
@@ -39,19 +41,24 @@ test('a newcomer never sees the news, a returning player once', () => {
 });
 
 test('the numbers on the card are those of the game', () => {
-  const maps = Object.keys(MAPS), n = (x) => x.toLocaleString('ja-JP'), per = (list) => maps.map((m) => list.filter((x) => x.map === m).length);
-  assert.ok(NEWS.lead.includes(n(COAST.length) + '点'), COAST.length + ' goods');
-  // one parcel at a time, three of them make a letter
-  assert.ok(text.includes('荷を1点選び') && RELAYS.every((r) => r.parcels.length === 3 && r.letter) && text.includes('3点そろうと、手紙が1通'), 'letters');
-  assert.ok(text.includes(maps.length + 'つの地区の水際に3室ずつ') && per(Object.values(VAULTS).flat()).every((x) => x === 3), 'vaults ' + per(Object.values(VAULTS).flat()));
-  assert.ok(text.includes('鴎崎に、調査が' + DIVES.filter((d) => d.map === 'cape').length + '件'), 'investigations');
-  // the sixteen jobs of the districts that were added to the maps: the last in the list, four for each
-  assert.ok(text.includes(maps.length + 'つの地区に、依頼が4件ずつ'));
-  assert.deepEqual(per(TRADER_TASKS.slice(-4 * maps.length).map((t) => t.goal)), maps.map(() => 4), 'jobs');
+  const maps = Object.keys(MAPS), guns = SOUNDINGS.filter((d) => d.type === 'weapon').length, gear = SOUNDINGS.length - guns, odds = 1 / LEGEND_CHANCE;
+  assert.ok(text.includes('「海図の余白」の' + SOUNDINGS.length + '点。銃が' + guns + '挺、防具とヘルメットとリグが' + gear + '点'), guns + ' guns, ' + gear + ' pieces of gear');
+  assert.deepEqual([...new Set(SOUNDINGS.map((d) => d.type))].sort(), ['armor', 'helmet', 'rig', 'weapon']);
+  assert.ok(text.includes(maps.length + 'つの地区の箱'));
+  assert.ok(text.includes('伝説級は、赤い区域のどこか1つの箱に、' + odds + '回に1回ほど'), 'a legendary find in ' + odds);
   assert.ok(NEWS.web[1].includes('2人から' + MOST + '人で出撃できる'), MOST + ' people');
   // and no other number stands on it that nobody checks
-  const cape = DIVES.filter((d) => d.map === 'cape').length;
-  for (const m of (NEWS.lead + text + NEWS.web[1]).match(/\d[\d,]*/g)) assert.ok(['1', '2', '3', String(MOST), String(maps.length), String(cape), n(COAST.length)].includes(m), m + ' is nobody\'s number');
+  for (const m of (NEWS.lead + text + NEWS.web[1]).replace('1.7で', '').match(/\d[\d,]*/g)) assert.ok(['1', '2', '3', String(MOST), String(maps.length), String(guns), String(gear), String(odds), String(SOUNDINGS.length)].includes(m), m + ' is nobody\'s number');
+});
+
+test('what the card says of the rules is so', () => {
+  assert.deepEqual(Object.keys(DESTINATIONS).filter((m) => !kitOnly(m)), ['port'], '霧浜 is the only place where a find goes into the safe pouch');
+  // whoever falls leaves rounds for his guns
+  for (const mapDef of Object.values(MAPS)) for (const { faction, inv } of new Raid({ mapDef, seed: 7 }).enemies) {
+    const guns = [inv.primary, inv.secondary].filter(Boolean).map((g) => def(g).caliber), left = remains(inv).items.map((e) => def(e.it)).filter((d) => d.type === 'ammo').map((d) => d.caliber);
+    for (const c of guns) assert.ok(left.includes(c), mapDef.id + ' ' + faction + ' ' + c);
+  }
+  clearAll();
 });
 
 test('a web site without claude.ai has a row of its own, which does not send anybody to a button that is not there', () => {
@@ -64,16 +71,12 @@ test('a web site without claude.ai has a row of its own, which does not send any
 
 test('the card calls everything as the game does', () => {
   const read = (f) => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8').replace(/\|/g, '');
-  const said = { '「取引」': 'js/ui/screens.js', '「依頼」': 'js/ui/screens.js', 沿岸市: 'js/ui/shopui.js', '「近接」': 'js/ui/hud.js', 中継便: 'js/ui/relayui.js', 水上保管庫: 'js/ui/hud.js',
-    '「回転」': 'js/ui/invcard.js', '「印を付ける」': 'js/ui/invcard.js', '「まとめて移す」': 'js/ui/invpane.js' };
+  const said = { セーフポーチ: 'js/ui/deployui.js', '「海図の余白」': 'js/ui/dexui.js', '「マス」': 'js/ui/invui.js', '「支給品」': 'js/ui/shopui.js', '「対応弾を見る」': 'js/ui/invcard.js', '「手当てで優先」': 'js/ui/invcard.js',
+    '「整頓」': 'js/ui/invui.js', 種類別: 'js/ui/tidyui.js', 伝説級: 'js/data/items.js', 沿岸市: 'js/ui/shopui.js', 中継便: 'js/ui/relayui.js', 水上保管庫: 'js/ui/hud.js' };
   for (const [w, f] of Object.entries(said)) { assert.ok(text.includes(w), w + ' on the card'); assert.ok(read(f).includes(w.replace(/[「」]/g, '')), w + ' in ' + f); }
-  for (const [w, k] of [['弾薬箱', 'rounds'], ['防護板', 'tool'], ['腕章', 'band'], ['発射装置', 'throw'], ['近接用具', 'blade']])
-    assert.ok(text.includes(w) && COAST.some((d) => marketGroup(d) === k), w);
-  // a tool of close combat is swung with the button for everything, which says so then
-  assert.match(read('js/ui/hud.js'), /strike: '近接'/); assert.ok(COAST.some((d) => d.blade));
+  assert.ok(text.includes(MAPS.port.name.slice(0, 2)), 'the harbour by its name');
   // whoever has another version stands before a closed door: the format of the messages is a new one
-  assert.ok(PROTOCOL > 3); assert.ok(read('js/ui/coopui.js').includes('版が違う'));
-  assert.equal(SHORE_RATE, 1 / 1000);      // ごくまれに
+  assert.ok(PROTOCOL > 4); assert.ok(read('js/ui/coopui.js').includes('版が違う'));
 });
 
 test('what the page says of itself to those who search is true', () => {

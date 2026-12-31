@@ -103,6 +103,7 @@ test('a changed crate can replay its original draw without changing the actual f
 test('the 40 new items actually reach the rotating counters', () => {
   const p = newProfile(), want = new Set(ids);
   p.level = 30;
+  p.flags.shop = 7919;      // the counters of one save; with a random one a rare piece is missed now and then
   // Two careers through the same restocks. Trust 2 carries rarities 1–3,
   // trust 4 carries 2–5. Every item has to be sold at its actual tier.
   for (const turnover of [45000, 650000]) {

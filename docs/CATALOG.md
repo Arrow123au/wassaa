@@ -65,7 +65,7 @@ Only locked containers in the cape can yield them. See `rollRare` in `js/data/po
 
 `js/data/cat/shore.js` and `js/render/ico_shore.js` use the `shore_` and `sh_` prefixes. One original drawing per collectible. The price is the base value, from 1,260,000 to 2,380,000 CR. Keep the definitions in the order of discovery page `!018`. No entry is available from a recipe, a shop, a rumour or the usual loot index. Their only drop is the separate `leaveTreasure` roll.
 
-### 浮き保管庫 (12)
+### 水上保管庫 (12)
 
 The twelve `key_quay_` ids and their drawings belong to `js/data/cat/quay.js` and `js/render/ico_quay.js`. Page `!019` fixes discovery order. Their `vault` fields point to the matching door in `js/data/vaults.js`. The first two grades use metal keys and the third uses a card. Use counts are 6, 4 and 2. These twelve entries are excluded from shops, recipes and the old lock table.
 

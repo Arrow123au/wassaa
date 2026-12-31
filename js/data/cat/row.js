@@ -10,7 +10,7 @@ import { CALIBERS, WCLASS, mkWeapon } from '../gunsys.js';
 const LISTS = new Set(['fits', 'no', 'cov', 'b', 'a', 'grid', 'fx']);
 const num = (v) => (v.charCodeAt(0) < 58 && /^[+-]?\d*\.?\d+$/.test(v) ? +v : v);   // 58: behind the digits
 
-// All 7,900 lines are read before the title comes up, by code that has never run before. There a counted loop and an index cost
+// All 7,940 lines are read before the title comes up, by code that has never run before. There a counted loop and an index cost
 // a fraction of for…of and [a, b] = …, which make an object for every step.
 
 /** 'k=v 2x1 k2=a,b' → { size: [2, 1], k: v, k2: [a, b] }, on top of what o holds */

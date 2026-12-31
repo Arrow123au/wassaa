@@ -1,5 +1,9 @@
 # FOGLINE — spec (shared contract for all contributors)
 
+> BETA 1.8 海図の余白: outside 霧浜 the safe pouch takes only what was brought along (`js/game/pouch.js`); boxes near the landing hold everyday goods and
+> what is worth carrying lies inland, more of it the harder the shore, with one legendary draw per red district (`js/raid/fieldstock.js`); forty pieces of equipment;
+> the belongings of a fallen enemy as a list, rounds that fit, the tidying of the stash. Maps, enemies and the atoll are those of 1.7. Wire format 5.
+>
 > BETA 1.7 沿岸市と図書船: 3,558 goods of ten new uses in a market of their own (sealed boxes, close-combat tools, launchers, inserts, special packs, survey tools),
 > courier runs from box to box with letters as the reward, twelve floating vaults, thirty treasures of the coast, the investigations of the cape, sixteen more jobs, and
 > 「回転」, marks and moving many items at once in the stash. Maps, enemies and the atoll are those of 1.6. Wire format 4.
@@ -176,7 +180,7 @@ Required ids (other modules reference them; the data agent may add more but must
 
 The 30 coastal discoveries (`SHORE`) have `type: 'valuable'`, `rarity: 7` and `shore: true`. Draw once per player on entry to one of the four ordinary maps. No draws on a trial or the atoll. The extra item occupies a real cell and cannot be secured in the pouch. Atoll equipment and its ward remain exclusive to their chiefs. The existing item instance and discovery formats suffice.
 
-#### 専用の鍵とカードで開く浮き保管庫12室
+#### 専用の鍵とカードで開く水上保管庫12室
 
 Each ordinary coast has three extra 5×5 floating vaults in water. The old map data, entry points, locks and original door stay in place. `VAULTS[map]` fixes the order of new doors and the position of each shelf. The same overlay applies to both maps and raids. A `key` with a `vault` id grants access only to its own door. No substitute card or lockpick works. The existing door message opens the shared room, whose shelf cannot be searched through the wall. `GRADES[].each` says how many of each of its three kinds of goods lie there (2, 3 or 5). Its `own` flag says that a key has lost a use on it: if several people open one door before they hear of each other, only the lowest seat pays that use (`wornInVain`).
 
@@ -221,6 +225,7 @@ Each of the 22 runs in `js/data/relay.js` has three distinct parcels, all addres
 `js/raid/relay.js` never rolls, consumes loot, sends a network message or changes the map. No-trip, mismatched map, training and missing-site cases have no prompt. A death, timeout or abandoned run leaves the selection intact and resets this trip. `js/game/relay.js` rejects incomplete receipts, IDs outside the parcel list and duplicate credit. Profile migration and transfer codes allow a maximum of 66 distinct returned receipts.
 
 The original 42 parcel IDs keep their order, destinations and letters. Each of the four ordinary districts has two new runs. The night service is a second collection of letters independent of local time and raid light. The night button jumps to the first unfinished run of the chosen service in the current district. Previous and next still traverse the complete ledger. The last three parcels go into the disposal box. Only the prompt and guide label change. Their receipt still depends on extraction.
+
 #### Stash arrangement
 
 `planTidy(stash, mode, keep, rank)` in `js/game/tidy.js` is only for the outer stash. No item is transferred to or from another grid. The top `keep` rows, including their empty cells and any entry crossing the last protected row, stay intact. Remaining plain stacks are filled to their caps in reading order. Issued goods keep their own stacks. Entries with extra item data are never merged. Surviving entries keep their original traversal order, item identity and contents. Only their coordinates, rotation and stack counts can change.
@@ -1316,7 +1321,7 @@ Tests: `tests/hub.test.mjs`, `tests/hub.e2e.mjs` (thirteen window sizes from 320
 - A rumour prefers an unknown find from an unlocked map. A locked box expands to fit the promised item when needed.
   Bringing it home clears the rumour even before the two-minute threshold for a shop turn.
 - Discovery page `!009` holds 1,500 flags in 84 four-character chunks, in addition to `!008`; `!010` holds the 39 goods of the cape, `!011` to `!015` those of 渡りの支度 (24 handbooks, then 216, 275, 230 and 255). The atoll adds five on `!016`.
-  The cape’s 16 investigation finds are on `!017`, so a complete index of the 4,300 items up to that page uses 1,016 characters. With `!018` (海岸の秘宝), `!019` (the keys of the vaults), `!020` and `!021` (沿岸市) all 7,900 items take 1,840.
+  The cape’s 16 investigation finds are on `!017`, so a complete index of the 4,300 items up to that page uses 1,016 characters. With `!018` (海岸の秘宝), `!019` (the keys of the vaults), `!020` and `!021` (沿岸市) and `!022` (海図の余白) all 7,940 items take 1,856.
   The save transport is unchanged. Upgrade all clients before syncing compressed pages.
 - Actor rendering reads the weapon family, built-in suppressor and headgear traits from the definition. A drink is identified
   by its data, independently of its icon or id. Ranges for the supply crate and the warning window are in SYSTEMS §14.
@@ -1395,6 +1400,8 @@ a hand-in, reloading and the chapter filters. The full gallery uses a separate f
 - `salvageOffers(p)` returns one row per missing item in unlocked recipes or collections already started.
   A collection starts when at least one piece is available in storage or handed in. Completed sets stop asking.
   Only ordinary junk and valuables up to rarity 3 are eligible. Regional and story goods are excluded.
+  One exception: the single piece a collection still lacks (`left` 1) may be of rarity 4 or 5 or bound to one shore, at net Lv 3 (`NET_FULL`).
+  Never one of rarity 6. Since 1.8 a legendary good is drawn once per red district, and nine of the 38 collections ask for one.
   A net can fulfil requests up to its current level. The list also shows requests requiring upgrades.
 - A row carries its `source` (recipe or set), `kind`, `title`, material `id`, required `level`, `fee` and
   `left` (total missing units, ignoring credits). The nearest goal wins if the same item appears more than once.
