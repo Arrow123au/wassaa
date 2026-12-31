@@ -9,6 +9,10 @@ import { dexAdd, setStates } from './dex.js';
 const catches = new Set(Object.values(NET_TABLES).flatMap((list) => list.map(([id]) => id)));
 const material = (d) => d && !d.story && !d.issue && !d.map && (d.type === 'valuable' || d.type === 'junk') &&
   d.rarity >= 1 && d.rarity <= 3 && d.value > 0 && !d.stack;
+/** The one piece a collection still lacks may be dearer or belong to one shore: legendary goods lie in a district only now and then
+ * (js/raid/fieldstock.js), so without this nine collections would wait for luck alone. The net has to be complete, the fee is the full value. */
+const lastPiece = (d) => d && !d.story && !d.issue && (d.type === 'valuable' || d.type === 'junk') && d.rarity <= 5 && d.value > 0 && !d.stack;
+export const NET_FULL = 3;
 
 /** The displayed fee alone covers the catalogue value, even if the catch is cheap. Never give change. */
 export const salvageFee = (d) => Math.ceil(d.value / 50) * 50;
@@ -23,8 +27,8 @@ export function salvageOffers(p) {
   }
   const add = (id, kind, source, title, left) => {
     const d = ITEMS[id], prev = offers.get(id);
-    if (!material(d) || (prev && prev.left <= left)) return;
-    offers.set(id, { id, kind, source, title, left, level: d.rarity, fee: salvageFee(d) });
+    if (!(material(d) || (kind === 'set' && left === 1 && lastPiece(d))) || (prev && prev.left <= left)) return;
+    offers.set(id, { id, kind, source, title, left, level: material(d) ? d.rarity : NET_FULL, fee: salvageFee(d) });
   };
   for (const r of unlockedRecipes(p)) {
     const need = r.in.map(([id, n]) => [id, Math.max(0, n - (stock.get(id) || 0))]);
@@ -42,7 +46,7 @@ export function salvageOffers(p) {
 }
 
 export function salvageOffer(p, id) {
-  return material(ITEMS[id]) ? salvageOffers(p).find((o) => o.id === id) || null : null;
+  return lastPiece(ITEMS[id]) ? salvageOffers(p).find((o) => o.id === id) || null : null;
 }
 
 /** A real, single, unmodified catch. Exchanging the item itself would only waste a fee. */

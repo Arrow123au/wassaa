@@ -30,7 +30,7 @@ function list(offers, lv, filter, tray) {
     (tray.length ? note('漂着物1点とCRを使う。倉庫に足りない品を選ぼう。')
       : note('トレイは空。2分以上の出撃で網にかかった品を、回収前に交換できる。')) +
     (rows.length ? '<div class="sv-list">' + rows.map(item).join('') + '</div>' : '<p class="sv-empty">' + ph('いま交換できる品はない') + '</p>') +
-    note('作業台で使う材料と、1点以上集めた収集が対象。網のレベルが上がると、交換できる品が増える。地区限定の品や幻の品は出ない。') + '</div>';
+    note('作業台で使う材料と、1点以上集めた収集が対象。網のレベルが上がると、交換できる品が増える。残り1点の収集なら、Lv 3 で伝説級や地区限定の品も交換できる。幻の品は出ない。') + '</div>';
 }
 
 function detail(p, offer, lv, chosen) {

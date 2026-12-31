@@ -54,16 +54,20 @@ const most = (d) => (d.value < 400 ? 6 : d.value < 1500 ? 4 : d.value < 4500 ? 3
 
 const order = Object.keys(PLAN);
 const WORTH = [0.75, 0.97];
+/** A legendary thing lies in a district once in many raids (js/raid/fieldstock.js): a deal asks for one of them at most, and only for something legendary. */
+const tops = (give) => give.reduce((n, [id, k]) => n + (ITEMS[id].rarity === 5 ? k : 0), 0);
 /** Does a deal of the last run still keep the rules? */
 function holds(r) {
   const d = ITEMS[r.get[0]];
   if (!d || d.issue || d.story || d.teach || d.rarity > 5 || r.lv !== trustOf(d) || r.get[1] !== pack(d) || r.max !== (d.rarity > 3 ? 1 : 2)) return false;
   let sum = 0;
   for (const [id, n] of r.give) { if (!ITEMS[id] || ITEMS[id].rarity > 5) return false; sum += ITEMS[id].value * n; }
+  if (tops(r.give) > (d.rarity === 5 ? 1 : 0)) return false;
   const part = sum / price(d, r.get[1], r.lv);
   return part >= WORTH[0] && part <= WORTH[1];
 }
 const old = process.argv.includes('--fresh') ? [] : BARTER.filter(holds);
+const taken = new Set(old.map((r) => r.id));      // the name of a deal that stays is never given twice
 
 function generate(plan, stock, seed, kept, takes = stock, before = [], spare = []) {
   const R = makeRng(seed);
@@ -73,16 +77,16 @@ function generate(plan, stock, seed, kept, takes = stock, before = [], spare = [
   const used = new Map(goods.map((d) => [d.id, 0]));
 
   /** Two to four goods worth `want` together: many tries, those that nobody asks for yet count more. */
-  function basket(cats, want, not, must = null) {
+  function basket(cats, want, not, must = null, top = false) {
     let best = null, score = Infinity;
-    const pool = goods.filter((d) => cats.includes(d.cat) && d.id !== not && d.value < want * 0.93 && d.value * most(d) > want * 0.06);
+    const pool = goods.filter((d) => cats.includes(d.cat) && (top || d.rarity < 5) && d.id !== not && d.value < want * 0.93 && d.value * most(d) > want * 0.06);
     if (pool.length < 2) return null;
     for (let t = 0; t < 900; t++) {
       const k = want < 2500 ? 2 : R.int(2, 4), pick = new Map();
       let left = want;
       if (must) { pick.set(must.id, 1); left -= must.value; }
       for (let i = must ? 1 : 0; i < k && left > 0; i++) {
-        const last = i === k - 1, fit = pool.filter((d) => !pick.has(d.id) && d.value <= left * 1.06 && (!last || d.value * most(d) > left * 0.8));
+        const last = i === k - 1, had = tops([...pick]) > 0, fit = pool.filter((d) => !pick.has(d.id) && (d.rarity < 5 || !had) && d.value <= left * 1.06 && (!last || d.value * most(d) > left * 0.8));
         if (!fit.length) break;
         const d = R.weighted(fit.map((g) => [g, (used.get(g.id) ? 1 : 9) * (g.cat === cats[0] ? 1.4 : 1)]));
         const n = Math.max(1, Math.min(most(d), last ? Math.round(left / d.value) : R.int(1, Math.max(1, Math.min(most(d), Math.floor(left / d.value))))));
@@ -106,9 +110,12 @@ function generate(plan, stock, seed, kept, takes = stock, before = [], spare = [
   }
   function add(by, d, cats = plan[by].cats, must = null) {
     const lv = trustOf(d), n = pack(d), want = price(d, n, lv) * R.range(0.8, 0.92);
-    const give = basket(cats, want, d.id, must);
+    if (must?.rarity === 5 && d.rarity < 5) return false;
+    const give = basket(cats, want, d.id, must, d.rarity === 5);
     if (!give) return false;
-    const k = (ids.get(d.id) || 0) + 1; ids.set(d.id, k);
+    let k = (ids.get(d.id) || 0) + 1;
+    while (taken.has(d.id + (k > 1 ? '_' + k : ''))) k++;
+    ids.set(d.id, k); taken.add(d.id + (k > 1 ? '_' + k : ''));
     for (const [id] of give) used.set(id, used.get(id) + 1);
     rows.push({ id: d.id + (k > 1 ? '_' + k : ''), by, lv, max: d.rarity > 3 ? 1 : 2, get: [d.id, n], give });
     return true;
@@ -138,8 +145,8 @@ function generate(plan, stock, seed, kept, takes = stock, before = [], spare = [
       const lo = g.value * 1.05, hi = Math.max(g.value * 7, 2600);
       found: for (const from of wide ? [all, older] : [all]) for (const t of takers) {
         const types = Object.keys(plan[t].out).filter((x) => x !== 'goods');
-        const list = R.shuffle(from.filter((d) => d !== g && types.includes(d.type) && plentiful(d) && (ids.get(d.id) || 0) < (wide || g.value > 10000 ? 2 : 1) && price(d, pack(d), trustOf(d)) * 0.86 > lo && price(d, pack(d), trustOf(d)) * 0.86 < hi));
-        for (const d of wide ? list : list.slice(0, 8)) if (add(t, d, [g.cat, ...plan[t].cats], wide ? g : null)) break found;
+        const list = R.shuffle(from.filter((d) => d !== g && (g.rarity < 5 || d.rarity === 5) && types.includes(d.type) && plentiful(d) && (ids.get(d.id) || 0) < (wide || g.value > 10000 ? 2 : 1) && price(d, pack(d), trustOf(d)) * 0.86 > lo && price(d, pack(d), trustOf(d)) * 0.86 < hi));
+        for (const d of wide ? list : list.slice(0, 8)) if (add(t, d, [g.cat, ...plan[t].cats], wide || g.rarity === 5 ? g : null)) break found;
       }
     }
   }

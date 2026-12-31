@@ -14,12 +14,16 @@ export const LEGEND_CHANCE = 1 / 40;
 // keep: chances for a costly candidate (ordinary, guarded, red, lock base).
 // fill: how often to replace a discarded item, step: share of mid-priced local replacements.
 // cargo: attempts for a box inland, attempts behind a lock, base chance per open attempt.
+// deep: least chance for a costly candidate (never a legendary one) 38 tiles and more from the landing; it grows from nothing at 22 tiles.
+// fine: chance of one precious good of the shore (rarity 4) in a box as far inland, twice that behind a lock.
+// The harder the shore, the more a way inland has to pay: nothing found there goes into the pouch (js/game/pouch.js), and the
+// outfit at stake costs two to three times as much.
 // A separate stream on each coast keeps changes to goods out of the simulation.
 const COAST = {
-  port:     { id: 1, fill: 0.43, step: 0.22, cargo: [2, 2, 0.42], local: ['house', 'house', 'coll', 'souv'], keep: [0.003, 0.018, 0.12, 0.15] },
-  refinery: { id: 2, fill: 0.50, step: 0.32, cargo: [2, 2, 0.52], local: ['chem', 'medsup', 'ind'], keep: [0.005, 0.026, 0.17, 0.18] },
-  shipyard: { id: 3, fill: 0.73, step: 0.57, cargo: [3, 3, 0.42], local: ['sea', 'art', 'jewel'], keep: [0.007, 0.036, 0.23, 0.32] },
-  cape:     { id: 4, fill: 0.90, step: 0.75, cargo: [4, 4, 0.42], local: ['elec', 'tool', 'office'], keep: [0.009, 0.048, 0.30, 0.59] },
+  port:     { id: 1, fill: 0.43, step: 0.22, cargo: [2, 2, 0.42], local: ['house', 'house', 'coll', 'souv'], keep: [0.003, 0.018, 0.12, 0.15], deep: 0.10, fine: 0.08 },
+  refinery: { id: 2, fill: 0.50, step: 0.32, cargo: [2, 2, 0.52], local: ['chem', 'medsup', 'ind'], keep: [0.005, 0.026, 0.17, 0.18], deep: 0.50, fine: 0.25 },
+  shipyard: { id: 3, fill: 0.73, step: 0.57, cargo: [3, 3, 0.42], local: ['sea', 'art', 'jewel'], keep: [0.007, 0.036, 0.23, 0.32], deep: 0.85, fine: 0.55 },
+  cape:     { id: 4, fill: 0.90, step: 0.75, cargo: [4, 4, 0.42], local: ['elec', 'tool', 'office'], keep: [0.009, 0.048, 0.30, 0.59], deep: 1.00, fine: 0.70 },
 };
 const salt = (map, seed) => seed ^ Math.imul(COAST[map.id].id, 0x69f5d3ad);
 const near = (raid, site) => dist2(site.x, site.y, ...raid.start) < (22 * TILE) ** 2;
@@ -75,7 +79,7 @@ function keep(it, odds, rng, inland = false) {
   if (d.story) return true;
   if (d.rarity === 5) return false;
   if (it.p && Object.values(it.p).some(id => def(id).rarity >= 5)) return false;
-  if (d.rarity === 6) return rng.chance(odds * 0.025);
+  if (d.rarity === 6) return rng.chance(odds);      // RARE_CHANCE (loot.js) has made it rare already: what is left lies behind locks and in the red
   const worth = itemValue(it);
   if (!odds) return d.rarity <= 2 && worth <= 1400;
   if (it.id === 'v_logbook') return true;
@@ -97,9 +101,11 @@ const BASICS = {
   weapon: ['j_bolts', 'j_tape'], ground: ['j_bolts', 'bandage', 'j_wires', 'v_canned'],
 };
 // Even the small finds should tell people where they landed.
-const regional = new Map(), mid = new Map();
+const regional = new Map(), mid = new Map(), fine = new Map();
 for (const d of Object.values(ITEMS)) {
-  if (!d.cat || d.map || d.story || d.issue || d.w * d.h !== 1) continue;
+  if (!d.cat || d.map || d.story || d.issue) continue;
+  if (d.rarity === 4 && d.w * d.h <= 2 && (d.type === 'valuable' || d.type === 'junk')) fine.set(d.cat, [...(fine.get(d.cat) || []), d.id]);
+  if (d.w * d.h !== 1) continue;
   const list = d.rarity <= 2 && d.value <= 1400 ? regional : d.rarity <= 3 && d.value >= 2800 && d.value <= 7400 ? mid : null;
   if (!list) continue;
   if (!list.has(d.cat)) list.set(d.cat, []);
@@ -150,12 +156,13 @@ function stockBox(raid, c, winner, reserved, seed) {
   const rng = rowOf(seed, c.tx + c.ty * raid.map.w);
   const coast = COAST[raid.map.id], rates = coast.keep;
   const regular = lock ? rates[3] * [0.35, 0.75, 1.5][tier - 1] : rates[tier - 1];
-  const odds = tier < 3 && near(raid, c) ? (lock ? 0.025 : 0) : regular;
   // Outlying districts have no locks. Replace more of the lost rolls with supplies there.
   // Inland, mid-priced local goods give surviving a raid a purpose even on a losing draw.
   const { core } = raid.map.def;
   const outer = core && (c.tx >= core[2] || c.ty >= core[3]);
-  const inland = lock || tier === 3 || dist2(c.x, c.y, ...raid.start) >= (38 * TILE) ** 2;
+  const away = Math.sqrt(dist2(c.x, c.y, ...raid.start)) / TILE, inland = lock || tier === 3 || away >= 38;
+  const far = Math.max(0, Math.min(1, (away - 22) / 16)), deep = coast.deep * far * (lock ? 1.6 : [1, 1.2, 1.5][tier - 1]);
+  const odds = tier < 3 && near(raid, c) ? (lock ? 0.025 : 0) : Math.min(1, Math.max(regular, deep));
   const refill = !inland ? 0.33 : lock ? 1 : Math.min(1, coast.fill + (outer ? (raid.map.def.goods ? 0.25 : 0.10) : 0));
   const step = !inland ? 0 : lock ? 1 : Math.min(1, coast.step + 0.36 * (tier - 1));
   const goods = winner ? [prize(kind, grid, raid.map.id, rng)] : [];
@@ -180,6 +187,7 @@ function stockBox(raid, c, winner, reserved, seed) {
       const choices = pool?.filter(id => !grid.items.some(e => e.it.id === id));
       if (choices?.length && !autoPlace(grid, newItem(rng.pick(choices)))) break;
     }
+    if (rng.chance(coast.fine * far * (lock ? 2 : 1))) autoPlace(grid, newItem(rng.pick(fine.get(rng.pick(coast.local)))));
   }
   if (!grid.items.length) autoPlace(grid, newItem(rng.pick(BASICS[kind])));
   rng.shuffle(grid.items);

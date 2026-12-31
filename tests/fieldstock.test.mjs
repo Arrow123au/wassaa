@@ -9,6 +9,7 @@ import { GameMap } from '../js/world/map.js';
 import { applyRaidResult, beginRaid, newProfile, sellPrice } from '../js/game/profile.js';
 import { autoPlace, canPlace, makeGrid, removeItem } from '../js/game/inventory.js';
 import { def, itemValue, newItem } from '../js/game/itemutil.js';
+import { kitOnly } from '../js/game/pouch.js';
 import { LEGEND_CHANCE, looseFind, prizes, stockDistrict } from '../js/raid/fieldstock.js';
 import { Raid } from '../js/raid/raid.js';
 
@@ -83,9 +84,11 @@ test('a loose find, a second search or a fitted part cannot bypass the district 
 });
 
 test('an inland box can pay for a return trip with ordinary cargo, never at the landing or by replacing a find', () => {
+  const share = [];
   for (const id of maps) {
     const map = { id, def: {}, w: 125, zoneAt: () => null };
     let inland = 0, locked = 0;
+    const precious = {};
     for (let seed = 1; seed <= 128; seed++) {
       const site = (tx, lock = null, kind = 'crate') => {
         const grid = makeGrid(5, 3);
@@ -103,16 +106,45 @@ test('an inland box can pay for a return trip with ordinary cargo, never at the 
         if (c.lock) locked += additions.length;
         else if (c.tx === 38) inland += additions.length;
         else assert.equal(additions.length, 0);
+        const choice = additions.filter(it => def(it).rarity === 4);
+        assert.ok(choice.length <= 1, id);                                             // one precious good of the shore at most
+        precious[c.lock ? 'lock' : c.tx] = (precious[c.lock ? 'lock' : c.tx] || 0) + choice.length;
         for (const it of additions) {
           const d = def(it);
-          assert.ok(!d.map && !d.story && !d.issue && d.w * d.h === 1);
-          assert.ok(d.rarity <= 3 && d.value >= 2800 && d.value <= 7400, it.id);
+          assert.ok(!d.map && !d.story && !d.issue);
+          if (d.rarity === 4) assert.ok(d.w * d.h <= 2, it.id);
+          else assert.ok(d.w * d.h === 1 && d.rarity <= 3 && d.value >= 2800 && d.value <= 7400, it.id);
         }
       }
     }
-    assert.ok(inland >= 64 && inland <= 128 * 4, id);
-    assert.ok(locked >= 128 && locked <= 128 * 4, id);
+    assert.ok(inland >= 64 && inland <= 128 * 5, id);
+    assert.ok(locked >= 128 && locked <= 128 * 5, id);
+    share.push(precious[38] / 128);
+    assert.ok(!precious[12] && !precious[51], id);                                         // none at the landing, none among the medicines
   }
+  assert.ok(share[0] < share[1] && share[1] < share[2] && share[2] < share[3], share.join());     // the more, the harder the shore
+});
+
+test('the way inland pays, the more the harder the shore; the landing and the draw of the legendary do not', t => {
+  t.after(clearAll);
+  const per = {};
+  for (const id of maps) {
+    const sum = { near: 0, mid: 0, deep: 0 }, n = { near: 0, mid: 0, deep: 0 }, count = new GameMap(MAPS[id]).containers.filter(c => !c.vault).length;   // the shelves of a vault are not part of it
+    for (let seed = 1; seed <= 12; seed++) {
+      const r = new Raid({ mapDef: MAPS[id], seed }), boxes = r.containers.slice(0, count), won = prizes(r.map, boxes, seed);
+      for (const c of boxes) {
+        const its = contents(c), away = Math.hypot(c.x - r.start[0], c.y - r.start[1]) / TILE;
+        assert.equal(its.filter(legendary).length, Number(won.has(c)), id + ' ' + seed);        // however far away, a legendary piece comes from the draw alone
+        if (c.lock || c.tier === 3 || won.has(c) || ['weapon', 'med', 'body'].includes(c.kind)) continue;
+        const at = away < 22 ? 'near' : away >= 38 ? 'deep' : 'mid';
+        sum[at] += its.filter(regular).reduce((v, it) => v + itemValue(it), 0); n[at]++;
+      }
+    }
+    per[id] = Object.fromEntries(Object.keys(sum).map(k => [k, sum[k] / n[k]]));
+  }
+  for (const id of maps) assert.ok(per[id].near < 3500 && per[id].deep > per[id].mid && per[id].mid > per[id].near, id + ' ' + JSON.stringify(per[id]));
+  assert.ok(per.refinery.deep > per.port.deep * 1.4, 'the refinery');
+  for (const id of ['shipyard', 'cape']) assert.ok(per[id].deep > per.refinery.deep * 1.15 && per[id].deep > per.port.deep * 2, id + ' ' + JSON.stringify(per));
 });
 
 test('the landing policy does not touch the atoll or consume the raid stream', () => {
@@ -124,7 +156,7 @@ test('the landing policy does not touch the atoll or consume the raid stream', (
   assert.equal(prizes(raid.map, [], 561).size, 0);
 });
 
-test('newly found valuables still survive a death in the pouch at the same price', t => {
+test('a newly found valuable survives a death in the pouch at the port, at the same price; the other coasts never let it in', t => {
   t.after(clearAll);
   for (const id of maps) {
     const p = newProfile();
@@ -135,7 +167,9 @@ test('newly found valuables still survive a death in the pouch at the same price
     const box = r.containers.find(c => !c.lock && contents(c).some(eligible));
     const it = contents(box).find(eligible), price = sellPrice(it, p);
     removeItem(box.grid, it);
-    assert.ok(price > 0 && autoPlace(r.player.inv.pouch, it));
+    assert.ok(price > 0);
+    assert.equal(autoPlace(r.player.inv.pouch, it), !kitOnly(id), id);   // js/game/pouch.js
+    if (kitOnly(id)) { r.end('dead'); continue; }
     r.onInventoryChanged();
     r.end('dead');
     applyRaidResult(p, r.result, { net: false });

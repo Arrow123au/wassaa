@@ -137,6 +137,13 @@ test('nobody gets rich by carrying goods from one counter to the next', () => {
   assert.ok(priceAt(someone(30, 5e6), 'yoichi', 'smg_wasp') < priceAt(someone(), 'yoichi', 'smg_wasp'), 'trust pays');
 });
 
+test('barter: nobody asks for more than one legendary thing, and only for something legendary', () => {
+  for (const b of BARTER) {
+    const top = b.give.reduce((n, [id, k]) => n + (ITEMS[id].rarity === 5 ? k : 0), 0);
+    assert.ok(top <= (ITEMS[b.get[0]].rarity === 5 ? 1 : 0), b.id);
+  }
+});
+
 test('barter: cheaper than buying, but nothing to earn a living with', () => {
   assert.ok(BARTER.length > 60);
   assert.equal(new Set(BARTER.map((b) => b.id)).size, BARTER.length);

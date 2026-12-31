@@ -84,6 +84,30 @@ test('a stored piece or an earlier delivery opens a collection, with all level a
   for (const id of ['x_t_heart', 'x_t_droplet', 'x_t_crimson', 'g_t_sport_flag', 'ar_kestrel', 'toString', '__proto__', null]) refuses(p, id, pay.u, 'need');
 });
 
+test('the one piece a collection still lacks may be legendary or belong to one shore: full net, whole value, never a 幻', () => {
+  let legends = 0, bound = 0;
+  for (const s of SETS) for (const id of s.items) {
+    const d = ITEMS[id], rest = s.items.filter((x) => x !== id);
+    if (d.rarity <= 3 && !d.map) continue;
+    const p = setup(3, 0), [pay] = netCatch(p, makeRng(31));
+    p.credits = d.value + 1000;
+    p.sets = { [s.id]: rest.slice(1) };
+    assert.equal(salvageOffer(p, id), null, 'two are missing: ' + id);
+    p.sets = { [s.id]: rest };
+    const o = salvageOffer(p, id);
+    if (d.rarity > 5 || (d.type !== 'valuable' && d.type !== 'junk')) { assert.equal(o, null, id); continue; }
+    if (d.rarity === 5) legends++;
+    if (d.map) bound++;
+    assert.ok(o.kind === 'set' && o.left === 1 && o.level === 3 && o.fee >= d.value, id);
+    assert.ok(Math.ceil(Math.ceil(d.value * 0.5) * 1.35) * 1.09 + 1 < o.fee, id);
+    p.hideout.net = 2; refuses(p, id, pay.u, 'level'); p.hideout.net = 3;
+    assert.ok(exchangeCatch(p, id, pay.u).ok, id);
+    assert.equal(stashCount(p, id), 1);
+    assert.equal(salvageOffer(p, id), null);
+  }
+  assert.deepEqual([legends, bound > 0], [9, true]);
+});
+
 test('one exact catch and the quoted fee buy one shortage, the saved result can be crafted', () => {
   const p = setup();
   assert.equal(giveItems(p.stash, 'g_t_hard_spring'), 0);
