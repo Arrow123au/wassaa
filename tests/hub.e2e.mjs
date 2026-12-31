@@ -838,7 +838,7 @@ async function run(width, height, how) {
   check(D + '倉庫: at least five rows of the stash in sight', room[0] >= 5 && room[1], room);
   // Keep all the original actions as well as the new ones. Check each by name, even in the wide inspector.
   for (const [n, count, expected] of [
-    ['ケストレル AR', 7, 'equip mod bags unload rotate pin sell'],
+    ['ケストレル AR', 8, 'equip mod bags unload reserve rotate pin sell'],
     ['デイパック', 5, 'equip bags rotate pin sell'],
     ['12ga バックショット', 4, 'bags split pin sell', 'bags split sell'],
   ]) {
@@ -912,7 +912,7 @@ async function run(width, height, how) {
       worth: window.__T.shown('.icard-val'), breaks: window.__T.breaks(c) };
   });
   check(D + '倉庫: a worn, loaded spare rifle keeps its value and every action in sight',
-    fullCard.names === 'equip mod load mend bags unload rotate pin sell sellkind' && fullCard.worth && !fullCard.bad.length && !fullCard.breaks.length, fullCard);
+    fullCard.names === 'equip mod load mend bags unload reserve rotate pin sell sellkind' && fullCard.worth && !fullCard.bad.length && !fullCard.breaks.length, fullCard);
   if (await look(() => !document.querySelector('.has-ins'))) await press('.icard [data-a="c-close"]');
 
   // ------------------------------------------------------------------ what a raid brought home

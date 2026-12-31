@@ -8,7 +8,7 @@
 import { TAU } from '../core/util.js';
 
 /** Goes up with every change of a table below. It stands in the name of the raid's room: pages that write differently never meet. */
-export const PROTOCOL = 4;
+export const PROTOCOL = 5;
 export const roomName = (code) => 'fl' + PROTOCOL + '-' + code.toLowerCase();      // the platform allows ^[a-z0-9][a-z0-9_.-]{0,47}$
 /** A short sum over a list of texts. Items travel as their place in the catalogue, so both pages must have the same one in the same order. */
 export function fingerprint(list) {
@@ -91,10 +91,10 @@ export const ME = record({
   gun: num(2), lamp: num(2), laser: flag, bleed: flag, exit, rest: num(6),       // lamp: 0 off, else its strength; rest: s that he can still lie there (life 'down')
   paid: flag,                                                                    // the card for this crossing is spent, as far as he knows (CoRaid.crossing)
 });
-/** `l`: what I look like, and how well others hear me. Items are numbers up to 8,191; 0 is none, so the caller counts from 1.
+/** `l`: what I look like, and how well others hear me. Items are numbers up to 16,383; 0 is none, so the caller counts from 1.
  *  reach: px from which a shot of this gun is heard, with its parts and the round that is in it (the loudest there is: 2,822). */
 export const LOOK = record({
-  gun0: num(13), gun1: num(13), quiet0: flag, quiet1: flag, reach0: num(7, 24), reach1: num(7, 24), armor: num(3), helmet: num(3), pack: num(2), skill: num(2), loud: num(5, 0.05),
+  gun0: num(14), gun1: num(14), quiet0: flag, quiet1: flag, reach0: num(7, 24), reach1: num(7, 24), armor: num(3), helmet: num(3), pack: num(2), skill: num(2), loud: num(5, 0.05),
 });
 /** `f`: whose world I follow, and its term (seat.js). A host who leaves names the next one here. raid: which one of this room's, so that nothing
  *  of the last raid gets into the next. */
@@ -124,7 +124,8 @@ const TYPES = Object.entries({
   lock: { n: num(6) },                                                           // counted like the locks of the world, not like the boxes
   box: { n: must(nth(9, 511)) },                                                 // a rival takes something. In pairs: 255 + his number, then 0 for the crate or the number of the body (coworld.js)
   // when: how late it was in the raid, in s, for a host who slept then (coworld.js died). With the place, so that he lies at the same spot on every page
-  died: { foe: must(foe), by: nth(3, SEATS), head: flag, helpers: row(SEATS, flag), when: num(11), ...place },
+  // stock: charges of the original medicines and throwables at death (raid/remains.js)
+  died: { foe: must(foe), by: nth(3, SEATS), head: flag, helpers: row(SEATS, flag), when: num(11), stock: num(24), ...place },
   toss: { kind: num(8), foe, ...place, tx: num(PLACE), ty: num(PLACE), fuse: num(8, 0.05) },      // foe: null = he himself has thrown it
   noise: { kind: num(4), r: num(6, 32) },
   voice: { foe: must(foe), line: num(4) },

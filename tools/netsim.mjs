@@ -134,7 +134,7 @@ export function fullest() {
   const fill = (n, f) => Array.from({ length: n }, (_, i) => f(i)), yes = fill(64, () => true);
   return {
     me: { at: 2 ** 18 - 1, x: 16383.5, y: 16383.5, face: 3, aim: 3, gait: 'sprint', hp: 1, life: 'out', act: 'away', gun: 3, lamp: 3, laser: true, bleed: true, exit: 8, paid: true },
-    look: { gun0: 8191, gun1: 8191, quiet0: true, quiet1: true, reach0: 3048, reach1: 3048, armor: 7, helmet: 7, pack: 3, skill: 3, loud: 1.55 }, follow: { host: 3, term: 1023, raid: 63 }, name: '\u{20BB7}'.repeat(8),
+    look: { gun0: 16383, gun1: 16383, quiet0: true, quiet1: true, reach0: 3048, reach1: 3048, armor: 7, helmet: 7, pack: 3, skill: 3, loud: 1.55 }, follow: { host: 3, term: 1023, raid: 63 }, name: '\u{20BB7}'.repeat(8),
     ack: { need: [65535, 65535, 65535, 65535], to: 3, heard: 2 ** 18 - 1, held: 255 },
     shots: { own: fill(31, (i) => ({ age: i, aim: i })), foes: fill(63, (i) => ({ age: i, aim: i, foe: i, target: i % 5, error: 0.1, mark: 15 })) },
     events: { first: 65535, list: fill(255, (i) => ({ type: 'toss', at: i, kind: 127, foe: i % 255, x: i, y: i, tx: 16383, ty: 16383, fuse: 12 })) },

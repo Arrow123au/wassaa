@@ -4,7 +4,7 @@ import { def } from '../game/itemutil.js';
 import { allItems } from '../game/inventory.js';
 import { angleDiff, DEG } from '../core/util.js';
 import { emit } from '../core/events.js';
-import { needs, useScore } from './body.js';
+import { firstAid, needs, useScore } from './body.js';
 import { crawl } from './down.js';
 import { cycleThrow, landing, startThrow, throwPick, throwRange, throwTarget } from './throw.js';
 
@@ -192,6 +192,9 @@ export function healPick(p) {
   for (const it of allItems(p.carriedGrids())) {
     const d = def(it);
     if ((d.type !== 'med' && d.type !== 'food') || !d.use) continue;
+    // A field shortcut never overrides a more urgent need. Re-check the
+    // instance and its usefulness every time, including for the HUD preview.
+    if (firstAid(p, it, d, want)) return { it, need: want[0] };
     const s = useScore(p, d.use, want, d.uses > 1 ? d.value / d.uses : d.value);
     if (s > top) { top = s; best = it; }
   }

@@ -24,6 +24,7 @@ import { hasMarked, isMarked, setMarked, setPerk } from '../game/dex.js';
 import { makeRoom } from '../game/repack.js';
 import { loadEffect } from '../raid/actor.js';
 import { applyUse } from '../raid/body.js';
+import { reservePane } from './reserve.js';
 import { throwPick } from '../raid/throw.js';
 import { ITEMS } from '../data/items.js';
 import { TRADERS } from '../data/traders.js';
@@ -44,6 +45,7 @@ import { codeOf, converting } from '../core/keys.js';
 import { ModPane } from './modui.js';
 import { factLine } from './itemfacts.js';
 import { Inspector } from './invins.js';
+import { fittingRounds, LootView } from './lootview.js';
 
 // ------------------------------------------------------------------ constants
 const LONG_MS = 300;          // long-press to lift an item (touch / pen)
@@ -687,6 +689,31 @@ class Session {
     return true;
   }
 
+  /** Take only compatible loose ammunition. Count rounds, including partial
+   * stacks. The pouch, loaded weapons and the original item flags stay alone. */
+  takeRounds() {
+    const l = this.raid?.looting;
+    if (!l || l !== this.loot || l.type !== 'corpse') return;
+    const dest = this.carriedGrids(false);
+    let took = 0, left = 0;
+    for (const it of fittingRounds(this.inv, l.grid)) {
+      const loc = this.locate(it);
+      if (loc?.grid !== l.grid) continue;
+      const before = it.n;
+      const rest = this.storeIn(it, loc, dest) === 'all' ? 0 : it.n;
+      took += before - rest;
+      left += rest;
+    }
+    if (!took) {
+      App.sfx('ui_error');
+      this.msg(left ? '弾をしまう場所がない' : '手持ちの銃に合う弾がない', 'warn');
+      return;
+    }
+    App.sfx('pickup', { kind: 'ammo' });
+    this.changed();
+    this.msg(took + '発回収' + (left ? '。残り' + left + '発は入りきらない' : 'した'), left ? 'warn' : 'good');
+  }
+
   /** Loot pane buttons: take everything visible (optionally only valuables). */
   takeMany(onlyValuable) {
     const g = this.lootGrid;
@@ -695,7 +722,7 @@ class Session {
     const list = [];
     for (let i = 0; i < g.items.length && i < vis; i++) {
       const it = g.items[i] && g.items[i].it;
-      if (it && (!onlyValuable || isValuable(it))) list.push(it);
+      if (it && (!onlyValuable || (isValuable(it) && !(it.issued && this.loot?.type === 'corpse')))) list.push(it);
     }
     if (!list.length) { this.msg(onlyValuable ? '貴重品は見当たらない' : '取れる物がない', 'info'); return; }
     let moved = 0, left = 0;
@@ -1053,6 +1080,7 @@ class Session {
     if (this.mode === 'raid' && raid) {
       try { raid.onInventoryChanged(); } catch (e) { /* keep the UI alive */ }
       const p = raid.player;
+      if (p?.aidChoice && !this.isCarried(this.locate(p.aidChoice)?.grid)) p.aidChoice = null;
       if (p && p.heal && p.heal.it) { // the med being used left the carried grids → cancel
         const f = this.locate(p.heal.it);
         if (!f || f.kind !== 'grid' || !this.isCarried(f.grid)) { try { p.cancelHeal(); } catch (e) { p.heal = null; } }
@@ -1177,7 +1205,9 @@ class Session {
     const row = h('div', 'il-row');
     this.lootName = h('h3', 'il-name', '');
     this.lootSt = h('span', 'il-st', '');   // data-w: a word before the number, dropped where the head is narrow (inv.css)
-    row.append(this.lootName, this.lootSt);
+    this.btnView = button('btn il-view ghost', 'マス', 'lootview');
+    this.btnView.hidden = true;
+    row.append(this.lootName, this.lootSt, this.btnView);
     this.lootProg = h('div', 'il-prog');
     this.lootBar = h('i', '');
     this.lootProg.appendChild(this.lootBar);
@@ -1187,10 +1217,14 @@ class Session {
     this.bestEl = button('il-best', '', 'best');
     this.bestEl.hidden = true;
     this.btnSort = button('btn il-b ghost', '整理', 'sortloot');
-    btns.append(this.btnAll, this.btnVal, this.btnSort);
+    this.btnAmmo = button('btn il-b il-ammo', '', 'takeammo');
+    this.btnAmmo.hidden = true;
+    this.ammoN = h('span', '');
+    this.btnAmmo.append(h('b', '', '対応弾'), this.ammoN);
+    btns.append(this.btnAmmo, this.btnAll, this.btnVal, this.btnSort);
     lh.append(row, this.lootProg, btns, this.bestEl);
     this.lootScroll = h('div', 'il-scroll');
-    this.lootView = new GridView(this, 'loot', '');
+    this.lootView = new LootView(this);
     this.lootView.head.hidden = true;
     this.lootView.gridEl.setAttribute('aria-label', '箱や遺体の中身');
     this.lootScroll.appendChild(this.lootView.el);
@@ -1501,7 +1535,10 @@ class Session {
         this.targets = this.targets.filter(t => t.view !== this.lootView);
       }
     }
-    if (l !== this.loot) this.pile = null;
+    if (l !== this.loot) {
+      this.pile = null;
+      this.lootScroll.scrollTop = 0;
+    }
     this.loot = l;
     const g = l && gridOk(l.grid) ? l.grid : null;
     if (!g) this.lootView.setGrid(null);
@@ -1517,14 +1554,16 @@ class Session {
     const g = this.lootGrid, v = this.lootView;
     this.best = null;
     if (g) {
-      if (g.w > LOOT_COLS) {
+      if (this.loot?.type === 'corpse' && !this.squareLoot) v.setList(g, Math.min(g.w, LOOT_COLS));
+      else if (g.w > LOOT_COLS) {
         const its = g.items.map((e) => e.it), seen = new Set(this.pile ? this.pile.items.map((e) => e.it) : []);
         if (!this.pile || its.some((it) => !seen.has(it))) this.pile = layOut(sortItems(its, 'cell'), LOOT_COLS, 4);
         else this.pile.items = this.pile.items.filter((e) => its.includes(e.it));
         v.setGrid(this.pile, g);
       } else v.setGrid(g);
       const vis = this.visibleCount(g);
-      this.best = bestFind(g.items.slice(0, vis === Infinity ? undefined : vis).map((e) => e.it), G.profile);
+      const known = g.items.slice(0, vis === Infinity ? undefined : vis).map(e => e.it);
+      this.best = bestFind(this.loot?.type === 'corpse' ? known.filter(it => !it.issued) : known, G.profile);
       v.render();
     }
     this.renderLootHead();
@@ -1551,7 +1590,9 @@ class Session {
     if (c && vis < n) { st = vis + ' / ' + n; word = '調査中… '; prog = n ? vis / n : 1; }
     else if (!n) st = '空';
     else st = n + '点';
-    const key = (l.name || '') + '|' + st;
+    const corpse = l.type === 'corpse';
+    const ammo = corpse ? fittingRounds(this.inv, l.grid).reduce((n, it) => n + it.n, 0) : 0;
+    const key = [l.name, l.type, st, ammo, this.squareLoot].join('|');
     if (key !== this.lootHeadKey) {
       this.lootHeadKey = key;
       this.lootName.textContent = l.name || (l.type === 'ground' ? '地面' : '');
@@ -1559,15 +1600,26 @@ class Session {
       this.lootSt.dataset.w = word;
       this.lootProg.hidden = prog < 0;
       if (prog >= 0) this.lootBar.style.transform = 'scaleX(' + prog.toFixed(3) + ')';
-      const any = vis > 0;
+      this.lootCol.classList.toggle('fallen', corpse);
+      this.btnAmmo.hidden = this.btnView.hidden = !corpse;
+      if (corpse) {
+        this.btnView.textContent = this.squareLoot ? '一覧' : 'マス';
+        this.btnView.classList.toggle('rows', !!this.squareLoot);
+        this.btnView.setAttribute('aria-label', this.squareLoot ? '一覧で見る' : 'マスで見る');
+        this.btnAmmo.disabled = !ammo;
+        this.ammoN.textContent = ammo ? ammo + '発取る' : 'なし';
+        this.btnAmmo.setAttribute('aria-label', ammo ? '装備中の銃に合う予備弾を' + ammo + '発取る' : '装備中の銃に合う予備弾はない');
+      }
+      const any = n > 0 && vis > 0;
       this.btnAll.disabled = !any;
       this.btnVal.disabled = !any;
-      this.btnSort.hidden = !!v0.real;   // a corpse is shown packed anyway
+      this.btnSort.hidden = corpse || !!v0.real;
       this.btnSort.disabled = !n || !!v0.real || (!!c && vis < n);
     }
     const b = this.best;
-    if (b !== this.bestShown) {
+    if (b !== this.bestShown || (b && this.bestSig !== itemSig(b))) {
       this.bestShown = b;
+      this.bestSig = b && itemSig(b);
       this.bestEl.hidden = !b;
       if (b) {
         const d = def(b), cells = (d.w || 1) * (d.h || 1), worth = h('span', 'il-bv num', fmtN(itemValue(b)));
@@ -1799,12 +1851,16 @@ class Session {
   /** Re-render grids/slots changed outside the UI (reload took ammo, a heal used a med, armor got hit). */
   checkSigs() {
     let any = false;
-    const ss = this.slotSig();
-    if (ss !== this.slotSigV) { this.renderSlots(); this.syncCarried(); any = true; }
+    const slotsChanged = this.slotSig() !== this.slotSigV;
+    if (slotsChanged) { this.renderSlots(); this.syncCarried(); any = true; }
     for (let i = 0; i < this.views.length; i++) {
       const v = this.views[i];
       const g = v.grid;
-      if (v === this.lootView) { if (v.real ? v.real.items.length !== g.items.length || gridSig(g, Infinity) !== v.sig : g && gridSig(g, this.visibleCount(g)) !== v.sig) { this.renderLoot(); any = true; } continue; }
+      if (v === this.lootView) {
+        const dirty = v.real ? gridSig(v.real, Infinity) !== v.sourceSig : g && gridSig(g, this.visibleCount(g)) !== v.sig;
+        if (dirty || (slotsChanged && this.loot?.type === 'corpse')) { this.renderLoot(); any = true; }
+        continue;
+      }
       if (!g || v.el.hidden) continue;
       if (gridSig(g, this.visibleCount(g)) !== v.sig) { v.render(); any = true; }
     }
@@ -1896,6 +1952,14 @@ class Session {
       InvUI.close();
       return;
     }
+    if (a === 'lootview' && this.loot?.type === 'corpse') {
+      this.squareLoot = !this.squareLoot;
+      this.pile = null;
+      this.lootScroll.scrollTop = 0;
+      this.renderLoot();
+      return;
+    }
+    if (a === 'takeammo') { this.takeRounds(); return; }
     if (a === 'takeall') { this.takeMany(false); return; }
     if (a === 'takeval') { this.takeMany(true); return; }
     if (a === 'sortloot') { this.sortLoot(); return; }
@@ -2077,6 +2141,21 @@ class Session {
       case 'mod': this.openBench(it); break;
       case 'fit': this.openBench(null, { part: it }); break;
       case 'load': this.load(it); break;
+      case 'reserve': {
+        const loc = this.locate(it);
+        if (!loc || (this.mode === 'raid' && loc.kind !== 'slot')) return;
+        this.closeCard(); this.showPane(reservePane(this, it)); App.sfx('ui.tab'); break;
+      }
+      case 'aidfirst': {
+        const p = this.raid?.player;
+        if (!p || p.dead || def(it).type !== 'med' || !this.isCarried(this.locate(it)?.grid)) return;
+        p.aidChoice = p.aidChoice === it ? null : it;
+        this.closeCard();
+        if (this.ins.on) this.ins.sync();
+        App.sfx('ui.equip');
+        this.msg(p.aidChoice ? 'いちばん急ぐ手当てに使える時は' + def(it).name + 'を優先' : '手当ての優先を解除した', 'good');
+        break;
+      }
       case 'mend': this.mend(this.toolFor(it), it); break;
       case 'mendwith': { const to = this.mendable(it); if (to) this.mend(it, to); break; }
       case 'throw': this.raid.player.throwId = it.id; App.sfx('ui.equip'); this.msg('次は ' + def(it).name + ' を投げる', 'good'); this.closeCard(); break;
@@ -2548,15 +2627,18 @@ function hitTest(d) {
   d.hlView = v;
   // cell under the ghost centre: stack merge or a bag to drop into
   const ccx = Math.floor((cx - tg.gl) / c), ccy = Math.floor((cy - tg.gt) / c);
-  const own = ccx >= 0 && ccy >= 0 && ccx < g.w && ccy < g.h ? cellOwner(g, ccx, ccy) : null;
+  const own = g.sections ? v.rowAt(cy - tg.gt) : ccx >= 0 && ccy >= 0 && ccx < g.w && ccy < g.h ? cellOwner(g, ccx, ccy) : null;
   let mixed = false;   // the same goods, but one of them is free issue
   if (own && own.it !== it) {
     const idx = g.items.indexOf(own);
     const hidden = idx >= v.vis;
     if (!hidden) {
-      const ow = itemSize(own.it);
+      const mark = (ok = true) => {
+        if (g.sections) v.markRow(own, ok);
+        else v.showHl(own.x, own.y, ...itemSize(own.it), ok);
+      };
       if (stacksWith(own.it, it) && (own.it.n || 1) < dd.stack) {
-        v.showHl(own.x, own.y, ow[0], ow[1], true);
+        mark();
         d.target = { kind: 'merge', grid: v.real || g, item: own.it, ok: true };
         return;
       }
@@ -2565,14 +2647,14 @@ function hitTest(d) {
         let okb = d.bagCache.get(own.it);
         if (okb === undefined) { okb = s.bagAccepts(own.it, it); d.bagCache.set(own.it, okb); }
         if (okb) {
-          v.showHl(own.x, own.y, ow[0], ow[1], true);
+          mark();
           d.target = { kind: 'bag', grid: v.real || g, item: own.it, ok: true };
           return;
         }
       }
       const on = s.onto(it, own.it);
       if (on) {
-        v.showHl(own.x, own.y, ow[0], ow[1], on.ok);
+        mark(on.ok);
         d.target = { kind: 'onto', act: on.act, item: own.it, ok: on.ok, msg: on.msg };
         return;
       }

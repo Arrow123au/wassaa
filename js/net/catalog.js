@@ -1,4 +1,4 @@
-// Items on the line (docs/SYSTEMS.md §18). In a message an item is a number of 13 bits: its place in the catalogue (js/data/items.js), counted
+// Items on the line (docs/SYSTEMS.md §18). In a message an item is a number of 14 bits: its place in the catalogue (js/data/items.js), counted
 // from 1, and 0 is nothing. Two pages mean the same by it as long as they have the same list, so the lobby compares listPrint() first.
 import { ITEMS } from '../data/items.js';
 import { fingerprint } from './codec.js';

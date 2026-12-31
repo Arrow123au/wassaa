@@ -273,6 +273,27 @@ async function play(P) {
   s1 = await q();
   check('raid: Options closes the bags, it does not pause behind them', !s1.bags && !s1.modal, s1);
 
+  // ---- the same corpse in two views, both available from the d-pad
+  await ev(async () => {
+    const r = window.__fog.G.raid, p = r.player;
+    const { newItem, def } = await import('/js/game/itemutil.js');
+    const { makeGrid, autoPlace } = await import('/js/game/inventory.js');
+    const { ammoFor } = await import('/js/data/loot.js');
+    const g = makeGrid(8, 8), id = ammoFor(def(p.inv.primary || p.inv.secondary).caliber);
+    autoPlace(g, newItem('bandage'));
+    autoPlace(g, newItem(id, { n: 2 }));
+    r.openLoot({ type: 'corpse', obj: { x: p.x, y: p.y }, grid: g, name: '遺体' });
+  });
+  const list = await until(() => !!document.querySelector('.il-list .ii.fits'));
+  const squares = await P.press('.il-view', 200) && await ev(() => !document.querySelector('.il-list'));
+  const rows = await P.press('.il-view', 200) && await ev(() => !!document.querySelector('.il-list .ii.fits'));
+  const rounds = await P.press('.il-ammo', 250) && await ev(() => {
+    const g = window.__fog.G.raid.looting?.grid;
+    return document.querySelector('.il-ammo')?.disabled && g?.items.length === 1 && g.items[0].it.id === 'bandage';
+  });
+  check('raid: d-pad can change the enemy view and take just the compatible rounds', list && squares && rows && rounds, { list, squares, rows, rounds });
+  await hit('options', 300);
+
   // ---- wounds, a throw
   await ev(() => { const p = window.__fog.G.raid.player; p.god = false; p.body.light.larm = 60; p.body.hp.larm = 12; p.hp = 200; });
   await wait(400); await hit('l1', 250); const h1 = (await q()).heal; await hit('l1', 250);
@@ -511,7 +532,9 @@ const SCENES = [
   ['出撃: 遠凪の地図', 'deploy', '.dp-gate', '.at-brief .dp-mapimg', { until: '.bigmap .bm-bar b:not(:empty)' }],
   ['倉庫: まとめて移す', 'stash', '[data-a="order"]', '[data-a="p-carry"]'],
   ['倉庫: 選んだ品', 'stash', '[data-a="order"]', '[data-a="p-carry"]', '[data-a="p-all"]'],
-  ['倉庫', 'stash'], ['倉庫: 銃の詳細', 'stash', { item: 0 }], ['倉庫: 品の詳細', 'stash', { item: 14 }], ['倉庫: 絞り込み', 'stash', '[data-a="filters"]'], ['倉庫: 並べ替え', 'stash', '[data-a="order"]'], ['倉庫: 整頓', 'stash', '[data-a="tidy"]'], ['倉庫: 重さ', 'stash', '[data-a="load"]'], ['倉庫: まとめて売る', 'stash', '[data-a="bulk"]'], ['倉庫: 体', 'stash', '[data-a="body"]'], ['倉庫: 改造', 'stash', '.inv-bench'], ['倉庫: 一覧', 'stash', '[data-a="view"]'], ['倉庫: 検索', 'stash', '[data-a="find"], [data-a="search"]'],
+  ['倉庫', 'stash'], ['倉庫: 銃の詳細', 'stash', { item: 0 }],
+  ['倉庫: 対応弾', 'stash', { item: 0 }, '[data-a="c-reserve"]', { until: '.ip-reserve .rs-body' }],
+  ['倉庫: 品の詳細', 'stash', { item: 14 }], ['倉庫: 絞り込み', 'stash', '[data-a="filters"]'], ['倉庫: 並べ替え', 'stash', '[data-a="order"]'], ['倉庫: 整頓', 'stash', '[data-a="tidy"]'], ['倉庫: 重さ', 'stash', '[data-a="load"]'], ['倉庫: まとめて売る', 'stash', '[data-a="bulk"]'], ['倉庫: 体', 'stash', '[data-a="body"]'], ['倉庫: 改造', 'stash', '.inv-bench'], ['倉庫: 一覧', 'stash', '[data-a="view"]'], ['倉庫: 検索', 'stash', '[data-a="find"], [data-a="search"]'],
   ['隠れ家', 'hideout'], ['隠れ家: 設備2', 'hideout', mod(1)], ['隠れ家: 設備3', 'hideout', mod(2)], ['隠れ家: 設備4', 'hideout', mod(3)], ['隠れ家: 設備6', 'hideout', mod(5)], ['隠れ家: 品の詳細', 'hideout', mod(0), '[data-act="item"]'],
   ['取引: 買う', 'trade', mode('buy'), who(0)], ['取引: 品', 'trade', mode('buy'), who(2), '[data-act="offer"]'], ['取引: 交換', 'trade', who(2), view('barter')], ['取引: 交換の品', 'trade', who(2), view('barter'), '[data-act="swap"], [data-act="deal"]'], ['取引: 頼みごと', 'trade', view('service')], ['取引: 2人目', 'trade', view('goods'), who(1)], ['取引: 3人目', 'trade', who(2)], ['取引: 5人目', 'trade', who(4)],
   ['取引: 売る', 'trade', mode('sell')], ['取引: 売る品', 'trade', '[data-act="look"]'], ['取引: 選んで売る', 'trade', '[data-act="pickon"]'], ['取引: また買う', 'trade', '[data-act="pickoff"]', mode('buy')],
