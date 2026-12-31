@@ -204,7 +204,7 @@ test('all new items can fit and be drawn in a reachable container on every eligi
 
 test('all 452 new trade goods have a use. No new deal trades 幻 or hands out a regional find', () => {
   const deals = BARTER.filter((b) => fresh.has(b.get[0])), wanted = new Set();
-  assert.equal(deals.length, 297);
+  assert.equal(deals.length, 296);
   for (const b of deals) {
     const d = ITEMS[b.get[0]];
     assert.ok(!d.map && d.rarity < 6, b.id);

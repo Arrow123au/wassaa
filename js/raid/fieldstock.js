@@ -15,17 +15,19 @@ export const LEGEND_CHANCE = 1 / 40;
 // fill: how often to replace a discarded item, step: share of mid-priced local replacements.
 // cargo: attempts for a box inland, attempts behind a lock, base chance per open attempt.
 // deep: least chance for a costly candidate (never a legendary one) 38 tiles and more from the landing; it grows from nothing at 22 tiles.
-// fine: chance of one precious good of the shore (rarity 4) in a box as far inland, twice that behind a lock.
+// fine: precious goods (rarity 4) to expect in a box as far inland: without a lock, behind one, and in a locked gun case or medicine
+// cabinet, there in goods of its own kind (OWN).
 // local: the trades of the shore, also: their neighbours. The goods laid out inland come from both (see `heap`).
 // The harder the shore, the more a way inland has to pay: nothing found there goes into the pouch (js/game/pouch.js), and the
 // outfit at stake costs two to three times as much.
 // A separate stream on each coast keeps changes to goods out of the simulation.
 const COAST = {
-  port:     { id: 1, fill: 0.43, step: 0.22, cargo: [2, 2, 0.42], local: ['house', 'house', 'coll', 'souv'], also: ['toy', 'cloth', 'sport'], keep: [0.003, 0.018, 0.12, 0.15], deep: 0.10, fine: 0.08 },
-  refinery: { id: 2, fill: 0.50, step: 0.32, cargo: [2, 2, 0.52], local: ['chem', 'medsup', 'ind'], also: ['hard', 'build'], keep: [0.005, 0.026, 0.17, 0.18], deep: 0.50, fine: 0.42 },
-  shipyard: { id: 3, fill: 0.73, step: 0.57, cargo: [3, 3, 0.42], local: ['sea', 'art', 'jewel'], also: ['coll', 'hard'], keep: [0.007, 0.036, 0.23, 0.32], deep: 0.85, fine: 0.44 },
-  cape:     { id: 4, fill: 0.90, step: 0.75, cargo: [4, 4, 0.42], local: ['elec', 'tool', 'office'], also: ['doc', 'medsup'], keep: [0.009, 0.048, 0.30, 0.59], deep: 1.00, fine: 0.70 },
+  port:     { id: 1, fill: 0.43, step: 0.22, cargo: [2, 2, 0.42], local: ['house', 'house', 'coll', 'souv'], also: ['toy', 'cloth', 'sport'], keep: [0.003, 0.018, 0.12, 0.15], deep: 0.10, fine: [0.08, 0.2, 0.08] },
+  refinery: { id: 2, fill: 0.50, step: 0.32, cargo: [2, 2, 0.52], local: ['chem', 'medsup', 'ind'], also: ['hard', 'build'], keep: [0.005, 0.026, 0.17, 0.18], deep: 0.50, fine: [0.42, 0.84, 0.42] },
+  shipyard: { id: 3, fill: 0.73, step: 0.57, cargo: [3, 3, 0.42], local: ['sea', 'art', 'jewel'], also: ['coll', 'hard'], keep: [0.007, 0.036, 0.23, 0.32], deep: 0.85, fine: [0.44, 0.9, 0.44] },
+  cape:     { id: 4, fill: 0.90, step: 0.75, cargo: [4, 4, 0.42], local: ['elec', 'tool', 'office'], also: ['doc', 'medsup'], keep: [0.009, 0.048, 0.30, 0.59], deep: 1.00, fine: [0.80, 2.6, 1.1] },
 };
+const OWN = { med: ['med', 'medsup'], weapon: ['part'] };
 const salt = (map, seed) => seed ^ Math.imul(COAST[map.id].id, 0x69f5d3ad);
 const near = (raid, site) => dist2(site.x, site.y, ...raid.start) < (22 * TILE) ** 2;
 
@@ -73,17 +75,18 @@ function samples(raid) {
   return reserved;
 }
 
+// The log books of the cape belong on its shelves (tests/econ.test.mjs): they stay there and are never laid out elsewhere.
+const SHELF = 'v_logbook';
 // Working materials should remain worth searching for beyond the entry.
 const materials = new Set(RECIPES.flatMap(r => r.in.map(([id]) => id)));
 function keep(it, odds, rng, inland = false) {
   const d = def(it);
   if (d.story) return true;
-  if (d.rarity === 5) return false;
-  if (it.p && Object.values(it.p).some(id => def(id).rarity >= 5)) return false;
+  if (legendary(it)) return false;
   if (d.rarity === 6) return rng.chance(odds);      // RARE_CHANCE (loot.js) has made it rare already: what is left lies behind locks and in the red
   const worth = itemValue(it);
   if (!odds) return d.rarity <= 2 && worth <= 1400;
-  if (it.id === 'v_logbook') return true;
+  if (it.id === SHELF) return true;
   if (d.rarity <= 3 && materials.has(it.id)) return d.rarity < 3 || rng.chance(Math.max(0.62, odds));
   if (d.rarity >= 4 || worth >= 8000) return rng.chance(odds);
   if (d.rarity === 3 || worth >= 2400) {
@@ -102,7 +105,8 @@ const BASICS = {
   weapon: ['j_bolts', 'j_tape'], ground: ['j_bolts', 'bandage', 'j_wires', 'v_canned'],
 };
 // Even the small finds should tell people where they landed.
-const cells = d => d.w * d.h, regional = new Map(), goodsOf = {};
+const cells = d => d.w * d.h, legendary = it => def(it).rarity === 5 || (it.p && Object.values(it.p).some(id => def(id).rarity >= 5));
+const regional = new Map(), goodsOf = {};
 for (const d of Object.values(ITEMS)) {
   if (!d.cat || d.map || d.story || d.issue || cells(d) !== 1 || d.rarity > 2 || d.value > 1400) continue;
   if (!regional.has(d.cat)) regional.set(d.cat, []);
@@ -110,11 +114,13 @@ for (const d of Object.values(ITEMS)) {
 }
 // What a way inland can bring: mid-priced goods (rarity 2-3) and the precious ones (rarity 4), small enough for a pocket or two.
 for (const [id, { local, also }] of Object.entries(COAST)) {
-  const own = Object.values(ITEMS).filter(d => (local.includes(d.cat) || also.includes(d.cat)) && !d.map && !d.story && !d.issue && !d.coast
+  const own = Object.values(ITEMS).filter(d => (local.includes(d.cat) || also.includes(d.cat)) && !d.map && !d.story && !d.issue && !d.coast && d.id !== SHELF
     && cells(d) <= 2 && (d.type === 'valuable' || d.type === 'junk'));
   const each = d => d.value / cells(d);
   goodsOf[id] = { mid: own.filter(d => d.rarity <= 3 && each(d) >= 2600 && each(d) <= 7400).map(d => d.id), fine: own.filter(d => d.rarity === 4).map(d => d.id) };
 }
+const ownOf = Object.fromEntries(Object.entries(OWN).map(([kind, cats]) => [kind, Object.values(ITEMS).filter(d => d.rarity === 4
+  && cats.some(c => c === d.cat || c === d.type) && !d.map && !d.story && !d.issue && !d.coast && cells(d) <= 2).map(d => d.id)]));
 // One heap of goods for a whole raid: nothing comes again before everything else has been laid out, so neighbouring boxes differ.
 // ok(d): whether this good will do; it leaves the heap only then.
 function heap(ids, rng) {
@@ -130,6 +136,16 @@ function heap(ids, rng) {
 function rounds(caliber, n) {
   const id = ammoFor(caliber);
   return newItem(id, { n: Math.min(n, Math.floor(1400 / def(id).value)) });
+}
+// Behind a lock well inland a legendary roll leaves something precious of its own kind, so that the lock stays worth the tool.
+function precious(it, { grid }, map, rng) {
+  const d = def(it), tag = d.type === 'weapon' ? d.wclass : d.cat || (d.type === 'tool' ? 'kit' : d.type);
+  const id = pickTag(rng, '@' + tag + ':4-4', { map, fit: [grid.w, grid.h] });
+  if (!id) return null;
+  if (def(id).type === 'weapon') return newItem(id, { d: rng.int(50, 85), m: 90 });
+  const got = newItem(id, def(id).type === 'ammo' ? { n: Math.ceil(def(id).stack / 2) } : {});
+  if (got.d) { got.m = Math.ceil(got.d * 0.9); got.d = Math.ceil(got.d * rng.range(0.5, 0.85)); }
+  return got;
 }
 function plain(it, kind, rng, coast, step = 0, next = null) {
   const d = def(it);
@@ -188,7 +204,9 @@ function stockBox(raid, c, winner, reserved, seed, heaps) {
   const goods = winner ? [prize(kind, grid, raid.map.id, rng)] : [];
   for (const { it } of grid.items) {
     if (kind === 'weapon' && def(it).type === 'weapon' && winner) continue;
-    if (reserved.get(it.id) === it || keep(it, odds, rng, inland)) goods.push(it);
+    const next = lock && legendary(it) && rng.chance(far) && precious(it, c, raid.map.id, rng);
+    if (next) goods.push(next);
+    else if (reserved.get(it.id) === it || keep(it, odds, rng, inland)) goods.push(it);
     else if (kind === 'weapon' && def(it).type === 'weapon') {
       const guns = ordinary.get(def(it).caliber);
       if (guns) goods.push(newItem(rng.pick(guns), { d: rng.int(38, 65), m: 75 }));
@@ -196,14 +214,19 @@ function stockBox(raid, c, winner, reserved, seed, heaps) {
   }
   grid.items = [];
   if (kind === 'weapon') arm(grid, goods);
-  for (const it of goods) if (kind !== 'weapon' || def(it).type !== 'weapon') autoPlace(grid, it);
+  // Behind a lock what is precious goes in first; the everyday part of the roll takes the room that is left.
+  const rest = goods.filter(it => kind !== 'weapon' || def(it).type !== 'weapon'), pocket = !['weapon', 'med', 'body'].includes(kind);
+  const first = it => !lock || def(it).rarity >= 4 || it.id === SHELF || reserved.get(it.id) === it;
+  const full = () => grid.items.reduce((n, e) => n - cells(def(e.it)), grid.w * grid.h) <= 0;
+  const lay = take => !full() && take(d => !grid.items.some(e => e.it.id === d.id) && autoPlace(grid, newItem(d.id)));
+  for (const it of rest) if (first(it)) autoPlace(grid, it);
+  const own = pocket ? heaps.fine : lock && heaps[kind];
+  if (inland && own) for (let n = coast.fine[!lock ? 0 : pocket ? 1 : 2] * far; n > 0; n--) if (rng.chance(Math.min(1, n))) lay(own);
+  for (const it of rest) if (!first(it)) autoPlace(grid, it);
   // Keep the local finds affordable and leave every existing item in place.
   // A full bag from inland can pay for a later trip without a rare drop.
-  if (inland && !['weapon', 'med', 'body'].includes(kind)) {
+  if (inland && pocket) {
     const [open, locked, base] = coast.cargo;
-    const full = () => grid.items.reduce((n, e) => n - cells(def(e.it)), grid.w * grid.h) <= 0;
-    const lay = take => !full() && take(d => !grid.items.some(e => e.it.id === d.id) && autoPlace(grid, newItem(d.id)));
-    if (rng.chance(coast.fine * far * (lock ? 2 : 1))) lay(heaps.fine);
     for (let i = 0; i < (lock ? locked : open); i++) {
       if ((lock || rng.chance(base + tier * 0.11)) && !lay(heaps.mid)) break;
     }
@@ -233,7 +256,8 @@ export function stockDistrict(raid) {
   if (!COAST[raid.map.id]) return;
   const winners = prizes(raid.map, raid.containers, raid.seed), reserved = samples(raid);
   const seed = salt(raid.map, raid.seed), rng = makeRng(seed ^ 0x344efc83);
-  const turn = makeRng(seed ^ 0x51a7c3d9), heaps = { mid: heap(goodsOf[raid.map.id].mid, turn), fine: heap(goodsOf[raid.map.id].fine, turn) };
+  const turn = makeRng(seed ^ 0x51a7c3d9), heaps = {};
+  for (const [k, ids] of Object.entries({ ...goodsOf[raid.map.id], ...ownOf })) heaps[k] = heap(ids, turn);
   for (const c of raid.containers) stockBox(raid, c, winners.has(c), reserved, seed, heaps);
   for (const pile of raid.ground) {
     for (const e of pile.grid.items) e.it = looseFind(raid, pile, e.it, rng);

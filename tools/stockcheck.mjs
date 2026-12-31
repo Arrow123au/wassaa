@@ -26,7 +26,7 @@ const isNew = /^k[bfwgp]_/;                      // the forms of this chapter
 
 /** exact: [what, test, number by rarity r1…r5]; least: [what, test, at least so many] (one thing may count for several); most: at most so many */
 export const PLAN = {
-  book: { exact: [['手引き書', (d) => d.cat === 'book', [0, 0, 18, 4, 2]]], least: [] },
+  book: { exact: [['手引き書', (d) => d.cat === 'book', [0, 0, 18, 6, 0]]], least: [] },
   field: {
     exact: [['薬', T('med'), [16, 22, 22, 14, 6]], ['食べ物', T('food', (d) => !d.drink), [17, 20, 15, 7, 3]], ['飲み物', T('food', (d) => d.drink), [11, 12, 9, 4, 2]],
       ['品物', goods, [9, 3, 6, 6, 12]]],

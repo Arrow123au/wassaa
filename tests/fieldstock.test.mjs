@@ -167,6 +167,26 @@ test('inland, neighbouring boxes differ: no single good fills a shore, and the g
   }
 });
 
+test('a lock inland is worth its tool: precious things, in a gun case and a medicine cabinet those of its kind, next to none at the landing', t => {
+  t.after(clearAll);
+  const trade = ['sea', 'art', 'jewel', 'coll', 'souv', 'house', 'elec', 'office', 'doc', 'ind', 'hard', 'build'], mean = ([a, b]) => a / b;
+  for (const id of maps) {
+    const n = { far: [0, 0], near: [0, 0], open: [0, 0], own: [0, 0] };
+    for (let seed = 1; seed <= 10; seed++) {
+      const r = new Raid({ mapDef: MAPS[id], seed });
+      for (const c of r.containers) {
+        const away = Math.hypot(c.x - r.start[0], c.y - r.start[1]) / TILE, four = contents(c).filter(it => def(it).rarity === 4 && regular(it) && it.id !== 'v_logbook');   // the log books always stay on their shelves
+        const k = c.door || c.tier === 3 ? null : away >= 38 ? (c.lock ? 'far' : 'open') : c.lock && away < 22 ? 'near' : null;
+        if (!k) continue;
+        n[k][0] += four.length; n[k][1]++;
+        if (c.lock && ['med', 'weapon'].includes(c.kind)) for (const it of four) { n.own[0] += !trade.includes(def(it).cat); n.own[1]++; }
+      }
+    }
+    assert.ok(mean(n.far) > mean(n.open) * 2 && mean(n.own) > 0.9, id + ' ' + JSON.stringify(n));
+    assert.ok(n.near[1] > 0 && mean(n.near) < 0.12, id + ' ' + JSON.stringify(n));
+  }
+});
+
 test('a hidden find in a box inland is of the kind this box may hold, not scrap', () => {
   const raid = { map: { id: 'cape', def: {}, tierAt: () => 1 }, start: [0, 0] }, rng = makeRng(41);
   const mean = tx => { let v = 0; for (let i = 0; i < 400; i++) v += itemValue(looseFind(raid, { kind: 'crate', tier: 1, tx, ty: 5, x: tx * TILE, y: 5 * TILE }, newItem('g_jw_signet'), rng)); return v / 400; };
