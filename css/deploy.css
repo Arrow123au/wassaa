@@ -72,6 +72,8 @@
 
 /* map card */
 .dp-map { flex: none; display: flex; flex-direction: column; gap: 8px; container-type: inline-size; }
+.dp-pouch { margin: 0; display: flex; gap: 5px; align-items: flex-start; font-size: 12px; line-height: 1.45; color: var(--warn); }
+.dp-pouch .ic { flex: none; width: 14px; height: 14px; margin-top: 2px; }
 .dp-choices { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(46px, .88fr); gap: 4px; }
 .dp-choice { display: flex; justify-content: center; align-items: center; gap: 6px; min-height: 46px; padding: 3px 4px;
   border: 1px solid var(--line); border-radius: 6px; color: var(--bone-2); background: var(--slate-1);
@@ -142,7 +144,7 @@
 @container (max-width: 262px) {
   .dp-choice { font-size: 12px; }
 }
-@container (min-width: 480px) {   /* the picture leaves the exits 290 px: three names or a panel with its seconds in one line */
+@container (min-width: 420px) {   /* leave the exits 290 px and the radio the whole row, even with the pouch notice on a tablet */
   .dp-map-body { --pic: min((100cqw - 308px) * .75, max(100 * var(--vh) - 522px, 145px)); display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px 18px; }
   .dp-look { display: contents; }
   .dp-mapimg { order: -1; margin: 0; align-self: center; }
@@ -170,6 +172,7 @@
 .dp-state.warn { color: var(--warn); }
 .dp-go { width: 100%; min-height: 60px; justify-content: space-between; gap: 12px; padding: 0 16px 0 22px; border-radius: 10px; box-shadow: 0 10px 28px rgba(255, 77, 58, 0.22); }
 .dp-go-jp { font: 400 22px/1 var(--f-head); }
+.dp-go-pouch { display: none; }
 .dp-dest { margin-left: auto; color: #2b0d08; text-align: right; }   /* where to and what weather: what the last look before going is for */
 .dp-dest small { display: block; font-size: 11.5px; font-weight: 700; line-height: 1.3; }
 .dp-map-name { font-size: 14px; font-weight: 700; }
@@ -197,26 +200,40 @@
   .dp-cta { flex: none; padding-top: 2px; }
   .dp-go { min-height: 56px; }
   .lo-list { grid-template-columns: minmax(0, 1fr); }
-  @container (max-height: 412px) {   /* a short phone: the radio as flat as on a phone lying down (signals.css), so that all exits stand below it */
-    .sg-banner { display: grid; grid-template-columns: max-content minmax(0, 1fr); grid-template-areas: "heading freq" "tip tip" "buttons buttons"; align-items: center; gap: 4px 10px; padding: 9px 10px; }
+  /* With the crew row on a short phone, put the map and exits before the optional radio mission. */
+  @container (max-height: 440px) or ((max-width: 340px) and (max-height: 500px)) {
+    .dp.crew .dp-map { order: -3; }
+  }
+  @container (max-height: 580px) {   /* the frequency beside the heading leaves room for the full radio report */
+    .dp-scroll .sg-banner { display: grid; grid-template-columns: max-content minmax(0, 1fr); grid-template-areas: "heading freq" "tip tip" "buttons buttons"; align-items: center; gap: 4px 10px; padding: 9px 10px; }
     .sg-banner .sg-kicker { grid-area: freq; gap: 6px; }
-    .sg-banner h3 { grid-area: heading; margin: 0; font-size: 20px; }
-    .sg-banner p { grid-area: tip; font-size: 12px; }
+    .dp-scroll .sg-banner h3 { grid-area: heading; margin: 0; font-size: 20px; }
+    .dp-scroll .sg-banner p { grid-area: tip; font-size: 12px; }
     .sg-banner .sg-actions { grid-area: buttons; margin-top: 0; }
     .dp-map { gap: 7px; }
     .dp-ex-wrap .dp-sub { display: none; }
     .dp-ex { --row: 18px; gap: 4px; }
   }
+  @container (max-height: 480px) and (max-width: 419px) {
+    .dp-map-body { --pic: max(66px, 22cqw); }
+    .dp-look .dp-facts { font-size: 11.5px; }
+  }
+}
+@media (max-height: 540px), (orientation: portrait) and (max-height: 800px) {
+  /* Keep the warning in sight without pushing the exits off a short screen. The atoll has a separate briefing. */
+  .dp-map:not(.at-brief) .dp-pouch { display: none; }
+  .dp-go-pouch { display: block; margin-top: 4px; font: 700 11.5px/1.25 var(--f-jp); color: #2b0d08; }
+  @container (max-width: 266px) { .dp-go:has(.dp-go-pouch) { padding-inline: 6px; gap: 4px; } }
 }
 /* phones in landscape: the map buttons, every exit, what is not in order and the deploy button share one view. What a long phone has more in width goes to the map: a
    small picture beside the exits. On a short one it lies below them */
-@media (orientation: landscape) and (max-height: 440px) {
-  .dp { gap: 10px; grid-template-columns: minmax(0, min(270px, 47%)) minmax(0, 1fr); }
+@media (orientation: landscape) and (max-height: 540px) {
+  .dp { --split: minmax(0, min(47%, clamp(220px, 43%, 270px))) minmax(0, 1fr); gap: 10px; grid-template-columns: var(--split); }
   @container (max-width: 400px) {
     .dp-ex { --name: 12.5px; --note: 11.5px; --ring: 16px; --gap: 6px; --word: 0; }
     .ex-k .opt { display: none; } .ex-k .brief { display: inline; }
   }
-  @container (min-width: 353px) and (min-height: 176px) {
+  @container (min-width: 353px) and (min-height: 208px) {   /* room for a wrapped exit beside the preview */
     .dp-map-body { --pic: min((100cqw - 273px) * .75, 100px); display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 12px; }
     .dp-look { display: contents; }
     .dp-mapimg { order: -1; margin: 0; }
@@ -236,6 +253,10 @@
   .dp-go { min-height: 54px; }
   .dp-ex-wrap .dp-sub { display: none; }
   .dp-ex { --row: 20px; }
+  @container (max-width: 310px) {
+    .dp-ex { --row: 17px; gap: 2px; }
+    .dp-map { gap: 5px; }
+  }
   .dp-kit { gap: 8px; padding: 5px 6px 5px 10px; }
   .dp-kit-tx b { font-size: 13px; }
   .dp-kit .btn { padding: 0 12px; }
@@ -258,6 +279,28 @@
   .dp-ex { --row: 18px; gap: 5px; }
 }
 @container (max-height: 150px) { .dp-ex { --row: 17px; gap: 4px; } }   /* four of them */
+/* Short, narrow phones: keep the kit warning under the kit and the pouch notice
+   with the deploy button. This gives the last exit another full row. */
+@media (orientation: landscape) and (max-height: 410px) and (max-width: 660px) {
+  /* Keep the first gun in sight under the radio on a 640 × 360 phone. */
+  .dp-left { gap: 6px; }
+  .dp-left .sg-banner { padding-block: 4px; row-gap: 2px; }
+  .dp-lo { gap: 4px; }
+  #scr-hub .dp-lo { padding-block: 4px; }
+  .dp:has(.dp-state.warn):not(:has(.dp-kit)) .dp-left { grid-row-end: -2; }
+  .dp-cta:has(.dp-state.warn):not(:has(.dp-kit)) { grid-column: 1 / -1; }
+  .dp-cta:has(.dp-state.warn):not(:has(.dp-kit)) .dp-go-row { display: grid; grid-template-columns: var(--split); gap: 10px; }
+  .dp-state { font-size: 12px; gap: 4px; }
+  .dp-go { gap: 4px; padding-inline: 6px; min-height: 46px; }
+  .dp-go-jp { font-size: 19px; }
+  .dp-map-name { font-size: 13px; }
+  #scr-hub .dp-go .ic { width: 20px; height: 20px; }
+  @container (max-width: 260px) {
+    .dp-ex { --row: 17px; gap: 2px; }
+    .dp-map { gap: 4px; }
+  }
+  @container (max-width: 330px) { .dp-map-body { --pic: 44px; } }
+}
 @media (orientation: portrait) { .dp.cut .dp-scroll { -webkit-mask-image: linear-gradient(#000 calc(100% - 15px), transparent); mask-image: linear-gradient(#000 calc(100% - 15px), transparent); } }
 @media (orientation: landscape) { .dp.cut .dp-right { -webkit-mask-image: linear-gradient(#000 calc(100% - 15px), transparent); mask-image: linear-gradient(#000 calc(100% - 15px), transparent); } }
 @media (orientation: portrait) and (max-width: 380px) {
@@ -399,8 +442,11 @@ button.dp-state:not(.soft) { border-color: rgba(255, 77, 58, 0.6); background: r
 #scr-hub .dp-coop:disabled .nw-ic .ic { color: var(--mist-2); }
 .rm-lg .dp.crew { grid-template-rows: minmax(0, max-content) auto auto minmax(0, 1fr); }
 .rm-lg .dp.crew .dp-left, .rm-lg .dp.crew.apart .dp-side { grid-row: 1 / span 4; }
-@media (max-height: 680px) { @container (max-width: 479px) { .rm-lg .dp.crew .dp-ex-wrap .dp-sub { display: none; } .rm-lg .dp.crew .dp-map-body { --pic: 26cqw; } } }   /* the smallest tablet lying in a browser: the heading and a part of the picture make room for what the radio knows */
-@container (min-width: 480px) { .dp.crew .dp-map-body { --pic: min((100cqw - 308px) * .75, max(100 * var(--vh) - 609px, 145px)); } }   /* the row takes its share of the height */
+@media (max-height: 680px) {
+  @container (max-width: 479px) { .rm-lg .dp.crew .dp-ex-wrap .dp-sub { display: none; } }
+  @container (max-width: 419px) { .rm-lg .dp.crew .dp-map-body { --pic: 26cqw; } }
+}
+@container (min-width: 420px) { .dp.crew .dp-map-body { --pic: min((100cqw - 308px) * .75, max(100 * var(--vh) - 609px, 145px)); } }   /* the row takes its share of the height */
 @container (min-width: 600px) { .dp.crew .dp-map-body { --pic: min((100cqw - 320px) * .75, max(100 * var(--vh) - 609px, 145px), 240px); } }
 @media (orientation: portrait) { @container (max-width: 419px) {   /* upright phones: time and weather share a line where both fit; beside 仲間と出撃 the picture and the heading make room for what the radio knows */
   .dp-look .dp-facts > :is(:nth-child(3), :nth-child(4)) { display: inline-block; margin-right: 10px; }
@@ -409,10 +455,10 @@ button.dp-state:not(.soft) { border-color: rgba(255, 77, 58, 0.6); background: r
 } }
 @media (orientation: portrait) { @container (max-width: 320px) { .dp.crew .dp-look .dp-facts { font-size: 11.5px; } } }   /* three goods beside the picture in one line */
 /* where the column goes on below, it ends softly: the bare border of the next box would look like a stray line above the row */
-@media (orientation: landscape) and (min-height: 441px) {
+@media (orientation: landscape) and (min-height: 541px) {
   .dp.crew .dp-right::after { content: ''; position: sticky; bottom: 0; flex: none; height: 16px; margin-top: -10px; background: linear-gradient(transparent, var(--slate-1) 75%); pointer-events: none; }
 }
-@media (orientation: landscape) and (max-height: 440px) {
+@media (orientation: landscape) and (max-height: 540px) {
   .dp.crew { grid-template-rows: auto minmax(0, 1fr) auto; }
   .dp-coop { grid-column: 1; grid-row: 1; gap: 5px; min-height: 46px; padding: 2px 6px 2px 10px; }
   .dp-coop .nw-ic { display: none; }

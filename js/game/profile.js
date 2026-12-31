@@ -2,7 +2,7 @@
 import { ECON, XP, GRIDS } from '../config.js';
 import { newItem, def, goodsOf, itemSize, itemValue, ownValue, issuedRounds, magOf } from './itemutil.js';
 import { overfull } from './gun.js';
-import { makeGrid, autoPlace, removeItem, allItems, takeItems, countItem, findItem, moveUnits, roomFor, addRounds, loadRounds } from './inventory.js';
+import { makeGrid, autoPlace, removeItem, allItems, unitCounts, takeItems, countItem, findItem, moveUnits, roomFor, addRounds, loadRounds } from './inventory.js';
 import { BROKER, TRADERS, payRate } from '../data/traders.js';
 import { ammoFor } from '../data/loot.js';
 import { ALL_TASKS, SIGNAL_TASKS, TASK_BY_ID } from '../data/tasks.js';
@@ -19,6 +19,7 @@ import { activeDive, mendDive, settleDive } from './dive.js';
 import { dexAdd, dexCount, dexNote, mendDex, rollRumor, setPerk } from './dex.js';
 import { CAT_NAMES, ITEMS } from '../data/items.js';
 import { PASS } from '../data/cat/atoll.js';
+import { kitOnly, releasePouch } from './pouch.js';
 
 export const PROFILE_VERSION = 1;
 export const SLOTS = ['primary', 'secondary', 'helmet', 'aux', 'armor', 'rig', 'backpack'];
@@ -652,6 +653,7 @@ export function recoverInterruptedRaid(p, o = {}) {
     if (p.flags) p.flags.tutorial = false;
     return r && r.protected ? 'protected' : 'mia';
   }
+  releasePouch(p.loadout?.pouch);
   if (p.inRaid.backup) p.loadout = p.inRaid.backup;
   if (typeof p.inRaid.credits === 'number') p.credits = p.inRaid.credits;
   if (p.inRaid.fee > 0 && p.trust) p.trust.minato = Math.max(0, (p.trust.minato || 0) - p.inRaid.fee);   // the fee came back as well
@@ -706,9 +708,24 @@ function restoreKit(p, backup, picked) {
 }
 
 /** { uid: { slot: part } } of every gun that is carried, for a raid that left no result of its own. */
-function partsOnGuns(lo) {
-  const all = allItems([{ items: SLOTS.filter((k) => lo && lo[k]).map((k) => ({ it: lo[k] })) }, lo?.pockets, lo?.pouch].filter(Boolean));
-  return Object.fromEntries(all.filter((it) => def(it).type === 'weapon').map((it) => [it.u, { ...it.p }]));
+function partsOnGuns(lo, kit) {
+  const all = lo ? ownedItems({ loadout: lo }) : [];
+  const guns = Object.fromEntries(all.filter(it => def(it).type === 'weapon').map(it => [it.u, { ...it.p }]));
+  if (!kit) return guns;
+  // A reload erased the socket markers. In a kit-only pouch all parts, loose or
+  // fitted, came from the kit. Never insure more copies than are missing from it.
+  const out = unitCounts(ownedGrids({ loadout: kit })), kept = unitCounts([lo?.pouch]);
+  for (const w of [kit.primary, kit.secondary]) {
+    const on = w && guns[w.u];
+    if (!on || lo.pouch?.items.some(e => e.it.u === w.u)) continue;
+    for (const slot in w.p) {
+      const id = w.p[slot];
+      if (on[slot] !== id) continue;
+      if ((out.get(id) || 0) <= (kept.get(id) || 0)) delete on[slot];
+      else out.set(id, out.get(id) - 1);
+    }
+  }
+  return guns;
 }
 
 /**
@@ -717,12 +734,13 @@ function partsOnGuns(lo) {
  * Returns { levelUps, tasksDone: [ids], xp, protected, skills: [{ id, from, to, lv0, lv1 }] what was learned, caught: [tray items the drift net added], recording, fee: what the insurance of this raid cost, … }.
  */
 export function applyRaidResult(p, result, opts = {}) {
+  releasePouch(p.loadout?.pouch);
   const before = activeDive(p);
   const relay = p.inRaid ? settleRelay(p, result) : null;
   const done = [];
-  const { backup, picked, ins, fee = 0, card } = p.inRaid || {};
+  const { backup, picked, ins, fee = 0, card, map } = p.inRaid || {};
   p.inRaid = null;
-  const guns = result.guns || partsOnGuns(p.loadout);     // before the loadout is emptied
+  const guns = result.guns || partsOnGuns(p.loadout, ins?.length && kitOnly(map) && backup);     // before the loadout is emptied
   let shielded = false;
   let recording = null, gone = [];               // ids of the gear that stayed out there, for the result screen
   const k = result.kills || {};

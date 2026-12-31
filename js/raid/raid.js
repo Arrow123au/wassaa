@@ -6,7 +6,8 @@ import { GameMap } from '../world/map.js';
 import { onFoot, renewWay } from '../world/ways.js';
 import { mapById } from '../data/maps.js';
 import { def, itemSize, itemValue } from '../game/itemutil.js';
-import { makeGrid, autoPlace, autoPlaceAny, allItems } from '../game/inventory.js';
+import { makeGrid, autoPlace, autoPlaceAny, allItems, unitCounts } from '../game/inventory.js';
+import { fieldPouch, guardPouch, insuredParts, kitOnly } from '../game/pouch.js';
 import { CONTAINERS, CHAR_TO_KIND, rollContainer, rollGoods, rollGround, rollLoadout } from '../data/loot.js';
 import { Actor } from './actor.js';
 import { dead as bodyDead, hurtAll, saveBody } from './body.js';
@@ -201,7 +202,12 @@ export class Raid {
         break;
       }
     }
-    this.startUids = new Set(allItems(this.playerGrids(true)).map((it) => it.u));
+    const kit = allItems(this.playerGrids(true));
+    this.startUids = new Set(kit.map((it) => it.u));
+    if (this.profile?.inRaid && !this.trial && kitOnly(this.map.id)) {
+      guardPouch(this.player.inv.pouch, kit);
+      this.profile.inRaid.map = this.map.id;   // also settle interrupted insurance by the actual destination
+    }
     this.startGuns = [this.player.inv.primary, this.player.inv.secondary].filter(Boolean);
     // found loot is counted per item id (units), so splitting or unloading starting ammo is never "found"
     this.startUnits = unitCounts(this.playerGrids(true));
@@ -209,7 +215,12 @@ export class Raid {
     // the profile, so that a save in the middle of the raid holds it together with the loadout.
     this.carried = new Map(this.startUnits);
     this.picked = {};
-    if (this.profile?.inRaid) this.profile.inRaid.picked = this.picked;
+    if (this.profile?.inRaid) {
+      // The first-raid shield already restores the entire kit. A split stack in a
+      // kit-only pouch never earns extra rounds, even if matching loot was picked up.
+      const shielded = this.profile.flags?.tutorial && fieldPouch(this.player.inv.pouch);
+      this.profile.inRaid.picked = shielded ? {} : this.picked;
+    }
     this.startPouchUnits = unitCounts([this.player.inv.pouch]);
     this.startValue = this.carriedValue({ pouch: false }); // what is at stake (the safe pouch is never lost)
     if ((o.dev && o.dev.god) || this.trial) this.player.god = true;
@@ -308,7 +319,7 @@ export class Raid {
   foundLoot() {
     const grids = this.playerGrids(true);
     const pouch = this.player && this.player.inv ? this.player.inv.pouch : null;
-    const now = unitCounts(grids), inPouch = unitCounts([pouch]);
+    const now = unitCounts(grids), inPouch = fieldPouch(pouch) ? new Map() : unitCounts([pouch]);
     const all = allItems(grids);
     const list = [];
     let value = 0, lostValue = 0;
@@ -326,7 +337,7 @@ export class Raid {
       }
       let v = 0;
       for (let i = 0; i < f; i++) v += unit(i);
-      // found units sitting in the pouch beyond what the pouch held at the start are kept even on death
+      // Only at the port can an increase in the pouch include found units. Moving one's own key is not securing a new one.
       const kept = Math.min(f, Math.max(0, (inPouch.get(id) || 0) - (this.startPouchUnits.get(id) || 0)));
       list.push({ id, n: f });
       value += v;
@@ -1074,23 +1085,11 @@ export class Raid {
       supplyOpened: (this.supplyDrop?.container.seen.size || 0) > 0,
       body: saveBody(this.player.body), unlocked: this.stats.unlocked || 0, keyed: this.stats.keyed || 0, rares: [...this.rares], rareKept,
       picked: Object.keys(this.picked), log: this.stats.log, skills: this.deeds.result(),
-      guns: Object.fromEntries(this.startGuns.map((it) => [it.u, { ...it.p }])),    // what still sits on the guns of the kit, wherever they lie
+      guns: Object.fromEntries(this.startGuns.map((it) => [it.u, insuredParts(it)])),   // still insured on the guns of the kit, wherever they lie
       ...(this.co && { party: this.party.length, assists: { ...assists }, near: { ...near }, helps, downs, home, left: this.stats.left }),      // home: how many of the others are out as well; left: dead because nobody was there who could have helped (down.js)
     };
     emit('raid_end', { state, result: this.result });
   }
-}
-
-/** Units per item id across grids (recursing into bags): stack counts, 1 per other item, loaded rounds and fitted parts under their own ids. */
-function unitCounts(grids) {
-  const m = new Map();
-  const add = (id, n) => m.set(id, (m.get(id) || 0) + n);
-  for (const it of allItems(grids.filter(Boolean))) {
-    add(it.id, def(it).stack ? (it.n || 1) : 1);
-    if (it.ld && it.ld.a && it.ld.n > 0) add(it.ld.a, it.ld.n);
-    if (it.p) for (const s in it.p) add(it.p[s], 1);
-  }
-  return m;
 }
 
 /** Value of one item on its own: no bag contents, no loaded rounds, no fitted parts (those are counted under their own ids). */

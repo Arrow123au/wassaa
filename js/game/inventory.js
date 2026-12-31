@@ -1,6 +1,7 @@
 // Grid inventory logic (pure, core). Grid = { w, h, k?, items: [{ it, x, y }] }
 // k (grid kind) is one of 'stash' | 'pockets' | 'pouch' | 'rig' | 'bp' | 'loot' | 'ground'.
 import { def, itemSize, newItem, issuedRounds } from './itemutil.js';
+import { acceptsKit, fieldPouch, fromMag, insidePouch, loading, splitFrom } from './pouch.js';
 
 export function makeGrid(w, h, k = 'loot') { return { w, h, k, items: [] }; }
 
@@ -32,7 +33,7 @@ export function allowedIn(grid, it) {
   if (it.g && it.g.items.length && NESTING_KINDS[grid.k]) return false; // filled bag into a carried grid
   if (it.g && (grid.k === 'rig' || grid.k === 'pockets' || grid.k === 'pouch')) return false; // bags only in bags/stash/loot
   if (it.g && containsGrid(it, grid)) return false;                  // into a grid nested inside it
-  if (grid.k === 'pouch' && pouchRefuses(it)) return false;          // no main weapon / body armor in the safe pouch
+  if (grid.k === 'pouch' && (pouchRefuses(it) || !acceptsKit(grid, it))) return false;
   return true;
 }
 
@@ -132,8 +133,10 @@ export function findSpace(grid, it) {
   return null;
 }
 
-/** Do a and b pile up into one stack? Free-issue goods (worth 0 CR) never mix with ordinary ones. */
-export function stacksWith(a, b) { return a !== b && a.id === b.id && !a.issued === !b.issued && !!def(a).stack; }
+/** Keep issued goods (0 CR) separate. Where only the kit is protected, never mix it with loot, even outside the pouch. */
+export function stacksWith(a, b) {
+  return a !== b && a.id === b.id && !a.issued === !b.issued && !!def(a).stack && fieldPouch(a) === fieldPouch(b);
+}
 
 /** Merge src stack into target stack (see stacksWith). Returns leftover count in src (src.n updated). */
 export function mergeStack(target, src) {
@@ -150,7 +153,7 @@ export function mergeStack(target, src) {
  * Returns true when the item is fully stored (it may have been merged away entirely).
  */
 export function autoPlace(grid, it) {
-  if (!grid || !it) return false;
+  if (!grid || !it || (grid.k === 'pouch' && !allowedIn(grid, it))) return false;
   const d = def(it);
   if (d.stack) {
     for (const e of grid.items) {
@@ -176,7 +179,7 @@ export function splitStack(it, n, makeItem) {
   const have = it.n || 1;
   if (n <= 0 || n >= have) return null;
   it.n = have - n;
-  return makeItem(it.id, { n, issued: !!it.issued });
+  return splitFrom(it, makeItem(it.id, { n, issued: !!it.issued }));
 }
 
 /** Count units of item id across grids (recursing into bags). */
@@ -245,9 +248,19 @@ export function addRounds(w, id, n, free = 0) {
 
 /** Load up to n rounds of ammo `id` from the grids into w's magazine, free-issue ones first. Returns the rounds loaded. */
 export function loadRounds(w, grids, id, n) {
-  const free = takeItems(grids, id, n, (it) => it.issued);
-  const got = free + takeItems(grids, id, n - free);
-  if (got > 0) addRounds(w, id, got, free);
+  if (insidePouch(w)) return 0;
+  let source;    // the pouch of a single kit, or null for new or mixed rounds
+  const use = it => {
+    const from = fieldPouch(it) || null;
+    source = source === undefined || source === from ? from : null;
+    return true;
+  };
+  const free = takeItems(grids, id, n, (it) => it.issued && use(it));
+  const got = free + takeItems(grids, id, n - free, use);
+  if (got > 0) {
+    loading(w, source);
+    addRounds(w, id, got, free);
+  }
   return got;
 }
 
@@ -260,7 +273,7 @@ export function unloadRounds(w) {
   const i = issued ? free - n : free;   // free-issue rounds that stay in
   ld.n -= n;
   if (i > 0 || w.issued) ld.i = i; else delete ld.i;
-  return newItem(ld.a, { n, issued });
+  return fromMag(w, newItem(ld.a, { n, issued }));
 }
 
 /** Find the first item matching pred across grids (recursing). Returns { grid, entry } or null. */
@@ -282,6 +295,18 @@ export function allItems(grids, out = []) {
     for (const e of g.items) { out.push(e.it); if (e.it.g) allItems([e.it.g], out); }
   }
   return out;
+}
+
+/** Units per item id across grids (recursing into bags): stack counts, 1 per other item, loaded rounds and fitted parts under their own ids. */
+export function unitCounts(grids) {
+  const m = new Map();
+  const add = (id, n) => m.set(id, (m.get(id) || 0) + n);
+  for (const it of allItems(grids.filter(Boolean))) {
+    add(it.id, def(it).stack ? (it.n || 1) : 1);
+    if (it.ld && it.ld.a && it.ld.n > 0) add(it.ld.a, it.ld.n);
+    if (it.p) for (const s in it.p) add(it.p[s], 1);
+  }
+  return m;
 }
 
 const SORT_ORDER = { weapon: 0, part: 1, armor: 2, helmet: 3, aux: 4, backpack: 5, rig: 6, throw: 7, med: 8, food: 9, ammo: 10, tool: 11, key: 12, valuable: 13, junk: 14 };

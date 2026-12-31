@@ -8,6 +8,7 @@ import { esc, fmt, fmtTime } from '../core/util.js';
 import { RAID } from '../config.js';
 import { def, gearEffects, itemValue, itemWeight, magOf, wear } from '../game/itemutil.js';
 import { allItems } from '../game/inventory.js';
+import { kitOnly } from '../game/pouch.js';
 import { SLOTS, SLOT_NAMES, freeKitState, claimFreeKit, deployWarning, deployNotes, quickResupply, hotDemand, hotCat, stowLoot } from '../game/profile.js';
 import { LOW, bodyReport, clinicOffer, treat, insurable, insuranceCost, returnsReady, collectReturns } from '../game/care.js';
 import { shopRound } from '../game/shop.js';
@@ -177,7 +178,8 @@ function mapCardHTML(p, m) {
       '<small>' + (locked ? svg('lock') + 'Lv ' + dest.minLevel + '<span class="opt"> で解放</span>' : danger(dest.id) +
         (n ? '<span class="dp-mk">' + svg('tasks') + '<b class="num">' + n + '</b></span>' : '') + (rumor ? '<span class="dp-mk ru">' + svg('ear') + '</span>' : '')) + '</small></span></button>';
   }).join('');
-  const tabs = '<div class="dp-choices" role="group" aria-label="マップ選択">' + choices + crossing(p, m) + '</div>';
+  const tabs = '<div class="dp-choices" role="group" aria-label="マップ選択">' + choices + crossing(p, m) + '</div>' +
+    (kitOnly(m.id) ? '<p class="dp-pouch">' + svg('shield') + '<span>' + tx('セーフポーチは持ち込み専用。戦利品は脱出して持ち帰る') + '</span></p>' : '');
   if (m.id === ATOLL) return atollBrief(p, m, tabs, WIDER);
   const url = minimapURL(m);
   return '<section class="panel dp-map" aria-label="出撃先">' + tabs +
@@ -379,7 +381,7 @@ export const Deploy = {
             '<button class="btn small ghost dp-edit" type="button" data-act="gostash" aria-label="装備を変更"><span><span class="opt">装備を</span>変更</span>' + svg('chevron') + '</button></div></header>' +
           '<div class="lo-list">' + SLOTS.filter((k) => lo[k]).map((k) => slotRow(lo, k)).join('') + emptyRow(lo) + '</div>' + insHTML(p) +
           '<div class="lo-grids"><div class="lo-g"><span class="lo-slot">ポケット</span>' + miniGrid(lo.pockets) + '</div>' +
-          '<div class="lo-g"><span class="lo-slot">セーフポーチ<em>倒れても残る</em></span>' + miniGrid(lo.pouch, 'pouch') + '</div></div>' +
+          '<div class="lo-g"><span class="lo-slot">セーフポーチ<em>' + ph(kitOnly(map.id) ? '持ち込み専用' : '倒れても残る') + '</em></span>' + miniGrid(lo.pouch, 'pouch') + '</div></div>' +
           '<footer class="lo-sum"><span>持ち込み総額 <b class="num">' + fmt(tot.v) + '</b> CR</span><span class="' + (tot.w > hard ? 'over' : tot.w > soft ? 'much' : '') + '">重量 <b class="num">' + tot.w.toFixed(1) + '</b> kg' +
             (tot.w > hard ? '・走れない' : tot.w > soft ? '・足が重い' : '') + '</span></footer>' +
           '</section>' + (hurt ? radio : '') + (file ? '' : banner) + '</div>' +
@@ -395,7 +397,9 @@ export const Deploy = {
             (notes.length > 1 ? '<span class="dp-more">ほか' + (notes.length - 1) + '件</span>' : '') + '<span class="dp-see">整える' + svg('chevron') + '</span></button>'
             : kit && warn ? '' : '<div class="dp-state ok">' + (locked ? svg('lock') + ph('渡航には鍵が必要') : svg('check') + ph('準備完了')) + '</div>') +
         '<button class="btn primary dp-go' + (locked ? ' sealed' : '') + '" type="button" data-act="deploy"' + (deploying ? ' disabled' : '') +
-          (locked ? ' aria-label="遠凪環礁のカードキーの入手方法"' : '') + '><span class="dp-go-jp">' + (locked ? '鍵の入手先' : '出撃する') + '</span><span class="dp-dest"><span class="dp-map-name">' + esc(map.name) + '</span><small>' + esc(safe(() => commsIntel(p, map.id).forecast, '')) + '</small></span>' + svg('chevron') + '</button></div>' +
+          (locked ? ' aria-label="遠凪環礁のカードキーの入手方法"' : '') + '><span class="dp-go-jp">' + (locked ? '鍵の入手先' : '出撃する') +
+          (map.id !== ATOLL && kitOnly(map.id) ? '<span class="dp-go-pouch">ポーチは持込専用</span>' : '') +
+          '</span><span class="dp-dest"><span class="dp-map-name">' + esc(map.name) + '</span><small>' + esc(safe(() => commsIntel(p, map.id).forecast, '')) + '</small></span>' + svg('chevron') + '</button></div>' +
       '</div>' +
     '</div>';
     setHTML(el, html);

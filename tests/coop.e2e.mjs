@@ -121,6 +121,7 @@ async function open(ctx, w, h, name = '', level = 8) {
   return p;
 }
 const act = (a) => '.coop [data-act="' + a + '"]', mode = (t) => '.co-kind[data-v="' + t + '"]', text = (p) => p.evaluate(() => (document.querySelector('.coop')?.innerText || '').replace(/\s+/g, ' '));
+const pouchRule = (p) => p.locator('.co-mode').evaluate((el) => el.innerText.replace(/\s/g, '').includes('セーフポーチは持ち込み専用'));
 const says = (p, re, ms = 9000) => p.waitForFunction((r) => new RegExp(r).test((document.querySelector('.coop')?.innerText || '').replace(/\s+/g, ' ')), re.source, { timeout: ms }).then(() => true, () => false);
 const places = (p) => p.evaluate(() => [...document.querySelectorAll('.co-places li:not(.none)')].map((e) => e.querySelector('bdi').textContent + ' ' + e.querySelector('em').textContent));
 const people = (p, n, state = '') => p.waitForFunction(([n, s]) => { const l = [...document.querySelectorAll('.co-places li:not(.none)')]; return l.length === n && (!s || l.some((e) => e.className === s)); }, [n, state], { timeout: 12000 });
@@ -217,6 +218,7 @@ async function touch(check) {
   check(await a.locator(act('go')).isDisabled() && /ハヤテの準備を待っている/.test(await step(a)) && /「準備よし」を押す/.test(await step(b)), 'he waits for the other, and says so; the other is told what to do');
   await a.tap('.co-map[data-map="refinery"]');
   check(await says(b, /潮見製油所 ナギサが決める/), 'where to: the maker decides, the other sees it');
+  check(!await pouchRule(a) && !await pouchRule(b), 'no pouch restriction announced on a practice walk through the refinery');
   await ready(b); await people(a, 2, 'ready');
   await a.waitForSelector(act('go') + ':not(:disabled)');
   check(/ナギサの合図を待っている/.test(await step(b)) && /出撃できる/.test(await step(a)), 'ready: the one may set off, the other waits for his sign');
@@ -341,8 +343,10 @@ async function real(check) {
   await ready(b); await b.waitForSelector('.dlg-msg'); await b.locator('#modal .btn').last().tap(); await people(a, 2, 'ready'); check(await says(b, /ナギサの合図を待っている 拠点に戻る 準備を取り消す 本番・霧浜港湾地区/), 'yes: ready, and the button still says for what', await text(b));
   // what he has said yes to is not what the maker wants now
   await a.tap('.co-map[data-map="refinery"]'); check(await says(b, /行き先が変わった。もう一度準備よしを押す/) && await none(), 'another map: his 準備 is taken back, and he is told');
+  check(await pouchRule(a) && await pouchRule(b), 'both see that the refinery safe is only for what they bring');
   await may(b, 'later'); await ready(b); await says(b, /確かめている/); await a.tap('.co-map[data-map="port"]'); check(await says(b, /行き先が変わった/) && await b.locator(act('ready')).getAttribute('aria-disabled') === null, 'the map changes while he is being asked');
   await b.evaluate(() => window.__say(true)); await b.waitForTimeout(700); check(await none(), 'and the yes that comes afterwards is for nothing');
+  check(!await pouchRule(a) && !await pouchRule(b), 'both see the restriction lifted back at the port');
   await may(b, 'yes'); await ready(b); await people(a, 2, 'ready'); await asks(b);
   await a.tap(mode(1)); check(await says(b, /試し歩きに変わった。もう一度準備よしを押す/) && await none() && await b.locator('.co-sky').count() === 0, 'another mode: the same');
   await ready(b); await people(a, 2, 'ready'); check(await asks(b) === '', 'for a 試し歩き nobody is asked');
@@ -390,6 +394,7 @@ async function gate(check) {
   await b.tap('.dp-coop'); await b.waitForSelector('.co-entry'); await settled(b); await b.tap('.co-entry'); await people(b, 2); await people(a, 2);
   await cards(b, 1); await a.tap(GATE); check(await says(b, /遠凪環礁 ナギサが決める カードキー まとめ役の1枚で全員が渡れる/), 'the others see where it goes, and whose card pays for it', await text(b));
   check(await a.locator(GATE).getAttribute('aria-pressed') === 'true' && await a.locator(mode(1)).isDisabled() && /遠凪環礁は本番のみ。倒れて助けが間に合わなければ、装備を失う/.test(await text(a)) && /カードキー 1枚で全員が渡れる/.test(await text(a)), 'he sees that one card takes them all, and that nobody can try it out', await text(a));
+  check(/ポーチは持込専用/.test(await text(a)) && /ポーチは持込専用/.test(await text(b)), 'the crossing: both see that the pouch is for what they bring');
   await every(a, 'the crossing, as its leader has it', ALL); await every(b, 'the crossing, as a guest has it', ALL); await b.setViewportSize({ width: 390, height: 844 }); await a.setViewportSize({ width: 390, height: 844 });
   await asks(a); await asks(b); await ready(b); await a.waitForSelector(goes); check(await asks(b) === 'may atoll without a card' && await asks(a) === '', 'the guest is asked whether he comes along, and that costs him no card');
   // the card is gone while all wait for the sign: sold, or used on another device

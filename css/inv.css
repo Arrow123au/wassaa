@@ -266,7 +266,19 @@ button.is { padding: 0; font: inherit; color: inherit; text-align: left; cursor:
 .igw-ic svg { width: 13px; height: 13px; }
 .igw-pouch .igw-n { display: none; }
 .igw-pouch .igw-h { gap: 3px; }
+.inv-raid .igw-pouch .igw-h { flex-wrap: wrap; height: auto; }
 .igw-pouch .igw-l { font-size: 11px; }
+.igw-rule {
+  flex: none;
+  margin-left: auto;
+  padding: 0 3px;
+  color: var(--warn);
+  background: rgba(216, 192, 122, .09);
+  border-radius: 3px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 16px;
+}
 .igw-pouch .igw-ic svg { width: 12px; height: 12px; }
 .inv-hub .igw-pouch { min-width: 82px; }   /* two narrow cells: 「セーフポーチ」 must still fit */
 .inv-hub .inv-grids { column-gap: 8px; }
@@ -1273,6 +1285,11 @@ img:not([src]) { visibility: hidden; }   /* a picture still being drawn: browser
   .inv-raid .inv-hp b { font-size: 20px; }
   .inv-raid .inv-hp .inv-hp-l { line-height: 1.2; }
   .inv-root.inv-raid .inv-vit, .inv-root.inv-raid .inv-vit.bled { gap: 6px; padding-left: 6px; }
+}
+@media (max-width: 339px) {   /* make room for a seven-digit haul even while bleeding */
+  .inv-raid.port .inv-stats { gap: 5px; }
+  .inv-raid.port .inv-hp { flex-direction: column; align-items: center; gap: 0; }
+  .inv-raid.port .inv-hp b { font-size: 20px; }
 }
 @media (max-width: 339px), (max-width: 600px) and (orientation: landscape) {   /* the name of the filter in full; how many there are stands above the list */
   .inv-hub:not(.wide) .ist-t[data-a="filters"] { gap: 5px; margin-right: 0; padding: 0 8px; }
