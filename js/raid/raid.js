@@ -236,6 +236,7 @@ export class Raid {
       this.profile.inRaid.picked = shielded ? {} : this.picked;
     }
     this.startPouchUnits = unitCounts([this.player.inv.pouch]);
+    this.startPouchIssued = issuedUnits([this.player.inv.pouch]);
     this.startValue = this.carriedValue({ pouch: false }); // what is at stake (the safe pouch is never lost)
     if ((o.dev && o.dev.god) || this.trial) this.player.god = true;
     this.cam.x = this.player.x; this.cam.y = this.player.y;
@@ -335,30 +336,31 @@ export class Raid {
     const grids = this.playerGrids(true);
     const pouch = this.player && this.player.inv ? this.player.inv.pouch : null;
     const now = unitCounts(grids), inPouch = fieldPouch(pouch) ? new Map() : unitCounts([pouch]);
-    const all = allItems(grids), issued = issuedUnits(grids);
+    const all = allItems(grids), issued = issuedUnits(grids), pouchIssued = inPouch.size ? issuedUnits([pouch]) : inPouch;
+    const rise = (m, was, id) => (m.get(id) || 0) - (was.get(id) || 0);
     const list = [];
     let value = 0, lostValue = 0;
-    for (const [id, n] of now) {
-      const f = n - (this.startUnits.get(id) || 0);
+    for (const [id] of now) {
+      const f = rise(now, this.startUnits, id);
       if (f <= 0) continue;
       const d = def(id);
-      let unit;
-      if (d.stack || d.type === 'ammo') {
-        const paid = f - Math.max(0, (issued.get(id) || 0) - (this.startIssued.get(id) || 0));
-        unit = (i) => (i < paid ? d.value || 0 : 0);
-      } else {
-        // non-stack items differ (durability, uses): value the new instances first
-        const its = all.filter((it) => it.id === id).sort((a, b) => (this.startUids.has(a.u) ? 1 : 0) - (this.startUids.has(b.u) ? 1 : 0));
-        const vals = its.slice(0, f).map((it) => (it.issued ? 0 : bareValue(it)));
-        unit = (i) => vals[i] ?? (d.value || 0);
-      }
-      let v = 0;
-      for (let i = 0; i < f; i++) v += unit(i);
-      // Only at the port can an increase in the pouch include found units. Moving one's own key is not securing a new one.
-      const kept = Math.min(f, Math.max(0, (inPouch.get(id) || 0) - (this.startPouchUnits.get(id) || 0)));
       list.push({ id, n: f });
+      // Only at the port can an increase in the pouch include found units. Moving one's own key is not securing a new one.
+      const kept = rise(inPouch, this.startPouchUnits, id);
+      if (d.stack || d.type === 'ammo') {   // units for sale and issued ones are told apart, in the bags and in the pouch
+        const paid = Math.max(0, f - Math.max(0, rise(issued, this.startIssued, id)));
+        const safe = Math.min(paid, Math.max(0, kept - rise(pouchIssued, this.startPouchIssued, id)));
+        value += paid * (d.value || 0);
+        lostValue += (paid - safe) * (d.value || 0);
+        continue;
+      }
+      // non-stack items differ (durability, uses): value the new instances first
+      const its = all.filter((it) => it.id === id).sort((a, b) => (this.startUids.has(a.u) ? 1 : 0) - (this.startUids.has(b.u) ? 1 : 0));
+      const vals = its.slice(0, f).map((it) => (it.issued ? 0 : bareValue(it)));
+      let v = 0;
+      for (let i = 0; i < f; i++) v += vals[i] ?? (d.value || 0);
       value += v;
-      lostValue += f ? v * (f - kept) / f : 0;
+      lostValue += v * (f - Math.min(f, Math.max(0, kept))) / f;
     }
     return { list, value: Math.round(value), lostValue: Math.round(lostValue) };
   }

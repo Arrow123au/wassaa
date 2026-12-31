@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { TILE } from '../js/config.js';
 import { makeRng } from '../js/core/util.js';
 import { clearAll } from '../js/core/events.js';
+import { ITEMS } from '../js/data/items.js';
 import { MAPS } from '../js/data/maps.js';
 import { GameMap } from '../js/world/map.js';
 import { applyRaidResult, beginRaid, newProfile, sellPrice } from '../js/game/profile.js';
@@ -185,6 +186,29 @@ test('a lock inland is worth its tool: precious things, in a gun case and a medi
     assert.ok(mean(n.far) > mean(n.open) * 2 && mean(n.own) > 0.9, id + ' ' + JSON.stringify(n));
     assert.ok(n.near[1] > 0 && mean(n.near) < 0.12, id + ' ' + JSON.stringify(n));
   }
+});
+
+test('a 幻 find that stays in a box has its room there, whatever else lies in it', t => {
+  t.after(clearAll);
+  const r = new Raid({ mapDef: MAPS.cape, seed: 3 }), far = c => !c.door && Math.hypot(c.x - r.start[0], c.y - r.start[1]) >= 40 * TILE;
+  const myths = Object.values(ITEMS).filter(d => d.rarity === 6 && !d.story && d.map !== 'atoll').sort((a, b) => b.w * b.h - a.w * a.h);
+  let tried = 0;
+  for (const kind of ['crate', 'tool', 'med', 'file', 'safe', 'locker', 'weapon', 'body']) for (const lock of [true, false]) {
+    const c = r.containers.find(b => far(b) && b.kind === kind), was = c.lock, { w, h } = c.grid;
+    for (const d of myths.filter(d => Math.max(d.w, d.h) <= Math.max(w, h) && Math.min(d.w, d.h) <= Math.min(w, h) && (kind === 'weapon' || d.type !== 'weapon')).slice(0, 4)) {
+      const it = newItem(d.id), g = makeGrid(w, h, 'loot');
+      assert.ok(autoPlace(g, it));
+      const small = ['g_defib', 'g_vital', 'g_dish', 'j_bolts', 'bandage', 'v_lighter', 'j_tape', 'v_canned'];
+      for (const id of small) autoPlace(g, newItem(id));
+      c.grid.items = [...g.items.slice(1), g.items[0]];      // in the order it is searched, it comes last
+      c.lock = lock ? was || r.containers.find(b => b.lock && !b.door).lock : null;
+      stockDistrict(Object.assign(Object.create(r), { containers: [c], ground: [] }));
+      assert.ok(contents(c).includes(it), kind + (lock ? ' locked ' : ' open ') + d.id + ' ' + contents(c).map(x => x.id));
+      tried++;
+    }
+    c.lock = was;
+  }
+  assert.ok(tried > 30, tried + ' tried');
 });
 
 test('a hidden find in a box inland is of the kind this box may hold, not scrap', () => {

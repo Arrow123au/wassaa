@@ -522,7 +522,8 @@ class Session {
     const left = bags && old.g.items.length;
     if (dropped) this.msg(def(old).name + ' を足元に置いた' + (left ? '（中身入り）' : ''), 'info');
     else if (this.lootGrid && loc.grid !== this.lootGrid && this.lootGrid.items.some((e) => e.it === old)) {   // no room among his own things
-      this.msg(def(old).name + ' を' + ({ corpse: '遺体の所', ground: '足元' }[this.loot?.type] || '箱') + 'に置いた' + (left ? '（中身入り）' : ''), 'warn', 4);
+      const at = this.loot?.obj?.kind === 'body' ? 'corpse' : this.loot?.type;
+      this.msg(def(old).name + ' を' + ({ corpse: '遺体の所', ground: '足元' }[at] || '箱') + 'に置いた' + (left ? '（中身入り）' : ''), 'warn', 4);
     }
     else if (left) this.msg('入りきらない物は ' + def(old).name + ' に残した', 'warn');
     this.putOn(it);
@@ -654,13 +655,13 @@ class Session {
     return false;
   }
 
-  /** Loot → player: equip into an empty slot when it fits, else the carried grids (not the pouch). */
   /** The bags are full and yet a stack of the same goods has room in it: what was brought along and what was found stay apart. */
   apartWhy(it) {
     const d = def(it), open = (o) => o.id === it.id && !o.issued === !it.issued && (o.n || 1) < d.stack && fieldPouch(o) !== fieldPouch(it);
     return this.mode === 'raid' && d.stack && this.carriedGrids(false).some((g) => g.items.some((e) => open(e.it))) ? APART : '';
   }
 
+  /** Loot → player: equip into an empty slot when it fits, else the carried grids (not the pouch). */
   takeToPlayer(it, loc) {
     const slot = isGear(def(it)) ? this.emptySlotFor(it) : '';
     if (slot && this.equipTo(it, loc, slot)) return 'all';
@@ -707,13 +708,16 @@ class Session {
     return true;
   }
 
+  /** The reason that holds for everything left behind so far (`why`, null at first) and for `it` as well; '' when it is only the room. */
+  sameWhy(why, it) { const own = this.apartWhy(it) || ''; return why === null || why === own ? own : ''; }
+
   /** Take only compatible loose ammunition. Count rounds, including partial
    * stacks. The pouch, loaded weapons and the original item flags stay alone. */
   takeRounds() {
     const l = this.raid?.looting;
     if (!l || l !== this.loot || l.type !== 'corpse') return;
     const dest = this.carriedGrids(false);
-    let took = 0, left = 0, why = '';
+    let took = 0, left = 0, why = null;
     for (const it of fittingRounds(this.inv, l.grid)) {
       const loc = this.locate(it);
       if (loc?.grid !== l.grid) continue;
@@ -721,7 +725,7 @@ class Session {
       const rest = this.storeIn(it, loc, dest) === 'all' ? 0 : it.n;
       took += before - rest;
       left += rest;
-      if (rest) why ||= this.apartWhy(it);
+      if (rest) why = this.sameWhy(why, it);
     }
     if (!took) {
       App.sfx('ui_error');
@@ -744,12 +748,12 @@ class Session {
       if (it && (!onlyValuable || (isValuable(it) && !(it.issued && this.loot?.type === 'corpse')))) list.push(it);
     }
     if (!list.length) { this.msg(onlyValuable ? '貴重品は見当たらない' : '取れる物がない', 'info'); return; }
-    let moved = 0, left = 0, why = '';
+    let moved = 0, left = 0, why = null;
     for (const it of sortItems(list, 'cell')) {   // the dearest per cell first: when the bags are full, the least is left behind
       const loc = this.locate(it);
       if (!loc || this.ownerOf(loc) !== 'loot') continue;
       const r = this.takeToPlayer(it, loc);
-      if (r === 'all') moved++; else { left++; why ||= this.apartWhy(it); }
+      if (r === 'all') moved++; else { left++; why = this.sameWhy(why, it); }
     }
     if (moved) { this.moveSound(list[0]); if (moved > 1) App.sfx('pickup', { kind: 'cloth', delay: 0.12 }); } else App.sfx('ui_error');
     if (left) this.msg(moved ? moved + '点回収。入りきらない品がある' : why || '入りきらない', 'warn');
@@ -2767,6 +2771,7 @@ function refuse({ s, it, target: t }) {
   else if (t.msg) s.msg(t.msg, t.kind === 'store' ? 'info' : 'warn');
   else if (t.kind === 'slot') s.msg(s.slotShut(t.slot) || (slotAccepts(t.slot, it) ? '入れ替えられない' : t.slot === 'primary' && def(it).type === 'weapon' ? 'この銃はサブ武器にだけ装備できる' : 'そこには装備できない'), 'warn');
   else if (t.kind === 'cell') s.msg(refusal(t.grid, it) || t.mixed || 'そこには置けない', 'warn', 3.2);
+  else if (t.kind === 'store' && t.ok) s.msg(refusal(t.grid, it) || '入りきらない', 'warn', 3.2);
 }
 
 /** Finish (commit = drop at the current target) or cancel a drag. */

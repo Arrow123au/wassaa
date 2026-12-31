@@ -99,7 +99,7 @@ export function reservePane(s, gun) {
       const left = rounds.find(r => r.id === sel)?.bag;
       note.append(h('div', 'rs-next', '優先弾　' + (sel ? def(sel).name + (left ? '' : '（残りなし）') : '自動')));
     }
-    const hint = field ? '弾倉が空になったら優先弾を使う。手持ちになければ自動で選ぶ。指定はこの出撃だけ。'
+    const hint = field ? '弾倉が空か、入っている弾の予備がないとき、優先弾を使う。手持ちになければ自動で選ぶ。指定はこの出撃だけ。'
       : '「持つ」で倉庫から弾倉1つ分まで移す。セーフポーチには入れない。';
     const guide = h('p', 'rs-hint');
     guide.innerHTML = tx(hint);

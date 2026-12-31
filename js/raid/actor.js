@@ -470,10 +470,12 @@ export class Actor {
     }
     if (w.ld.n >= d.mag) { this.hint(raid, '弾倉は満タン', 'info'); return false; }
     if (!this.infiniteAmmo && this.ammoCount(d.caliber) <= 0) { this.hint(raid, '予備弾がない', 'warn'); return false; }
+    const next = this.infiniteAmmo ? w.ld.a : this.nextRound(w);
+    if (!this.infiniteAmmo && !next) { this.hint(raid, '込め直しても弾は増えない', 'info'); return false; }
     const quick = 1 + this.sk.load.reload, total = (d.reload || 2) * this.reloadMul * hands / this.rigReload / quick;
     if (id === 'shell') {                  // round after round; a pull of the trigger ends it (player.js)
       const open = TRAITS.shell.open * hands / quick, one = total / d.mag;
-      this.reload = { t: 0, total: open + one * (d.mag - w.ld.n), one, next: open + one };
+      this.reload = { t: 0, total: open + one * (d.mag - (next === w.ld.a ? w.ld.n : 0)), one, next: open + one };
     } else this.reload = { t: 0, total: total * (id === 'topup' && w.ld.n > 0 ? TRAITS.topup.k : 1) };
     if (this.half && this.half.w === w && raid.t - this.half.at < HALF_LOADED && !this.reload.one) this.reload.t = this.reload.total * this.half.share;
     this.half = null;
@@ -508,38 +510,38 @@ export class Actor {
     emit('reload', { a: this, phase: 'done' });
   }
 
-  /** Up to `most` rounds from the bags into the gun. Returns how many, -1 when there is nothing that fits. */
+  /**
+   * The round a reload puts into `w`: more of what is in it. When the gun is empty, or none of that is left in the bags, it is the one
+   * the player chose, or else the one there is most of; what is in the gun gives way only to more rounds. null: a reload would gain nothing.
+   */
+  nextRound(w) {
+    const { caliber, mag } = gunDef(w), grids = this.carriedGrids(), had = w.ld?.n || 0;
+    if (had && countItem(grids, w.ld.a) > 0) return w.ld.a;
+    const counts = new Map(), gains = (id) => Math.min(mag, counts.get(id) || 0) > had;
+    for (const it of allItems(grids)) { const d = def(it); if (d.type === 'ammo' && d.caliber === caliber) counts.set(it.id, (counts.get(it.id) || 0) + (it.n || 1)); }
+    const chosen = this.roundChoice?.get(w);
+    let best = null;
+    if (gains(chosen)) return chosen;
+    for (const [id, n] of counts) if (n > (counts.get(best) || 0)) best = id;
+    return gains(best) ? best : null;
+  }
+
+  /** Up to `most` rounds from the bags into the gun. Returns how many went in, -1 when there is nothing to gain. */
   feed(raid, w, most) {
-    const d = gunDef(w), had = (w.ld || (w.ld = { a: null, n: 0 })).n;
+    const d = gunDef(w), ld = w.ld || (w.ld = { a: null, n: 0 });
     if (this.infiniteAmmo) {
-      if (!w.ld.a) w.ld.a = defaultAmmo(d.caliber);
-      w.ld.n = Math.min(d.mag, had + most);
-    } else {
-      const grids = this.carriedGrids();
-      // Never dump a partly filled magazine to honour a preference.
-      // An empty gun, or one whose own rounds have run out, uses the chosen load while it is still in the bags.
-      const id = this.roundChoice?.get(w), want = id && def(id)?.caliber === d.caliber && countItem(grids, id) > 0 ? id : null;
-      let type = had ? w.ld.a : want;
-      if (!type || countItem(grids, type) === 0) {
-        // pick the most plentiful ammo of this caliber
-        let best = want, bestN = 0;
-        const counts = {};
-        const walk = (g) => { for (const e of g.items) { const ed = def(e.it); if (ed.type === 'ammo' && ed.caliber === d.caliber) counts[e.it.id] = (counts[e.it.id] || 0) + (e.it.n || 1); if (e.it.g) walk(e.it.g); } };
-        if (!best) {
-          for (const g of grids) walk(g);
-          for (const k in counts) if (counts[k] > bestN) { bestN = counts[k]; best = k; }
-        }
-        if (!best) return -1;
-        if (w.ld.n > 0 && w.ld.a && best !== w.ld.a) {
-          // unload old type back into the bags (or the ground)
-          for (let back; (back = unloadRounds(w));) if (!autoPlaceAny(grids, back)) raid.dropItem(back, this.x, this.y);
-        }
-        type = best;
-      }
-      loadRounds(w, grids, type, Math.min(most, d.mag - w.ld.n));   // free-issue rounds stay free issue in the magazine
-      this.refreshLoad();
+      const had = ld.n;
+      if (!ld.a) ld.a = defaultAmmo(d.caliber);
+      ld.n = Math.min(d.mag, had + most);
+      return ld.n - had;
     }
-    return w.ld.n - had;
+    const grids = this.carriedGrids(), type = this.nextRound(w);
+    if (!type) return -1;
+    // rounds of another kind go back into the bags (or onto the ground) first
+    if (w.ld.a !== type) for (let back; (back = unloadRounds(w));) if (!autoPlaceAny(grids, back)) raid.dropItem(back, this.x, this.y);
+    const put = loadRounds(w, grids, type, Math.min(most, d.mag - w.ld.n));   // free-issue rounds stay free issue in the magazine
+    this.refreshLoad();
+    return put;
   }
 
   /** Switch to the other weapon slot, or to a certain one: the one in hand stays, nothing happens then. */

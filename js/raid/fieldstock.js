@@ -213,6 +213,9 @@ function stockBox(raid, c, winner, reserved, seed, heaps) {
     } else if (rng.chance(refill)) goods.push(plain(it, kind, rng, coast, step, room => heaps.mid(g => cells(g) <= room && !goods.some(x => x.id === g.id))));
   }
   grid.items = [];
+  // A 幻 find that stayed comes before all else, as in loot.js: it may be large, and nothing else may take its room.
+  goods.sort((a, b) => (def(b).rarity === 6) - (def(a).rarity === 6));
+  if (goods.length && def(goods[0]).rarity === 6 && def(goods[0]).type !== 'weapon') autoPlace(grid, goods.shift());
   if (kind === 'weapon') arm(grid, goods);
   // Behind a lock what is precious goes in first; the everyday part of the roll takes the room that is left.
   const rest = goods.filter(it => kind !== 'weapon' || def(it).type !== 'weapon'), pocket = !['weapon', 'med', 'body'].includes(kind);

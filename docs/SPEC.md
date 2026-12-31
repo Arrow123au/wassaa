@@ -451,10 +451,13 @@ One named red district has one chance in 40 of a single legendary find among its
 Neither loose ground nor the extra search skill rerolls this prize. Other high-value finds are less frequent
 outside danger. Ordinary unlocked sites within 22 tiles of the entry at tier 1 or 2 favour modest supplies.
 Weapon cases still give a working gun and compatible ammunition. A locked site, a red zone or a distance of at least
-38 tiles from entry allows mid-priced regional replacements (rarity up to 3, 2,800–7,400 CR). Under these same
-conditions, crates, file cabinets, toolboxes, safes and lockers can receive additional single-cell local goods in
-free space. Never duplicate a present item or displace original contents. Behind locks, try twice at the port
-and refinery, three times at the shipyard, four at the cape (see SYSTEMS §6). These draws cannot award a legendary.
+38 tiles from entry allows mid-priced regional replacements (rarity up to 3, up to two cells, 2,600–7,400 CR per
+cell), all dealt from one shuffled heap per raid. Under these same conditions, crates, file cabinets, toolboxes, safes
+and lockers can receive additional local goods in free space, now and then one of rarity 4. Never duplicate a present
+item. Behind locks, try twice at the port and refinery, three times at the shipyard, four at the cape (see SYSTEMS §6).
+Behind an inland lock a legendary roll becomes a rarity 4 good of the same kind, and precious goods are placed before the
+everyday part of the roll, which takes the room that is left. A 幻 find that stays is always placed first. These draws
+cannot award a legendary.
 Workshop materials remain available inland. `node tools/landings.mjs 150 cape --wood` measures actual early sales from wooden crates.
 The atoll, enemies, special cards, scripted rewards, prices and the safe pouch retain their own rules.
 See `docs/SYSTEMS.md` §6 and §14.
@@ -695,8 +698,9 @@ Integration facts (core, already implemented):
   rounds separate. In port, choose a specific load, move up to one magazine from storage or highlight standard
   ammunition on a trader's shelf. The link never buys anything or draws rotating stock. Only the existing trader
   UI accepts payment. Transfers fill the rig, pockets and backpack, preserving the issued flag and partial stacks.
-- In a raid, `roundChoice` is local to the actor and keyed by the equipped gun instance. It applies when empty and
-  available. The usual selection handles a shortage. `aidChoice` names one carried medicine instance. Both
+- In a raid, `roundChoice` is local to the actor and keyed by the equipped gun instance. It applies when the gun is empty,
+  or when the bags hold no more of what is in it. The usual selection handles a shortage. Rounds in the gun give way only to
+  more of them (`Actor.nextRound`). `aidChoice` names one carried medicine instance. Both
   `healPick` and the body view prefer it only when it serves the most urgent need. Neither choice is persisted.
 - For corpses, `LootView` groups the same item instances by use. The list and packed view switch in place.
   `fittingRounds` selects loose stacks for the two equipped guns, main before secondary and ordinary before issued.

@@ -24,7 +24,7 @@ function setup(mode) {
   inv.primary = rifle(); inv.secondary = rifle();
   const p = new Actor({ kind: 'player', faction: 'runner', x: 0, y: 0, inv });
   p.giveBody();
-  if (mode === 'raid') s.raid = { player: p, onInventoryChanged() {}, dropItem() { assert.fail('unexpected ground drop'); } };
+  if (mode === 'raid') s.raid = { player: p, t: 0, emitNoise() {}, onInventoryChanged() {}, dropItem() { assert.fail('unexpected ground drop'); } };
   return { s, p, g: inv.primary, inv, stash: profile.stash };
 }
 function put(g, it) { assert.ok(autoPlace(g, it)); return it; }
@@ -139,6 +139,41 @@ test('a reload that has to empty the magazine itself takes the chosen load, not 
   g.ld = { a: FM, n: 5 };
   p.feed(s.raid, g, Infinity);
   assert.deepEqual([g.ld.a, g.ld.n], [FM, 8]);
+});
+
+test('what is in the gun gives way only to more rounds, and a gun loaded round by round is filled up with the new kind', () => {
+  const TR = 'a556_tr';
+  {
+    const { s, p, g, inv } = setup('raid');                 // 3 chosen rounds are no reason to put 29 others away: the full stack is
+    put(inv.pockets, ammo(AP, 3)); put(inv.pockets, ammo(TR, 50));
+    g.ld = { a: FM, n: magOf(g) - 1 };
+    assert.ok(preferRound(s, g, AP));
+    assert.equal(p.nextRound(g), TR);
+    assert.equal(p.feed(s.raid, g, Infinity), magOf(g));
+    assert.deepEqual([g.ld.a, g.ld.n, countItem([inv.pockets], FM)], [TR, magOf(g), magOf(g) - 1]);
+  }
+  {
+    const { s, p, g, inv } = setup('raid');                 // nothing to gain: nothing happens, and he is told at once
+    put(inv.pockets, ammo(AP, 3));
+    g.ld = { a: FM, n: magOf(g) - 1 };
+    p.weapons[p.wi] = g;
+    const said = [];
+    p.hint = (raid, msg) => said.push(msg);
+    assert.equal(p.startReload(s.raid), false);
+    assert.equal(p.feed(s.raid, g, Infinity), -1);
+    assert.deepEqual([g.ld.a, g.ld.n, countItem([inv.pockets], AP)], [FM, magOf(g) - 1, 3]);
+    assert.match(said.join(), /増えない/);
+  }
+  const { s, p, inv } = setup('raid'), gun = newItem('sg_mule');
+  p.weapons[p.wi] = gun; gun.ld = { a: 'a12_buck', n: 4 };
+  put(inv.pockets, newItem('a12_slug', { n: 10 }));
+  assert.ok(p.startReload(s.raid));
+  assert.ok(p.reload.one > 0);
+  const { total, next, one } = p.reload;
+  assert.ok(Math.abs(total - (next - one) - one * magOf(gun)) < 1e-9);          // time for the whole tube, not for the two missing ones
+  for (let i = 0; i < 20 && p.reload; i++) { p.reload.t = p.reload.next; p.feedOne(s.raid); }
+  assert.deepEqual([gun.ld.a, gun.ld.n], ['a12_slug', magOf(gun)]);
+  assert.deepEqual([countItem([inv.pockets], 'a12_slug'), countItem([inv.pockets], 'a12_buck')], [10 - magOf(gun), 4]);
 });
 
 test('aid shortcut respects urgency, selects the same dose in the body view and ignores empty hands', () => {
