@@ -488,4 +488,10 @@ export const PAGES = Object.freeze({
     TkXW neXW zYXW PRXW bLXW nFXW L-WW f4WW jyWW 3sWW DlWW vfWW 7ZWW XSWW LMWW _GWW T_VW -oQZ
     ouQZ WdQZ EjQZ OOQZ gXQZ 2CQZ EIQZ e3PZ o8PZ
   `),
+  // 海図の余白: 40 items
+  '!022': table(`
+    vr0a Tt0a H30a LL0a _S0a UlDG GrDG AkCG eqCG zd0G HU0G bp0G vn0G LH0G H9zG 32Xr D9Xr _cYr
+    TjYr OT2q 4N2q mH2q UA2q -61q Q01q fZ5E zX5E X34E Lt4E kEVE KOVE A5UE SDVE 0jVE ClVE hJe7
+    xPe7 dId7 FOd7 0ZR4
+  `),
 });

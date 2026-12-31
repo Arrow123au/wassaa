@@ -188,6 +188,14 @@ Each ordinary coast has three extra 5×5 floating vaults in water. The old map d
 
 The optional `flags.marks` string uses the same immutable four-character codes and compact pages as `dex`, with an independent cache. Missing marks default to the empty string. `setMarked(p, id, on)` acts on a kind at the hub and is idempotent. Never derive a discovery, a reward, or a search result for an unknown name from a mark. The marked chapter groups known and unknown entries and counts rarities within that list. Marks participate in the stash's needed filter. Automatic bulk sales omit marked goods. Intentional sales warn about marked goods, including loaded ammunition, attached parts and the contents of bags.
 
+#### 海図の余白
+
+The `soundings` catalogue adds 15 guns and 25 pieces of protective equipment. It uses the existing weapon families,
+traits, sockets, damage, weight, armour and shop rules. Nothing is automatically granted. The new 40-item chapter
+has a separate discovery page `!022` and two filters in 記録 → 図鑑. Its art is registered in `js/render/plates.js`.
+`node tools/stockcheck.mjs soundings --rows` reports the comparisons. The older chapter still has 1,000 items.
+No profile fields change. Existing discovery codes, item IDs, saves and prices stay valid.
+
 ### 3.2 Item instances (saved in profile; plain JSON)
 ```
 { u: 'uid', id: 'defId', n?: count (stackables), r?: 0|1 (rotated 90°), d?: durability (armor/helmet),

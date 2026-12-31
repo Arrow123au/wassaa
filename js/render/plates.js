@@ -21,3 +21,4 @@ import './ico_coastkit.js';
 import './ico_coastcases.js';
 import './ico_coastmarks.js';
 import './ico_coastwinter.js';
+import './ico_soundings.js';

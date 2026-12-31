@@ -115,18 +115,29 @@ export class Raid {
       if (c.vault) continue;   // separate draw after the rest of the map
       const kind = CHAR_TO_KIND[c.ch] || 'crate';
       const cd = CONTAINERS[kind] || { name: '箱', grid: [4, 3] };
-      const grid = makeGrid(cd.grid[0], cd.grid[1], 'loot');
       const tier = this.map.tierAt(c.tx, c.ty);
       const lock = lockAt(this.map.id, c.tx, c.ty);
-      let items = [];
-      try { items = rollContainer(kind, tier, rng, { map: this.map.id, locked: !!lock }) || []; } catch (e) { console.error(e); }
-      for (const it of items) autoPlace(grid, it);
-      // What is locked up is worth the trouble. On the ground a map has grown by nothing is locked: there every box holds def.goods finds
-      // on the average (1.4: one, and in four of ten boxes another), or the way out there would not pay.
-      const fresh = md.goods && md.core && (c.tx >= md.core[2] || c.ty >= md.core[3]);
-      if (fresh) for (let g = md.goods; g > 0; g--) autoPlace(grid, rollGoods(this.map.id, kind, rng, g));
-      else for (let i = lock ? 3 : 1; i > 0; i--) autoPlace(grid, rollGoods(this.map.id, kind, rng));
-      rng.shuffle(grid.items); // reveal order (search) is array order; packing put the big items first
+      const fill = (batch) => {
+        const grid = makeGrid(cd.grid[0], cd.grid[1], 'loot');
+        let items = [];
+        try { items = rollContainer(kind, tier, rng, { map: this.map.id, locked: !!lock, batch }) || []; } catch (e) { console.error(e); }
+        for (const it of items) autoPlace(grid, it);
+        // What is locked up is worth the trouble. On the ground a map has grown by nothing is locked: there every box holds def.goods finds
+        // on the average (1.4: one, and in four of ten boxes another), or the way out there would not pay.
+        const fresh = md.goods && md.core && (c.tx >= md.core[2] || c.ty >= md.core[3]);
+        if (fresh) for (let g = md.goods; g > 0; g--) autoPlace(grid, rollGoods(this.map.id, kind, rng, g));
+        else for (let i = lock ? 3 : 1; i > 0; i--) autoPlace(grid, rollGoods(this.map.id, kind, rng));
+        rng.shuffle(grid.items); // reveal order (search) is array order; packing put the big items first
+        return grid;
+      };
+      // A new article can change the number of rolls for fittings, cartridges
+      // and the final shuffle. Keep its actual crate, but let the next crate,
+      // patrols and landing use exactly the stream from before the shipment.
+      const restore = rng.checkpoint(), batch = {}, grid = fill(batch);
+      if (batch.changed) {
+        restore();
+        fill({ original: true });
+      }
       const box = searchable('c' + this.containers.length, kind, cd.name, c.tx, c.ty, grid, tier);
       if (lock) box.lock = { id: lock, open: false, share: 0 };
       this.containers.push(box);

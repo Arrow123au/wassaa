@@ -1,6 +1,6 @@
-# FOGLINE カタログ — how the 7,900 items are written and drawn
+# FOGLINE カタログ — how the 7,940 items are written and drawn
 
-The 1,670 additions of BETA 0.8, the 36 keys of the cape, the 1,500 of 潮の記憶, the 1,000 of 渡りの支度, the five of 遠凪環礁 and the 16 investigation finds of 鴎崎 live in `js/data/cat/*.js` (one line of text per item) and `js/render/ico_*.js` (their drawings).
+The 1,670 additions of BETA 0.8, the 36 keys of the cape, the 1,500 of 潮の記憶, the 1,000 of 渡りの支度, the five of 遠凪環礁, the 16 investigation finds of 鴎崎 and the 40 of 海図の余白 live in `js/data/cat/*.js` (one line of text per item) and `js/render/ico_*.js` (their drawings).
 `js/data/items.js` holds the 70 older ones and the other three of the cape (`ar_gannet`, `v_lens`, `v_logbook`), and merges everything into `ITEMS`.
 
 | module | items | id prefixes | drawings (form prefix) |
@@ -82,6 +82,28 @@ The twelve `key_quay_` ids and their drawings belong to `js/data/cat/quay.js` an
 | coastwinter | 279 | 51 mounts, 9 blades, 18 packs, 6 charts, 6 gauges, 3 cartons and 186 kits. Additional coastal stamps in `ico_coastwinter.js` |
 
 The four matching icon modules and `js/render/coastpaint.js` draw the silhouettes, hardware, tinted materials and markings. [Sample sheet](qa/coast-gallery.webp). A parcel must cost more and weigh more than what it contains. Each manifest is unique. Only eligible ordinary goods, no other sealed parcel, task unlock, voyage pass or restricted rarity may be packed. One gun, ammunition in its calibre and a matching part form a launch kit. Use `tests/coast.test.mjs` to exercise every manifest and `tests/coastfield.test.mjs` for raids.
+
+### 海図の余白 (40)
+
+`js/data/cat/soundings.js` adds 40 original items to the shared shelves and loot pools. Use the chapter filter in 記録 → 図鑑.
+Their new page is `!022`. Earlier numbers belong to other branches. Keep each page and the order of its existing codes
+intact during integration. All eight drawings are registered by `js/render/ico_soundings.js`. Each has five variants.
+The four ordinary maps and traders carry the shipment. The card-only atoll retains its old loot pool.
+In the field, each old ticket yields an equal share to each new ticket in the same tag, rarity and size class (see `pools.js`).
+A changed fixed box keeps its new contents. Its original draw is replayed only for the map RNG,
+so gun fittings and packing cannot shift later boxes or the landing.
+
+| ID range | Type | Count | Drawing | Rarity 1 / 2 / 3 / 4 / 5 |
+|---|---|---:|---|---|
+| `dmr_sc_01` … `ar_sc_15` | Five marksman rifles, ten rifles | 15 | `so_passage`, `so_bank`, `so_buoy` | 2 / 4 / 5 / 3 / 1 |
+| `vest_sc_16` … `vest_sc_25` | Body armour | 10 | `so_cape`, `so_keel` | 2 / 2 / 3 / 2 / 1 |
+| `helm_sc_26` … `helm_sc_35` | Helmets | 10 | `so_dome`, `so_visor` | 2 / 3 / 2 / 2 / 1 |
+| `rig_sc_36` … `rig_sc_40` | Armoured rigs | 5 | `so_frame` | 0 / 1 / 2 / 1 / 1 |
+
+Run `node tools/stockcheck.mjs soundings --rows` on the numeric draft, then again after writing and drawing.
+The five older quotas and their 1,000-item total are separate. Price bands use the other chapters as peers.
+`tests/soundings.test.mjs` checks sources, actual rotating stock, discovery codes, transfer and the filter.
+See [guns](qa/soundings-guns.png) and [gear](qa/soundings-gear.png) in two sizes.
 
 ### Registration
 
