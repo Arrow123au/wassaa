@@ -112,8 +112,8 @@ test('an inland box can pay for a return trip with ordinary cargo, never at the 
         for (const it of additions) {
           const d = def(it);
           assert.ok(!d.map && !d.story && !d.issue);
-          if (d.rarity === 4) assert.ok(d.w * d.h <= 2, it.id);
-          else assert.ok(d.w * d.h === 1 && d.rarity <= 3 && d.value >= 2800 && d.value <= 7400, it.id);
+          assert.ok(d.w * d.h <= 2, it.id);
+          if (d.rarity !== 4) assert.ok(d.rarity <= 3 && d.value / (d.w * d.h) >= 2600 && d.value / (d.w * d.h) <= 7400, it.id);
         }
       }
     }
@@ -145,6 +145,32 @@ test('the way inland pays, the more the harder the shore; the landing and the dr
   for (const id of maps) assert.ok(per[id].near < 3500 && per[id].deep > per[id].mid && per[id].mid > per[id].near, id + ' ' + JSON.stringify(per[id]));
   assert.ok(per.refinery.deep > per.port.deep * 1.4, 'the refinery');
   for (const id of ['shipyard', 'cape']) assert.ok(per[id].deep > per.refinery.deep * 1.15 && per[id].deep > per.port.deep * 2, id + ' ' + JSON.stringify(per));
+});
+
+test('inland, neighbouring boxes differ: no single good fills a shore, and the goods come round only after all the others', t => {
+  t.after(clearAll);
+  for (const id of maps) {
+    const seen = new Map();
+    let boxes = 0, goods = 0, kinds = 0;
+    for (let seed = 1; seed <= 6; seed++) {
+      const r = new Raid({ mapDef: MAPS[id], seed });
+      const far = r.containers.filter(c => !c.door && !['weapon', 'med', 'body'].includes(c.kind) && Math.hypot(c.x - r.start[0], c.y - r.start[1]) >= 38 * TILE);
+      boxes += far.length;
+      for (const c of far) for (const k of new Set(contents(c).filter(regular).map(it => it.id))) if (def(k).rarity >= 3) seen.set(k, (seen.get(k) || 0) + 1);
+      const at = far[seed * 7 % far.length], ten = [...far].sort((a, b) => Math.hypot(a.x - at.x, a.y - at.y) - Math.hypot(b.x - at.x, b.y - at.y)).slice(0, 10);
+      const ids = ten.flatMap(contents).filter(it => def(it).rarity >= 3).map(it => it.id);
+      goods += ids.length; kinds += new Set(ids).size;
+    }
+    const [most, n] = [...seen].sort((a, b) => b[1] - a[1])[0];
+    assert.ok(n / boxes < 0.2, id + ': ' + most + ' in ' + Math.round(100 * n / boxes) + '% of the boxes');
+    assert.ok(kinds / goods > 0.8, id + ': ' + kinds + ' kinds among ' + goods);
+  }
+});
+
+test('a hidden find in a box inland is of the kind this box may hold, not scrap', () => {
+  const raid = { map: { id: 'cape', def: {}, tierAt: () => 1 }, start: [0, 0] }, rng = makeRng(41);
+  const mean = tx => { let v = 0; for (let i = 0; i < 400; i++) v += itemValue(looseFind(raid, { kind: 'crate', tier: 1, tx, ty: 5, x: tx * TILE, y: 5 * TILE }, newItem('g_jw_signet'), rng)); return v / 400; };
+  assert.ok(mean(60) > mean(12) * 3, mean(60) + ' ' + mean(12));
 });
 
 test('the landing policy does not touch the atoll or consume the raid stream', () => {

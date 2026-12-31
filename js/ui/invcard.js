@@ -60,7 +60,7 @@ export function actionsOf(s, it, loc) {
   if (!raid && owner === 'stash') add('bags', 'バッグへ');
   if (!raid && owner === 'self' && !slot && !goods) add('quick', '倉庫へ');
   if (d.type === 'weapon' && it.ld && it.ld.n > 0 && it.ld.a) add('unload', '弾を抜く');
-  if (d.type === 'weapon' && (!raid || slot)) add('reserve', '対応弾を見る');
+  if (d.type === 'weapon' && (!raid || slot)) add('reserve', '対応弾');
   if (d.stack && (it.n || 1) > 1) add('split', '分割');
   if (!slot && d.w !== d.h) add('rotate', '回転');
   if (raid && !loot) add('drop', '捨てる');

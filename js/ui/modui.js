@@ -4,7 +4,7 @@
 import { ITEMS } from '../data/items.js';
 import { PART_SLOTS } from '../data/gunsys.js';
 import { def, itemWeight, magOf, wear } from '../game/itemutil.js';
-import { FIELD_SLOTS, gunDef, partFits, sockets } from '../game/gun.js';
+import { FIELD_SLOTS, gunDef, partFits, pouchFitIssue, sockets } from '../game/gun.js';
 import { factLine, factRows, gunBars, metres } from './itemfacts.js';
 import { rarOf } from './invlist.js';
 import { barRow } from './invcard.js';
@@ -38,7 +38,11 @@ export function partOptions(gun, slot, grids) {
       const d = def(it);
       if (d.type !== 'part' || d.slot !== slot) continue;
       const e = by.get(it.id);
-      if (e) { e.n++; continue; }
+      if (e) {
+        e.n++;
+        if (pouchFitIssue(gun, e.it) && !pouchFitIssue(gun, it)) { e.it = it; e.grid = grid; }   // a gun in the pouch takes only what was brought along
+        continue;
+      }
       if (partFits(gun, d)) by.set(it.id, { id: it.id, d, it, grid, n: 1, gain: 0 });
     }
   }

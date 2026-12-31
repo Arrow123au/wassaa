@@ -6,7 +6,7 @@ import { ITEMS } from '../js/data/items.js';
 import { SETS } from '../js/data/sets.js';
 import { TIDE } from '../js/data/tide.js';
 import { inDex } from '../js/game/dex.js';
-import { collect, craft, craftCheck, netCatch, RECIPES, stashCount } from '../js/game/hideout.js';
+import { collect, craft, craftCheck, MODULES, netCatch, RECIPES, stashCount, upgradeCheck } from '../js/game/hideout.js';
 import { autoPlace, makeGrid } from '../js/game/inventory.js';
 import { newItem } from '../js/game/itemutil.js';
 import { giveItems, migrate, newProfile, sellPrice } from '../js/game/profile.js';
@@ -22,6 +22,7 @@ const setup = (net = 3, bench = 3) => {
   return p;
 };
 const target = 'g_t_tool_awl';
+const hard = (d) => (d.rarity > 3 || !!d.map) && (d.type === 'valuable' || d.type === 'junk');       // what the net does not simply catch
 const reload = (p) => migrate(JSON.parse(JSON.stringify(p)));
 const refuses = (p, id, u, code) => {
   const before = JSON.stringify(p);
@@ -92,7 +93,8 @@ test('the one piece a collection still lacks may be legendary or belong to one s
     const p = setup(3, 0), [pay] = netCatch(p, makeRng(31));
     p.credits = d.value + 1000;
     p.sets = { [s.id]: rest.slice(1) };
-    assert.equal(salvageOffer(p, id), null, 'two are missing: ' + id);
+    const both = [d, ITEMS[rest[0]]].every((x) => hard(x) && x.rarity <= 5);
+    assert.equal(!!salvageOffer(p, id), both, 'two are missing: ' + id);
     p.sets = { [s.id]: rest };
     const o = salvageOffer(p, id);
     if (d.rarity > 5 || (d.type !== 'valuable' && d.type !== 'junk')) { assert.equal(o, null, id); continue; }
@@ -106,6 +108,41 @@ test('the one piece a collection still lacks may be legendary or belong to one s
     assert.equal(salvageOffer(p, id), null);
   }
   assert.deepEqual([legends, bound > 0], [9, true]);
+});
+
+test('two pieces of that kind can be had one after the other, a third or an ordinary one closes the way', () => {
+  const rarest = (s) => s.items.filter((id) => hard(ITEMS[id]) && ITEMS[id].rarity <= 5).sort((a, b) => !!ITEMS[b].map - !!ITEMS[a].map || ITEMS[b].rarity - ITEMS[a].rarity);
+  const pairs = SETS.filter((s) => rarest(s).length >= 2 && s.items.length > 3);
+  for (const [id, two] of [['bridge', 'g_sextant,g_siglamp'], ['tide_relay', 'g_t_sport_flag,g_t_sport_medal']]) assert.ok(pairs.some((s) => s.id === id && two.split(',').every((x) => s.items.includes(x))), id);
+  for (const s of pairs) {
+    const [a, b] = rarest(s), rest = s.items.filter((id) => id !== a && id !== b);
+    const p = setup(3, 0), tray = [...netCatch(p, makeRng(31)), ...netCatch(p, makeRng(32))];
+    p.credits = 400000;
+    p.sets = { [s.id]: rest.slice(1) };
+    assert.equal(salvageOffer(p, a), null, s.id + ': three are missing');
+    p.sets = { [s.id]: rest };
+    assert.equal(salvageOffer(p, a).left, 2);
+    assert.ok(exchangeCatch(p, a, salvageChoices(p, a)[0].u).ok, a);
+    assert.equal(salvageOffer(p, b).left, 1);
+    assert.ok(exchangeCatch(p, b, salvageChoices(p, b)[0].u).ok, b);
+    assert.ok(tray.length > 1);
+  }
+});
+
+test('the bar of gold for the largest safe pouch: only as the last thing missing, at the level that may build it', () => {
+  const costs = Object.values(MODULES).flatMap((m) => m.levels.flatMap((l) => l.items.map(([id, n]) => [id, n])));
+  for (const [id, n] of costs) assert.ok(ITEMS[id].rarity <= 4 || (n === 1 && ITEMS[id].type === 'valuable'), id + ': nobody could supply more than one');
+  const p = setup(3, 0), next = MODULES.safe.levels[2], gold = 'v_goldbar', [pay] = netCatch(p, makeRng(31));
+  p.hideout.safe = 2; p.level = next.minLevel; p.credits = 500000;
+  assert.equal(salvageOffer(p, gold), null, 'the other thing is missing too');
+  autoPlace(p.stash, newItem('v_fogvial'));
+  const o = salvageOffer(p, gold);
+  assert.deepEqual([o.kind, o.source, o.left, o.level, o.fee >= ITEMS[gold].value], ['build', 'safe', 1, 3, true]);
+  p.level = next.minLevel - 1; assert.equal(salvageOffer(p, gold), null); p.level = next.minLevel;
+  p.hideout.net = 2; refuses(p, gold, pay.u, 'level'); p.hideout.net = 3;
+  assert.ok(exchangeCatch(p, gold, pay.u).ok);
+  assert.equal(salvageOffer(p, gold), null);
+  assert.ok(upgradeCheck(p, 'safe').ok);
 });
 
 test('one exact catch and the quoted fee buy one shortage, the saved result can be crafted', () => {

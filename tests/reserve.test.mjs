@@ -121,6 +121,26 @@ test('a field choice belongs to one gun, loads only when empty and falls back wi
   assert.ok(!('roundChoice' in g));
 });
 
+test('a reload that has to empty the magazine itself takes the chosen load, not the most plentiful', () => {
+  const TR = 'a556_tr';
+  for (const chosen of [true, false]) {
+    const { s, p, g, inv } = setup('raid');
+    put(inv.pockets, ammo(AP, 30)); put(inv.pockets, ammo(TR, 50));
+    g.ld = { a: FM, n: 5 };
+    if (chosen) assert.ok(preferRound(s, g, AP));
+    p.feed(s.raid, g, Infinity);
+    assert.deepEqual([g.ld.a, g.ld.n], [chosen ? AP : TR, magOf(g)]);
+    assert.equal(countItem([inv.pockets], FM), 5);
+    assert.equal(countItem([inv.pockets], AP) + countItem([inv.pockets], TR), 80 - magOf(g));
+  }
+  const { s, p, g, inv } = setup('raid');                 // while its own rounds last, the magazine is only topped up
+  put(inv.pockets, ammo(AP, 30)); put(inv.pockets, ammo(FM, 3));
+  assert.ok(preferRound(s, g, AP));
+  g.ld = { a: FM, n: 5 };
+  p.feed(s.raid, g, Infinity);
+  assert.deepEqual([g.ld.a, g.ld.n], [FM, 8]);
+});
+
 test('aid shortcut respects urgency, selects the same dose in the body view and ignores empty hands', () => {
   const { p, inv, s } = setup('raid');
   const ordinary = put(inv.pockets, newItem('bandage'));

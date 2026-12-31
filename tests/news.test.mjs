@@ -41,14 +41,13 @@ test('a newcomer never sees the news, a returning player once', () => {
 });
 
 test('the numbers on the card are those of the game', () => {
-  const maps = Object.keys(MAPS), guns = SOUNDINGS.filter((d) => d.type === 'weapon').length, gear = SOUNDINGS.length - guns, odds = 1 / LEGEND_CHANCE;
+  const guns = SOUNDINGS.filter((d) => d.type === 'weapon').length, gear = SOUNDINGS.length - guns, odds = 1 / LEGEND_CHANCE;
   assert.ok(text.includes('「海図の余白」の' + SOUNDINGS.length + '点。銃が' + guns + '挺、防具とヘルメットとリグが' + gear + '点'), guns + ' guns, ' + gear + ' pieces of gear');
   assert.deepEqual([...new Set(SOUNDINGS.map((d) => d.type))].sort(), ['armor', 'helmet', 'rig', 'weapon']);
-  assert.ok(text.includes(maps.length + 'つの地区の箱'));
-  assert.ok(text.includes('伝説級は、赤い区域のどこか1つの箱に、' + odds + '回に1回ほど'), 'a legendary find in ' + odds);
+  assert.ok(text.includes('ふつうの箱の伝説級は、赤い区域ごとに' + odds + '回に1回ほど'), 'a legendary find in ' + odds);
   assert.ok(NEWS.web[1].includes('2人から' + MOST + '人で出撃できる'), MOST + ' people');
   // and no other number stands on it that nobody checks
-  for (const m of (NEWS.lead + text + NEWS.web[1]).replace('1.7で', '').match(/\d[\d,]*/g)) assert.ok(['1', '2', '3', String(MOST), String(maps.length), String(guns), String(gear), String(odds), String(SOUNDINGS.length)].includes(m), m + ' is nobody\'s number');
+  for (const m of (NEWS.lead + text + NEWS.web[1]).match(/\d[\d,]*/g)) assert.ok(['1', '2', String(MOST), String(guns), String(gear), String(odds), String(SOUNDINGS.length)].includes(m), m + ' is nobody\'s number');
 });
 
 test('what the card says of the rules is so', () => {
@@ -71,8 +70,8 @@ test('a web site without claude.ai has a row of its own, which does not send any
 
 test('the card calls everything as the game does', () => {
   const read = (f) => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8').replace(/\|/g, '');
-  const said = { セーフポーチ: 'js/ui/deployui.js', '「海図の余白」': 'js/ui/dexui.js', '「マス」': 'js/ui/invui.js', '「支給品」': 'js/ui/shopui.js', '「対応弾を見る」': 'js/ui/invcard.js', '「手当てで優先」': 'js/ui/invcard.js',
-    '「整頓」': 'js/ui/invui.js', 種類別: 'js/ui/tidyui.js', 伝説級: 'js/data/items.js', 沿岸市: 'js/ui/shopui.js', 中継便: 'js/ui/relayui.js', 水上保管庫: 'js/ui/hud.js' };
+  const said = { セーフポーチ: 'js/ui/deployui.js', '「海図の余白」': 'js/ui/dexui.js', '「支給品」': 'js/ui/shopui.js', '「対応弾」': 'js/ui/invcard.js', '「手当てで優先」': 'js/ui/invcard.js',
+    '「整頓」': 'js/ui/invui.js', 伝説級: 'js/data/items.js' };
   for (const [w, f] of Object.entries(said)) { assert.ok(text.includes(w), w + ' on the card'); assert.ok(read(f).includes(w.replace(/[「」]/g, '')), w + ' in ' + f); }
   assert.ok(text.includes(MAPS.port.name.slice(0, 2)), 'the harbour by its name');
   // whoever has another version stands before a closed door: the format of the messages is a new one

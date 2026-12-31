@@ -13,7 +13,7 @@ const pic = (d) => '<span class="sv-pic r' + d.rarity + '">' + itemImg(d, false,
 const cost = (n) => '<b class="num">' + fmt(n) + ' CR</b>';
 const note = (s) => '<p class="sv-note">' + tx(s) + '</p>';
 const filters = { all: 'すべて', craft: '作業台', set: '収集' };
-const reason = (o) => ph(o.kind === 'set' ? '収集' : '作業台') + '　' + nm(o.title);
+const reason = (o) => ph({ set: '収集', craft: '作業台', build: '設備' }[o.kind]) + '　' + nm(o.title);
 const change = (k, on) => '<button type="button" data-act="filter" data-k="' + k + '" aria-pressed="' + (on === k) + '">' + ph(filters[k]) + '</button>';
 
 function list(offers, lv, filter, tray) {
@@ -30,7 +30,7 @@ function list(offers, lv, filter, tray) {
     (tray.length ? note('漂着物1点とCRを使う。倉庫に足りない品を選ぼう。')
       : note('トレイは空。2分以上の出撃で網にかかった品を、回収前に交換できる。')) +
     (rows.length ? '<div class="sv-list">' + rows.map(item).join('') + '</div>' : '<p class="sv-empty">' + ph('いま交換できる品はない') + '</p>') +
-    note('作業台で使う材料と、1点以上集めた収集が対象。網のレベルが上がると、交換できる品が増える。残り1点の収集なら、Lv 3 で伝説級や地区限定の品も交換できる。幻の品は出ない。') + '</div>';
+    note('作業台で使う材料と、1点以上集めた収集が対象。網のレベルが上がると、交換できる品が増える。Lv 3 では、収集や設備の強化にあと1点だけ足りない、伝説級や地区限定の品も交換できる。幻の品は出ない。') + '</div>';
 }
 
 function detail(p, offer, lv, chosen) {
@@ -115,7 +115,7 @@ export async function openSalvage(ctx, id = '') {
   // the row the offer named, even when it moved. When browsing the net, stay by the tray.
   ctx.header();
   if (id && id === r.id) {
-    if (r.offer.kind === 'craft') ctx.goTab('hideout', { id: r.offer.source });
+    if (r.offer.kind !== 'set') ctx.goTab('hideout', { id: r.offer.source });
     else ctx.goTab('records', { view: 'sets', set: r.offer.source });
   } else ctx.rerender();
 }

@@ -72,6 +72,7 @@ const DIR_8 = ['右', '右下', '下', '左下', '左', '左上', '上', '右上
 const pouchReason = it => def(it).parcel ? 'セーフポーチに入らない品が入っている' : def(it).rarity === 7 ? '秘宝級はセーフポーチに入らない' : 'メイン武器とアーマーはセーフポーチに入らない';
 const ISSUED_NO = '支給品とはまとめられない';   // inventory.js stacksWith
 const PILE_NO = '絞り込みを外すと、好きな場所に置ける';
+const APART = '持ち込んだ物と戦利品は別々にしまう';   // inventory.js stacksWith, pouch.js
 const FULL_BAG = '中身の入ったバッグは、ほかの入れ物に入らない。先に中身を出す';
 /** Why `it` never goes into the grid g, whatever room there is ('' = only the room is missing). */
 function refusal(g, it) {
@@ -520,6 +521,9 @@ class Session {
     if (!bags) this.attachSlot(slot, it);
     const left = bags && old.g.items.length;
     if (dropped) this.msg(def(old).name + ' を足元に置いた' + (left ? '（中身入り）' : ''), 'info');
+    else if (this.lootGrid && loc.grid !== this.lootGrid && this.lootGrid.items.some((e) => e.it === old)) {   // no room among his own things
+      this.msg(def(old).name + ' を' + ({ corpse: '遺体の所', ground: '足元' }[this.loot?.type] || '箱') + 'に置いた' + (left ? '（中身入り）' : ''), 'warn', 4);
+    }
     else if (left) this.msg('入りきらない物は ' + def(old).name + ' に残した', 'warn');
     this.putOn(it);
     return true;
@@ -615,6 +619,7 @@ class Session {
     if (this.mode === 'raid') {
       if (owner === 'loot') {
         res = this.takeToPlayer(it, loc);
+        if (!res) fail = this.apartWhy(it) || fail;
       } else if (loc.kind === 'slot') {
         res = this.storeIn(it, loc, this.carriedGrids(false));
         if (!res && this.lootGrid) res = this.storeIn(it, loc, [this.lootGrid]);
@@ -650,6 +655,12 @@ class Session {
   }
 
   /** Loot → player: equip into an empty slot when it fits, else the carried grids (not the pouch). */
+  /** The bags are full and yet a stack of the same goods has room in it: what was brought along and what was found stay apart. */
+  apartWhy(it) {
+    const d = def(it), open = (o) => o.id === it.id && !o.issued === !it.issued && (o.n || 1) < d.stack && fieldPouch(o) !== fieldPouch(it);
+    return this.mode === 'raid' && d.stack && this.carriedGrids(false).some((g) => g.items.some((e) => open(e.it))) ? APART : '';
+  }
+
   takeToPlayer(it, loc) {
     const slot = isGear(def(it)) ? this.emptySlotFor(it) : '';
     if (slot && this.equipTo(it, loc, slot)) return 'all';
@@ -702,7 +713,7 @@ class Session {
     const l = this.raid?.looting;
     if (!l || l !== this.loot || l.type !== 'corpse') return;
     const dest = this.carriedGrids(false);
-    let took = 0, left = 0;
+    let took = 0, left = 0, why = '';
     for (const it of fittingRounds(this.inv, l.grid)) {
       const loc = this.locate(it);
       if (loc?.grid !== l.grid) continue;
@@ -710,10 +721,11 @@ class Session {
       const rest = this.storeIn(it, loc, dest) === 'all' ? 0 : it.n;
       took += before - rest;
       left += rest;
+      if (rest) why ||= this.apartWhy(it);
     }
     if (!took) {
       App.sfx('ui_error');
-      this.msg(left ? '弾をしまう場所がない' : '手持ちの銃に合う弾がない', 'warn');
+      this.msg(left ? why || '弾をしまう場所がない' : '手持ちの銃に合う弾がない', 'warn');
       return;
     }
     App.sfx('pickup', { kind: 'ammo' });
@@ -732,15 +744,15 @@ class Session {
       if (it && (!onlyValuable || (isValuable(it) && !(it.issued && this.loot?.type === 'corpse')))) list.push(it);
     }
     if (!list.length) { this.msg(onlyValuable ? '貴重品は見当たらない' : '取れる物がない', 'info'); return; }
-    let moved = 0, left = 0;
+    let moved = 0, left = 0, why = '';
     for (const it of sortItems(list, 'cell')) {   // the dearest per cell first: when the bags are full, the least is left behind
       const loc = this.locate(it);
       if (!loc || this.ownerOf(loc) !== 'loot') continue;
       const r = this.takeToPlayer(it, loc);
-      if (r === 'all') moved++; else left++;
+      if (r === 'all') moved++; else { left++; why ||= this.apartWhy(it); }
     }
     if (moved) { this.moveSound(list[0]); if (moved > 1) App.sfx('pickup', { kind: 'cloth', delay: 0.12 }); } else App.sfx('ui_error');
-    if (left) this.msg(moved ? moved + '点回収。入りきらない品がある' : '入りきらない', 'warn');
+    if (left) this.msg(moved ? moved + '点回収。入りきらない品がある' : why || '入りきらない', 'warn');
     else this.msg(moved + '点回収した', 'good');
     this.changed();
   }
@@ -2659,7 +2671,7 @@ function hitTest(d) {
       }
       if (dd.stack && own.it.id === it.id) {
         if (!own.it.issued !== !it.issued) mixed = ISSUED_NO;
-        else if (fieldPouch(own.it) !== fieldPouch(it)) mixed = '持ち込んだ物と戦利品は別々にしまう';
+        else if (fieldPouch(own.it) !== fieldPouch(it)) mixed = APART;
       }
       if (own.it.g) {
         let okb = d.bagCache.get(own.it);
@@ -2678,7 +2690,7 @@ function hitTest(d) {
       }
     }
   }
-  if (v.real) { v.hideHl(); d.target = { kind: 'store', grid: v.real, ok: d.loc.grid !== v.real, msg: PILE_NO }; return; }
+  if (v.real) { v.hideHl(); d.target = { kind: 'store', grid: v.real, ok: d.loc.grid !== v.real, msg: v === s.lootView ? '' : PILE_NO }; return; }
   let x = Math.round((left - tg.gl) / c), y = Math.round((top - tg.gt) / c);
   if (w <= g.w) x = Math.max(0, Math.min(g.w - w, x));
   if (hh <= g.h) y = Math.max(0, Math.min(g.h - hh, y));

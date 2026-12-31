@@ -2,7 +2,8 @@
 
 > BETA 1.8 海図の余白: outside 霧浜 the safe pouch takes only what was brought along (`js/game/pouch.js`); boxes near the landing hold everyday goods and
 > what is worth carrying lies inland, more of it the harder the shore, with one legendary draw per red district (`js/raid/fieldstock.js`); forty pieces of equipment;
-> the belongings of a fallen enemy as a list, rounds that fit, the tidying of the stash. Maps, enemies and the atoll are those of 1.7. Wire format 5.
+> the belongings of a fallen enemy as a list, rounds that fit, the tidying of the stash. Maps and enemies are those of 1.7, on the atoll
+> too (the rule of the safe pouch holds there as well). Wire format 5.
 >
 > BETA 1.7 沿岸市と図書船: 3,558 goods of ten new uses in a market of their own (sealed boxes, close-combat tools, launchers, inserts, special packs, survey tools),
 > courier runs from box to box with letters as the reward, twelve floating vaults, thirty treasures of the coast, the investigations of the cape, sixteen more jobs, and
@@ -928,7 +929,7 @@ completed jobs; bag contents count too. After delivery, there is no task warning
   main gun (a lone sidearm counts as the main gun) and one of a second gun, pooled per caliber. The target is at most
   one common stack, or eight rounds for 86 / 127. Only a shortfall becomes free issue (`issued`), never reducing
   original quantities or their value. A repeated death after a world handover reuses `info.remains`.
-- In a shared raid, `died.stock` (24 bits, protocol 4) records charges left at death in the original medicines
+- In a shared raid, `died.stock` (24 bits, protocol 5) records charges left at death in the original medicines
   and throwables. A host change or a missed throw can make these differ locally. The original gear determines
   the allowed range. Reports can precede or follow the world state and only correct items still on that body.
   Local pickups do not change what a new host reports, and a repeated report never refills a looted slot.
@@ -1400,10 +1401,12 @@ a hand-in, reloading and the chapter filters. The full gallery uses a separate f
 - `salvageOffers(p)` returns one row per missing item in unlocked recipes or collections already started.
   A collection starts when at least one piece is available in storage or handed in. Completed sets stop asking.
   Only ordinary junk and valuables up to rarity 3 are eligible. Regional and story goods are excluded.
-  One exception: the single piece a collection still lacks (`left` 1) may be of rarity 4 or 5 or bound to one shore, at net Lv 3 (`NET_FULL`).
-  Never one of rarity 6. Since 1.8 a legendary good is drawn once per red district, and nine of the 38 collections ask for one.
+  One exception, at net Lv 3 (`NET_FULL`): what is left at the very end may be of rarity 4 or 5 or bound to one shore, never of rarity 6.
+  That is the single piece a collection still lacks (`left` 1), its last two when both are of this kind, or the one thing the next level of
+  a module lacks (`kind` `build`, once `minLevel` is reached). Since 1.8 a legendary good is drawn once per red district, and nine of the
+  38 collections and the third level of the safe ask for one.
   A net can fulfil requests up to its current level. The list also shows requests requiring upgrades.
-- A row carries its `source` (recipe or set), `kind`, `title`, material `id`, required `level`, `fee` and
+- A row carries its `source` (recipe, set or module), `kind` (`craft`, `set`, `build`), `title`, material `id`, required `level`, `fee` and
   `left` (total missing units, ignoring credits). The nearest goal wins if the same item appears more than once.
   Only stash inventory pays recipes or collections. Stored bags count, free-issue items do not.
 - `exchangeCatch(p, id, u)` rechecks live eligibility, the unique tray uid, the fee and stash space before

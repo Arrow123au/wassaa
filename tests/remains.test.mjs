@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { clearAll } from '../js/core/events.js';
 import { ITEMS } from '../js/data/items.js';
 import { ammoFor } from '../js/data/loot.js';
-import { DESTINATIONS } from '../js/data/maps.js';
+import { DESTINATIONS, MAPS } from '../js/data/maps.js';
 import { allItems, autoPlace, canPlace, loadRounds, makeGrid, removeItem, unloadRounds } from '../js/game/inventory.js';
 import { def, issuedRounds, magOf, newItem } from '../js/game/itemutil.js';
 import { newProfile, sellPrice } from '../js/game/profile.js';
@@ -70,6 +70,25 @@ test('spare rounds still have no sale value after loading and unloading, includi
   assert.ok(extra.issued && extra.n === 21);
   assert.equal(sellPrice(extra, p), 0);
   assert.equal(count(g, '556'), 30);
+});
+
+test('issued rounds are no loot: nothing in the value, the list still names them, paid finds count in full', () => {
+  const p = newProfile(), id = 'a556_fmj', FMJ = def({ id }).value;
+  Object.assign(p.flags, { tutorial: false, map: 'port' });
+  p.loadout.primary = newItem('ar_kestrel', { ld: { a: id, n: 20 } });
+  p.loadout.pockets.items = [];
+  const raid = new Raid({ mapDef: MAPS.port, seed: 5, profile: p, inv: p.loadout }), { inv } = raid.player, w = inv.primary;
+  assert.equal(raid.foundLoot().value, 0);
+  assert.ok(autoPlace(inv.pockets, ammo(id, 40, true)));
+  assert.deepEqual(raid.foundLoot(), { list: [{ id, n: 40 }], value: 0, lostValue: 0 });
+  assert.ok(autoPlace(inv.pockets, ammo(id, 6)));
+  assert.equal(raid.foundLoot().value, 6 * FMJ);
+  assert.equal(loadRounds(w, [inv.pockets], id, 10), 10);       // whichever go into the magazine
+  assert.equal(raid.foundLoot().value, 6 * FMJ);
+  w.ld.n -= 30;                                                // thirty fired: twenty brought, ten found
+  assert.ok(raid.foundLoot().value <= 6 * FMJ);
+  raid.end('extracted');
+  assert.equal(raid.result.lootValue, raid.foundLoot().value);
 });
 
 test('the matching list follows the two equipped calibers, puts ordinary stacks first and never empties other guns', () => {

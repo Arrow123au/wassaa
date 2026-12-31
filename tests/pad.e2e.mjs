@@ -285,6 +285,9 @@ async function play(P) {
     r.openLoot({ type: 'corpse', obj: { x: p.x, y: p.y }, grid: g, name: '遺体' });
   });
   const list = await until(() => !!document.querySelector('.il-list .ii.fits'));
+  const looked = await P.press('.il-list .ii:not(.fits)', 250) && await ev(() => !!document.activeElement.closest('.icard'));
+  await hit('circle', 250);
+  check('raid: from the card of an item the ring goes back to this item, not to the top of the list', looked && await ev(() => document.activeElement.matches('.il-list .ii:not(.fits)')), looked);
   const squares = await P.press('.il-view', 200) && await ev(() => !document.querySelector('.il-list'));
   const rows = await P.press('.il-view', 200) && await ev(() => !!document.querySelector('.il-list .ii.fits'));
   const rounds = await P.press('.il-ammo', 250) && await ev(() => {

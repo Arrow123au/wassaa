@@ -517,16 +517,18 @@ export class Actor {
     } else {
       const grids = this.carriedGrids();
       // Never dump a partly filled magazine to honour a preference.
-      // An empty gun uses the chosen load only while it is still in the bags.
-      const want = !had && this.roundChoice?.get(w);
-      let type = had ? w.ld.a : want && def(want)?.caliber === d.caliber ? want : null;
+      // An empty gun, or one whose own rounds have run out, uses the chosen load while it is still in the bags.
+      const id = this.roundChoice?.get(w), want = id && def(id)?.caliber === d.caliber && countItem(grids, id) > 0 ? id : null;
+      let type = had ? w.ld.a : want;
       if (!type || countItem(grids, type) === 0) {
         // pick the most plentiful ammo of this caliber
-        let best = null, bestN = 0;
+        let best = want, bestN = 0;
         const counts = {};
         const walk = (g) => { for (const e of g.items) { const ed = def(e.it); if (ed.type === 'ammo' && ed.caliber === d.caliber) counts[e.it.id] = (counts[e.it.id] || 0) + (e.it.n || 1); if (e.it.g) walk(e.it.g); } };
-        for (const g of grids) walk(g);
-        for (const k in counts) if (counts[k] > bestN) { bestN = counts[k]; best = k; }
+        if (!best) {
+          for (const g of grids) walk(g);
+          for (const k in counts) if (counts[k] > bestN) { bestN = counts[k]; best = k; }
+        }
         if (!best) return -1;
         if (w.ld.n > 0 && w.ld.a && best !== w.ld.a) {
           // unload old type back into the bags (or the ground)

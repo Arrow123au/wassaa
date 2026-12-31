@@ -309,6 +309,17 @@ export function unitCounts(grids) {
   return m;
 }
 
+/** Of those units, the ones that belong to nobody: issued pieces and stacks, and issued rounds in a magazine. */
+export function issuedUnits(grids) {
+  const m = new Map();
+  const add = (id, n) => { if (n > 0) m.set(id, (m.get(id) || 0) + n); };
+  for (const it of allItems(grids.filter(Boolean))) {
+    if (it.issued) add(it.id, def(it).stack ? (it.n || 1) : 1);
+    if (it.ld) add(it.ld.a, issuedRounds(it));
+  }
+  return m;
+}
+
 const SORT_ORDER = { weapon: 0, part: 1, armor: 2, helmet: 3, aux: 4, backpack: 5, rig: 6, throw: 7, med: 8, food: 9, ammo: 10, tool: 11, key: 12, valuable: 13, junk: 14 };
 
 /**

@@ -251,6 +251,8 @@ function firstIn(s, all) {
     return all.find((e) => !/close$/.test(e.dataset.a || '')) || null;
   }
   if (s.mode !== 'raid') return null;
+  const at = document.activeElement;                                          // back from a card: the thing that was looked at
+  if (at && itemOf(at) && all.includes(at)) return at;
   const loot = all.filter((e) => s.lootCol.contains(e)), got = loot.find(itemOf), dark = !got && s.lootGrid && [...s.lootCol.querySelectorAll('.iq')].find(visible);
   if (dark) awaited = s;
   return got || dark || (s.lootGrid && loot.find((e) => !e.disabled)) || all.find((e) => itemOf(e) && s.carriedBox.contains(e)) || all.find(itemOf) || null;

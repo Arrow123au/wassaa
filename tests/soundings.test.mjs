@@ -23,6 +23,9 @@ test('eight series of five, with distinct use, prices and discovery codes', () =
   assert.deepEqual(check('soundings'), []);
   assert.deepEqual(PAGES['!022'], ids.map(dexCode));
   for (const field of ['id', 'name', 'short', 'desc']) assert.equal(new Set(S.map(d => d[field])).size, 40, field);
+  // two guns with one label could not be told apart in the stash
+  const guns = Object.values(ITEMS).filter(d => d.type === 'weapon').map(d => d.short);
+  assert.deepEqual(guns.filter((n, i) => guns.indexOf(n) !== i), []);
   assert.equal(new Set(S.map(d => d.tr).filter(Boolean)).size, 15);
   const tags = new Map();
   for (const d of S) {

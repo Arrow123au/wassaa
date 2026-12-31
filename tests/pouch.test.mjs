@@ -9,10 +9,12 @@ import { ensureHideout } from '../js/game/hideout.js';
 import { depart, spendPass } from '../js/game/intel.js';
 import { allowedIn, autoPlace, autoPlaceAny, canPlace, countItem, findSpace, loadRounds, makeGrid, mergeStack, moveUnits,
   removeItem, sortGrid, splitStack, stacksWith, unloadRounds } from '../js/game/inventory.js';
-import { newItem } from '../js/game/itemutil.js';
+import { def, newItem } from '../js/game/itemutil.js';
 import { applyRaidResult, emptyLoadout, migrate, newProfile, recoverInterruptedRaid, sell, sellPrice } from '../js/game/profile.js';
 import { partyRaid } from '../js/net/coraid.js';
 import { Raid } from '../js/raid/raid.js';
+import { __invTest } from '../js/ui/invui.js';
+import { partOptions } from '../js/ui/modui.js';
 
 const put = (g, it) => { assert.equal(autoPlace(g, it), true, it.id); return it; };
 function runner(safe = 0) {
@@ -330,4 +332,53 @@ test('an interrupted raid counts a carried part kept on another pistol, and leav
   put(port.pouch, newItem(silencer));
   port.r.onInventoryChanged();
   assert.equal(insurance(port, 'interrupted'), silencer);
+});
+
+test('the bench offers the brought part for a gun in the safe, wherever a found one of the same kind lies', () => {
+  const p = runner(3), { pouch, pockets } = p.loadout;
+  const w = put(pouch, newItem('pistol_hound')), own = put(pockets, newItem(silencer)), r = start(p, 'refinery');
+  const bag = makeGrid(3, 3, 'bp'), found = put(bag, newItem(silencer));
+  const [one, ...more] = partOptions(w, 'mz', [bag, pockets, pouch]);
+  assert.ok(!more.length && one.it === own && one.grid === pockets && one.n === 2);
+  assert.ok(fitPart(w, one.it, one.grid, [bag, pockets, pouch], { raid: true }).ok);
+  assert.ok(removeItem(pouch, w));
+  assert.equal(partOptions(w, 'mz', [bag, pockets])[0].it, found, 'in the hand it takes any');
+  r.end('dead');
+});
+
+/** An open box beside a player whose pockets are full. */
+function session(r, type = 'container') {
+  const s = new __invTest.Session('raid'), g = makeGrid(6, 6, 'loot'), said = [];
+  r.looting = { type, grid: g, obj: { grid: g, total: 0 } };
+  Object.assign(s, { raid: r, loot: r.looting, msg: t => said.push(t) });
+  while (autoPlace(r.player.inv.pockets, newItem('bandage')));
+  return { s, g, said };
+}
+
+test('a sidearm that no longer goes back into the safe says where it went', () => {
+  for (const [map, finds] of [['port', true], ['cape', false], ['cape', true]]) {
+    const p = runner(3), inv = p.loadout;
+    const worn = inv.secondary = newItem('pistol_hound', { ld: { a: 'a9_fmj', n: 3 } }), spare = put(inv.pouch, newItem('pistol_hound'));
+    const r = start(p, map), { s, g, said } = session(r), loose = makeGrid(1, 1);
+    if (finds) { put(loose, newItem('a9_fmj', { n: 4 })); assert.equal(loadRounds(worn, [loose], 'a9_fmj', 4), 4); }
+    assert.ok(s.equipTo(spare, s.locate(spare), 'secondary'));
+    const boxed = map === 'cape' && finds;
+    assert.equal(g.items.some(e => e.it === worn), boxed);
+    assert.equal(inv.pouch.items.some(e => e.it === worn), !boxed);
+    assert.deepEqual(said, boxed ? ['ハウンド E9 を箱に置いた'] : []);
+  }
+});
+
+test('found rounds that stay out of a brought stack with room in it: the reason, not 「no room」', () => {
+  const take = { quick: (s, it) => s.quickMove(it), all: s => s.takeMany(false), rounds: s => s.takeRounds() };
+  for (const [name, go] of Object.entries(take)) for (const map of ['port', 'cape']) {
+    const p = runner(), inv = p.loadout;
+    inv.secondary = newItem('pistol_hound');
+    const own = put(inv.pockets, newItem('a9_fmj', { n: 5 })), r = start(p, map), { s, g, said } = session(r, 'corpse');
+    go(s, put(g, newItem('a9_fmj', { n: 9 })));
+    assert.equal(own.n, map === 'port' ? 14 : 5, name);
+    if (map === 'cape') assert.deepEqual(said, ['持ち込んだ物と戦利品は別々にしまう'], name);
+    own.n = def(own).stack; said.length = 0;
+    if (map === 'cape') { go(s, g.items[0].it); assert.ok(said.length === 1 && !said[0].includes('別々'), name + ': the stack is full'); }
+  }
 });

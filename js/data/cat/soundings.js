@@ -2,10 +2,10 @@ import { table } from './row.js';
 
 export default [
   ...table('weapon', `
-    dmr_sc_01 | ヒバリシギ 潮54 | ヒバリ | so_passage.0 #46756f #e5bb78 *bird | 18500 | 1 | 測量船の見張り用。八発しか入らないので、波の切れ目を待って一発目を当てる。 | cls=dmr fam=she cal=545 mag=8 rpm=298 acc=1.11 ctl=.84 han=.82 dmg=.91 rng=1.15 rel=.75 noi=1.12 rl=1.28 tr=first kg=3.62
+    dmr_sc_01 | ヒバリシギ 潮54 | ヒバリシギ | so_passage.0 #46756f #e5bb78 *bird | 18500 | 1 | 測量船の見張り用。八発しか入らないので、波の切れ目を待って一発目を当てる。 | cls=dmr fam=she cal=545 mag=8 rpm=298 acc=1.11 ctl=.84 han=.82 dmg=.91 rng=1.15 rel=.75 noi=1.12 rl=1.28 tr=first kg=3.62
     dmr_sc_02 | オウギハクジラ 潮短 | オウギ | so_passage.1 #805649 #e8c2a1 *wave | 24600 | 2 | 太い銃床に水深の目盛りが残る。立ち止まれば大きな反動を抑えられる。 | cls=dmr fam=her cal=762s mag=19 rpm=94 acc=1.32 ctl=1.19 han=.96 dmg=1.12 rng=.92 rel=1.17 noi=.97 eq=.76 tr=rest kg=5.21
     dmr_sc_03 | コクガン 潮56 | コクガン | so_passage.2 #334551 #cc9251 *crane | 39100 | 3 | 水門の上で使われた連射型。最初は散るが、五発目からまとまる。 | cls=dmr fam=she cal=556 mag=27 rpm=389 acc=0.66 ctl=0.76 han=1.16 dmg=1.04 rng=1.13 rel=.87 noi=1.24 auto=1 tr=groove kg=3.24
-    dmr_sc_04 | シロエリオオハム 潮76 | シロエリ | so_passage.3 #798879 #ecddd0 *snow | 44600 | 4 | 六発の消音銃。岸に近づく小舟で、弾を込める音まで嫌う者が使った。 | cls=dmr fam=her cal=762 mag=6 rpm=157 acc=1.40 ctl=.78 han=1.13 dmg=1.09 rng=1.25 rel=.94 noi=.52 sup=1 no=mz tr=hush kg=5.64
+    dmr_sc_04 | シロエリオオハム 潮76 | オオハム | so_passage.3 #798879 #ecddd0 *snow | 44600 | 4 | 六発の消音銃。岸に近づく小舟で、弾を込める音まで嫌う者が使った。 | cls=dmr fam=her cal=762 mag=6 rpm=157 acc=1.40 ctl=.78 han=1.13 dmg=1.09 rng=1.25 rel=.94 noi=.52 sup=1 no=mz tr=hush kg=5.64
     dmr_sc_05 | サケガシラ 潮68 | サケガシラ | so_passage.4 #a34e42 #e6d092 *fish | 62900 | 5 | 赤い帯は難所を示す海図の色。防具を削るのが早いが、動くと狙いが外れる。 | cls=dmr fam=she cal=68 mag=16 rpm=264 acc=1.12 ctl=1.36 han=.88 dmg=1.24 rng=1.08 rel=1.23 noi=1.18 mv=.8 tr=shred kg=4.75
   `),
   ...table('weapon', `

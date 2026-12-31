@@ -1553,7 +1553,8 @@ img:not([src]) { visibility: hidden; }   /* a picture still being drawn: browser
 /* Enemy belongings. Keep the same tap, drag and focus targets in both views. */
 .il-view[hidden], .il-ammo[hidden], .il-meta { display: none; }
 .fallen .il-row { align-items: center; gap: 6px; }
-.il-view { flex: none; min-height: 36px; padding: 0 9px; margin-left: auto; font-size: 13px; }
+.il-view { position: relative; flex: none; min-height: 36px; padding: 0 9px; margin-left: auto; font-size: 13px; }
+.il-view::after { content: ''; position: absolute; inset: -8px 0 0; }        /* a finger may land above it, not on 「貴重品」 below, which takes things */
 .il-view::before { content: ''; width: 12px; height: 12px; background:
   linear-gradient(currentColor 0 0) 0 0/5px 5px, linear-gradient(currentColor 0 0) 100% 0/5px 5px,
   linear-gradient(currentColor 0 0) 0 100%/5px 5px, linear-gradient(currentColor 0 0) 100% 100%/5px 5px;

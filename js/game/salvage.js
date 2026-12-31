@@ -3,14 +3,16 @@
 import { ITEMS } from '../data/items.js';
 import { newItem } from './itemutil.js';
 import { allItems, autoPlace } from './inventory.js';
-import { moduleLevel, NET_TABLES, payable, unlockedRecipes } from './hideout.js';
+import { levelData, moduleLevel, MODULE_IDS, MODULES, NET_TABLES, payable, unlockedRecipes } from './hideout.js';
 import { dexAdd, setStates } from './dex.js';
 
 const catches = new Set(Object.values(NET_TABLES).flatMap((list) => list.map(([id]) => id)));
 const material = (d) => d && !d.story && !d.issue && !d.map && (d.type === 'valuable' || d.type === 'junk') &&
   d.rarity >= 1 && d.rarity <= 3 && d.value > 0 && !d.stack;
-/** The one piece a collection still lacks may be dearer or belong to one shore: legendary goods lie in a district only now and then
- * (js/raid/fieldstock.js), so without this nine collections would wait for luck alone. The net has to be complete, the fee is the full value. */
+/** What is left at the very end may be dearer or belong to one shore: legendary goods lie in a district only now and then
+ * (js/raid/fieldstock.js), so without this nine collections and the largest safe pouch would wait for luck alone. That is the one piece a
+ * collection or the next level of a module still lacks, or the last two of a collection when both are of this kind. The net has to be
+ * complete, and the fee is the full value. */
 const lastPiece = (d) => d && !d.story && !d.issue && (d.type === 'valuable' || d.type === 'junk') && d.rarity <= 5 && d.value > 0 && !d.stack;
 export const NET_FULL = 3;
 
@@ -25,9 +27,9 @@ export function salvageOffers(p) {
   for (const it of allItems([p.stash])) {
     if (payable(it, it.id)) stock.set(it.id, (stock.get(it.id) || 0) + (it.n || 1));
   }
-  const add = (id, kind, source, title, left) => {
+  const add = (id, kind, source, title, left, last = false) => {
     const d = ITEMS[id], prev = offers.get(id);
-    if (!(material(d) || (kind === 'set' && left === 1 && lastPiece(d))) || (prev && prev.left <= left)) return;
+    if (!(material(d) || (last && lastPiece(d))) || (prev && prev.left <= left)) return;
     offers.set(id, { id, kind, source, title, left, level: material(d) ? d.rarity : NET_FULL, fee: salvageFee(d) });
   };
   for (const r of unlockedRecipes(p)) {
@@ -38,7 +40,14 @@ export function salvageOffers(p) {
   for (const st of setStates(p)) {
     if (st.done || (!st.given && !st.ready)) continue;
     const need = st.items.filter((i) => !i.have && !i.given);
-    for (const i of need) add(i.id, 'set', st.set.id, st.set.name, need.length);
+    const last = need.length === 1 || (need.length === 2 && need.every((i) => !material(ITEMS[i.id])));
+    for (const i of need) add(i.id, 'set', st.set.id, st.set.name, need.length, last);
+  }
+  for (const m of MODULE_IDS) {
+    const next = levelData(m, moduleLevel(p, m) + 1);
+    if (!next || (p.level || 1) < next.minLevel) continue;
+    const need = next.items.map(([id, n]) => [id, Math.max(0, n - (stock.get(id) || 0))]).filter(([, n]) => n);
+    if (need.length === 1 && need[0][1] === 1 && !material(ITEMS[need[0][0]])) add(need[0][0], 'build', m, MODULES[m].name, 1, true);
   }
   const lv = moduleLevel(p, 'net');
   return [...offers.values()].sort((a, b) =>

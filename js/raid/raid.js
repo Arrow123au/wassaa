@@ -6,7 +6,7 @@ import { GameMap } from '../world/map.js';
 import { onFoot, renewWay } from '../world/ways.js';
 import { mapById } from '../data/maps.js';
 import { def, itemSize, itemValue } from '../game/itemutil.js';
-import { makeGrid, autoPlace, autoPlaceAny, allItems, unitCounts } from '../game/inventory.js';
+import { makeGrid, autoPlace, autoPlaceAny, allItems, issuedUnits, unitCounts } from '../game/inventory.js';
 import { fieldPouch, guardPouch, insuredParts, kitOnly } from '../game/pouch.js';
 import { CONTAINERS, CHAR_TO_KIND, rollContainer, rollGoods, rollGround, rollLoadout } from '../data/loot.js';
 import { Actor } from './actor.js';
@@ -224,6 +224,7 @@ export class Raid {
     this.startGuns = [this.player.inv.primary, this.player.inv.secondary].filter(Boolean);
     // found loot is counted per item id (units), so splitting or unloading starting ammo is never "found"
     this.startUnits = unitCounts(this.playerGrids(true));
+    this.startIssued = issuedUnits(this.playerGrids(true));
     // what was picked up, per item id: first-raid protection keeps so many found rounds (restoreKit in profile.js). It is part of
     // the profile, so that a save in the middle of the raid holds it together with the loadout.
     this.carried = new Map(this.startUnits);
@@ -328,12 +329,13 @@ export class Raid {
   /**
    * Loot found in this raid: per item id, units now carried minus units carried at the start (never negative).
    * Returns { list: [{ id, n }], value, lostValue } — lostValue is the found loot that is not kept in the safe pouch.
+   * Issued goods, such as the rounds of a fallen enemy, are in the list and worth nothing: nobody buys them.
    */
   foundLoot() {
     const grids = this.playerGrids(true);
     const pouch = this.player && this.player.inv ? this.player.inv.pouch : null;
     const now = unitCounts(grids), inPouch = fieldPouch(pouch) ? new Map() : unitCounts([pouch]);
-    const all = allItems(grids);
+    const all = allItems(grids), issued = issuedUnits(grids);
     const list = [];
     let value = 0, lostValue = 0;
     for (const [id, n] of now) {
@@ -341,11 +343,13 @@ export class Raid {
       if (f <= 0) continue;
       const d = def(id);
       let unit;
-      if (d.stack || d.type === 'ammo') unit = () => d.value || 0;
-      else {
+      if (d.stack || d.type === 'ammo') {
+        const paid = f - Math.max(0, (issued.get(id) || 0) - (this.startIssued.get(id) || 0));
+        unit = (i) => (i < paid ? d.value || 0 : 0);
+      } else {
         // non-stack items differ (durability, uses): value the new instances first
         const its = all.filter((it) => it.id === id).sort((a, b) => (this.startUids.has(a.u) ? 1 : 0) - (this.startUids.has(b.u) ? 1 : 0));
-        const vals = its.slice(0, f).map(bareValue);
+        const vals = its.slice(0, f).map((it) => (it.issued ? 0 : bareValue(it)));
         unit = (i) => vals[i] ?? (d.value || 0);
       }
       let v = 0;
