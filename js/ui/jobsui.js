@@ -198,6 +198,8 @@ const firstView = (p, n) => VIEWS.find(([k]) => n[k])?.[0] || (storySteps(p).len
 
 let parcel = null;
 export const Tasks = {
+  /** A new visit of the base begins where something can be collected, else with the story. */
+  visit() { view = ''; },
   /** Come here from another screen: { task } */
   open(o) {
     parcel = o.relay || null;

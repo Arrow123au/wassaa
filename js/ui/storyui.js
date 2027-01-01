@@ -6,7 +6,7 @@ import { pouchSize } from '../game/hideout.js';
 import { TASK_BY_ID } from '../data/tasks.js';
 import { cinema } from './cinema.js';
 import { modal, ph, tx } from './dialog.js';
-import { esc, fmt } from '../core/util.js';
+import { esc } from '../core/util.js';
 import { foldHTML, svg } from './kitui.js';
 
 const NO = ['', '一', '二', '三', '四', '五', '六'];

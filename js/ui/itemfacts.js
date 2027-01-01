@@ -14,7 +14,7 @@ import { contentsOf } from '../game/unseal.js';
 import { MARKET_GROUPS, marketGroup } from '../game/coastshop.js';
 import { WARD } from '../game/atoll.js';
 import { TRADERS } from '../data/traders.js';
-import { ALL_TASKS, goalPlace, goalText } from '../data/tasks.js';
+import { goalPlace, goalText } from '../data/tasks.js';
 import { taskState } from '../game/profile.js';
 import { openWork } from '../game/board.js';
 import { LAMP, TILE } from '../config.js';
