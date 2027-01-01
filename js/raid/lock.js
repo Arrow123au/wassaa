@@ -62,6 +62,7 @@ export function startUnlock(raid, c) {
   const w = lockWay(raid, c);
   if (p.heal) p.cancelHeal();
   p.reload = null;
+  raid.digging = null;
   raid.unlocking = { c, ...w, t: 0, x: p.x, y: p.y, beat: 0.35, from: c.lock.share || 0 };
   emit('unlock', { a: p, phase: 'start', way: w.way, c });
   return true;

@@ -15,7 +15,7 @@ import { factionName, deathText, exitParticle } from '../data/tasks.js';
 import { DIVE_BY_ID } from '../data/dives.js';
 import { recoveredAt } from '../game/dive.js';
 import { mapById } from '../data/maps.js';
-import { nms, ph, tx } from './dialog.js';
+import { nm, nms, ph, tx } from './dialog.js';
 import { svg, itemImg, itemName, miniGrid, post, safe, reducedMotion, reveal } from './kitui.js';
 import { bodyFigure, partsOfReport } from './bodyview.js';
 import { hours, woundText } from './careui.js';
@@ -24,6 +24,10 @@ import { MINATO, face } from './faceui.js';
 import { seatNo, seatCol, callName, NOBODY } from './matesui.js';
 import { signalResult } from './signals.js';
 import { skillsResult } from './skillsui.js';
+import { ITEMS } from '../data/items.js';
+import { PAGES } from '../data/pages.js';
+import { pagesRead } from '../game/pages.js';
+import { unreadPages } from './slipui.js';
 
 let resultToken = 0;
 const count = { list: [], t: 0, dur: 1.1 };
@@ -54,6 +58,15 @@ const note = (cls, pic, title, text, go = null) => {
   const inner = pic + '<div><b>' + title + '</b><span>' + text + '</span></div>';
   return go ? '<button type="button" class="rs-tasks ' + cls + '" data-act="go" data-tab="' + go[0] + '" data-v="' + esc(JSON.stringify(go[1] || {})) + '">' + inner + svg('chevron', 'go') + '</button>' : '<div class="rs-tasks ' + cls + '">' + inner + '</div>';
 };
+/** The 霧札 that was spent and what it paid, the chests he dug up, and sheets of the 日誌 that wait to be read. */
+function slipNews(r, ap, p, kind) {
+  let h = '';
+  const card = r.card && ITEMS['fc_' + r.card.id + r.card.lv], sheets = kind === 'ok' && p ? unreadPages(p) : 0;
+  if (card) h += note('rs-net', svg('fog'), ph('霧札　') + nm(card.name), ap.cardPay ? ph('持ち帰った品の|割り増し') + ' <b class="num">+' + fmt(ap.cardPay) + '</b> CR' : ph('この出撃で|使い切った'));
+  if (r.dug) h += note('rs-done', svg('pin'), ph('宝箱を|掘り出した'), ph(r.dug > 1 ? r.dug + 'つの地図の|宝' : '宝の地図は|使い終えた'));
+  if (sheets) h += note('rs-net', svg('book'), ph('日誌の頁が|' + sheets + '枚ある'), ph('綴じて読む。|いま ' + pagesRead(p) + '/' + PAGES.length + '頁'), ['records', { view: 'pages' }]);
+  return h;
+}
 /** What has become of one of the others, as far as anybody knows by now (fates() of js/net/coraid.js). */
 const FATE = { in: 'まだレイド中', down: '倒れている', dead: '力尽きた', quit: '途中で抜けた', lost: '通信が切れた' };
 const fateText = (map, { how, exit }) => { const by = mapById(map).extracts.find((e) => e.id === exit); return FATE[how] || (by ? by.name + exitParticle(map, exit) : '') + '脱出'; };
@@ -140,6 +153,7 @@ function render(root, arg) {
     const hint = phase === 'found' ? next : phase === 'lost' ? '同じ箱でもう一度調べられる' : f.notes[n - 1];
     news += note('rs-rare' + (phase === 'lost' ? ' off' : ''), svg('book'), ph(title + '|「' + f.title + '」'), tx(hint), ['records', { view: 'dive', file: id }]);
   }
+  news += slipNews(r, ap, p, kind);
   if (rares.length) {
     const kept = new Set(r.rareKept || (r.found || []).map((i) => i.id));
     if (ap.homeBag) kept.add(ap.homeBag.id);

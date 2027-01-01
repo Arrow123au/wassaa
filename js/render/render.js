@@ -48,6 +48,7 @@ import { cageAloft, cageAt, drawCapeBoat, drawGondola, lighthouseBeam } from './
 import { drawBoat, drawTrain } from './port.js';
 import { chiefMark, drawLamps, drawWarnings } from './atollfx.js';
 import { drawSignal } from './signal.js';
+import { drawDig } from './dig.js';
 import { visibilityPolygon, pointInPolygon } from '../world/vis.js';
 import { Input } from '../core/input.js';
 import { emit } from '../core/events.js';
@@ -1293,6 +1294,11 @@ function drawWorld(raid, map, p, t) {
     if (!gi || !inView(gi.x, gi.y, 24) || !sees(gi.x, gi.y)) continue;
     if (typeof SP.drawGroundItem === 'function') SP.drawGroundItem(g, gi, t);
   }
+  for (const d of raid.digs || EMPTY) {
+    if (!inView(d.x, d.y, 32) || !sees(d.x, d.y)) continue;
+    const u = raid.digging?.dig === d ? raid.digging : null;
+    drawDig(g, d, t, hi === d, u ? u.from + (1 - u.from) * u.t / u.need : d.share);
+  }
   // containers
   const cs = raid.containers || EMPTY;
   if (seenC.length !== cs.length) { const was = seenC; seenC = new Uint8Array(cs.length); seenC.set(was.subarray(0, cs.length)); visC = new Uint8Array(cs.length); }
@@ -1680,7 +1686,7 @@ function drawOverlays(raid, map, p, t) {
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   drawMarks(raid, t);
   if (h) drawTimeRing(h.to, clamp(h.t / h.total, 0, 1), CARE, t);
-  else if (raid.extracting && !p.dead) drawTimeRing(p, clamp((raid.extracting.t || 0) / EXTRACT_TIME, 0, 1), BONE, t);
+  else if (raid.extracting && !p.dead) drawTimeRing(p, clamp((raid.extracting.t || 0) / (raid.extractTime || EXTRACT_TIME), 0, 1), BONE, t);
   if (l && !p.dead) { if (l.by) drawTimeRing(p, clamp(l.work[l.by.seat] / COOP.down.help, 0, 1), CARE, t); else drawTimeRing(p, clamp(l.left / COOP.down.s, 0, 1), l.left <= LAST || l.lost ? RED : '#ffce76', t); }
   if (up && st && st.mouse && st.mouse.active && !st.touch && st.on !== false) drawCrosshair(p, st);
   g.globalAlpha = 1;

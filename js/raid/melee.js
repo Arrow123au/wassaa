@@ -10,7 +10,7 @@ export const REACH = 1.55, POWER = 44, DENT = .2, SWING = .28;
 
 export function strikeTarget(raid) {
   const p = raid.player;
-  if (!p.hasBlade || raid.trial || raid.quiet > 0 || raid.state !== 'play' || raid.helping || raid.unlocking || raid.looting ||
+  if (!p.hasBlade || raid.trial || raid.quiet > 0 || raid.state !== 'play' || raid.helping || raid.unlocking || raid.digging || raid.looting ||
       p.dead || p.down || p.away || p.left || p.heal || p.swap || p.toss || p.stun > 0) return null;
   let blades, best = null;
   for (const a of raid.enemies) {

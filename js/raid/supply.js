@@ -9,6 +9,7 @@ import { aiFree, aiLure } from './ai.js';
 import { searchable, reservedTiles, walkingSites } from './container.js';
 import { busy, stillIn } from './party.js';
 import { listening } from './signal.js';
+import { moreParts } from './fogcard.js';
 
 const RING = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
 const CONTENT = -1;                // the number of the crate's own row (enemies count from 1 up)
@@ -18,8 +19,8 @@ const SOLID = 'W'.charCodeAt(0);   // the legend char of a steel case: blocks mo
 export function scheduleSupply(raid, on = true) {
   raid.supplyRng = makeRng(raid.seed ^ 0x5f3759df);
   raid.supplyDrop = raid.lifted = null;
-  const at = raid.supplyRng.range(...SUPPLY.at);
-  raid.supplyDropAt = on ? Math.min(raid.timeLimit * 0.42, at) : Infinity;
+  const at = raid.supplyRng.range(...SUPPLY.at), card = raid.card?.n.crate;      // a 霧札 keeps it away or hurries it
+  raid.supplyDropAt = on && card !== 0 ? Math.min(raid.timeLimit * 0.42, at) * (card || 1) : Infinity;
 }
 
 const canSee = (a, x, y) => a.kind === 'ai' && dist2(a.x, a.y, x, y) < (SUPPLY.callRange * TILE) ** 2 && aiFree(a, x, y);
@@ -50,6 +51,7 @@ function landingSite(raid) {
 function crate(raid, tx, ty) {
   const rng = rowOf(raid.seed, CONTENT), grid = makeGrid(...SUPPLY_CRATE.grid, 'loot');
   for (const it of rollSupplyDrop(rng, raid.map.def.minLevel ?? 1)) autoPlace(grid, it);
+  if (raid.card?.n.parts) for (const it of moreParts(raid)) autoPlace(grid, it);
   rng.shuffle(grid.items);   // reveal order
   return searchable('supply', 'supply', SUPPLY_CRATE.name, tx, ty, grid, 3);
 }
@@ -61,7 +63,7 @@ function crate(raid, tx, ty) {
 export function land(raid, tx, ty, t = 0) {
   const { map } = raid, x = (tx + 0.5) * TILE, y = (ty + 0.5) * TILE, at = ty * map.w + tx;
   const container = raid.lifted ? Object.assign(raid.lifted, { tx, ty, x, y }) : crate(raid, tx, ty);
-  const active = container.burning = t < SUPPLY.burn, callers = raid.supplyRng.int(...SUPPLY.callers), under = map.tiles[at];
+  const active = container.burning = t < SUPPLY.burn, callers = raid.supplyRng.int(...SUPPLY.callers) + (raid.card?.n.guests || 0), under = map.tiles[at];
   raid.containers.push(container);
   // As solid as every other container, so nobody walks over it or falls on top of it. The free ring around it keeps
   // the walkable area connected; map.version tells paths and the renderer that a tile has changed.

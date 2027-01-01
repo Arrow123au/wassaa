@@ -71,9 +71,9 @@ const taken = new Set(old.map((r) => r.id));      // the name of a deal that sta
 
 function generate(plan, stock, seed, kept, takes = stock, before = [], spare = []) {
   const R = makeRng(seed);
-  const all = stock.filter((d) => !d.issue && !d.story && d.rarity < 6);
-  const goods = takes.filter((d) => !d.issue && !d.story && d.rarity < 6 && (d.type === 'valuable' || d.type === 'junk') && d.cat), own = new Set(stock);
-  const older = spare.filter((d) => !d.issue && !d.story && !d.map && d.rarity < 6);
+  const all = stock.filter((d) => !d.issue && !d.story && !d.casket && d.rarity < 6);      // a 封じ箱 is found, never dealt with
+  const goods = takes.filter((d) => !d.issue && !d.story && !d.casket && d.rarity < 6 && (d.type === 'valuable' || d.type === 'junk') && d.cat), own = new Set(stock);
+  const older = spare.filter((d) => !d.issue && !d.story && !d.casket && !d.map && d.rarity < 6);
   const used = new Map(goods.map((d) => [d.id, 0]));
 
   /** Two to four goods worth `want` together: many tries, those that nobody asks for yet count more. */

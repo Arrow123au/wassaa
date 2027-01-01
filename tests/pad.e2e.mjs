@@ -152,6 +152,8 @@ async function rich(P) {
     const one = (f) => { const l = all.filter(f); return iu.newItem(l[Math.floor(rnd() * l.length)].id); };
     L.primary = one((d) => d.type === 'weapon' && d.slot === 'primary');
     for (const s of ['armor', 'helmet', 'rig', 'backpack']) L[s] = one((d) => d.type === s);
+    for (const id of ['fc_dusk3', 'fc_wall1', 'tc_p03', 'tc_p20', 'dp_04', 'dp_07', 'ck_med1']) if (!inv.autoPlace(p.stash, iu.newItem(id)) && !inv.autoPlace(L.backpack.g, iu.newItem(id))) throw Error('no room for ' + id);
+    p.slips.read = [1, 2, 3, 9, 10, 11, 12, 13, 14, 15, 20, 21, 22, 23, 24];
     F.App.save(); F.Screens.show('hub', {}); F.Screens.refresh();
   });
   await P.wait(150); await P.quiet(); await P.hit('l3');
@@ -528,6 +530,12 @@ const T = (i) => ({ all: '[role="tab"]:not(.hub-tab)', i }), who = (i) => ({ all
 const mode = (v) => '[data-act="mode"][data-v="' + v + '"]', view = (v) => '[data-act="view"][data-v="' + v + '"]';
 /** name, tab, what is pressed there ({ until }: what it waits for; { sheet }: a card that only another device brings up, module and function; { pad }: follow the ring and confirm, also inside an open dialog); `?` before the name: a screen that this size has not. */
 const SCENES = [
+  // 霧札, 宝の地図, 封じ箱 first: in a room with others nothing of it can be laid
+  ['出撃: 霧札', 'deploy', '[data-act="slips"]'], ['出撃: 宝の地図', 'deploy', '[data-act="charts"]'],
+  ['倉庫: 霧札の詳細', 'stash', { id: 'fc_wall1' }], ['倉庫: 宝の地図', 'stash', { id: 'tc_p20' }, '[data-a="c-chart"]'],
+  ['倉庫: 封じ箱を開けるか', 'stash', { id: 'ck_med1' }, '[data-a="c-casket"]'],
+  ['倉庫: 封じ箱の中身', 'stash', { id: 'ck_med1' }, { pad: '.icard [data-a="c-casket"]' }, { pad: '#modal.on [data-act="open"]' }, { until: '#modal.on .ck-open.end' }],
+  ['倉庫: 日誌の頁', 'stash', { id: 'dp_07' }, '[data-a="c-page"]'],
   ['出撃', 'deploy'], ['出撃: 状態', 'deploy', '.dp-state'], ['出撃: 別の地図', 'deploy', { all: '[data-act="map"]', i: 2 }], ['出撃: 知らせ', 'deploy', '.nw:not(.dp-coop)'], ['出撃: 仲間と出撃', 'deploy', '.dp-coop'],
   ['出撃: 地図を広げる', 'deploy', '.dp-mapimg', { until: '.bigmap .bm-bar b:not(:empty)' }],
   ['出撃: ホーム画面に追加する', 'deploy', { sheet: ['homeui', 'showHome'] }],
@@ -550,6 +558,7 @@ const SCENES = [
   // The selected file stays open across tabs. Visit the fourth shore while the list is still on screen.
   ['記録: 鴎崎の調査', 'records', T(5), '[data-act="shore"][data-v="cape"]'],
   ['?記録: 調査の中身', 'records', T(5), '[data-act="file"]'],
+  ['記録: 日誌', 'records', T(6)],
   ['設定', 'settings'], ['設定: ボタンの割り当て', 'settings', '.st-bind summary'], ['?設定: キーの割り当て', 'settings', '.st-keys summary'], ['設定: 回線を確かめる', 'settings', '[data-st="line"]'],
   ['設定: 引き継ぎコードを作る', 'settings', '[data-st="copy"]'], ['設定: 引き継ぎコードを使う', 'settings', '[data-st="paste"]'],
 ];
@@ -571,11 +580,15 @@ async function reach(P) {
         miss = then; break;
       }
       if (then.sheet) { await ev(async ([f, fn]) => { (await import('./js/ui/' + f + '.js'))[fn](); }, then.sheet); await wait(330); continue; }
-      const ok = await ev((q) => {
+      const ok = await ev(async (q) => {
         const pane = document.querySelector('.hub-pane:not([hidden])');
-        const el = typeof q === 'string' ? [...pane.querySelectorAll(q)].find((e) => e.checkVisibility() && e.getClientRects().length) : q.all ? pane.querySelectorAll(q.all)[q.i] : [...pane.querySelectorAll('.ii')].filter((e) => e._it)[q.item];
+        if (q.id) {                                              // a full 倉庫 draws only the rows in sight
+          const has = () => [...pane.querySelectorAll('.ii')].some((e) => e._it?.id === q.id && e.checkVisibility()), sc = [...pane.querySelectorAll('*')].filter((e) => e.scrollHeight > e.clientHeight + 40 && e.querySelector('.ii'));
+          for (const e of sc) for (let y = 0; !has() && y < e.scrollHeight; y += e.clientHeight / 2) { e.scrollTop = y; await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); }
+        }
+        const el = typeof q === 'string' ? [...pane.querySelectorAll(q)].find((e) => e.checkVisibility() && e.getClientRects().length) : q.all ? pane.querySelectorAll(q.all)[q.i] : [...pane.querySelectorAll('.ii')].filter((e) => e._it && (!q.id || e._it.id === q.id))[q.item || 0];
         if (!el || !el.checkVisibility() || !el.getClientRects().length) return '';
-        if (q.item !== undefined) { window.__fog.PadNav.focus(el); return 'press'; }
+        if (q.item !== undefined || q.id) { window.__fog.PadNav.focus(el); return 'press'; }
         el.click();
         return 'done';
       }, then);

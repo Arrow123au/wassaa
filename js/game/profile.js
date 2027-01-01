@@ -16,6 +16,7 @@ import { addTrust, mendShop, noteSold, shopState, traderBase, traderStock, trust
 import { LOW, bagHome, bodyAfterRaid, bodyReport, claimInsurance, mendCare, payInsurance, returnsArrive, settleBody } from './care.js';
 import { newLedger, mendRelay, settleRelay } from './relay.js';
 import { activeDive, mendDive, settleDive } from './dive.js';
+import { giveBack, mendSlips, newSlips, noteSlip } from './slips.js';
 import { dexAdd, dexCount, dexNote, mendDex, rollRumor, setPerk } from './dex.js';
 import { CAT_NAMES, ITEMS } from '../data/items.js';
 import { PASS } from '../data/cat/atoll.js';
@@ -67,6 +68,7 @@ export function newProfile() {
     body: null, returns: [],                          // wounds, insured gear on its way back (care.js)
     dex: '', sets: {}, rumor: null,                   // 図鑑, collections, a 幻 item somebody has heard of (dex.js)
     skills: {}, skillRound: [0, 0, 0],                // 腕前: points by id; what this round of the shops has taught (skills.js)
+    slips: newSlips(),                                // 霧札, 宝の地図, 封じ箱 and the sheets of the 日誌 he has read (slips.js)
   };
   // starter kit (equipped)
   p.loadout.secondary = newItem('pistol_hound', { ld: { a: 'a9_fmj', n: 15 } });
@@ -210,6 +212,7 @@ export function migrate(p) {
   dexNote(p, ownedGrids(p));
   mendDive(p);
   mendRelay(p);
+  mendSlips(p);
   p.skills = learned ? mendSkills(learned) : seedSkills(p);                             // who played before there were skills has learned something, too
   p.skillRound = mendRound(p.skillRound);
   p.flags.map = mapById(p.flags.map, p.level).id;
@@ -661,6 +664,7 @@ export function recoverInterruptedRaid(p, o = {}) {
   p.stats.raids = Math.max(0, p.stats.raids - 1);
   if (o.again) p.flags.outs = Math.max(0, (p.flags.outs | 0) - 1);      // the same one next time: or he could turn back at no cost until weather and landing suit him
   cardBack(p);
+  for (const it of [p.inRaid.slip, ...(p.inRaid.dug || [])]) if (it && mendItem(it)) giveBack(p, it);   // the card that lay on the table, the charts that were dug out of the stash
   p.inRaid = null;
   migrate(p);
   return 'restored';
@@ -734,13 +738,27 @@ function partsOnGuns(lo, kit) {
  * opts.rng: injectable rng for the drift net; opts.net === false skips the net.
  * Returns { levelUps, tasksDone: [ids], xp, protected, homeBag: { id, desk } the bag that came home by itself or null, skills: [{ id, from, to, lv0, lv1 }] what was learned, caught: [tray items the drift net added], recording, fee: what the insurance of this raid cost, … }.
  */
+/** 早潮: so many % on top of what the finds of the raid sell for, paid at the pier. 0 without that card */
+function bonusPay(p, { state, found, lootValue, payUp }) {
+  if (state !== 'extracted' || !(payUp > 0) || !(lootValue > 0)) return 0;
+  let market = 0, paid = 0;
+  for (const { id, n } of found || []) { const d = def(id); market += (d.value || 0) * n; paid += (d.value || 0) * n * payRate(d)[1]; }
+  const cr = market > 0 ? Math.round(lootValue * (paid / market) * payUp / 100) : 0;
+  p.credits += cr;
+  p.stats.totalEarned = (p.stats.totalEarned || 0) + cr;
+  return cr;
+}
+
 export function applyRaidResult(p, result, opts = {}) {
   releasePouch(p.loadout?.pouch);
   const before = activeDive(p);
   const relay = p.inRaid ? settleRelay(p, result) : null;
   const done = [];
-  const { backup, picked, ins, fee = 0, card, map } = p.inRaid || {};
+  const { backup, picked, ins, fee = 0, card, map, slip } = p.inRaid || {};
   p.inRaid = null;
+  if (slip) noteSlip(p, 'used');
+  for (let i = result.dug | 0; i > 0; i--) noteSlip(p, 'dug');
+  const cardPay = bonusPay(p, result);
   const guns = result.guns || partsOnGuns(p.loadout, ins?.length && kitOnly(map) && backup);     // before the loadout is emptied
   let shielded = false;
   let recording = null, gone = [], homeBag = null;   // ids of the gear that stayed out there, for the result screen; the bag that came home by itself (care.js)
@@ -826,7 +844,7 @@ export function applyRaidResult(p, result, opts = {}) {
   if (p.rumor && (fresh.includes(p.rumor.id) || returned.includes(p.rumor.id))) p.rumor = null;
   if (netEligible(result)) { shopState(p); rollRumor(p, chance); }
   if (fresh.length) refreshTasks(p, done);          // the 図鑑 may have grown enough for a job
-  return { levelUps, tasksDone: done, xp: result.xp || 0, protected: shielded, caught, recording, dive, relay, insured, fresh, covered: !!(ins && ins.length), fee, gone, homeBag, skills };
+  return { levelUps, tasksDone: done, xp: result.xp || 0, protected: shielded, caught, recording, dive, relay, cardPay, insured, fresh, covered: !!(ins && ins.length), fee, gone, homeBag, skills };
 }
 
 /** Is the loadout ready to deploy? Returns a hard warning string (asked for on deploy) or ''. */

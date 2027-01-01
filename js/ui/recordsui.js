@@ -15,10 +15,11 @@ import { ph } from './dialog.js';
 import { hintRead, setHTML, safe } from './kitui.js';
 import { skillCard, skillsHTML } from './skillsui.js';
 import { face, MINATO } from './faceui.js';
+import { pagesClick, pagesHTML } from './slipui.js';
 import { dexClick, dexHTML, dexMount, dexTally, openDex, resetDex, setsHTML, setsMount, setsReady, wallMoved } from './dexui.js';
 
 const FACTION_NAMES = { ...TaskData.FACTION_NAMES, boss: '頭目' }; // lifetime totals combine all maps
-const VIEWS = [['logs', '無線記録'], ['stats', '戦績'], ['skills', '腕前'], ['dex', '図鑑'], ['sets', '収集'], ['dive', '調査']];
+const VIEWS = [['logs', '無線記録'], ['stats', '戦績'], ['skills', '腕前'], ['dex', '図鑑'], ['sets', '収集'], ['dive', '調査'], ['pages', '日誌']];
 let view = 'logs';
 export function resetRecords() { view = 'logs'; resetDex(); resetDives(); }
 
@@ -60,7 +61,7 @@ export function statsHTML(p) {
 }
 
 export const Records = {
-  /** Come here from another screen: { view: 'logs'|'stats'|'skills'|'dex'|'sets'|'dive', set, recording, file, area } */
+  /** Come here from another screen: { view: 'logs'|'stats'|'skills'|'dex'|'sets'|'dive'|'pages', set, recording, file, area } */
   open(o) {
     view = o.recording ? 'logs' : o.set ? 'sets' : VIEWS.some(([k]) => k === o.view) ? o.view : 'logs';
     if (view === 'dex' || view === 'sets') openDex(o);
@@ -71,8 +72,8 @@ export const Records = {
     if (!p) return;
     const ready = safe(() => setsReady(p), 0), stay = el.dataset.view === view;
     el.dataset.view = view;
-    const tabs = '<div class="sub rc-tabs" role="tablist" aria-label="記録">' + VIEWS.map(([k, l]) => '<button type="button" role="tab" data-act="' + k + '" aria-selected="' + (view === k) + '">' + l + (k === 'sets' && ready ? '<span class="n">' + ready + '</span>' : '') + '</button>').join('') + '</div>';
-    const body = view === 'dive' ? diveHTML(p) : view === 'dex' ? dexHTML(p) : view === 'sets' ? setsHTML(p) : view === 'stats' ? statsHTML(p) : view === 'skills' ? skillsHTML(p) : signalJournal(p, MINATO);
+    const tabs = '<div class="sub rc-tabs" role="tablist" aria-label="記録">' + VIEWS.map(([k, l]) => '<button type="button" role="tab" data-act="' + k + '" aria-selected="' + (view === k) + '">' + l.replace('無線', '無線<wbr>') + (k === 'sets' && ready ? '<span class="n">' + ready + '</span>' : '') + '</button>').join('') + '</div>';
+    const body = view === 'pages' ? pagesHTML(p) : view === 'dive' ? diveHTML(p) : view === 'dex' ? dexHTML(p) : view === 'sets' ? setsHTML(p) : view === 'stats' ? statsHTML(p) : view === 'skills' ? skillsHTML(p) : signalJournal(p, MINATO);
     const top = wallMoved();
     if (!stay) el.innerHTML = '';     // another view starts at its top
     setHTML(el, tabs + body, (pane) => { if (view === 'dex') dexMount(pane); });
@@ -92,7 +93,8 @@ export const Records = {
       return;
     }
     if (view === 'skills') { if (act === 'hint') { hintRead(btn); App.sfx('ui_click'); } else if (act === 'skill') { skillCard(G.profile, btn.dataset.id); App.sfx('ui.tab'); } return; }
-    if (view === 'dive') diveClick(act, btn, ctx);
+    if (view === 'pages') pagesClick(act, ctx);
+    else if (view === 'dive') diveClick(act, btn, ctx);
     else dexClick(act, btn, ctx, e);
   },
 };

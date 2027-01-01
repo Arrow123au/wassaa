@@ -98,6 +98,7 @@ export function initPresent() {
   on('decoy', (e) => fx(() => FX.pop(e.x, e.y)));
   on('burn', (e) => fx(() => FX.burn(e.a.x, e.a.y, e.kind)));
   on('unlock', (e) => fx(() => FX.pry(e.c.x, e.c.y, e.phase, e.way)));
+  on('dig', ({ dig, phase }) => { if (phase === 'tick' || phase === 'done') fx(() => FX.dig(dig.x, dig.y, phase === 'done')); });
 
   on('hit', (e) => {
     const t = e.target;

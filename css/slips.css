@@ -1,0 +1,133 @@
+/* 霧札, 宝の地図, 封じ箱, 灯台守の日誌 (js/ui/slipui.js, js/ui/casketui.js) */
+/* the two sides of a card (.sl-up, .sl-dn) are drawn in hud.css: the raid shows them as well */
+.sl-o-tx :is(.sl-up, .sl-dn) { font-size: 12.5px; font-weight: 500; line-height: 1.5; }
+.sl-o-tx .sl-up::before { top: .42em; } .sl-o-tx .sl-dn::before { top: .52em; }
+
+/* ---- the departure screen */
+.dp-slip { flex: none; display: flex; flex-direction: column; gap: 6px; }
+#scr-hub .dp-slip { padding: 6px; }
+.dp-slip :is(.sl-up, .sl-dn) { font-size: 12px; line-height: 1.45; }
+.sl-row.on { box-shadow: inset 0 0 0 1px rgba(130, 227, 221, 0.34); }
+.sl-row.off .nw-tx small { color: var(--mist-2); }
+.sl-row.off .nw-ic { opacity: .55; }
+
+/* ---- the sheets */
+.dlg.sl-sheet { display: flex; flex-direction: column; width: min(100%, 560px); }
+.sl-sheet > * { flex: none; }
+.sl-sheet > .sl-list { flex: 0 1 auto; display: flex; flex-direction: column; gap: 6px; min-height: 0; margin: 0 -6px 14px; padding: 2px 6px; overflow-y: auto; }
+.sl-sheet > .sl-list > * { flex: none; }
+.sl-say { margin: 0 0 12px; color: var(--bone-2); font-size: 13px; line-height: 1.6; }
+.sl-say b:not(.num) { color: var(--warn); }
+.sl-opt { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 58px; padding: 7px 10px 7px 8px; border: 1px solid var(--line); border-left: 3px solid var(--rc, var(--line)); border-radius: 8px; background: rgba(8, 13, 12, 0.4); color: var(--bone); font: inherit; text-align: left; cursor: pointer; }
+.sl-opt.none { min-height: 46px; padding-left: 14px; }
+.sl-opt[aria-pressed="true"] { border-color: #82e3dd; background: rgba(130, 227, 221, 0.09); }
+.sl-opt:disabled { opacity: .5; cursor: default; }
+.sl-o-pic { position: relative; flex: none; display: grid; place-items: center; width: 44px; height: 50px; }
+.sl-o-pic .it-img { width: auto; height: auto; max-width: 44px; max-height: 50px; }
+.sl-o-pic i { position: absolute; right: -4px; bottom: -3px; padding: 0 4px; border-radius: 4px; background: rgba(8, 13, 12, 0.86); color: var(--bone); font-size: 13px; font-style: normal; line-height: 17px; }
+.sl-o-tx { flex: 1 1 auto; min-width: 0; }
+.sl-o-tx > b { display: block; font-size: 14px; line-height: 1.45; }
+.sl-opt .sl-ok { flex: none; width: 20px; height: 20px; color: #82e3dd; opacity: 0; }
+.sl-opt[aria-pressed="true"] .sl-ok { opacity: 1; }
+
+/* its two sides on the card of the thing in the 倉庫 */
+.icard-sl { margin: 0 0 8px; }
+.icard-sl :is(.sl-up, .sl-dn) { font-size: 13px; font-weight: 700; line-height: 1.5; }
+.icard-sl .sl-up::before { top: .42em; } .icard-sl .sl-dn::before { top: .52em; }
+
+/* a chart: the scrap of the map with the cross of ink, and what stands on it */
+.sl-chart { display: flex; gap: 14px; padding: 10px; border: 1px solid var(--line); border-left: 3px solid var(--rc, var(--line)); border-radius: 8px; background: rgba(8, 13, 12, 0.4); }
+.sl-chart > div { flex: 1 1 auto; min-width: 0; }
+.sl-chart h4 { margin: 0; font-size: 14.5px; line-height: 1.4; }
+.sl-c-l { display: flex; flex-wrap: wrap; gap: 0 12px; margin: 1px 0 5px; color: var(--mist); font-size: 12px; }
+.sl-c-l .num { color: var(--bone); font-size: 14px; }
+.sl-c-d { margin: 0; color: var(--bone-2); font-size: 13px; line-height: 1.65; }
+.sl-scrap { position: relative; flex: none; align-self: flex-start; width: 124px; height: 124px; overflow: hidden; border-radius: 4px 9px 3px 7px; background: #cdbb94; box-shadow: 0 0 0 1px #7e6c48; }
+.sl-scrap img { display: block; width: 100%; height: 100%; filter: blur(.35px); }
+.sl-scrap svg { position: absolute; left: 50%; top: 50%; width: 30px; height: 30px; margin: -15px 0 0 -15px; fill: none; stroke: #1c2a4a; stroke-width: 3; stroke-linecap: round; }
+.sl-scrap::after { content: ''; position: absolute; inset: 0; box-shadow: inset 0 0 18px rgba(84, 62, 24, 0.55); }
+@media (max-width: 420px) { .sl-chart { gap: 11px; } .sl-scrap { width: 92px; height: 92px; } }
+
+/* ---- a casket is opened */
+.dlg.ck-sheet { display: flex; flex-direction: column; width: min(100%, 440px); }
+.ck-sheet > .dlg-row { flex: none; }
+.ck-ask, .ck-open { flex: 0 1 auto; min-height: 0; margin-bottom: 14px; overflow-y: auto; }
+.ck-pic { display: grid; place-items: center; }
+.ck-pic .it-img { width: auto; height: auto; max-width: 168px; max-height: 104px; }
+.ck-ask .ck-pic { margin-bottom: 8px; }
+.ck-ask .dlg-title, .ck-open .dlg-title { text-align: center; }
+.ck-ask .sl-say { margin: 6px 0 10px; text-align: center; }
+.ck-ask .sl-say:last-child { margin: 10px 0 0; }
+.ck-odds { display: grid; gap: 1px; margin: 0; overflow: hidden; border-radius: 8px; }
+.ck-odds > div { display: grid; grid-template-columns: 5.2em 3.4em minmax(0, 1fr); align-items: baseline; padding: 5px 12px; background: rgba(8, 13, 12, 0.45); font-size: 13px; }
+.ck-odds dt { font-weight: 700; }
+.ck-odds dd { margin: 0; color: var(--bone-2); text-align: right; }
+.ck-odds dd.num { color: var(--bone); font-size: 15px; }
+.ck-open { display: flex; flex-direction: column; align-items: center; cursor: pointer; }
+.ck-open > * { flex: none; }
+.ck-stage { position: relative; display: grid; place-items: center; width: 100%; height: 132px; overflow: hidden; }
+.ck-stage .ck-pic { position: relative; animation: ck-shake .78s var(--ease) both; }
+.ck-ray { position: absolute; inset: 0; background: radial-gradient(ellipse 46% 50%, var(--ck, rgba(200, 214, 206, 0.3)), transparent); opacity: 0; transform: scale(.25); }
+.ck-open.b1 { --ck: rgba(134, 194, 160, 0.4); } .ck-open.b2 { --ck: rgba(216, 192, 122, 0.5); } .ck-open.b3 { --ck: rgba(255, 214, 150, 0.78); }
+.ck-open.up .ck-ray { opacity: 1; transform: none; transition: opacity .3s, transform .7s var(--ease); }
+.ck-open.up .ck-pic { animation: ck-pop .42s var(--ease) both; }
+@keyframes ck-shake { 0%, 100% { transform: none; } 18% { transform: translateX(-3px) rotate(-1.6deg); } 36% { transform: translateX(3px) rotate(1.6deg); } 54% { transform: translateX(-3px) rotate(-1.2deg); } 74% { transform: translateX(2px) rotate(1deg); } 88% { transform: translateY(2px) scale(.97); } }
+@keyframes ck-pop { 0% { transform: scale(.94); } 45% { transform: scale(1.1); } 100% { transform: scale(1); } }
+.ck-list { display: grid; gap: 6px; width: 100%; margin: 10px 0 0; padding: 0; list-style: none; }
+.ck-list li { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 5px 12px 5px 8px; border-left: 3px solid var(--rc); border-radius: 7px; background: linear-gradient(90deg, var(--rt), rgba(8, 13, 12, 0.42) 70%); opacity: 0; transform: translateY(10px); }
+.ck-list li.in { opacity: 1; transform: none; transition: opacity .26s, transform .3s var(--ease); }
+.ck-i { flex: none; display: grid; place-items: center; width: 58px; height: 42px; }
+.ck-i .it-img { width: auto; height: auto; max-width: 58px; max-height: 42px; }
+.ck-n { flex: 1 1 auto; min-width: 0; }
+.ck-n b { display: block; font-size: 13.5px; line-height: 1.4; }
+.ck-n i { color: var(--mist); font-style: normal; }
+.ck-n small { color: var(--rc); font-size: 12px; }
+.ck-cr { color: var(--bone-2); font-size: 15px; }
+.ck-sum { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 2px 12px; width: 100%; margin: 12px 0 0; color: var(--bone); font-size: 13px; opacity: 0; }
+.ck-open.end .ck-sum { opacity: 1; transition: opacity .3s; }
+.ck-sum .num { font-size: 20px; }
+.ck-sum small { color: var(--mist); font-size: 12px; }
+.ck-open.b0 .tag { color: var(--mist); } .ck-open.b2 .tag, .ck-open.b3 .tag { border-color: var(--warn); color: var(--warn); }
+@media (max-height: 640px) and (min-height: 421px) { .ck-stage { height: 92px; } .ck-stage .ck-pic .it-img { max-height: 78px; } .ck-list { gap: 5px; margin-top: 7px; } .ck-list li { min-height: 46px; } .ck-sum { margin-top: 8px; } }
+@media (max-height: 420px) {      /* a phone held sideways: the box beside what was in it */
+  .dlg.ck-sheet { width: min(100%, 700px); padding: 12px 16px; }
+  .ck-open { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 0 18px; align-items: start; margin-bottom: 8px; }
+  .ck-stage { grid-area: 1 / 1; align-self: end; height: 112px; } .ck-open .dlg-title { grid-area: 2 / 1; width: 100%; font-size: 17px; }
+  .ck-list { grid-area: 1 / 2 / 3 / 3; margin: 0; } .ck-list li { min-height: 44px; }
+  .ck-sum { grid-area: 3 / 1 / 4 / 3; margin-top: 8px; }
+  .ck-ask { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 0 18px; align-items: center; margin-bottom: 8px; }
+  .ck-ask .ck-pic { grid-row: 1 / 3; margin: 0; } .ck-ask .dlg-title { grid-column: 2; font-size: 18px; } .ck-ask .sl-say { grid-column: 2; margin: 2px 0 6px; }
+  .ck-odds { grid-column: 2; } .ck-odds > div { padding: 2px 12px; } .ck-ask .sl-say:last-child { grid-column: 2; margin: 6px 0 0; }
+}
+@media (prefers-reduced-motion: reduce) { .ck-stage .ck-pic, .ck-open.up .ck-pic { animation: none; } .ck-list li, .ck-open.end .ck-sum, .ck-open.up .ck-ray { transition: none; } }
+
+/* ---- 灯台守の日誌: sheets of paper, a slit where some are missing */
+.dia { display: grid; gap: 12px; align-content: start; width: 100%; max-width: 900px; margin: 0 auto; }
+.dia-top { display: grid; gap: 8px; }
+.dia-h { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.dia-h h3 { margin: 0; font: 400 19px/1.3 var(--f-head); }
+.dia-h .num { font-size: 24px; line-height: 1; }
+.dia-h small { color: var(--mist); font-size: 14px; }
+.dia-do { display: flex; align-items: center; gap: 12px; color: var(--bone); font-size: 13px; line-height: 1.55; }
+.dia-do > span { flex: 1 1 auto; min-width: 0; }
+.dia-do small { display: block; color: var(--mist); font-size: 12px; }
+.dia-do .btn { flex: none; min-height: 44px; }
+.dia-do.gift small { color: var(--warn); }
+.dia-do.gift { padding: 8px 8px 8px 12px; border: 1px solid rgba(216, 192, 122, 0.42); border-radius: 8px; background: rgba(216, 192, 122, 0.07); }
+.dia-next { margin: 0; color: var(--mist); font-size: 12.5px; line-height: 1.6; }
+.dia-l { display: grid; gap: 10px; }
+.dia-p { padding: 14px 16px 15px; border-radius: 3px 7px 4px 6px; background: linear-gradient(176deg, #e6dcc2, #d6c9a7); color: #2b2a22; box-shadow: 0 1px 0 #f4ecd6 inset, 0 2px 9px rgba(0, 0, 0, 0.35); }
+.dia-p header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; margin-bottom: 7px; padding-bottom: 6px; border-bottom: 1px solid rgba(60, 50, 24, 0.26); }
+.dia-n { flex: none; min-width: 1.6em; color: #7d5530; font-size: 13px; font-weight: 700; }
+.dia-p h4, .dia-p h3 { margin: 0; font-size: 15.5px; font-weight: 700; line-height: 1.4; }
+.dia-p time { margin-left: auto; color: #6a6247; font-size: 12px; }
+.dia-p p { margin: 0; font-size: 14px; font-weight: 500; line-height: 1.95; }
+.dia-gap { display: flex; align-items: center; gap: 12px; margin: 0; color: var(--mist-2); font-size: 12px; text-align: center; }
+.dia-gap::before, .dia-gap::after { content: ''; flex: 1 1 20px; border-top: 1px dashed var(--line); }
+.dlg.dia-sheet { width: min(100%, 520px); }
+.dia-sheet .dia-p { margin-bottom: 12px; }
+@media (max-width: 372px) {       /* seven tabs of 記録 side by side on the smallest phones */
+  .sub.rc-tabs { gap: 0; margin-left: -6px; margin-right: -6px; }
+  .sub.rc-tabs button { flex: 1 0 44px; white-space: normal; word-break: keep-all; line-height: 1.25; }
+  .sub.rc-tabs .n { position: absolute; top: 0; right: 0; min-width: 16px; padding: 0 3px; line-height: 15px; }
+}

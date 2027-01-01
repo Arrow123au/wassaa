@@ -223,6 +223,13 @@ test('a bulk sale takes the sealed boxes, blades, plates, launchers and charts n
   for (const d of Object.values(ITEMS)) for (const u of usesOf(p, d.id)) assert.ok(u.n > 0 || u.kind === 'find' || u.kind === 'map', d.id + ' ' + u.kind);
 });
 
+test('a bulk sale leaves cards, charts and caskets alone, and one of each sheet that is not read yet', () => {
+  const p = newProfile(), l = ['fc_wall1', 'fc_wall1', 'tc_p03', 'ck_med1', 'dp_03', 'dp_03', 'dp_04'].map((id) => newItem(id));
+  p.slips.read = [4];
+  const s = bulkSale(p, l);
+  assert.deepEqual(s.sell.map((it) => it.id).sort(), ['dp_03', 'dp_04']);
+});
+
 test('the best find: value per cell, rarity and what somebody wants; scrap is not worth a word', () => {
   const p = newProfile(), scrap = sortItems(everything().filter((it) => def(it).type === 'junk'), 'value').slice(-6);
   assert.equal(bestFind(scrap, p), null);

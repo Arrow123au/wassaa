@@ -119,7 +119,7 @@ for (const [id, { local, also }] of Object.entries(COAST)) {
   goodsOf[id] = { mid: own.filter(d => d.rarity <= 3 && each(d) >= 2600 && each(d) <= 7400).map(d => d.id), fine: own.filter(d => d.rarity === 4).map(d => d.id) };
 }
 const ownOf = Object.fromEntries(Object.entries(OWN).map(([kind, cats]) => [kind, Object.values(ITEMS).filter(d => d.rarity === 4
-  && cats.some(c => c === d.cat || c === d.type) && !d.map && !d.story && !d.issue && !d.coast && cells(d) <= 2).map(d => d.id)]));
+  && cats.some(c => c === d.cat || c === d.type) && !d.map && !d.story && !d.issue && !d.coast && !d.casket && cells(d) <= 2).map(d => d.id)]));
 // One heap of goods for a whole raid: nothing comes again before everything else has been laid out, so neighbouring boxes differ.
 // ok(d): whether this good will do; it leaves the heap only then.
 function heap(ids, rng) {
