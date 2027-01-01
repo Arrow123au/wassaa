@@ -101,7 +101,7 @@ test('the version is the same in all places that name it', () => {
   assert.equal(VERSION, 'BETA ' + NEWS.id);
   assert.ok(NEWS.title.startsWith(VERSION), NEWS.title);
   // it stands in js/config.js, and everybody else reads it there
-  for (const f of ['js/main.js', 'js/ui/screens.js', 'js/ui/settingsui.js', 'js/ui/coopui.js']) {
+  for (const f of ['js/main.js', 'js/ui/titleui.js', 'js/ui/settingsui.js', 'js/ui/coopui.js']) {
     const code = read(f).replace(/(^|\s)\/\/.*$/gm, '');
     assert.ok(!/BETA \d/.test(code), f);
     assert.match(code, /import \{[^}]*\bVERSION\b[^}]*\} from '(\.|\.\.)\/config\.js'/, f);

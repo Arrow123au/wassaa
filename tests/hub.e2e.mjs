@@ -1115,7 +1115,7 @@ async function run(width, height, how) {
   }, [view, o]);
   await past('stats');
   await rules('記録 戦績');
-  check(D + '記録: the numbers of a career', await look(() => { const t = document.querySelector('.rc').textContent; return ['164回', '最長 11回', '163か所', '69時間50分', '1,380', '214', '61', '2/38'].every((x) => t.includes(x)); }));
+  check(D + '記録: the numbers of a career', await look(() => { const t = document.querySelector('.rc').textContent; return ['164回', '最長 11回', '163か所', '69時間50分', '1,380', '214', '61', '2/58'].every((x) => t.includes(x)); }));
   // ------------------------------------------------------------------ 腕前: nobody, an old save and the top
   const skilled = (who) => look(async (who) => {
     const T = window.__T, S = await import('/js/game/skills.js'), prof = await import('/js/game/profile.js'), { memo } = await import('/js/ui/kitui.js'), p = T.fresh(9);
@@ -1154,7 +1154,7 @@ async function run(width, height, how) {
   // points that miss the gaps whatever the number of columns: ten of them have a gap at .2, .5 and .8
   check(D + '図鑑: the wall goes on', await look(() => { const r = document.querySelector('.dx-wall').getBoundingClientRect(); document.body.classList.remove('scr-fresh'); return [.42, .5, .58].some((y) => [.2, .47, .53, .8].some((k) => document.elementFromPoint(r.left + r.width * k, r.top + r.height * y)?.closest('.dx-c'))); }));   // one height alone can lie between two rows
   await press('.dx-r.r6');
-  check(D + '図鑑: a rarity alone', await look(() => /2 \/ 101/.test(document.querySelector('.dx-say').textContent) && [...document.querySelectorAll('.dx-c')].every((e) => e.classList.contains('r6')) && document.querySelector('.dx-wall').scrollTop === 0));
+  check(D + '図鑑: a rarity alone', await look(() => /2 \/ 106/.test(document.querySelector('.dx-say').textContent) && [...document.querySelectorAll('.dx-c')].every((e) => e.classList.contains('r6')) && document.querySelector('.dx-wall').scrollTop === 0));
   await press('.dx-c.dark >> nth=0');
   await page.waitForTimeout(320);
   await rules('図鑑 未入手の品', '#modal');
@@ -1181,7 +1181,7 @@ async function run(width, height, how) {
   check(D + '収集: a link leads to the collection', await look(() => { const r = document.querySelector('[data-set="yard"].found').getBoundingClientRect(); return r.top < innerHeight && r.bottom > 60; }));
   await rules('記録 収集');
   const order2 = await look(() => [...document.querySelectorAll('[data-pane="records"] :is(.tk-sec, .tk-fold > summary)')].map((e) => e.textContent.replace(/納めた.*/, '')));
-  check(D + '収集: what can be given, what is open, what is complete', order2.join('|') === '納められる3|集めている33|そろった2組', order2);
+  check(D + '収集: what can be given, what is open, what is complete', order2.join('|') === '納められる3|集めている53|そろった2組', order2);
   check(D + '収集: the bonuses in force', await look(() => /経験値 \+3%/.test(document.querySelector('.cs-on').textContent) && /錠を外す時間 -8%/.test(document.querySelector('.cs-on').textContent)));
   await press('[data-act="give"][data-id="yard"]');
   await page.waitForTimeout(320);
