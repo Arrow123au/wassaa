@@ -12,7 +12,7 @@ import { NOTICES } from '../js/data/notices.js';
 import { ALL_TASKS, TASK_BY_ID, goalText } from '../js/data/tasks.js';
 import { TRADERS } from '../js/data/traders.js';
 import { WCLASS } from '../js/data/gunsys.js';
-import { BOARD, boardSlots, followed, notices, openWork, readLetter, renewBoard, tearOff } from '../js/game/board.js';
+import { BOARD, boardSlots, followed, letterWith, notices, openWork, readLetter, renewBoard, tearOff, untilLetter } from '../js/game/board.js';
 import { chapters, lensPieces, nextStep, storyDone, storyPerk, storyPerks, storySteps, storyTitle, storyWait } from '../js/game/campaign.js';
 import { claimInsurance, clinicOffer, firstAid, insurable, insuranceCost, returnsReady } from '../js/game/care.js';
 import { killsFor, raidProgress } from '../js/game/goals.js';
@@ -321,6 +321,23 @@ test('the board: a raid moves a notice on, it is paid once, and the count goes u
   const cr = p.credits;
   assert.ok(claimTask(p, id).ok && p.credits === cr + t.reward.cr && p.board.done === 1);
   assert.ok(!claimTask(p, id).ok && !p.board.special.length);
+});
+
+test('the board: every fifth notice comes with a letter for a shore that is open, and no letter is lost for want of room', () => {
+  const p = level(newProfile(), 3), got = [];
+  for (let i = 1; i <= 15; i++) {
+    p.board.slots = []; p.flags.demand = i;
+    renewBoard(p, NOON);
+    const s = p.board.slots[0];
+    s.state = 'done';
+    const until = untilLetter(p), want = letterWith(p, s.id), r = claimTask(p, s.id);
+    assert.ok(r.ok && (until === 1) === !!r.letter && (until === 1) === (i % 5 === 0), i + ': ' + until);
+    if (r.letter) { got.push(r.letter); assert.deepEqual(want, [[r.letter, 1]]); assert.ok(LETTERS[r.letter].rarity <= 4 && (MAPS[LETTERS[r.letter].bounty.goal.map].minLevel || 1) <= 3); }
+  }
+  assert.ok(got.length === 3 && got.every((id) => countItem([p.stash], id) >= 1));
+  p.board.done = 4; p.board.slots = []; renewBoard(p, NOON + DAY);
+  p.board.slots[0].state = 'done'; p.stash = makeGrid(1, 1, 'stash'); autoPlace(p.stash, newItem('v_watch'));
+  assert.ok(!claimTask(p, p.board.slots[0].id).ok && p.board.done === 4 && p.board.slots[0].state === 'done');
 });
 
 // ------------------------------------------------------------------ letters

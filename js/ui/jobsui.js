@@ -9,7 +9,7 @@ import { esc, fmt } from '../core/util.js';
 import { def, itemValue } from '../game/itemutil.js';
 import { allItems, countItem } from '../game/inventory.js';
 import { handover, handoverGrids, handoverHave, handoverList, handoverWarning, claimTask, taskDef, taskState } from '../game/profile.js';
-import { followed, notices, readLetter, renewBoard, tearOff } from '../game/board.js';
+import { followed, notices, readLetter, renewBoard, tearOff, untilLetter } from '../game/board.js';
 import { chapters, lensPieces, storySteps } from '../game/campaign.js';
 import { PERKS } from '../data/campaign.js';
 import { LETTERS } from '../data/letters.js';
@@ -162,7 +162,7 @@ function boardHTML(p, cards, head) {
     (special.length ? head('懸賞', special.length, '懸賞状で張り出した') + cards(special) : '') +
     (small.length ? head('張り紙', small.length, '出撃のたび、日が変わるたびに新しくなる') + cards(small) : '') +
     (open.length + done.length ? '' : '<p class="tk-none">' + ph('いまは何も貼られていない。|次の出撃のあとに新しい紙が出る') + '</p>') +
-    '<p class="tk-note">' + ph('片付けた張り紙 ') + '<b class="num">' + fmt(p.board?.done || 0) + '</b>' + ph('件。|箱から出る懸賞状を読むと、|手ごわいが実入りのよい懸賞が張り出される') + '</p>';
+    '<p class="tk-note">' + ph('片付けた張り紙 ') + '<b class="num">' + fmt(p.board?.done || 0) + '</b>' + ph('件。|あと') + '<b class="num">' + untilLetter(p) + '</b>' + ph('件で|懸賞状が1通つく。|懸賞状は箱からも出て、|読むと手ごわいが|実入りのよい懸賞が|張り出される') + '</p>';
 }
 
 function giversHTML(p, cards, head) {
@@ -302,24 +302,28 @@ function claim(p, id, ctx) {
   if (r.ok) {
     App.sfx('ui_task');
     App.save();
-    if (!t?.tale) App.toast('「' + (t?.name || '') + '」の報酬を受け取った', 'good');
-    if (r.levelUps > 0 || p.level > lvBefore) {
-      setTimeout(() => App.sfx('levelup'), 380);
-      const note = safe(() => levelNotice(lvBefore, p.level), '') || '';
-      App.toast('レベル ' + p.level + ' に上がった' + (note ? '。' + note : ''), 'good');
-    }
-    if (!isFinal(id)) trustNews(r.trader, r.trust);               // nothing lies over the ending
-    const news = [];
+    const news = [], ready = [];
     fresh.clear();
     for (const u of r.unlocked || []) {
       const nt = taskDef(u);
       if (!nt) continue;
-      if (stateOf(p, nt) === 'done') App.toast('依頼「' + nt.name + '」はもう達成している。報酬を受け取れる', 'good');
+      if (stateOf(p, nt) === 'done') ready.push('依頼「' + nt.name + '」はもう達成している。報酬を受け取れる');
       else { news.push('「' + nt.name + '」'); fresh.add(u); }
     }
-    if (isFinal(id)) playEnding(p, () => { ctx.header(); ctx.rerender(); });
-    else if (t?.tale) tellStep(p, t, glass, chapters(p).find((c) => c.open && !begun.has(c.id)));
-    if (news.length && !isFinal(id)) App.toast('新しい依頼' + (news.length > 2 ? ' ' + news.length + '件：' + news.slice(0, 2).join('') + 'ほか' : news.join('')), 'info');
+    const tell = () => {
+      if (!t?.tale) App.toast('「' + (t?.name || '') + '」の報酬を受け取った', 'good');
+      if (r.levelUps > 0 || p.level > lvBefore) {
+        setTimeout(() => App.sfx('levelup'), 380);
+        const note = safe(() => levelNotice(lvBefore, p.level), '') || '';
+        App.toast('レベル ' + p.level + ' に上がった' + (note ? '。' + note : ''), 'good');
+      }
+      trustNews(r.trader, r.trust);
+      for (const line of ready) App.toast(line, 'good');
+      if (r.letter) App.toast('懸賞状「' + def(r.letter).name + '」がついてきた', 'good');
+      if (news.length) App.toast('新しい依頼' + (news.length > 2 ? ' ' + news.length + '件：' + news.slice(0, 2).join('') + 'ほか' : news.join('')), 'info');
+    };
+    if (isFinal(id)) playEnding(p, () => { tell(); ctx.header(); ctx.rerender(); });       // nothing lies over the ending
+    else { tell(); if (t?.tale) tellStep(p, t, glass, chapters(p).find((c) => c.open && !begun.has(c.id))); }
   } else { App.sfx('ui_error'); if (r.msg) App.toast(r.msg, 'warn'); }
   ctx.header(); ctx.rerender();
 }

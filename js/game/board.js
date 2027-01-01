@@ -12,7 +12,7 @@ import { makeRng } from '../core/util.js';
 import { raidProgress } from './goals.js';
 import { nextStep, storyPerk } from './campaign.js';
 
-export const BOARD = { slots: 3, special: 3, stay: 6 };      // notices up at a time, letters under way at a time, rounds an untouched notice stays
+export const BOARD = { slots: 3, special: 3, stay: 6, letter: 5 };      // notices up at a time, letters under way at a time, rounds an untouched notice stays, a letter with every so many
 const TEMPLATE = Object.fromEntries(NOTICES.map((t) => [t.id, t]));
 const hash = (s) => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193); return h >>> 0; };
 const roundOf = (p) => Math.max(0, p?.flags?.demand | 0);
@@ -115,6 +115,15 @@ export function tearOff(p, id) {
   s.state = 'torn';
   if (id.startsWith('bw.')) p.board.special = p.board.special.filter((q) => q !== s);
   return { ok: true, msg: id.startsWith('bw.') ? '懸賞の張り紙をはがした' : '張り紙をはがした。次の出撃のあと、新しい1枚が出る' };
+}
+
+/** How many more until somebody puts a letter with a price on something (js/data/letters.js) beside the pay. */
+export const untilLetter = (p) => BOARD.letter - ((p.board?.done || 0) % BOARD.letter);
+/** That letter, when this notice is the one: [[id, 1]] or []. For a shore that is open to him, seldom a rare one. */
+export function letterWith(p, id) {
+  if (!noticeState(p, id) || untilLetter(p) > 1) return [];
+  const rng = makeRng((Math.imul((p.flags?.shop || 0) ^ 0x6c77, 0x9e3779b1) ^ Math.imul(p.board.done + 1, 0x85ebca6b)) >>> 0);
+  return [[rng.weighted(Object.values(LETTERS).filter((d) => d.rarity <= 4 && (MAPS[d.bounty.goal.map].minLevel || 1) <= (p.level || 1)).map((d) => [d.id, 5 - d.rarity])), 1]];
 }
 
 /** A notice has been paid. */

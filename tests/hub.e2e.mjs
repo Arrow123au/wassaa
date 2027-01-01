@@ -1118,7 +1118,7 @@ async function run(width, height, how) {
   check(D + '特典: those he has, those to come, and the pouch as it is now', perks.got === 6 && perks.all === 14 && perks.pouch.endsWith(perks.size) && perks.size === '3×2', perks);
   await rules('特典');
   // the ending: pictures with words (js/ui/cinema.js), then what it leaves behind
-  await storyAt('dw_dawn', "p.tasks.dw_dawn = { state: 'done', progress: 1 };");
+  await storyAt('dw_dawn', "p.level = 14; p.xp = T.M.XP.levels[13]; p.tasks.dw_dawn = { state: 'done', progress: 1 };");
   await press('[data-act="claim"][data-id="dw_dawn"]');
   const film = await look(async () => {
     const lines = [], wait = (ms) => new Promise((r) => setTimeout(r, ms)), quiet = !document.querySelector('.toast');

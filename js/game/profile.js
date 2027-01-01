@@ -21,7 +21,7 @@ import { CAT_NAMES, ITEMS } from '../data/items.js';
 import { PASS } from '../data/cat/atoll.js';
 import { kitOnly, releasePouch } from './pouch.js';
 import { killsFor, raidProgress } from './goals.js';
-import { boardAfterRaid, mendBoard, newBoard, noticeClaimed, noticeDef, noticeState, openNotices, renewBoard } from './board.js';
+import { boardAfterRaid, letterWith, mendBoard, newBoard, noticeClaimed, noticeDef, noticeState, openNotices, renewBoard } from './board.js';
 import { storyPerk } from './campaign.js';
 
 export { killsFor };
@@ -595,10 +595,10 @@ export function claimTask(p, taskId) {
   const t = taskDef(taskId);
   const s = taskState(p, taskId);
   if (!t || !s || s.state !== 'done') return { ok: false, msg: '' };
-  const r = t.reward || {};
+  const r = t.reward || {}, letter = letterWith(p, taskId);
   // all-or-nothing like buy(): place every reward item into a copy of the stash, commit only if all fit
   const sim = JSON.parse(JSON.stringify(p.stash));
-  for (const [id, n] of r.items || []) {
+  for (const [id, n] of [...(r.items || []), ...letter]) {
     if (giveItems(sim, id, n) > 0) return { ok: false, msg: '倉庫に空きがないため受け取れない' };
   }
   p.stash.items = sim.items;
@@ -610,7 +610,7 @@ export function claimTask(p, taskId) {
   const trust = addTrust(p, t.giver || 'minato', r.trust || r.cr || 0);
   noteOwned(p);
   const unlocked = refreshTasks(p);
-  return { ok: true, msg: '報酬を受け取った', levelUps: lv, unlocked, trust, trader: t.giver || 'minato' };
+  return { ok: true, msg: '報酬を受け取った', levelUps: lv, unlocked, trust, trader: t.giver || 'minato', letter: letter[0]?.[0] };
 }
 
 // ------------------------------------------------------------------ raids
