@@ -43,7 +43,7 @@ export function atollBrief(p, m, tabs, wider) {
       '<div><dt>危険</dt><dd class="at-risk">最高難度</dd></div>' +
       '<div><dt>制限</dt><dd><b class="num">' + fmtTime(m.timeLimit) + '</b></dd></div>' +
       '<div><dt>天候</dt><dd>' + ph(ci.forecast.replace(/か(?=.+の見込み$)|の(?=見込み$)/g, '$&|')) + '</dd></div>' + topRow(m.id) +
-      '<div><dt>秘宝級</dt><dd>' + ph('頭目1人につき|約' + Math.round(1 / RELIC_RATE) + '回に1回') + '</dd></div>' +
+      '<div><dt>秘宝級</dt><dd>' + ph('頭目ごとに|約' + Math.round(1 / RELIC_RATE) + '回に1回') + '</dd></div>' +
       (ci.commsLv ? '<div><dt>通信室</dt><dd>' + ph(ci.commsLv >= 2 ? '信号なし・|投下なし' : '信号なし') + '</dd></div>' : '') +
     '</dl></div>' +
     '<div class="dp-ex-wrap"><div class="dp-sub">脱出地点</div>' + exitsHTML(m) + '</div>' +

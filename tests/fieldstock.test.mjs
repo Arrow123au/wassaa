@@ -17,10 +17,10 @@ import { lockAt } from '../js/raid/lock.js';
 import { Raid } from '../js/raid/raid.js';
 
 const maps = ['port', 'refinery', 'shipyard', 'cape'];
-const regular = it => !def(it).story;
+const slip = it => !!def(it).slip || !!def(it).casket || def(it).type === 'charm';   // laid beside the rest, from a draw of its own
+const regular = it => !def(it).story && !slip(it);
 const legendary = it => def(it).rarity === 5 && regular(it);
 const contents = c => c.grid.items.map(e => e.it);
-const slip = it => !!def(it).slip || !!def(it).casket || def(it).type === 'charm';   // laid beside the rest, from a draw of its own
 
 for (const id of [...maps, 'atoll']) {
   test(id + ': one independent draw per box, as often as the departure screen says', t => {
@@ -72,7 +72,7 @@ for (const id of [...maps, 'atoll']) {
         }
         if (!c.lock && c.tier < 3 && ['crate', 'tool', 'file'].includes(c.kind)
             && Math.hypot(c.x - r.start[0], c.y - r.start[1]) < 22 * TILE) {
-          for (const it of its.filter(regular)) assert.ok(won.has(c) || slip(it) || (def(it).rarity <= 2 && itemValue(it) < 5000), it.id);
+          for (const it of its.filter(regular)) assert.ok(won.has(c) || (def(it).rarity <= 2 && itemValue(it) < 5000), it.id);
         }
       }
       assert.ok(!r.ground.flatMap(contents).some(legendary));

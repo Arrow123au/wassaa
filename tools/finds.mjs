@@ -6,9 +6,9 @@
 // A route: 14 boxes without a lock, 6 of them on red ground (ROUTE in js/data/finds.js). Beside it: 14 boxes none of which is red.
 // Everything of rank 6 and above comes from here, and from nowhere else:
 //   boxes      TOP_EVERY (js/data/finds.js), one draw for each box: js/raid/fieldstock.js
-//   leaders    `rare` of a loadout (js/data/loot.js): the three maps' bosses and the one of the cape, never a patrol
+//   leaders    `rare` of BOSS (js/data/loot.js): the one leader of each of the four shores, never a patrol, a guard or a chief of the atoll
 //   chiefs     RELIC_RATE (js/game/atoll.js), one draw for each person and chief: js/raid/atoll.js
-//   the shore  SHORE_RATE (js/raid/shore.js), rank 7, one draw for a raid; the daybreak: DAWN_RATE (js/raid/dawn.js), rank 8
+//   the shore  SHORE_RATE (js/raid/shore.js), rank 7, one draw for a raid; the daybreak: DAWN_EVERY (js/data/finds.js, js/raid/dawn.js), rank 8
 //   the pass   PASS_RATE, LOCKED_RATE (js/game/atoll.js): a card for the crossing. Counted apart: it is a ticket, not a treasure
 //   rumours    RUMOR (js/game/dex.js) lays one 幻 behind a lock that somebody has heard of; an investigation (js/raid/dive.js) the piece it was about
 // Vaults, supply crates, the radio case, shipments and the ground hold nothing above rank 5.
@@ -103,9 +103,14 @@ for (const id of all) {
   console.log('  伝説級の数　赤い道すじ ' + route(five).toFixed(3) + '　ふつうの箱だけ ' + side(five).toFixed(3) + '　暁のかけら ' + route((k) => per(k, 'shard')).toFixed(3) + '　カードキー ' + once(route((k) => per(k, 'pass'))));
   console.log('  1個あたり　 ' + ['red', 'redLock', 'plain', 'plainLock', 'vault', 'supply', 'radio', 'ground'].filter((k) => sum[k]).map((k) => k + ' r5 ' + per(k, 5).toFixed(4) + ' 幻〜 ' + once(top(by(k))) + ' ' + cr(per(k, 'cr')) + ' CR').join('｜'));
   console.log('  1人あたり　 ' + ['stray', 'warden', 'rival', 'guard', 'boss', 'chief'].filter((k) => sum[k]).map((k) => k + ' r5 ' + per(k, 5).toFixed(3) + ' 幻〜 ' + once(top(by(k))) + ' ' + cr(per(k, 'cr')) + ' CR').join('｜') + (id === 'atoll' ? '　頭目の秘宝 1人 ' + once(atoll.RELIC_RATE) + '、2人で ' + once(1 - (1 - atoll.RELIC_RATE) ** 2) : ''));
+  const has = (l, r) => l.reduce((n, k) => n + (r === 5 ? by(k)[5] : by(k)[6] + by(k)[7] + by(k)[8]), 0) / N;
+  console.log('  マップ全体　 ' + [['箱', ['red', 'redLock', 'plain', 'plainLock']], ['倒した敵', ['stray', 'warden', 'rival', 'guard', 'boss', 'chief']], ['保管庫', ['vault']], ['信号の箱', ['radio']], ['地面', ['ground']]].filter(([, l]) => l.some((k) => sum[k])).map(([n, l]) => n + ' 幻〜 ' + has(l, 6).toFixed(3) + ' 伝説級 ' + has(l, 5).toFixed(3)).join('｜') + '（1回の出撃にある数）');
   console.log('  かばん（30マス・8 kg の売値、幻を除く）　赤い道すじ ' + cr(mean(bags)) + '　ふつうの箱だけ ' + cr(mean(plain)) + '　奥の7箱と手前の6箱 ' + cr(mean(inland)));
 }
 if (!ids.length) {
+  const { rollRumor } = await get('js/game/dex.js'), { newProfile } = await get('js/game/profile.js'), { DIVES } = await get('js/data/dives.js'), p = Object.assign(newProfile(), { level: 17 }), R = makeRng(5);
+  let told = 0; for (let i = 0; i < 20000; i++) { p.rumor = null; told += !!rollRumor(p, R); }
+  console.log('\n人ごとの約束　噂が立つ出撃 ' + once(told / 20000) + '（錠のかかった箱に幻が1つ）　調査 ' + DIVES.length + ' 件（1件につき1度だけ）');
   let n = 0; for (let s = 0; s < 400000; s++) n += !!shore.shoreFind(s);
-  console.log('\n1回の出撃に1度の抽選　岸辺の秘宝 ' + once(n / 4e5) + (dawn.dawnFind ? ['port', 'atoll'].map((id) => { let k = 0; for (let s = 0; s < 200000; s++) k += !!dawn.dawnFind(s, id); return '　暁級（' + id + '） ' + once(k / 2e5); }).join('') : ''));
+  console.log('1回の出撃に1度の抽選　岸辺の秘宝 ' + once(n / 4e5) + (dawn.dawnFind ? ['port', 'atoll'].map((id) => { let k = 0; for (let s = 0; s < 200000; s++) k += !!dawn.dawnFind(s, id); return '　暁級（' + id + '） ' + once(k / 2e5); }).join('') : ''));
 }

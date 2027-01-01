@@ -145,7 +145,7 @@ test('rumours: name a 幻 item and a locked container on a map the runner can go
     assert.ok(LOCKS[r.map].some((l) => l[0] === r.lock && l[3] >= 2));
     assert.ok(!ITEMS[r.id].map || ITEMS[r.id].map === r.map);
   }
-  assert.ok(heard > 60 && heard < 140, heard + ' of 600');
+  assert.ok(heard > 8 && heard < 45, heard + ' of 600: once in 25 raids, as a 幻 on red ground');
   const p = someone(5);
   rollRumor(p, makeRng(1), { force: true });
   const was = clone(p.rumor);

@@ -22,8 +22,8 @@ import { autoPlace } from '../game/inventory.js';
 // outfit at stake costs two to three times as much.
 // A separate stream on each coast keeps changes to goods out of the simulation.
 const COAST = {
-  port: { id: 1, fill: 0.43, step: 0.15, cargo: [2, 2, 0.02], local: ['house', 'house', 'coll', 'souv'], also: ['toy', 'cloth', 'sport'], keep: [0.003, 0.018, 0.08, 0.13], deep: 0.05, fine: [0.03, 0.2, 0.08] },
-  refinery: { id: 2, fill: 0.45, step: 0.18, cargo: [2, 2, 0.06], local: ['chem', 'medsup', 'ind'], also: ['hard', 'build'], keep: [0.005, 0.026, 0.10, 0.15], deep: 0.1, fine: [0.08, 0.45, 0.22] },
+  port: { id: 1, fill: 0.5, step: 0.18, cargo: [2, 2, 0.05], local: ['house', 'house', 'coll', 'souv'], also: ['toy', 'cloth', 'sport'], keep: [0.003, 0.018, 0.08, 0.13], deep: 0.05, fine: [0.03, 0.2, 0.08] },
+  refinery: { id: 2, fill: 0.52, step: 0.22, cargo: [2, 2, 0.09], local: ['chem', 'medsup', 'ind'], also: ['hard', 'build'], keep: [0.005, 0.026, 0.10, 0.15], deep: 0.1, fine: [0.08, 0.45, 0.22] },
   shipyard: { id: 3, fill: 0.48, step: 0.18, cargo: [2, 3, 0.08], local: ['sea', 'art', 'jewel'], also: ['coll', 'hard'], keep: [0.007, 0.036, 0.13, 0.24], deep: 0.16, fine: [0.13, 0.6, 0.3] },
   atoll: { id: 5, fill: 1, step: 0.75, cargo: [4, 4, 0.6], local: ['ind', 'elec', 'sea'], also: ['chem', 'medsup'], keep: [0.014, 0.07, 0.5, 0.65], deep: 0.6, fine: [1.0, 1.8, 0.8] },
   cape: { id: 4, fill: 0.7, step: 0.45, cargo: [3, 4, 0.18], local: ['elec', 'tool', 'office'], also: ['doc', 'medsup'], keep: [0.009, 0.048, 0.24, 0.38], deep: 0.22, fine: [0.24, 0.9, 0.45] },
@@ -106,13 +106,13 @@ const BASICS = {
 const cells = d => d.w * d.h, legendary = it => def(it).rarity === 5 || (it.p && Object.values(it.p).some(id => def(id).rarity >= 5));
 const regional = new Map(), goodsOf = {};
 for (const d of Object.values(ITEMS)) {
-  if (!d.cat || d.map || d.story || d.issue || cells(d) !== 1 || d.rarity > 2 || d.value > 1400) continue;
+  if (!d.cat || d.casket || d.map || d.story || d.issue || cells(d) !== 1 || d.rarity > 2 || d.value > 1400) continue;
   if (!regional.has(d.cat)) regional.set(d.cat, []);
   regional.get(d.cat).push(d.id);
 }
 // What a way inland can bring: mid-priced goods (rarity 2-3) and the precious ones (rarity 4), small enough for a pocket or two.
 for (const [id, { local, also }] of Object.entries(COAST)) {
-  const own = Object.values(ITEMS).filter(d => (local.includes(d.cat) || also.includes(d.cat)) && !d.map && !d.story && !d.issue && !d.coast && d.id !== SHELF
+  const own = Object.values(ITEMS).filter(d => (local.includes(d.cat) || also.includes(d.cat)) && !d.casket && !d.map && !d.story && !d.issue && !d.coast && d.id !== SHELF
     && cells(d) <= 2 && (d.type === 'valuable' || d.type === 'junk'));
   const each = d => d.value / cells(d);
   goodsOf[id] = { mid: own.filter(d => d.rarity <= 3 && each(d) >= 2600 && each(d) <= 7400).map(d => d.id), fine: own.filter(d => d.rarity === 4).map(d => d.id) };
@@ -145,12 +145,14 @@ function precious(it, { grid }, map, rng) {
   if (got.d) { got.m = Math.ceil(got.d * 0.9); got.d = Math.ceil(got.d * rng.range(0.5, 0.85)); }
   return got;
 }
+// Everyday goods are what somebody with an empty purse lives on: of two that would do, the dearer one.
+const better = (rng, ids) => { const a = rng.pick(ids), b = rng.pick(ids); return def(a).value >= def(b).value ? a : b; };
 function plain(it, kind, rng, coast, step = 0, next = null) {
   const d = def(it);
   if (d.type === 'ammo') return rounds(d.caliber, it.n);
   if (coast && !['weapon', 'med', 'body'].includes(kind) && rng.chance(step ? 0.76 : 0.64)) {
     const cat = rng.pick(coast.local), local = step && rng.chance(step) && next(cells(d));
-    return newItem(local || rng.pick(regional.get(cat)));
+    return newItem(local || better(rng, regional.get(cat)));
   }
   const tag = d.cat || (d.type === 'tool' ? 'kit' : d.type);
   const id = pickTag(rng, '@' + tag + ':1-2', { fit: [1, 1] });
@@ -198,7 +200,7 @@ function stockBox(raid, c, rank, reserved, seed, heaps) {
   // Inland, mid-priced local goods give surviving a raid a purpose even on a losing draw.
   const { core } = raid.map.def;
   const outer = core && (c.tx >= core[2] || c.ty >= core[3]);
-  const refill = !inland ? 0.33 : lock ? 1 : Math.min(1, coast.fill + (outer ? (raid.map.def.goods ? 0.25 : 0.10) : 0));
+  const refill = !inland ? 0.6 : lock ? 1 : Math.min(1, coast.fill + (outer ? (raid.map.def.goods ? 0.25 : 0.10) : 0));
   const goods = rank ? [prize(rank, c, raid.map.id, rng)] : [], armed = rank && def(goods[0]).type === 'weapon';
   for (const { it } of grid.items) {
     if (kind === 'weapon' && def(it).type === 'weapon' && armed) continue;

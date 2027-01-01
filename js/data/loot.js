@@ -305,9 +305,9 @@ export const GUN_TAGS = [['@pistol', 12, 8, 4], ['@smg', 24, 22, 16], ['@shotgun
 /**
  * What changes the next raid instead of filling the purse: charms, cards for the weather, charts, warrants, sealed caskets, torn pages.
  * They lie beside everything else, drawn from a row of their own (slipIn), so that no world of an older seed moves by them. chance: in
- * a box of danger 1, 2, 3; rows: what it is then. Somebody on a whole route (js/data/finds.js) meets about one of them.
+ * a box of danger 1, 2, 3; rows: what it is then. On half of the whole routes (js/data/finds.js) somebody meets one of them.
  */
-export const SLIP_CHANCE = [0.05, 0.07, 0.1];
+export const SLIP_CHANCE = [0.03, 0.045, 0.07];
 export const SLIP_TAGS = {
   crate: [['@casket', 4], ['@charm', 2], ['@card', 2], ['@chart', 1], ['@page', 1]],
   weapon: [['@charm', 3], ['@bounty', 3], ['@casket', 1]],
