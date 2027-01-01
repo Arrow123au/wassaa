@@ -6,8 +6,8 @@ import { App } from '../core/app.js';
 import { G, saveState } from '../core/state.js';
 import { Pad } from '../core/pad.js';
 import { on } from '../core/events.js';
-import { esc, fmt } from '../core/util.js';
-import { VERSION, XP } from '../config.js';
+import { fmt } from '../core/util.js';
+import { XP } from '../config.js';
 import { levelFor, nextLevelXp } from '../game/profile.js';
 import { modalOpen, ph, toast } from './dialog.js';
 import { signed } from './padglyph.js';
@@ -22,6 +22,8 @@ import { Result } from './resultui.js';
 import { newsDue, showNews } from './news.js';
 import { hideoutBadge } from './hideoutui.js';
 import { signalTitle } from './signals.js';
+import { Title } from './titleui.js';
+import { openingDue, playOpening, readyOpening } from './cinema.js';
 import { watchRoom } from './room.js';
 import { readyInvite } from './inviteui.js';
 import { keepStore } from './homeui.js';
@@ -40,7 +42,6 @@ let unseen = new Set();         // tabs not opened since the hub was entered: th
 let stashOn = false, stashProfile = null, hubProfile = null;
 let lastCloud = '';
 const hdr = { lv: '', xp: '', cr: '', p: -1, badge: -1, hbadge: -1, title: '' };
-let fogURL = null;
 
 function loadTab() {
   try { const t = localStorage.getItem(TAB_KEY); if (TAB_IDS.includes(t)) return t; } catch (e) { /* storage blocked */ }
@@ -66,62 +67,30 @@ function updateCloud() {
   updateSettingsCloud(document.getElementById('modal'), st);
 }
 
-// ------------------------------------------------------------------ title
-function fogTexture() {
-  if (fogURL !== null) return fogURL;
-  fogURL = '';
-  try {
-    const c = document.createElement('canvas');
-    c.width = 512; c.height = 128;
-    const g = c.getContext('2d');
-    let s = 977;
-    const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
-    for (let i = 0; i < 30; i++) {
-      const x = rnd() * 512, y = 26 + rnd() * 76, r = 22 + rnd() * 40, a = 0.08 + rnd() * 0.2;
-      g.save();
-      g.translate(x, y);
-      g.scale(2.6 + rnd() * 1.6, 0.55 + rnd() * 0.3);
-      const gr = g.createRadialGradient(0, 0, 0, 0, 0, r);
-      gr.addColorStop(0, 'rgba(226,234,230,' + a.toFixed(3) + ')');
-      gr.addColorStop(0.55, 'rgba(226,234,230,' + (a * 0.45).toFixed(3) + ')');
-      gr.addColorStop(1, 'rgba(226,234,230,0)');
-      g.fillStyle = gr;
-      g.fillRect(-r, -r, r * 2, r * 2);
-      g.restore();
-    }
-    fogURL = c.toDataURL('image/png');
-    c.width = c.height = 1;
-  } catch (e) { fogURL = ''; }
-  return fogURL;
-}
-
+// ------------------------------------------------------------------ title (its picture: titleui.js, the opening: cinema.js)
 function buildTitle(root) {
-  const fog = fogTexture();
-  root.innerHTML = '<div class="ti">' +
-    '<picture><source media="(max-aspect-ratio: 4/5)" srcset="assets/stars-upright.webp">' +
-      '<img class="ti-art" src="assets/stars.webp" fetchpriority="high" alt="" decoding="async" draggable="false"></picture>' +
-    '<div class="ti-shade"></div>' +
-    (fog ? '<div class="ti-fog" aria-hidden="true"><img class="f1" src="' + fog + '" alt=""><img class="f2" src="' + fog + '" alt=""><img class="f3" src="' + fog + '" alt=""></div>' : '') +
-    '<div class="ti-ui">' +
-      '<div class="ti-logo">' + signalTitle(G.profile) +
-        '<h1 class="ti-name">FOGLINE</h1><div class="ti-kana">フォグライン<span class="ti-chapter">渡りの支度</span></div>' +
-        '<p class="ti-tag">霧の港から、生きて持ち帰れ。</p></div>' +
-      '<button class="ti-start" type="button"><span class="ti-start-tx">' + startWord() + '</span></button>' +
-      '<div class="ti-foot"><span class="cloud ti-cloud" data-cloud>' + svg('cloud') + '<span class="cloud-tx"></span></span>' +
-      '<span class="ti-rot">' + svg('rotate') + '横画面でのプレイを推奨</span></div>' +
-    '</div>' +
-    '<span class="ti-alpha num">' + VERSION + '</span>' +
-  '</div>';
+  Title.build(root, { band: signalTitle(G.profile), word: startWord(), cloud: svg('cloud'), turn: svg('rotate') });
   root.addEventListener('click', startFromTitle);
+  setTimeout(readyOpening, 1500);          // after the title has its own picture
 }
 
 /** What the button of the title says: with what it is pressed. */
 const startWord = () => (Pad.state.used ? signed('{ok}で開始', ph) : Keys.state.used ? signed('クリックか{ok}で開始', ph) : isTouch() ? 'タップで開始' : 'クリックで開始');
 
+let leaving = false;
+/** The flare flashes up, the harbour goes dark; the first time the opening comes then, and the hub out of the dark behind it. */
 function startFromTitle() {
-  if (G.screen !== 'title') return;
+  if (G.screen !== 'title' || leaving) return;
+  leaving = true;
   App.sfx('ui_click');
-  App.show('hub');
+  if (!App.sfx('flare', { vol: 0.9 })) setTimeout(() => App.sfx('flare', { vol: 0.9 }), 140);     // the first touch of all has only just switched the sound on
+  Title.go().then(() => {
+    if (G.screen !== 'title') return;
+    const enter = () => { if (G.screen === 'title') App.show('hub'); };
+    if (!openingDue()) { enter(); return; }
+    Title.hold();
+    playOpening(enter);
+  });
 }
 
 // ------------------------------------------------------------------ hub shell
@@ -412,7 +381,7 @@ export const Screens = {
     if (!built) this.init();
     if (name !== 'hub') unmountStash();
     if (name !== 'result') Result.leave();
-    if (name === 'title') updateCloud();
+    if (name === 'title') { leaving = false; Title.back(); updateCloud(); }
     else if (name === 'hub') { updateCloud(); readyInvite(); keepStore(G.profile); safe(() => showHub(arg)); offerNews(); }
     else if (name === 'result') safe(() => Result.render(R.result, arg));
   },
@@ -430,6 +399,7 @@ export const Screens = {
   /** Per frame outside raids: cloud status and result count-ups (no allocations when idle). */
   tick(dt) {
     if (saveState() !== lastCloud) updateCloud();
+    if (G.screen === 'title') Title.frame(dt);
     Result.tick(dt);
   },
 
