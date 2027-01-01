@@ -9,10 +9,11 @@
  *   effects, so node tests can read the tables.
  */
 import { SFX_BANKS, SFX_CUES, SFX_MARK } from '../data/sfx.js';
+import { render, voiceOf, voiceOfSet } from './gunvoice.js';
 
 const GL = typeof globalThis !== 'undefined' ? globalThis : {};
 const has = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
-const CACHE_BYTES = 4e6;
+const CACHE_BYTES = 8e6;   // the voices of the guns of a fire fight (gunvoice.js) live here too
 const SLICE = 4e5;   // samples worked on in one go: a slow phone must not miss frames while a bank is unpacked
 
 /** cue → { name, bank, gain (linear), jitter, bus, loop, at: [start, length, …], n, last } */
@@ -25,6 +26,28 @@ export const CUE_NAMES = Object.keys(cues);
 export const BANK_NAMES = Object.keys(SFX_BANKS);
 /** Banks every raid needs, in load order. The ambience of a map is loaded with the map. */
 export const CORE_BANKS = BANK_NAMES.filter((b) => SFX_BANKS[b].order < 9).sort((a, b) => SFX_BANKS[a].order - SFX_BANKS[b].order);
+
+/**
+ * What the hands do with a gun, for every class: put together from the recordings above when it is first heard, so it costs no file and no
+ * extra voice. name: [cue that gives level and jitter, [recording, rate, dB, start (s), at most this long (s, 0 = all)], …]
+ */
+const MIX = {
+  'dry.pistol': ['dry', ['dry', 1.14, 0, 0, 0]], 'dry.revolver': ['dry', ['dry', 0.94, 0, 0, 0], ['reload.revolver.in', 1.15, -7, 0.035, 0.16]], 'dry.smg': ['dry', ['dry', 1.04, 0, 0, 0], ['mech.smg', 0.95, 8, 0.01, 0.09]],
+  'dry.shotgun': ['dry', ['dry', 0.85, 0, 0, 0], ['reload.shotgun.in', 0.9, -12, 0.008, 0.12]], 'dry.rifle': ['dry', ['dry', 0.98, 0, 0, 0], ['mech.rifle', 0.9, 7, 0.006, 0.1]], 'dry.dmr': ['dry', ['dry', 0.91, 0, 0, 0], ['mech.dmr', 0.9, 4, 0.01, 0.12]],
+  'dry.sniper': ['dry', ['dry', 0.8, 1, 0, 0], ['reload.sniper.in', 0.85, -13, 0.01, 0.14]], 'dry.lmg': ['dry', ['dry', 0.78, 0, 0, 0], ['mech.lmg', 0.8, 9, 0.004, 0.2]],
+  'swap.pistol': ['swap', ['swap', 1.2, -1, 0, 0], ['dry', 1.5, -15, 0.2, 0.1]], 'swap.revolver': ['swap', ['swap', 1.12, 0, 0, 0], ['dry', 0.86, -10, 0.26, 0.2]], 'swap.smg': ['swap', ['swap', 1.07, 0, 0, 0], ['mech.smg', 1, 6, 0.27, 0.14]],
+  'swap.shotgun': ['swap', ['swap', 0.9, 0, 0, 0], ['reload.shotgun.in', 0.9, -13, 0.34, 0.2]], 'swap.rifle': ['swap', ['swap', 1, 0, 0, 0], ['dry', 1.28, -13, 0.34, 0.12]], 'swap.dmr': ['swap', ['swap', 0.94, 0, 0, 0], ['mech.dmr', 0.95, 2, 0.36, 0.2]],
+  'swap.sniper': ['swap', ['swap', 0.84, 1, 0, 0], ['reload.sniper.in', 0.95, -14, 0.44, 0.3]], 'swap.lmg': ['swap', ['swap', 0.78, 2, 0, 0], ['reload.lmg.belt', 1.1, -7, 0.16, 0.6]],
+  'jam.pistol': ['jam', ['jam', 1.15, 0, 0, 0]], 'jam.revolver': ['jam', ['jam', 1.04, -3, 0, 0], ['dry', 0.85, -1, 0.05, 0.2]], 'jam.smg': ['jam', ['jam', 1.08, 0, 0, 0], ['mech.smg', 0.85, 8, 0.02, 0.14]], 'jam.shotgun': ['jam', ['jam', 0.84, 0, 0, 0], ['mech.shotgun', 1, 0, 0.02, 0.16]],
+  'jam.rifle': ['jam', ['jam', 1, 0, 0, 0], ['mech.rifle', 0.85, 7, 0.02, 0.14]], 'jam.dmr': ['jam', ['jam', 0.93, 0, 0, 0], ['mech.dmr', 0.85, 4, 0.02, 0.16]], 'jam.sniper': ['jam', ['jam', 0.8, 0, 0, 0], ['mech.sniper', 0.9, -2, 0.02, 0.2]], 'jam.lmg': ['jam', ['jam', 0.8, 0, 0, 0], ['mech.lmg', 0.75, 9, 0.02, 0.24]],
+  ...Object.fromEntries(['pistol', 'smg', 'shotgun', 'rifle', 'dmr', 'sniper', 'lmg'].map((c, i) => ['unjam.' + c, ['unjam', ['unjam', [1.15, 1.08, 0.86, 1, 0.94, 0.84, 0.8][i], -6, 0, 0.34], ['reload.' + c + '.bolt', 1, 1, 0.34, 0], ['mech.' + c, 0.9, 1, 0.42, 0.2]]])),
+  'unjam.revolver': ['unjam', ['reload.revolver.out', 1, 1, 0, 0], ['unjam', 1.1, -9, 0.3, 0.3], ['reload.revolver.in', 1, 1, 0.62, 0]],
+};
+for (const k of Object.keys(MIX)) {
+  const [like, ...parts] = MIX[k], c = cues[like];
+  cues[k] = { name: k, bank: c.bank, gain: c.gain, jitter: c.jitter, bus: c.bus, loop: false, at: null, n: Math.max(...parts.map((p) => cues[p[0]].n)), last: -1, mix: parts };
+}
+export const MIX_NAMES = Object.keys(MIX);
 
 /** bank → { state: 'loading'|'ready'|'failed', pcm: Int16Array[], sr, off (samples), scale, promise } */
 const banks = Object.create(null);
@@ -137,6 +160,7 @@ export function clip(ctx, cue, i) {
   if (hit) { cache.delete(key); cache.set(key, hit); return hit.buf; }
   const b = banks[cue.bank];
   if (!b || b.state !== 'ready') return null;
+  if (cue.mix) return keep(key, blend(ctx, cue, i, b.sr), cue.bank);
   const i0 = Math.max(0, Math.round(cue.at[i * 2] * b.sr) + b.off), n = Math.min(Math.round(cue.at[i * 2 + 1] * b.sr), b.pcm[0].length - i0);
   if (n < 8) return null;
   const buf = ctx.createBuffer(b.pcm.length, n, b.sr), k = b.scale / 32767, f = cue.loop ? 0 : Math.round(Math.min(n * 0.3, b.sr * 0.11));   // many recordings stop while something still rings: let them die away
@@ -146,13 +170,54 @@ export function clip(ctx, cue, i) {
     for (let j = 0; j < f; j++) { const g = j / f; y[n - 1 - j] *= g * g * (3 - 2 * g); }
     if (f) y[0] = 0;
   }
-  const bytes = n * 4 * b.pcm.length;
+  return keep(key, buf, cue.bank);
+}
+
+/** The parts of a MIX in one buffer, each at the level it has by itself. */
+function blend(ctx, cue, i, sr) {
+  let y = new Float32Array(0);
+  for (const [name, rate, db, at, most] of cue.mix) {
+    const S = slice(name, i), i0 = Math.round(at * sr);
+    if (!S) continue;
+    const n = Math.min(Math.floor((S.n - 2) / rate), most > 0 ? Math.round(most * sr) : Infinity), g = S.k * cues[name].gain / cue.gain * Math.pow(10, db / 20), f = Math.round(n * 0.3);
+    if (i0 + n > y.length) { const z = new Float32Array(i0 + n); z.set(y); y = z; }
+    for (let j = 0; j < n; j++) { const t = j * rate, q = t | 0, u = t - q, x = S.x[S.i0 + q], e = j >= n - f ? (n - 1 - j) / f : 1; y[i0 + j] += (x + (S.x[S.i0 + q + 1] - x) * u) * g * e * e * (3 - 2 * e); }
+  }
+  for (let j = 0; j < 12 && j < y.length; j++) y[j] *= j / 12;
+  const buf = ctx.createBuffer(1, y.length, sr);
+  buf.getChannelData(0).set(y);
+  return buf;
+}
+
+function keep(key, buf, bank) {
+  const bytes = buf.length * 4 * buf.numberOfChannels;
   if (bytes < CACHE_BYTES) {
-    cache.set(key, { buf, bytes, bank: cue.bank });
+    cache.set(key, { buf, bytes, bank });
     cacheBytes += bytes;
     for (const [q, e] of cache) { if (cacheBytes <= CACHE_BYTES) break; cache.delete(q); cacheBytes -= e.bytes; }
   }
   return buf;
+}
+
+/** One variant of a recording as it lies in its bank, for render(). */
+function slice(name, i) {
+  const c = cueOf(name), b = c && banks[c.bank];
+  if (!b || b.state !== 'ready') return null;
+  const j = i % c.n, i0 = Math.max(0, Math.round(c.at[j * 2] * b.sr) + b.off), n = Math.min(Math.round(c.at[j * 2 + 1] * b.sr), b.pcm[0].length - i0);
+  return n < 64 ? null : { x: b.pcm[0], i0, n, k: b.scale / 32767, sr: b.sr };
+}
+
+/** Variants of a layer of a voice (near, mid, far, sup): far away nobody counts them, and they are the long ones. */
+export const voicedCount = (v, layer) => { const c = cueOf('shot.' + v.a + '.' + layer); return c ? layer === 'far' ? Math.min(2, c.n) : c.n : 0; };
+/** AudioBuffer of one variant of a gun's voice, at the level it is played with (null while the bank is missing). */
+export function voiced(ctx, v, layer, i) {
+  const key = v.key + '#' + layer + i, hit = cache.get(key);
+  if (hit) { cache.delete(key); cache.set(key, hit); return hit.buf; }
+  const A = slice('shot.' + v.a + '.' + layer, i);
+  if (!A) return null;
+  const y = render(A, v.mb > 0 ? slice('shot.' + v.b + '.' + layer, i + 1) : null, A.sr, v, layer), buf = ctx.createBuffer(1, y.length, A.sr);
+  buf.getChannelData(0).set(y);
+  return keep(key, buf, cueOf('shot.' + v.a + '.' + layer).bank);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -193,8 +258,12 @@ export function soundSetOf(d) {
     default: return has(CLASS_SET, d.wclass) ? CLASS_SET[d.wclass] : 'rifle_mid';
   }
 }
+/** What the sound of a gun needs to know: options for play('shot' | 'reload' | 'dry' | …). d: definition with its parts (gunDef). */
+export const gunSound = (d) => ({ set: soundSetOf(d), sup: !!d.sup, gun: d });
+/** The voice of a shot from the options of play(): of the gun, else of the set. */
+export const voiceFor = (o) => (o && o.gun && o.gun.wclass ? voiceOf(o.gun, soundSetOf(o.gun)) : voiceOfSet(setOf(o), !!(o && o.sup)));
 /** Set of a shot from the options of play(): opts.set, else the weapon class. */
-export const setOf = (o) => (o && has(SHOT_SETS, o.set) ? o.set : o && has(CLASS_SET, o.wclass) ? CLASS_SET[o.wclass] : 'rifle_mid');
+export const setOf = (o) => (o && has(SHOT_SETS, o.set) ? o.set : o && o.gun && o.gun.wclass ? soundSetOf(o.gun) : o && has(CLASS_SET, o.wclass) ? CLASS_SET[o.wclass] : 'rifle_mid');
 
 // ---------------------------------------------------------------------------------------------
 // Names
@@ -251,8 +320,11 @@ const NAMES = {
   ui_click: () => 'ui.click', ui_buy: () => 'ui.buy', ui_sell: () => 'ui.sell', ui_error: () => 'ui.error', ui_task: () => 'ui.task', levelup: () => 'ui.levelup',
   amb_foghorn: () => 'amb.foghorn', amb_gull: () => 'amb.gull', amb_creak: () => 'amb.creak', amb_clank: () => 'amb.clank', amb_bell: () => 'amb.bell', amb_drip: () => 'amb.drip',
 };
+/** What the hands do with a gun sounds different for every class. */
+const HANDS = new Set(['dry', 'swap', 'jam', 'unjam']);
 /** Cue for a sound name (either kind). `step` takes the normalised surface and mode; `shot` and `explode` are layered by the engine. */
 export function cueFor(name, o, P) {
+  if (o && HANDS.has(name) && (o.gun || o.set || o.cls)) { const c = name + '.' + reloadCls(o); if (has(cues, c)) return c; }
   if (has(cues, name)) return name;
   if (name === 'step') { const c = 'step.' + P.surface + '.' + P.mode; return c in cues ? c : null; }
   if (!has(NAMES, name)) return null;

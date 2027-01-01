@@ -21,7 +21,7 @@
 import { clamp, makeRng } from './util.js';
 import {
   CORE_BANKS, CUE_NAMES, SHOT_SETS, bankInfo, bankReady, clip, cueFor, cueOf, cueReady, dropBank, familyOf, loadBank, loadBanks, loadCue, pickVariant, setOf,
-  healSoundOf, itemSoundOf, soundSetOf, standIn,
+  gunSound, healSoundOf, itemSoundOf, soundSetOf, standIn, voiced, voicedCount, voiceFor,
 } from './samples.js';
 import { TUNES, HUB_TUNES, loadTape, openTape, createPlayer } from './music.js';
 
@@ -33,7 +33,7 @@ const hasOwn = (o, key) => typeof key === 'string' && Object.prototype.hasOwnPro
 
 /** Max concurrent sfx/ui voices (ambient beds and heartbeat are not counted). */
 export const MAX_VOICES = 32;
-export { CUE_NAMES, SHOT_SETS, healSoundOf, itemSoundOf, loadBanks, loadCue, soundSetOf };
+export { CUE_NAMES, SHOT_SETS, gunSound, healSoundOf, itemSoundOf, loadBanks, loadCue, soundSetOf, voiceFor };
 export const WCLASSES = ['pistol', 'smg', 'shotgun', 'rifle', 'dmr'];
 export const SURFACES = ['grass', 'asphalt', 'concrete', 'gravel', 'indoor', 'metal', 'water'];
 export const STEP_MODES = ['sneak', 'walk', 'sprint'];
@@ -1228,6 +1228,8 @@ const AMB_CFG = {
 const BURST = 0.25;
 /** Level of the rain in the open: as loud as the bed of the harbour (tools/audiotest.html measures both). */
 const RAIN_GAIN = 0.13;
+/** What the hands do with a gun: it sounds as heavy as the gun is. */
+const HAND_WORK = new Set(['dry', 'swap', 'jam', 'unjam', 'reload']);
 const sstep = (x, a, b) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
 const GROUND = { grass: 'soft', gravel: 'soft', water: '', metal: 'metal' };
 /** Final ceiling: straight up to 0.8, then rounded, never above 0.98. Catches what the limiter lets through. */
@@ -1315,6 +1317,7 @@ class Engine {
     this.ground = 'concrete';   // what the player last stepped on: brass falls on it
     this.tails = new Map();     // reflections per gun: { t, slot, id }
     this.bodies = new Map();    // last round of each gun: { t, v: [[slot, id], …] }
+    this.warm = '';             // the voice that was made ready for the player
     this.loops = new Map();     // key → running loop
     this.Q = { gain: 0, fc: 0, pan: 0, u: 0, d: 0, own: true };
     this.stats = { played: 0, dropped: 0, stolen: 0, culled: 0, maxVoices: 0, beats: 0 };
@@ -1474,7 +1477,10 @@ class Engine {
       name = q[0];
       if (q[1]) o = Object.assign({}, o, q[1]);
     }
-    if (name === 'shot' && o.sup) o = Object.assign({}, o, { vol: (Number.isFinite(o.vol) ? o.vol : 1) * 0.5 });
+    if (name === 'shot') { // one of the five guns of the synthesis, tuned to the caliber and the silencer of this one
+      const q = voiceFor(o).syn;
+      o = Object.assign({}, o, { wclass: q.wclass, rate: (o.rate > 0 ? o.rate : 1) * q.rate, vol: (Number.isFinite(o.vol) ? clamp(o.vol, 0, 4) : 1) * q.vol });
+    }
     const S = SOUNDS[name];
     const now = ctx.currentTime, P = this.P;
     const t = Number.isFinite(o.when) && o.when > now ? o.when : now;
@@ -1561,16 +1567,19 @@ class Engine {
     return true;
   }
 
-  /** Start one variant of a cue. Place and level come from this.Q; mul: extra gain. @returns the voice slot, or null */
-  _cue(name, t, mul, F, bus, rate = 1) {
+  /**
+   * Start one variant of a cue. Place and level come from this.Q; mul: extra gain. V, layer: the voice of a gun and which of its
+   * buffers, in place of the plain recording (gunvoice.js; they are made at their level). @returns the voice slot, or null
+   */
+  _cue(name, t, mul, F, bus, rate = 1, V = null, layer = '') {
     const cue = cueOf(name), Q = this.Q, ctx = this.ctx;
     if (!cue || !bankReady(cue.bank)) return null;
-    const g = Q.gain * mul * cue.gain * F.mix * (1 + (this.rng() * 2 - 1) * F.vj);
+    const g = Q.gain * mul * (V ? 1 : cue.gain) * F.mix * (1 + (this.rng() * 2 - 1) * F.vj);
     if (!(g >= 0.0008)) { this.stats.culled++; return null; }
     const loud = g * (F.group === 'ui' || F.group === 'sting' ? 4 : 1);
     const slot = this._slot(t, loud, F.group, F.cap);
     if (!slot) { this.stats.dropped++; return null; }
-    const buf = clip(ctx, cue, pickVariant(cue, this.rng, this.lastVar));
+    const buf = V ? voiced(ctx, V, layer, pickVariant({ name: V.key + layer, n: voicedCount(V, layer) }, this.rng, this.lastVar)) : clip(ctx, cue, pickVariant(cue, this.rng, this.lastVar));
     if (!buf) return null;
     const k = this.kit, vg = ctx.createGain(), src = ctx.createBufferSource();
     vg.gain.value = g;
@@ -1605,7 +1614,7 @@ class Engine {
     let c = cueFor(name, o, this.P);
     if (!c || !cueReady(c)) return null;
     const own = !Number.isFinite(o.x), F = familyOf(c), cue = cueOf(c);
-    const rate = o.rate > 0 ? clamp(o.rate, 0.25, 4) : 1;
+    const rate = (o.rate > 0 ? clamp(o.rate, 0.25, 4) : 1) * (o.gun && HAND_WORK.has(c.split('.')[0]) ? voiceFor(o).hand : 1); // a heavy gun is worked with a lower sound
     if (name === 'step' && own) this.ground = this.P.surface;
     if (name === 'whiz' && !o.heavy && this.rng() < 0.35 && cueReady('crack')) c = 'crack'; // some rounds snap, some hiss
     if (cue.bus !== 'sfx') { this.Q.gain = Number.isFinite(o.vol) ? clamp(o.vol, 0, 4) : 1; this.Q.fc = this.Q.pan = this.Q.u = this.Q.d = 0; this.Q.own = true; } else if (!this._place(o, F)) return false;
@@ -1614,6 +1623,7 @@ class Engine {
     if (name === 'reload_done' && o.time > 0) c = c.replace(/in$/, 'bolt'); // the magazine went in on the way
     const v = this._cue(c, t, 1, F, bus, rate);
     if (!v) return false;
+    if (name === 'swap' && own && o.gun) this._warm(voiceFor(o));   // the gun that is being drawn
     if (name === 'survive' || name === 'kia' || name === 'mia') this.stinger = v.end;
     if (F.group === 'heal' && o.time > 0) this._heal(c, v.end, t + clamp(o.time, 0.5, 20), F, bus, rate);
     if (name === 'reload' && o.time > 0) this._reload(c.slice(0, -4), t, clamp(o.time, 0.6, 10), F, rate);
@@ -1656,53 +1666,64 @@ class Engine {
   }
 
   _shot(o, t) {
-    const set = setOf(o), S = SHOT_SETS[set], F = familyOf('shot'), Q = this.Q, r = this.rng;
-    const own = !Number.isFinite(o.x) || !Number.isFinite(o.y), sup = !!o.sup, n = 'shot.' + set;
-    if (!this._place(o, F, S.range * (sup ? 0.4 : 1))) return false;
+    const V = voiceFor(o), S = SHOT_SETS[V.set], F = familyOf('shot'), Q = this.Q, r = this.rng;
+    const own = !Number.isFinite(o.x) || !Number.isFinite(o.y), sup = V.sup, n = 'shot.' + V.a;
+    if (!this._place(o, F, V.range)) return false;
     const rate = o.rate > 0 ? clamp(o.rate, 0.25, 4) : 1, d = Q.d, bus = this.gunIn, level = Q.gain;
     let v = null;
     const key = own ? 'me' : Math.round(o.x / 160) + ',' + Math.round(o.y / 160), B0 = this.bodies.get(key), now = [];
-    if (B0 && t >= B0.t && t - B0.t < BURST) for (const [s, id] of B0.v) if (s.id === id && s.busy && s.end > t) this._kill(s, t + 0.004, 0.08); // rounds of a burst stay apart
-    const layer = (c, w) => { const s = this._cue(c, t, w, F, bus, rate); if (s) { v = s; now.push([s, s.id]); } };
-    if (sup) layer(n + '.sup', 1);
+    if (B0 && t >= B0.t && t - B0.t < BURST) for (const [s, id] of B0.v) if (s.id === id && s.busy && s.end > t) this._kill(s, t + 0.004, V.fade); // rounds of a burst stay apart
+    const layer = (c, w) => { const s = this._cue(n + '.' + c, t, w, F, bus, rate, V, c); if (s) { v = s; now.push([s, s.id]); } };
+    if (sup) layer('sup', 1);
     else {
       // Equal power between the recordings made next to the gun, down the range and far away.
       const far = bankReady('far'), a = far ? sstep(d, 220, 560) * Math.PI / 2 : 0, b = far ? sstep(d, 720, 1250) * Math.PI / 2 : 0;
       const wn = Math.cos(a), wm = Math.sin(a) * Math.cos(b), wf = Math.sin(b);
-      if (wn > 0.12) layer(n + '.near', wn);
-      if (wm > 0.12) layer(n + '.mid', wm);
-      if (wf > 0.12) layer(n + '.far', wf);
+      if (wn > 0.12) layer('near', wn);
+      if (wm > 0.12) layer('mid', wm);
+      if (wf > 0.12) layer('far', wf);
     }
     if (!v) return false;
+    if (own) this._warm(V);
     this.bodies.delete(key);
     this.bodies.set(key, { t, v: now });
     if (this.bodies.size > 12) this.bodies.delete(this.bodies.keys().next().value);
     if (!sup && level > 0.3) this._duck(t, 1 - 0.55 * Math.min(1, level));
     const indoor = o.indoor === undefined ? this.indoor : !!o.indoor;
-    if (d < 1000) this._tail(key, set, S, o, t, sup, indoor, rate);
+    if (d < 1000) this._tail(key, V, o, t, sup, indoor, rate);
     if (d < 240) {
-      const M = familyOf('mech'), c = 'mech.' + S.cls;
+      const M = familyOf('mech'), c = 'mech.' + S.cls, mr = rate * V.mech[0];
       if (cueOf(c) && this._place(o, M)) {
-        if (S.mech) this._cue(c, t + S.mech, 1.3, M, this.sfxIn, rate);
-        else if (sup || r() < 0.5) this._cue(c, t + 0.03, sup ? 1.8 : 1, M, this.sfxIn, rate);
+        if (S.mech) this._cue(c, t + S.mech, 1.3 * V.mech[1], M, this.sfxIn, mr);
+        else if (sup || r() < 0.5) this._cue(c, t + 0.03, (sup ? 1.8 : 1) * V.mech[1], M, this.sfxIn, mr);
       }
       const G = hasOwn(GROUND, this.ground) ? GROUND[this.ground] : 'concrete', B = familyOf('case');
       if (S.cls !== 'revolver' && G && r() < 0.7 && this._place(o, B)) {
-        this._cue(S.cls === 'shotgun' && G !== 'soft' ? 'casehull' : 'case.' + G, t + (S.mech ? S.mech + 0.3 : 0.36) + r() * 0.16, 1, B, this.sfxIn, S.cls === 'pistol' || S.cls === 'smg' ? 1.1 : S.cls === 'sniper' ? 0.8 : 1);
+        this._cue(S.cls === 'shotgun' && G !== 'soft' ? 'casehull' : 'case.' + G, t + (S.mech ? S.mech + 0.3 : 0.36) + r() * 0.16, 1, B, this.sfxIn, V.brass);
       }
     }
     return true;
   }
 
+  /** The player's gun is made ready one buffer at a time between two frames: no shot of his waits for it. */
+  _warm(V) {
+    if (this.offline || this.warm === V.key) return;
+    this.warm = V.key;
+    const layer = V.sup ? 'sup' : 'near', n = voicedCount(V, layer);
+    let i = 0;
+    const next = () => { if (this.warm !== V.key || i >= n) return; try { voiced(this.ctx, V, layer, i++); } catch (e) { warn(e); return; } setTimeout(next, 24); };
+    setTimeout(next, 24);
+  }
+
   /** Reflections of the surroundings: once per burst and gun; a longer burst renews them softly. */
-  _tail(key, set, S, o, t, sup, indoor, rate) {
+  _tail(key, V, o, t, sup, indoor, rate) {
     const e = this.tails.get(key);
     if (e && t >= e.t && t - e.t < BURST) return;
     const F = familyOf('tail');
-    if (!this._place(o, F, S.range)) return;
+    if (!this._place(o, F, sup ? V.range * 2.5 : V.range)) return;
     if (e && e.slot.id === e.id && e.slot.busy && e.slot.end > t) this._kill(e.slot, t + 0.07, 0.09);
-    const g = S.tail * (sup ? 0.22 : 1) * (indoor ? 1.15 : 1);
-    const v = this._cue(indoor ? 'tail.indoor' : 'tail.open', t + (indoor ? 0.012 : 0.07), g, F, this.gunIn, rate);
+    const g = V.tail[1] * (sup ? 0.22 : 1) * (indoor ? 1.15 : 1);
+    const v = this._cue(indoor ? 'tail.indoor' : 'tail.open', t + (indoor ? 0.012 : 0.07), g, F, this.gunIn, rate * V.tail[0]);
     if (!v) return;
     this.tails.delete(key);
     this.tails.set(key, { t, slot: v, id: v.id });

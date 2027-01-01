@@ -2,7 +2,7 @@
 // broken bones, and ears that ring after a blast. present.js calls it; the recordings are described in docs/SOUNDS.md.
 import { on } from '../core/events.js';
 import { G } from '../core/state.js';
-import { Audio } from '../core/audio.js';
+import { Audio, gunSound } from '../core/audio.js';
 
 const T = 32;
 const isPlayer = (a) => !!a && !!G.raid && a === G.raid.player;
@@ -28,7 +28,7 @@ const beds = new Set();
 let deaf = 0, burnT = 0, lock = '';
 
 export function initSoundscape() {
-  on('jam', ({ a }) => hands(a, 'jam', 300));
+  on('jam', ({ a }) => { let o; try { o = gunSound(a.weaponDef()); } catch (e) { /* any gun will do */ } hands(a, 'jam', 300, o); });
   on('toss', ({ a, phase }) => hands(a, phase === 'start' ? 'pin' : 'throw', 380));
   on('bounce', (e) => play('bounce', at(e.x, e.y, e.surface === 'metal' ? { rate: 1.15 } : e.surface === 'grass' || e.surface === 'water' ? { vol: 0.5, rate: 0.85 } : undefined)));
   on('boom', (e) => {
