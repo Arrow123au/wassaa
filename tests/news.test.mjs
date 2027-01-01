@@ -12,10 +12,12 @@ import { TRADER_IDS } from '../js/data/traders.js';
 import { traderStock } from '../js/game/shop.js';
 import { MOST } from '../js/net/lobby.js';
 import { PROTOCOL } from '../js/net/codec.js';
-import { PARTS } from '../js/raid/body.js';
-import { DIVES } from '../js/data/dives.js';
 import { MAPS } from '../js/data/maps.js';
-import SOUNDINGS from '../js/data/cat/soundings.js';
+import { DAYBREAK } from '../js/data/dawn.js';
+import { topOdds } from '../js/data/finds.js';
+import { CHAPTERS, PERKS, STORY_TASKS } from '../js/data/campaign.js';
+import { SETS } from '../js/data/sets.js';
+import { versionLine } from '../js/ui/titleui.js';
 import { DESTINATIONS } from '../js/data/maps.js';
 import { kitOnly } from '../js/game/pouch.js';
 import { remains } from '../js/raid/remains.js';
@@ -40,13 +42,17 @@ test('a newcomer never sees the news, a returning player once', () => {
 });
 
 test('the numbers on the card are those of the game', () => {
-  const guns = SOUNDINGS.filter((d) => d.type === 'weapon').length, gear = SOUNDINGS.length - guns, odds = 40;   // as it was in 1.8, the version this card speaks of (since then: js/data/finds.js)
-  assert.ok(text.includes('「海図の余白」の' + SOUNDINGS.length + '点。銃が' + guns + '挺、防具とヘルメットとリグが' + gear + '点'), guns + ' guns, ' + gear + ' pieces of gear');
-  assert.deepEqual([...new Set(SOUNDINGS.map((d) => d.type))].sort(), ['armor', 'helmet', 'rig', 'weapon']);
-  assert.ok(text.includes('ふつうの箱の伝説級は、赤い区域ごとに' + odds + '回に1回ほど'), 'a legendary find in ' + odds);
+  const n = (x) => x.toLocaleString('ja-JP'), guns = Object.values(ITEMS).filter((d) => d.type === 'weapon').length, top = Object.values(ITEMS).filter((d) => d.rarity === 8);
+  const want = [CHAPTERS.length + '章' + STORY_TASKS.length + '件の物語', Object.keys(PERKS).length + 'の特典', n(DAYBREAK.length) + '点。', guns + '挺を1挺ずつ', '銃、お守り、大袋の' + top.length + '点しかない'];
+  for (const w of want) assert.ok(text.includes(w), w);
+  assert.deepEqual(top.map((d) => d.type).sort(), ['backpack', 'charm', 'weapon']);
+  // once in 20 to 60 raids through the red districts: the odds the 出撃 screen shows
+  const odds = Object.keys(DESTINATIONS).map((m) => topOdds(m).red);
+  assert.ok(text.includes('赤い地区を回って、20回から60回に1回ほど') && Math.min(...odds) >= 19 && Math.max(...odds) <= 61, odds.join(' '));
   assert.ok(NEWS.web[1].includes('2人から' + MOST + '人で出撃できる'), MOST + ' people');
   // and no other number stands on it that nobody checks
-  for (const m of (NEWS.lead + text + NEWS.web[1]).match(/\d[\d,]*/g)) assert.ok(['1', '2', String(MOST), String(guns), String(gear), String(odds), String(SOUNDINGS.length)].includes(m), m + ' is nobody\'s number');
+  const known = ['1', '2', '20', '60', String(MOST), String(CHAPTERS.length), String(STORY_TASKS.length), String(Object.keys(PERKS).length), n(DAYBREAK.length), String(guns), String(top.length)];
+  for (const m of (NEWS.lead + text + NEWS.web[1]).match(/\d[\d,]*/g)) assert.ok(known.includes(m), m + ' is nobody\'s number');
 });
 
 test('what the card says of the rules is so', () => {
@@ -69,19 +75,18 @@ test('a web site without claude.ai has a row of its own, which does not send any
 
 test('the card calls everything as the game does', () => {
   const read = (f) => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8').replace(/\|/g, '');
-  const said = { セーフポーチ: 'js/ui/deployui.js', '「海図の余白」': 'js/ui/dexui.js', '「支給品」': 'js/ui/shopui.js', '「対応弾」': 'js/ui/invcard.js', '「手当てで優先」': 'js/ui/invcard.js',
-    '「整頓」': 'js/ui/invui.js', 伝説級: 'js/data/items.js' };
+  const said = { 'セーフポーチ': 'js/ui/deployui.js', '「依頼」': 'js/ui/screens.js', '「張り紙」': 'js/ui/jobsui.js', '本筋': 'js/ui/jobsui.js', '特典': 'js/ui/jobsui.js', '「霧札」': 'js/ui/slipui.js', '「宝の地図」': 'js/ui/slipui.js',
+    '「封じ箱」': 'js/ui/casketui.js', '「お守り」': 'js/ui/wornui.js', '暁級': 'js/data/items.js', '秘宝級': 'js/data/items.js', '幻級': 'js/ui/atollui.js', '総合ランク': 'js/ui/gunface.js', '身につけていた物': 'js/ui/lootview.js' };
   for (const [w, f] of Object.entries(said)) { assert.ok(text.includes(w), w + ' on the card'); assert.ok(read(f).includes(w.replace(/[「」]/g, '')), w + ' in ' + f); }
-  assert.ok(text.includes(MAPS.port.name.slice(0, 2)), 'the harbour by its name');
   // whoever has another version stands before a closed door: the format of the messages is a new one
   assert.ok(PROTOCOL > 4); assert.ok(read('js/ui/coopui.js').includes('版が違う'));
 });
 
 test('what the page says of itself to those who search is true', () => {
   const says = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8').match(/<meta name="claude:search" content="([^"]*)"/)[1], n = (x) => x.toLocaleString('ja-JP');
-  const all = Object.values(ITEMS), want = [PARTS.length + 'つの部位', n(all.length) + '点のアイテム', all.filter((d) => d.type === 'weapon').length + '挺の銃', '商人' + TRADER_IDS.length + '人', DIVES.length + '件の調査', '2〜' + MOST + '人'];
+  const all = Object.values(ITEMS), want = [CHAPTERS.length + '章' + STORY_TASKS.length + '件の物語', all.filter((d) => d.rarity === 8).length + '点だけ', 'アイテムは' + n(all.length) + '点', '銃は' + all.filter((d) => d.type === 'weapon').length + '挺', '商人' + TRADER_IDS.length + '人', SETS.length + '組の収集', '2〜' + MOST + '人'];
   for (const s of want) assert.ok(says.includes(s), s + ' in: ' + says);
-  assert.equal(says.match(/\d[\d,]*/g).length, want.length + 1, 'no other number that nobody checks');      // 2〜4 are two
+  assert.equal(says.match(/\d[\d,]*/g).length, want.length + 2, 'no other number that nobody checks');      // 2〜4 are two, 6章43件 as well
 });
 
 test('the goods of BETA 1.1 are still listed as its chapter and offered by the traders', () => {
@@ -97,10 +102,11 @@ test('the goods of BETA 1.1 are still listed as its chapter and offered by the t
 
 test('the version is the same in all places that name it', () => {
   const read = (f) => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
-  assert.equal(VERSION, 'BETA ' + NEWS.id);
-  assert.ok(NEWS.title.startsWith(VERSION), NEWS.title);
+  assert.equal(VERSION, NEWS.id);
+  assert.ok(NEWS.title.startsWith(versionLine()) && versionLine() === '製品版 ' + VERSION, NEWS.title);
   // it stands in js/config.js, and everybody else reads it there
-  for (const f of ['js/main.js', 'js/ui/titleui.js', 'js/ui/settingsui.js', 'js/ui/coopui.js']) {
+  assert.ok(read('js/ui/settingsui.js').includes('versionLine()'));
+  for (const f of ['js/main.js', 'js/ui/titleui.js', 'js/ui/coopui.js']) {
     const code = read(f).replace(/(^|\s)\/\/.*$/gm, '');
     assert.ok(!/BETA \d/.test(code), f);
     assert.match(code, /import \{[^}]*\bVERSION\b[^}]*\} from '(\.|\.\.)\/config\.js'/, f);

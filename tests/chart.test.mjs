@@ -183,18 +183,19 @@ test('with others the slips lie in the same places on every page, whatever rumou
   }
 });
 
-test('the fifth rank never lies in a box by itself; a chief seldom has one of them about him, one and no more', () => {
+test('the fifth rank lies in the red districts and behind locks only, and seldom; a chief seldom has one of them about him, one and no more', () => {
   const fifth = (it) => { const d = ITEMS[it.id]; return (d.slip || d.casket) && d.rarity === 5; };
-  let chiefs = 0, had = 0;
+  let chiefs = 0, had = 0, lie = 0;
   for (const map of ['port', 'refinery', 'shipyard', 'cape']) for (let seed = 1; seed <= 25; seed++) {
     const r = raid(player(), map, { seed });
-    for (const c of r.containers) for (const { it } of c.grid.items) assert.ok(!fifth(it), map + ' ' + seed + ' ' + it.id);
+    for (const c of r.containers) for (const { it } of c.grid.items) if (fifth(it)) { lie++; assert.ok(c.tier === 3 || c.lock, map + ' ' + seed + ' ' + it.id); }
     for (const a of r.actors) if (a.faction === 'boss') {
       const l = [...a.inv.pockets.items.map((e) => e.it), ...a.inv.carry].filter(fifth);
       assert.ok(l.length < 2); chiefs++; had += l.length;
     }
   }
   assert.ok(had / chiefs > .15 && had / chiefs < .45, had + ' of ' + chiefs);
+  assert.ok(lie > 0 && lie < 100, lie + ' in the boxes of 100 raids');
 });
 
 test('a full box takes its slip all the same', () => {
