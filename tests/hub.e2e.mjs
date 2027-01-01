@@ -944,7 +944,8 @@ async function run(width, height, how) {
   // 拠点へ lies where 出撃する comes up: a nervous finger must not start a raid
   await back([]);
   const at = await page.locator('.rs-home').boundingBox(), spot = [at.x + at.width / 2, at.y + at.height / 2];
-  for (let i = 0; i < 3; i++) { if (phone) await page.touchscreen.tap(...spot); else await page.mouse.click(...spot); await page.waitForTimeout(90); }
+  // three taps within 0.2 s, as a finger does it: none waits for the page to answer the one before (on a busy machine that took 1.5 s, longer than the pause of the menu)
+  await Promise.all([0, 90, 180].map((ms) => new Promise((r) => setTimeout(r, ms)).then(() => (phone ? page.touchscreen.tap(...spot) : page.mouse.click(...spot)))));
   await page.waitForTimeout(700);
   check(D + 'リザルト: a double tap on 拠点へ goes to 出撃 and no further', await look(() => window.__fog.G.screen === 'hub' && !window.__fog.G.raid && document.querySelector('.hub-tab[data-tab="deploy"]').getAttribute('aria-selected') === 'true'), await look(() => [window.__fog.G.screen, !!window.__fog.G.raid, document.querySelector('.hub-tab[aria-selected="true"]')?.dataset.tab]));
   await look(() => [...document.querySelectorAll('#modal.on button')].find((b) => b.matches('[data-close]') || b.textContent === '閉じる')?.click());   // on a slow machine the third tap comes after the pause and opens what lies there
