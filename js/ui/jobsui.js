@@ -16,7 +16,7 @@ import { LETTERS } from '../data/letters.js';
 import { ALL_TASKS as TASKS, goalPlace, goalText } from '../data/tasks.js';
 import { CAT_NAMES } from '../data/items.js';
 import { TRADERS, TRADER_IDS } from '../data/traders.js';
-import { MAPS } from '../data/maps.js';
+import { DESTINATIONS, MAPS } from '../data/maps.js';
 import { itemSoundOf } from '../core/samples.js';
 import { confirmDialog, modal, nm, ph, tx } from './dialog.js';
 import { svg, itemImg, setHTML, safe, sheet, foldHTML, toggleFold, hintHTML, hintRead, paintIcons } from './kitui.js';
@@ -73,8 +73,8 @@ function wayOf(p, t) {
   if (g.type === 'sets') return ['go', 'sets', '収集を見る'];
   if (g.type === 'trust') return ['go', 'trust', '取引へ'];
   if (g.type === 'notices') return ['view', 'board', '張り紙を見る'];
-  if ((g.type === 'handover' && !g.place) || !MAPS[g.map]) return null;
-  return (MAPS[g.map].minLevel || 1) <= (p.level || 1) && p.flags.map !== g.map ? ['go', 'map:' + g.map, '出撃先に選ぶ'] : null;
+  if ((g.type === 'handover' && !g.place) || !DESTINATIONS[g.map]) return null;
+  return (DESTINATIONS[g.map].minLevel || 1) <= (p.level || 1) && p.flags.map !== g.map ? ['go', 'map:' + g.map, '出撃先に選ぶ'] : null;
 }
 
 function rewardHTML(t) {
