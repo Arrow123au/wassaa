@@ -50,7 +50,7 @@
 /* the station on the air, in small letters */
 .ti-band {
   display: flex; align-items: center; gap: 9px; margin-bottom: calc(1.9 * var(--vh) + 3px);
-  color: #e9c489; font: 500 clamp(11px, .8 * var(--vh) + .45 * var(--vw), 15px)/1.2 var(--f-jp); letter-spacing: .16em;
+  color: #e9c489; font: 500 clamp(12px, .8 * var(--vh) + .45 * var(--vw), 15px)/1.2 var(--f-jp); letter-spacing: .16em;
   animation: ti-fade 1s ease 1.5s both;
 }
 #scr-title .ti-band .ic { width: 1.7em; height: 1.2em; }
