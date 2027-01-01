@@ -1,9 +1,9 @@
 // node --test tests/hub.test.mjs
-import { DAYBREAK } from '../js/data/dawn.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { nm, ph, tx } from '../js/ui/dialog.js';
 import { signalJournal } from '../js/ui/signals.js';
+import { DAYBREAK } from '../js/data/dawn.js';
 import { RECORDINGS } from '../js/data/signals.js';
 import { SERVICES, serviceHTML, serviceMark } from '../js/ui/careui.js';
 import { dexHTML, dexRows, dexTally, setsBy, setsHTML, setsReady } from '../js/ui/dexui.js';
