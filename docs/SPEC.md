@@ -1,5 +1,10 @@
 # FOGLINE — spec (shared contract for all contributors)
 
+> 2.0 霧が晴れる日 (the release): 11,000 items; every rate of a fine find in one place (`js/data/finds.js`), drawn box by box; 暁級 (rarity 8) with three things
+> for good; a main story of 43 requests with an ending, fourteen lasting perks, notices and bounty letters (`js/game/campaign.js`, `board.js`); gear of 24 crews and
+> charms (`gearEffects`); fog cards, charts, sealed boxes and the keeper's diary (`js/game/slips.js`); a grade for every gun (`js/game/gunscore.js`) and a voice
+> (`js/core/gunvoice.js`); a fallen enemy is searched bag by bag and shown as he was (`js/raid/frisk.js`, `js/ui/fallenview.js`). All of it: SYSTEMS §24. Wire format 6.
+>
 > BETA 1.8 海図の余白: outside 霧浜 the safe pouch takes only what was brought along (`js/game/pouch.js`); boxes near the landing hold everyday goods and
 > what is worth carrying lies inland, more of it the harder the shore, with one legendary draw per red district (`js/raid/fieldstock.js`); forty pieces of equipment;
 > the belongings of a fallen enemy as a list, rounds that fit, the tidying of the stash. Maps and enemies are those of 1.7, on the atoll
@@ -1174,7 +1179,7 @@ comes from a row of its own (`rowOf(raid.seed, CONTENT)`), the same wherever and
   `{ x, y, tx, ty, container, t, active, reached, calls, callAt, called }`. `supplyState(drop)` is `burning` → `out`
   (the crate stays and can be looted) → `empty`.
 - **Contents** (`rollSupplyDrop(rng, level)`): always a flare case (v_flarebox), a loaded gun with spare rounds,
-  medicine and one valuable. Four stages by the level the map asks for: about 26,000 / 38,000 / 55,000 / 72,000 CR. No AP
+  medicine and one valuable. Four stages by the level the map asks for: about 26,000 / 38,000 / 50,000 / 62,000 CR. No AP
   rounds, battle rifle or vault key on the port.
 - **Who comes**: the landing is a noise within 40 tiles, and everybody calm looks up. Then 1–3 enemies, one every 10 s,
   are called by `aiLure`: a rival who can see the light first, then whoever is nearest. Strays and wardens walk over and

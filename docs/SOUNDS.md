@@ -81,6 +81,16 @@
 - 雨は録音ではなく計算で作る（`audio.js` の `rainData()`。高さのちがう2つの雑音に雨粒を散らした11秒の輪で、継ぎ目はない）。`Audio.setRain(0〜1)` で環境音に重なり、屋根の下では小さくこもる。隠れ家では鳴らない。
 - 天候による届きやすさは `reach`（ふだんは1）。`present.js` が、ほかの人の足音・銃声・装填に `raid.cond.noiseMul`（雨は0.72）を付ける。敵に聞こえにくい分、こちらにも聞こえにくい。
 
+### 銃の声（`js/core/gunvoice.js`、2.0 から）
+
+- 銃声は、銃の種類ごとの録音2つを混ぜ、口径に合わせて低音と大きさを決めて作る。元になるのは、口径・種類・系統・持ち味・初速・消音・連射の速さ・威力・希少さ。**銃を足しても、音を足す必要はない。** 手で決めたいときだけ、銃の定義に `voice` を書く。新しい系統を `gunsys.js` に足したら、`FAM_VOICE` に1行足す。
+- 空撃ち・持ち替え・故障・故障直しは、8つの種類ごとに違う（`js/core/samples.js` の `MIX`。録音を混ぜるだけで、ファイルは増えない）。
+- `node tools/guncheck.mjs`（約20秒）が、全部の銃の大きさ・低音・高さ・消音の効き・銃どうしの違いを、耳なしで測る。`--gun=<id>` で1挺、`--wav=<フォルダ>` で聞けるファイルにする。
+
+### 霧が晴れる日の9つの音（`assets/sfx/dawn.mp3`）
+
+`dawn.find`（暁級を見つけた）、`dig`（掘る）、`chest.open`、`casket.open`、`page.turn`、`title.start`、`logo`、`quest.done`、`charm`。`tools/sfx/dawn.py` が、ほかのバンクの音と計算で作る。**`tools/sfxpack.py` を動かしたあとは、必ず `python3 -I tools/sfx/dawn.py` も動かす**（動かさないと、表から9つが消える）。
+
 ## 出どころ
 
 多くは [FSD50K](https://zenodo.org/records/4060432)（E. Fonseca ほか、集まりとしては CC BY 4.0）から、単体でCC0の音だけを選んだ。
