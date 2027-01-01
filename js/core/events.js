@@ -61,6 +61,7 @@ Simulation events (payload fields):
  boom        { x, y, kind, r, dur, by }               … it goes off
  decoy       { x, y }                                 … it makes its noise
  flashed     { dur }                                  the player is blinded
+ charm       { phase: 'rise', a, x, y, r }            an お守り has held a up where he would have fallen, and lights up r px around him (raid/charm.js)
  burn        { a, kind, dmg, c }                      somebody stands in fire or gas; c: the cloud, with by
  alert       { a, level: 'suspicious'|'combat' }      AI noticed something / spotted a hostile (voice cue)
  radio       { a, phase: 'start'|'done' }             an enemy calls the others

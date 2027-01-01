@@ -142,6 +142,7 @@ function render(root, arg) {
   }
   if (rares.length) {
     const kept = new Set(r.rareKept || (r.found || []).map((i) => i.id));
+    if (ap.homeBag) kept.add(ap.homeBag.id);
     for (const rar of [8, 7, 6]) for (const got of [true, false]) {
       const group = rares.filter((d) => d.rarity === rar && kept.has(d.id) === got);
       if (!group.length) continue;
@@ -152,6 +153,7 @@ function render(root, arg) {
   }
   const done = (ap.tasksDone || []).map((id) => safe(() => taskDef(id))).filter(Boolean);
   if (done.length) news += note('rs-done', '<span class="rs-face">' + face(done[0].giver || 'minato') + '</span>', '依頼達成', ph(done.map((t) => '「' + t.name + '」').join('|')) + '<small>' + ph('報酬を受け取ると|信頼も上がる') + '</small>', ['tasks', { task: done[0].id }]);
+  if (ap.homeBag) news += note('rs-rare r8 rs-home', svg('box'), ph('ひとりで|帰ってきた'), pics([ap.homeBag.id]) + '<small>' + ph('中身は空。|' + (ap.homeBag.desk ? '倉庫に空きがなく、|ミナトが預かっている' : '倉庫に入っている')) + '</small>', ap.homeBag.desk ? ['deploy'] : ['stash']);
   if ((ap.insured || []).length) news += note('rs-ins', svg('shield'), ph('保険の装備が見つかった'), pics(ap.insured.map((it) => it.id)) + '<small>' + ph('次の出撃のあとに|ミナトから届く') + '</small>');
   else if (kind !== 'ok' && ap.covered) news += note('rs-ins off', svg('shield'), '保険', ph('今回は何も|見つからなかった'));
   // what was put into the 図鑑: known only once it is home
@@ -179,7 +181,7 @@ function render(root, arg) {
     const pouch = p && p.loadout && p.loadout.pouch, gone = ap.gone || [];
     side = '<section class="rs-loot rs-lost"><header class="card-h"><h3>' + (prot ? '初回の保護' : tide ? '白潮の中で' : '霧の中に置いてきた') + '</h3></header>' +
       '<p class="rs-lost-tx">' + tx(prot ? '持ち込んだ装備は戻った。次の出撃からは、倒れるとセーフポーチの中身だけが残る。'
-        : '持ち込んだ装備と拾った物はすべて失った。セーフポーチの中身だけは残っている。') +
+        : (ap.homeBag ? '持ち込んだ装備と拾った物は失った。残ったのはセーフポーチの中身と、ひとりで帰ってきた大袋だけだ。' : '持ち込んだ装備と拾った物はすべて失った。セーフポーチの中身だけは残っている。')) +
         (p && !ap.covered && !p.flags.ins && !p.flags.insTold ? tx('保険をかけておけば、装備は戻ることが多い。') : '') + '</p>' +
       (!prot && gone.length ? pics(gone, 7) : '') +
       (r.foundLost > 0 ? '<p class="rs-lost-found">拾った物（' + fmt(r.foundLost) + ' CR）は失った</p>' : '') +

@@ -683,9 +683,9 @@ const RECOVER_MSG = {
   protected: ['前回のレイドは戦闘中に中断し、MIA（行方不明）になった。初回の保護で、持ち込んだ装備は戻った', 'warn', 6000],
 };
 /** recoverInterruptedRaid(), and what there is to say about it: also what has become of the card of a crossing. → [how it was settled, that line for toast()] */
-function recover(p, o) {
+function recover(p, o = {}) {
   const { card, spent } = p.inRaid || {}, how = recoverInterruptedRaid(p, o), [text, ...rest] = RECOVER_MSG[how === 'restored' && o.own ? 'updated' : how] || [];
-  return [how, text && [text + (card || (spent && o.card) ? '。カードキーも戻った' : spent ? '。使ったカードキーは戻らない' : ''), ...rest]];
+  return [how, text && [text + (card || (spent && o.card) ? '。カードキーも戻った' : spent ? '。使ったカードキーは戻らない' : '') + (o.bag ? '。ただ、大袋はひとりで帰ってきた' : ''), ...rest]];
 }
 
 // ------------------------------------------------------------------ one save, one raid

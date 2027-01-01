@@ -28,7 +28,7 @@ const MAY = {
     at: span(0, T18), x: span(0, 16383.5, 0.5), y: span(0, 16383.5, 0.5), face: span(-PI, PI, PI / 128), aim: span(-PI, PI, PI / 256), gait: GAITS, hp: span(0, 1, 1 / 63, true),
     life: ['up', 'down', 'dead', 'out'], act: ['', 'reload', 'heal', 'throw', 'search', 'unlock', 'help', 'radio', 'exit', 'away', 'strike'], gun: span(0, 3), lamp: span(0, 3), laser: bool, bleed: bool, exit: or(null, exit), rest: span(0, 63), paid: bool,
   },
-  look: { gun0: span(0, 16383), gun1: span(0, 16383), quiet0: bool, quiet1: bool, reach0: span(0, 3048, 24), reach1: span(0, 3048, 24), armor: span(0, 7), helmet: span(0, 7), pack: span(0, 3), skill: span(0, 3), loud: span(0, 1.55, 0.05) },
+  look: { gun0: span(0, 16383), gun1: span(0, 16383), quiet0: bool, quiet1: bool, reach0: span(0, 3048, 24), reach1: span(0, 3048, 24), armor: span(0, 7), helmet: span(0, 7), pack: span(0, 3), skill: span(0, 3), loud: span(0, 1.55, 0.05), mist: span(0, 45, 3), metal: span(0, 60, 4) },
   follow: { host: span(0, 3), term: span(0, 1023), raid: span(0, 63) },
   ack: { need: Array(4).fill(span(0, 65535)), to: span(0, 3), heard: span(0, T18), held: span(0, 255) },
   own: { age: span(0, 63), aim: span(-PI, PI, PI / 512) },
@@ -38,7 +38,7 @@ const MAY = {
   died: { foe, by: seatOrNone, head: bool, helpers: Array(4).fill(bool), when: span(0, 2047), stock: span(0, 2 ** 24 - 1), ...place },
   toss: { kind: span(0, 255), foe: foeOrNone, ...place, tx: span(0, 16383), ty: span(0, 16383), fuse: span(0, 12.75, 0.05) },
   noise: { kind: span(0, 15), r: span(0, 2016, 32) }, voice: { foe, line: span(0, 15) }, help: { who: span(0, 3) }, call: { kind: span(0, 15), ...place },
-  out: { how: ['left', 'dead', 'exit'], exit: or(null, exit) }, pulse: { foe, rage: bool, ...place },
+  out: { how: ['left', 'dead', 'exit'], exit: or(null, exit) }, pulse: { foe, rage: bool, ...place }, glare: { ...place },
   world: {
     t: span(0, T18), doors: Array(8).fill(bool), switches: Array(4).fill(bool), exits: Array(9).fill(span(0, 3)), locks: Array(64).fill(bool), until: Array(4).fill(span(0, 63.5, 0.5)),
     supply: span(0, 15), sx: span(0, 511), sy: span(0, 511), tide: span(0, 3), signal: span(0, 7), signalT: span(0, 127), wave: span(0, 255),
@@ -190,7 +190,7 @@ test('one broken part leaves the others as they are', () => {
 test('the longest message a raid can need fits, and its size is counted right', () => {
   const full = fullest(), d = encode(full), bare = bytes(encode({ ...full, events: {} })), back = decode(d);
   assert.ok(bytes(d) <= LIMIT && LIMIT < 4096, bytes(d) + ' bytes'); assert.ok(bytes(d) > LIMIT - 20, 'and the events fill it: ' + bytes(d));
-  assert.ok(bare < 3100, 'everybody alive, all shots, the longest name: ' + bare);
+  assert.ok(bare < 3102, 'everybody alive, all shots, the longest name: ' + bare);      // (3099 before the look also said how his clothes hide him: 霧隠れ, 鉄板の忍び足)
   assert.equal(back.world.foes.length, 255); assert.equal(back.shots.foes.length, 63); assert.ok(back.events.list.length > 50, back.events.list.length + ' events in the same message');
   assert.ok(!/[^A-Za-z0-9_-]/.test(d.p + d.l + d.f + d.a + d.s + d.e + d.w), 'no letter that JSON would write as two');
   for (const name of ['"'.repeat(8), '\\"'.repeat(4), '\u{20BB7}'.repeat(8), 'ﷺ'.repeat(8)]) { const s = bytes(encode({ ...full, name })); assert.ok(s <= LIMIT && s > LIMIT - 20, name + ' ' + s); }

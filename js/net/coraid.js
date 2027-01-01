@@ -16,6 +16,7 @@ import { gunDef, partFits, shotReach } from '../game/gun.js';
 import { def, newItem } from '../game/itemutil.js';
 import { slotAccepts } from '../game/profile.js';
 import { FX_CAP } from '../raid/body.js';
+import { RISE, dazzle } from '../raid/charm.js';
 import { downLeft, helped } from '../raid/down.js';
 import { Raid } from '../raid/raid.js';
 import { inSignalRange } from '../raid/signal.js';
@@ -101,6 +102,7 @@ const median = (l) => (l.length ? Float64Array.from(l).sort()[l.length >> 1] : 0
 /** One of the others: a, his figure, and m, what the line knows of him. */
 const other = (a, m, now) => ({
   a, m, look: null, guns: '', spent: null, stuck: 0,             // what he wears; the state in which he has just shot or thrown; s for which something has been in his way
+  glared: false,                                                 // has his 暁の羅針 shone: once in a raid
   lost: false, broke: false, out: false,                         // has it been said that nothing is heard of him; was I listening when he fell silent; has he said himself that he is out
   last: now, n: 0, secs: 0, gaps: 0, aside: false,               // his newest message, how many there were, in how many seconds, and silences of more than 1 s; was he away before it, or I
   calls: [], called: -Infinity,                                  // what he has called and nobody has been told yet, and when I was told the last one
@@ -136,7 +138,8 @@ export class CoRaid {
     raid.overheard = (kind, r) => { const k = NOISES.findIndex((x) => x[0] === kind); if (k >= 0) this.link.tell('noise', { kind: k, r }); };
     this.offs = [on('shot', (e) => { if (e.a === raid.player) this.shot(e.ang); }), on('toss', (e) => { if (e.a === raid.player && e.phase === 'out') this.threw(raid.thrown.at(-1)); }),
       on('help', (e) => { if (e.phase === 'done' && raid.party[e.to?.seat] === e.to) this.link.tell('help', { who: e.to.seat }); }),
-      on('call', (e) => { if (e.a === raid.player) this.link.tell('call', { kind: e.kind, x: e.x, y: e.y }); })];
+      on('call', (e) => { if (e.a === raid.player) this.link.tell('call', { kind: e.kind, x: e.x, y: e.y }); }),
+      on('charm', (e) => { if (e.phase === 'rise' && e.a === raid.player) this.link.tell('glare', { x: e.x, y: e.y }); })];
     const { link } = this;
     this.world = new World(raid, { tell: (type, o) => link.tell(type, o), foeShoot: (o) => link.foeShoot(o), leads: () => link.seat.leads, late: () => this.late(), me });
     if (raid.world === 'shown') this.world.follow();
@@ -159,7 +162,7 @@ export class CoRaid {
       },
       look: {
         gun0: numberOf(one), gun1: numberOf(two), quiet0: silenced(one), quiet1: silenced(two), reach0: reachOf(one), reach1: reachOf(two), armor: p.armorTier, helmet: p.helmetTier, pack: p.packSize,
-        skill: Math.max(0, SKILL.indexOf(p.aiSkill)), loud: p.footfall(handTrait(p, p.weaponDef())),
+        skill: Math.max(0, SKILL.indexOf(p.aiSkill)), loud: p.footfall(handTrait(p, p.weaponDef()), raid.cond), mist: p.mist, metal: p.clank,
       },
       name: this.name, world: lead ? packWorld(raid) : null,
     };
@@ -345,7 +348,7 @@ export class CoRaid {
   /** What he wears: guns are real ones, of the rest only what can be seen of it is known. */
   dress(o) {
     const { a } = o, l = o.look = o.m.look, guns = [l.gun0, l.gun1, l.quiet0, l.quiet1].join();
-    a.loud = l.loud; a.reach = [l.reach0, l.reach1]; a.aiSkill = SKILL[l.skill] || 1;
+    a.loud = l.loud; a.mist = l.mist; a.clank = l.metal; a.reach = [l.reach0, l.reach1]; a.aiSkill = SKILL[l.skill] || 1;
     if (guns === o.guns) return;
     o.guns = guns;
     a.inv.primary = gunFrom('primary', l.gun0, l.quiet0); a.inv.secondary = gunFrom('secondary', l.gun1, l.quiet1);
@@ -358,9 +361,15 @@ export class CoRaid {
     if (e.type === 'shot') { if (can && e.ago < VOLLEY && o.a.showShot(raid, e.aim, o.a.weapons[e.gun] ? e.gun : undefined)) o.spent = o.m.state; }
     else if (e.type === 'noise') { const k = NOISES[e.kind]; if (can && k && e.ago < BYGONE) raid.emitNoise(o.a.x, o.a.y, Math.min(e.r, k[1]), k[0], o.a); }
     else if (e.type === 'toss' && e.foe === null) { if (o && e.ago < BYGONE && this.world.wasUp(e.seat, e.ago)) this.thrown(o, e); }      // (it flies on, whatever has become of him)
+    else if (e.type === 'glare') { if (o && !o.glared && e.ago < BYGONE && Math.hypot(e.x - o.a.x, e.y - o.a.y) < REACH + TOP * (1 + e.ago)) { o.glared = true; this.glare(o.a, e); } }
     else if (e.type === 'help') { if (o && e.who === raid.seat) helped(raid, o.a); }          // (whoever has fallen or gone since then has done it all the same: raid/down.js)
     else if (e.type === 'call') { if (o && e.kind < CALLS && e.ago < OVER) { o.calls.push(e); if (o.calls.length > WAITING) o.calls.shift(); } }
     else this.world.hear(e);
+  }
+  /** His 暁の羅針 has held him up: the light is seen on every page, and blinds the enemies on the one that thinks for them (raid/charm.js). */
+  glare(a, { x, y }) {
+    if (this.raid.world === 'own') dazzle(this.raid, x, y);
+    emit('charm', { phase: 'rise', a, x, y, r: RISE.far });
   }
   thrown(o, { kind, x, y, tx, ty, fuse, ago }) {
     const { a } = o, id = throwOf(kind), d = id && def(id);

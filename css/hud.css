@@ -150,6 +150,9 @@
 .hs-load.calm { background: none; color: var(--mist); }
 .hs-load.soft { color: #ffce76; }
 .hs-load.hard { color: #ff9f92; background: rgba(255, 77, 58, .18); }
+.hs-luck { background: none; color: var(--good); }   /* an お守り works; gold: it will catch him when he falls, grey: it has done so */
+.hs-luck.rise { color: #f0cf72; }
+.hs-luck.spent { color: var(--mist-2); }
 /* what does not fit shrinks in steps: c1 tighter; c2 the calm weight goes, figures small; c3 pictures alone, but for the times */
 .hs-chips.c1 { gap: 3px; }
 .hs-chips.c1 .hs-chip { padding: 0 4px 0 2px; }

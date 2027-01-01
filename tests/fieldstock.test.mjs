@@ -186,7 +186,7 @@ test('a lock inland is worth its tool: precious things, in a gun case and a medi
   const trade = ['sea', 'art', 'jewel', 'coll', 'souv', 'house', 'elec', 'office', 'doc', 'ind', 'hard', 'build'], mean = ([a, b]) => a / b;
   for (const id of maps) {
     const n = { far: [0, 0], near: [0, 0], open: [0, 0], own: [0, 0] };
-    for (let seed = 1; seed <= 10; seed++) {
+    for (let seed = 1; seed <= 10 || (!n.near[1] && seed <= 60); seed++) {   // more, should the draws of the first ten have put nobody near a lock
       const r = new Raid({ mapDef: MAPS[id], seed });
       for (const c of r.containers) {
         const away = Math.hypot(c.x - r.start[0], c.y - r.start[1]) / TILE, four = contents(c).filter(it => def(it).rarity === 4 && regular(it) && it.id !== 'v_logbook');   // the log books always stay on their shelves

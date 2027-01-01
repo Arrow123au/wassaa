@@ -414,7 +414,7 @@ function debris(n, kind, x, y, v0, v1, z1) {
 }
 
 /**
- * Something thrown goes off (event 'boom'): kind frag | flash | fire | smoke | gas | flare, r its reach in px, near 0..1 how
+ * Something thrown goes off (event 'boom'): kind frag | flash | fire | smoke | gas | flare, or 'dawn' for the light of 暁の羅針; r its reach in px, near 0..1 how
  * close the player is (shake). surface as in impact(): water splashes instead of throwing dirt and keeps no mark.
  */
 function boom(kind, x, y, r, near, surface) {
@@ -453,6 +453,13 @@ function boom(kind, x, y, r, near, surface) {
       sparks(cnt(18, 1), S_HOT, x, y, 0, PI, 200, 520, 0.1, 0.24, 4);
       puffs(air, P_PUFF, cnt(6, 1), T_SMOKE, x, y, 5, -PI * 0.45, 1.8, 14, 60, 5, 9, 26, 40, 0.9, 1.7, 0.2, 0.3, 2);
       if (mark) addDecal(DK_SCORCH, x, y, rnd() * TAU, 13, 0.8);
+      break;
+    case 'dawn':     // 暁の羅針 (raid/charm.js): a morning that opens and fades. Nothing burns, so nothing stays on the ground
+      addFlash(x, y, 1, 0, FS_BALLW, R * (still ? 0.28 : 0.46), 0, still ? 0.5 : 0.32, R * 0.7);
+      if (!still) { addFlash(x, y, 1, 0, FS_RING, R * 0.95, 0, 0.5, 0); addFlash(x, y, 1, 0, FS_RING, R * 0.5, 0, 0.34, 0); }
+      addLight(x, y, R * 2.2, still ? 0.6 : 1, '#ffd9a0', 0.5);
+      addLight(x, y, R * 1.1, 0.5, '#ffc27a', 2.5);
+      sparks(cnt(22, 1), S_HOT, x, y, 0, PI, 60, 260, 0.4, 0.9, 2);
       break;
     case 'fire':
       addFlash(x, y, 1, 0, FS_BALL, R * 0.6, 0, 0.3, R * 0.8);

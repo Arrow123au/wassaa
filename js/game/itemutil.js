@@ -1,5 +1,6 @@
 // Item instance helpers (core). Item defs live in js/data/items.js (data agent).
 import { ITEMS } from '../data/items.js';
+import { CREW, FIVE, THREE } from '../data/gearsets.js';
 import { uid } from '../core/util.js';
 
 /** Condition of a new gun (it.d; missing = as new). Armour, helmets and armoured rigs have def.dur instead. */
@@ -104,14 +105,39 @@ export function itemWeight(it) {
   return w;
 }
 
-/** What vest, helmet, auxiliary gear, rig and pack do for whoever wears them (fx= in their rows): { effect: sum }, effects as in js/raid/body.js. */
-export function gearEffects(inv) {
-  const out = {};
-  for (const k of ['armor', 'helmet', 'aux', 'rig', 'backpack']) {
-    if (k === 'aux' && inv && inv.helmet && def(inv.helmet).noaux) continue;   // no room for it under this helmet (js/raid/actor.js)
-    const f = inv && inv[k] && def(inv[k]).fx;
-    if (f) for (const id in f) out[id] = (out[id] || 0) + f[id];
+// ------------------------------------------------------------------ what is worn and what is carried for luck
+const WORN = ['armor', 'helmet', 'aux', 'rig', 'backpack'];
+/** The slots that do something: under some helmets there is no room for auxiliary gear (js/raid/actor.js). */
+const onBody = (inv) => WORN.filter((k) => inv && inv[k] && !(k === 'aux' && inv.helmet && def(inv.helmet).noaux));
+/**
+ * The お守り that works: one in a pocket or in the safe pouch, never in a bag or a rig. Of several only the highest rank, and of those the first
+ * as they lie (pockets before the pouch, row by row). Returns the instance or null.
+ */
+export function charmOf(inv) {
+  let best = null, top = 0;
+  for (const g of [inv && inv.pockets, inv && inv.pouch]) {
+    const [e] = ((g && g.items) || []).filter((x) => def(x.it).type === 'charm').sort((a, b) => def(b.it).rarity - def(a.it).rarity || a.y - b.y || a.x - b.x);
+    if (e && def(e.it).rarity > top) { best = e.it; top = def(e.it).rarity; }
   }
+  return best;
+}
+/** How many pieces of every crew are worn (js/data/gearsets.js): { id: n } */
+export function crewsOn(inv) {
+  const out = {};
+  for (const k of onBody(inv)) { const c = def(inv[k]).crew; if (c) out[c] = (out[c] || 0) + 1; }
+  return out;
+}
+/**
+ * All that clothes and luck do for whoever wears them: { effect: sum }, effects as in js/raid/body.js. Vest, helmet, auxiliary gear, rig and pack
+ * (fx= in their rows), three and five pieces of one crew, and the one お守り that works. Asked when the kit changes, not in every frame.
+ */
+export function gearEffects(inv) {
+  const out = {}, add = (f) => { for (const id in f) out[id] = (out[id] || 0) + f[id]; };
+  for (const k of onBody(inv)) add(def(inv[k]).fx);
+  const crews = crewsOn(inv);
+  for (const id in crews) if (crews[id] >= THREE && CREW[id]) { add(CREW[id].three); if (crews[id] >= FIVE) add(CREW[id].five); }
+  const luck = charmOf(inv);
+  if (luck) add(def(luck).fx);
   return out;
 }
 

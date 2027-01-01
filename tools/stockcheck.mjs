@@ -107,10 +107,12 @@ const gap = (a, b) => { const o = []; for (const k of new Set([...Object.keys(a.
 const same = (kind, a, b) => { const g = gap(a, b); return kind === 'weapon' ? !(g[0] >= 0.2 && g[1] >= 0.15) : g[0] < 0.2; };
 const cellOf = (d) => [d.type, d.wclass || d.slot || d.kind || (d.type === 'tool' ? (d.pick ? 'pick' : d.fix) : d.type === 'food' ? !!d.drink : d.type === 'rig' ? !!d.tier : ''), d.rarity].join(' ');
 const at = (list, q) => list[Math.min(list.length - 1, Math.floor(q * list.length))];
+/** What came after both chapters does not move their prices (js/data/cat/dawn*.js). */
+const later = new Set((await Promise.all(MODULES.filter((m) => m.startsWith('dawn')).map((m) => import(`../js/data/cat/${m}.js`)))).flatMap((m) => m.default.map((d) => d.id)));
 /** The price of a new thing keeps to what things of the same kind and rarity cost before this chapter: 10 % … 90 % of them, a quarter to spare. */
 function band(d) {
   const chapter = soundings.has(d.id) ? soundings : fresh;
-  const v = Object.values(ITEMS).filter((x) => !chapter.has(x.id) && !x.issue && x.rarity < 6 && cellOf(x) === cellOf(d)).map((x) => x.value).sort((a, b) => a - b);
+  const v = Object.values(ITEMS).filter((x) => !chapter.has(x.id) && !later.has(x.id) && !x.issue && x.rarity < 6 && cellOf(x) === cellOf(d)).map((x) => x.value).sort((a, b) => a - b);
   return v.length < 4 ? null : [Math.round(at(v, 0.1) * 0.75), Math.round(at(v, 0.9) * 1.3)];
 }
 

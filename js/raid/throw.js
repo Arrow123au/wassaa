@@ -268,7 +268,7 @@ function dose(raid, c) {
     a.hurtT = 0;
     if (c.by && c.by !== a) a.lastAttacker = c.by;
     if (a.body) {
-      if (a.god) continue;
+      if (a.god || a.safeT > 0) continue;
       if (c.kind === 'gas') hurtAll(a.body, n); else { hurt(a.body, raid.rng() < 0.5 ? 'legL' : 'legR', n * 0.7); hurt(a.body, 'belly', n * 0.3); }
       a.bleed = bleeds(a.body); a.fit = condition(a.body);
       raid.stats.dmgTaken += n;

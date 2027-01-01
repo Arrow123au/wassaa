@@ -33,12 +33,23 @@ export const WOUND = {
 
 /** What a drug or a meal changes, worded so that plus is good and minus is bad. */
 const FX_NAMES = { stam: '息の戻り', run: '足の速さ', aim: '狙い', carry: '持てる重さ', reg: '回復', res: '防護', hear: '聞こえ', sight: '見通し', nv: '夜の見通し', fog: '霧への備え', search: '手際', quiet: '忍び足', thirst: '水もち', hunger: '腹もち',
-  med: '手当ての早さ', blast: '爆風への備え', clot: '血止まり', swap: '持ち替え', toss: '投げる力' };
+  med: '手当ての早さ', blast: '爆風への備え', clot: '血止まり', swap: '持ち替え', toss: '投げる力',
+  rain: '雨の忍び足', metal: '鉄板の忍び足', mist: '霧隠れ', first: '初弾の守り', still: '構えの据わり', grit: '土壇場の足', jam: '銃の機嫌', plate: '防具の持ち', pry: '錠前の手', purse: '小銭運', way: '出口の勘', learn: '覚え' };
 export { FX_NAMES };
+/** Effects that only clothes and お守り have: no medicine, and no share in the sums of every frame. They are read from Actor.worn, which changes with the kit. */
+export const WORN_ONLY = ['rain', 'metal', 'mist', 'first', 'still', 'grit', 'jam', 'plate', 'pry', 'purse', 'way', 'learn'];
+/** What they mean, for the card. */
+export const FX_SAY = {
+  rain: '雨の日だけ、足音が小さくなる', metal: '鉄の床だけ、足音が小さくなる', mist: '敵が気づくのが遅れる。濃霧の日は丸ごと、ほかの日は半分だけ効く', first: 'レイドで最初に受ける弾を軽くする',
+  still: '足を止めて撃つと、弾が散りにくい', grit: 'HPが4分の1を切ってから、足が速くなる', jam: '弾詰まりが起こりにくい', plate: '着ている防具が傷みにくい', pry: '錠を外すのも、こじ開けるのも早い',
+  purse: '箱を調べ終えたとき、隠してあった小銭が見つかることがある', way: '開くか分からない脱出地点の答えが、離れていても分かる', learn: 'レイドで得るXPが増える',
+};
 /** So much of an effect counts at most, whatever drugs, gear and collections add up to: { effect: [worst, best] } in %. */
-export const FX_CAP = { run: [-35, 22], aim: [-60, 40], quiet: [-50, 60], res: [-50, 45], med: [-50, 60], blast: [-50, 75], clot: [-60, 70], swap: [-50, 60], toss: [-40, 50] };
+export const FX_CAP = { run: [-35, 22], aim: [-60, 40], quiet: [-50, 60], res: [-50, 45], med: [-50, 60], blast: [-50, 75], clot: [-60, 70], swap: [-50, 60], toss: [-40, 50],
+  rain: [-50, 50], metal: [0, 60], mist: [0, 45], first: [-50, 60], still: [-30, 30], grit: [-25, 30], jam: [-100, 60], plate: [-50, 45], pry: [-50, 50], purse: [0, 8], way: [0, 120], learn: [-20, 15] };
 /** One step of an effect that a player notices (tools/balance.mjs, the arrows in the bag). */
-export const FX_STEP = { reg: 2, carry: 4, run: 3, aim: 6, res: 5, hear: 8, sight: 5, stam: 12, quiet: 10, search: 10, fog: 15, thirst: 12, hunger: 12, med: 12, blast: 18, clot: 18, swap: 12, toss: 10, nv: 9 };
+export const FX_STEP = { reg: 2, carry: 4, run: 3, aim: 6, res: 5, hear: 8, sight: 5, stam: 12, quiet: 10, search: 10, fog: 15, thirst: 12, hunger: 12, med: 12, blast: 18, clot: 18, swap: 12, toss: 10, nv: 9,
+  rain: 20, metal: 20, mist: 16, first: 24, still: 8, grit: 14, jam: 25, plate: 14, pry: 15, purse: 3, way: 35, learn: 4 };
 
 /** Between two raids a destroyed part stays useless until it has rested to this share of its hit points (game/care.js). */
 export const GONE = 0.05;

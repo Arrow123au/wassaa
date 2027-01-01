@@ -10,7 +10,7 @@ import { def, gearEffects, itemValue, itemWeight, magOf, wear } from '../game/it
 import { allItems } from '../game/inventory.js';
 import { kitOnly } from '../game/pouch.js';
 import { SLOTS, SLOT_NAMES, freeKitState, claimFreeKit, deployWarning, deployNotes, quickResupply, hotDemand, hotCat, stowLoot } from '../game/profile.js';
-import { LOW, bodyReport, clinicOffer, treat, insurable, insuranceCost, returnsReady, collectReturns } from '../game/care.js';
+import { LOW, backTitle, bodyReport, clinicOffer, treat, insurable, insuranceCost, returnsReady, collectReturns } from '../game/care.js';
 import { shopRound } from '../game/shop.js';
 import { commsIntel } from '../game/intel.js';
 import { inDex, setPerk } from '../game/dex.js';
@@ -30,6 +30,7 @@ import { modalOpen, nm, nms, ph, tx } from './dialog.js';
 import { signed } from './padglyph.js';
 import { Keys } from '../core/keys.js';
 import { svg, itemImg, miniGrid, setHTML, safe, isTouch, sheet, post } from './kitui.js';
+import { kitSigns } from './wornui.js';
 import { bodyFigure, partsOfReport } from './bodyview.js';
 import { itemCard } from './itemui.js';
 import { trustNews } from './shopui.js';
@@ -115,7 +116,7 @@ const newsRow = (act, cls, pic, title, text, end = svg('chevron')) => '<button t
 /** Insured gear that has arrived stands above everything else: it waits to be taken. */
 function backHTML(p) {
   const back = safe(() => returnsReady(p).items, []);
-  return back.length ? '<section class="panel dp-news dp-back">' + newsRow('fetch', 'good', svg('shield'), ph('保険で戻った装備'), nms(back.slice(0, 2).map((it) => def(it).name)) + (back.length > 2 ? ph('|ほか' + (back.length - 2) + '点') : ''), '<span class="nw-go">受け取る</span>') + '</section>' : '';
+  return back.length ? '<section class="panel dp-news dp-back">' + newsRow('fetch', 'good', svg('shield'), ph(backTitle(back)), nms(back.slice(0, 2).map((it) => def(it).name)) + (back.length > 2 ? ph('|ほか' + (back.length - 2) + '点') : ''), '<span class="nw-go">受け取る</span>') + '</section>' : '';
 }
 function newsHTML(p) {
   if (!p.stats.raids) return '';
@@ -381,7 +382,7 @@ export const Deploy = {
             '<button class="btn small ghost dp-edit" type="button" data-act="gostash" aria-label="装備を変更"><span><span class="opt">装備を</span>変更</span>' + svg('chevron') + '</button></div></header>' +
           '<div class="lo-list">' + SLOTS.filter((k) => lo[k]).map((k) => slotRow(lo, k)).join('') + emptyRow(lo) + '</div>' + insHTML(p) +
           '<div class="lo-grids"><div class="lo-g"><span class="lo-slot">ポケット</span>' + miniGrid(lo.pockets) + '</div>' +
-          '<div class="lo-g"><span class="lo-slot">セーフポーチ<em>' + ph(kitOnly(map.id) ? '持ち込み専用' : '倒れても残る') + '</em></span>' + miniGrid(lo.pouch, 'pouch') + '</div></div>' +
+          '<div class="lo-g"><span class="lo-slot">セーフポーチ<em>' + ph(kitOnly(map.id) ? '持ち込み専用' : '倒れても残る') + '</em></span>' + miniGrid(lo.pouch, 'pouch') + '</div></div>' + kitSigns(lo, (d) => itemImg(d, false, '', 34)) +
           '<footer class="lo-sum"><span>持ち込み総額 <b class="num">' + fmt(tot.v) + '</b> CR</span><span class="' + (tot.w > hard ? 'over' : tot.w > soft ? 'much' : '') + '">重量 <b class="num">' + tot.w.toFixed(1) + '</b> kg' +
             (tot.w > hard ? '・走れない' : tot.w > soft ? '・足が重い' : '') + '</span></footer>' +
           '</section>' + (hurt ? radio : '') + (file ? '' : banner) + '</div>' +

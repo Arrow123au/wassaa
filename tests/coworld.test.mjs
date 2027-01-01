@@ -337,7 +337,8 @@ test('the dead lie where the host says, also when clocks jump, hosts change, and
 
 test('whoever has slept hears where all of them lie, however many have died meanwhile', () => {
   const g = party(2, 'cape', { t: 600 }), [h, q] = g.pages, { raid } = h; let i = 0;
-  while (raid.enemies.length < 85) raid.spawnAI('stray', ...raid.map.nearestFree(raid.start[0] + 60 * (i % 10), raid.start[1] - 900 - 60 * (i++ % 7), 6), { role: 'patrol', reinforcement: true });
+  const inland = raid.start[1] > raid.map.h * T / 2 ? -1 : 1;             // wherever the draw of the entry has put them
+  while (raid.enemies.length < 85) { const at = raid.map.nearestFree(raid.start[0] + 60 * (i % 10), raid.start[1] + inland * (900 + 60 * (i++ % 7)), 6); if (at) raid.spawnAI('stray', ...at, { role: 'patrol', reinforcement: true }); }
   g.run(2); assert.equal(q.raid.enemies.length, 85); q.link.hide(true); q.away = true; g.run(5);
   for (const a of raid.enemies.slice(0, 80)) if (!a.dead) { [a.x, a.y] = raid.map.nearestFree(a.x + 90, a.y, 4); raid.kill(a, null); }
   g.run(5); q.away = false; q.link.hide(false); g.run(3); assert.equal(q.link.stats.dropped, 0); assert.deepEqual(apart(g.halt(), q, false), []); calm();
@@ -440,7 +441,7 @@ test('an enemy throws what he carries, once; a rival takes the same piece here; 
 });
 
 test('the crate stands where the host says, burns as long as his, and never comes down on me', () => {
-  const g = guest('cape'), { raid, host } = g, p = raid.player, open = (i) => raid.map.spawnTiles[i], drop = () => raid.supplyDrop, at = (tx, ty, t) => { host.supplyDrop = { tx, ty, t }; g.say(); };
+  const g = guest('cape'), { raid, host } = g, p = raid.player, far = raid.map.spawnTiles.filter(([x, y]) => Math.hypot(x * T - p.x, y * T - p.y) > 400), open = (i) => far[i], drop = () => raid.supplyDrop, at = (tx, ty, t) => { host.supplyDrop = { tx, ty, t }; g.say(); };
   at(...open(0), 0); assert.deepEqual([drop().tx, drop().ty, drop().active], [...open(0), true]); assert.ok(!raid.map.walkable(...open(0)));
   for (let i = 0; i < 200; i++) { host.supplyDrop.t += DT; g.say(); raid.update(DT, IDLE); } assert.ok(Math.abs(drop().t - host.supplyDrop.t) < 0.6); at(...open(0), 60); assert.ok(Math.abs(drop().t - 60) < 7, 'late by as much as one step: ' + drop().t); assert.ok(drop().active);
   at(...open(0), 95); raid.update(DT, IDLE); assert.ok(!drop().active && !drop().container.burning, 'and out when his is'); [p.x, p.y] = raid.map.nearestFree(open(1)[0] * T, open(1)[1] * T, 3);

@@ -24,11 +24,11 @@ const FADE = 0.09, FAR = 96;                                     // s in which a
 const SHOTS = 50, OLD = 15, GONE = 10, CLAIM = 3;                // ticks for which a shot is repeated; s: nobody waits any more for an older event to be heard,
                                                                  // for a page that has been silent so long, for the one who says such a thing to become the host
 /** More often than this in a second nobody can. Counted by the times he gives himself: what the line had held up is not lost. And by my own clock (tooOften). */
-export const OFTEN = { shot: 40, hit: 40, toss: 2, call: 1, noise: 6, died: FOES, pulse: 4 };           // the fastest guns fire 30: tests/net.test.mjs works it out from the data; and whoever
+export const OFTEN = { shot: 40, hit: 40, toss: 2, call: 1, noise: 6, died: FOES, pulse: 4, glare: 1 };           // the fastest guns fire 30: tests/net.test.mjs works it out from the data; and whoever
                                                                  // comes back is told at once where all of the dead lie
 const OTHERS = 50, WAIT = 600, STALE = 1;                        // of every other event; how many things may wait to be given out; s: so old, a shot is neither heard nor seen any more
 /** These belong to the moment in which the one who does them is shown; the others are given out as soon as they are here. */
-const SHOWN = new Set(['shot', 'foeShot', 'died', 'voice', 'noise', 'toss', 'pulse']);
+const SHOWN = new Set(['shot', 'foeShot', 'died', 'voice', 'noise', 'toss', 'pulse', 'glare']);
 /** Of these there are many, and soon they are nothing any more. Of what lasts (who has died, whose kill it was, a call) nothing gets lost for them. */
 const PASSING = new Set(['shot', 'foeShot', 'hit', 'voice', 'noise', 'toss', 'pulse']);
 /** Only the host can know these. (But who has died while I have not seen the raid, anybody may tell me: frame.) */
@@ -316,6 +316,7 @@ export class Link {
    *   toss    there is such a throwable, and it starts at most 2 m from the one who throws it
    *   noise   how far it reaches comes from the table of its kind, never more than is said here
    *   help    I am the one on the ground, and he is beside me
+   *   glare   he has not said so before in this raid, and it is where he stands
    *   call    it is one of our words, and I want to hear him; a place off the map is moved into it, for it is nothing but a place on a picture
    *   died    once for every enemy, and only for one I know; it is my kill only if I have hit him myself, or something I have thrown went off near him. Do I lead, then
    *           also from somebody who is not the last host, but only that he had died while I did not see the raid: my page has slept, and hears it now

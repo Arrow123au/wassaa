@@ -148,6 +148,7 @@ const IC = {
   lamp: '<path d="M12 2.6a6.6 6.6 0 0 0-3.9 11.9c.8.6 1.2 1.3 1.2 2.2v.5h5.4v-.5c0-.9.4-1.6 1.2-2.2A6.6 6.6 0 0 0 12 2.6zM9.6 18.8h4.8v1.4H9.6zm1 2.4h2.8l-.6 1h-1.6z"/>',
   me: '<path d="M21 12 5 4.5l3.6 7.5L5 19.5z"/>',
   sneak: '<circle cx="15.7" cy="5.3" r="2.1"/><path d="M13.6 8.3c-2.6.5-4.6 2.1-5.4 4.8M12.9 9.6l2.3 3.1 2.7.5M8.2 13.1l4.7 1.8-.8 4.7h2.5M8.2 13.1l-2 4.2-2.6 2.2M3 21.4h18"/>',
+  luck: '<path d="M12 2.6c-2.2 0-2.6 2.9 0 4.6 2.6-1.7 2.2-4.6 0-4.6z"/><path d="M8 8.4h8l1.6 2.4v9.4H6.4v-9.4z"/><path d="M9.6 15.2l1.8 1.8 3.2-3.8"/>',
   lob: '<path d="M7.2 15.4C8 9.6 11.9 6.3 18 6.2"/><path d="M14.9 3 18.2 6.2 15 9.5"/><circle cx="6.6" cy="18.4" r="2.6"/>',
 };
 /** A span of time on a chip: seconds of the last minute, else minutes. */
@@ -158,6 +159,7 @@ const CHIPS = [
   ['vital', '', (v) => BODY[PARTS[v]].name + '！'], ['heavy', 'drop', times, 1], ['light', 'drop', times], ['gone', 'gone', times], ['frac', 'bone', times],
   ['pain', 'pain', () => '', 1], ['pk', 'pill', span], ['fxup', 'up', span], ['fxdn', 'down', span],
   ['arm', 'vest', (v) => v + '%'], ['hlm', 'helm', (v) => v + '%'], ['load', 'weight', (v) => (v / 10).toFixed(1) + 'kg'],
+  ['luck', 'luck', () => ''],                                 // an お守り works: 0, one that catches him when he falls: 1, and has done so: 2
 ];
 const CHIP = {};              // class → { el, b, v, say }
 const svg = (inner, cls) => '<svg class="hi' + (cls ? ' ' + cls : '') + '" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' + inner + '</svg>';
@@ -1165,6 +1167,8 @@ function updateStatus(p, dt) {
     kgTold = load;
     HUD.toast(load > 1 ? '荷物が重すぎて走れない' : '荷物が ' + Math.round(kg - over) + ' kg を超えた。足が鈍る', 'warn');
   }
+  const lk = p.luck ? (def(p.luck).once ? (cur && cur.risen ? 2 : 1) : 0) : -1;
+  if (lk !== CHIP.luck.v) { chip('luck', lk); CHIP.luck.el.classList.toggle('rise', lk === 1); CHIP.luck.el.classList.toggle('spent', lk === 2); }
   if (chipsNew) fitChips();
 }
 /** Seconds as a chip shows them: whole ones in the last minute, then whole minutes. */

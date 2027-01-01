@@ -1,6 +1,6 @@
 // Actor: shared body/weapon/health logic for the player and AI (core). No DOM access.
 import { COOP, PLAYER, COMBAT, NOISE, FACTION } from '../config.js';
-import { def, gearEffects, itemWeight, WEAR_MAX } from '../game/itemutil.js';
+import { charmOf, def, gearEffects, itemWeight, WEAR_MAX } from '../game/itemutil.js';
 import { gunDef, jamChance, shotReach, shotWear } from '../game/gun.js';
 import { allItems, findItem, removeItem, countItem, autoPlaceAny, loadRounds, unloadRounds } from '../game/inventory.js';
 import { clamp, DEG, turnToward } from '../core/util.js';
@@ -12,7 +12,7 @@ import { finishThrow } from './throw.js';
 import { TRAITS } from '../data/traits.js';
 import { arm, handTrait, shotTrait } from './traits.js';
 import { NO_SKILLS, gunSkill } from '../game/skills.js';
-import { BODY, WOUND, applyUse, bleeds, condition, dead as bodyDead, destroyed, embody, hurt, rollPart, tell, tickBody, wound } from './body.js';
+import { BODY, WORN_ONLY, WOUND, applyUse, bleeds, capped, condition, dead as bodyDead, destroyed, embody, hurt, rollPart, tell, tickBody, wound } from './body.js';
 
 // s after the last hit until an enemy has stopped its bleeding: hit by another enemy / by the runner
 const AI_BIND = 10, AI_BIND_RUNNER = 30;
@@ -25,7 +25,7 @@ const FIRST_HIT = 8, WARNING = 0.9;                      // s without a hit afte
 const FIRST_BURST = 0.65;                // the beginning of WARNING: unaimed hits go to belly and limbs (body.js rollPart)
 const FACE = 0.22, NECK = 0.25;          // of the hits to the head: into the open face of a helmet, to the neck
 const GEAR = ['primary', 'secondary', 'armor', 'helmet', 'aux', 'rig', 'backpack'];
-const NO_PERKS = Object.freeze({});
+const NO_PERKS = Object.freeze({}), NO_WORN = Object.freeze({});
 const LONG_HAUL = 5;                     // kg beyond the limit a master of 荷運び still runs with
 const HALF_LOADED = 10;                  // s a master of 弾込め remembers how far he was
 let _nextId = 1, _shot = 0;
@@ -57,6 +57,8 @@ export class Actor {
     this.seat = o.seat || 0; this.remote = !!o.remote;
     this.down = false; this.away = false; this.left = false;   // on the ground; his page is in the background; not in this raid any more
     this.rest = 0;             // s that one of the others can still lie there, as his page has said it last. Of my own player raid/down.js knows it
+    this.worn = NO_WORN; this.mist = 0; this.clank = 0;        // what clothes and お守り do (gearFx); of it what the page needs to know that thinks for the enemies: how late they notice him, and how quiet he is on metal, in %
+    this.safeT = 0; this.eased = null;                         // s in which nothing hurts him (raid/charm.js); the first shot that has hit him in this raid, which 初弾の守り softens
     this.raised = 0; this.mercy = 0;                           // raid/down.js: s that I wait for him to stand up; and s after that in which no enemy turns on him
     this.gone = '';            // … and why: 'out' through an exit, 'quit' through the menu or by closing the page, 'lost': nothing was heard of him for too long
     this.doing = '';           // what one of the others is busy with: '' or a word of ME.act (js/net/codec.js), 'search', 'exit', 'away' …
@@ -131,7 +133,7 @@ export class Actor {
     if (this.reload && !this.activeWeapon()) this.reload = null;
     this.rigReload = 1 + (inv.rig ? def(inv.rig).rld || 0 : 0) / 100;
     for (const k in this.sense) this.sense[k] = (this.helmet ? def(this.helmet)[k] || 0 : 0) + (this.aux ? def(this.aux)[k] || 0 : 0);
-    if (this.body) { this.body.gear = this.gearFx(); this.fit = condition(this.body); }
+    if (this.body) this.dressBody();
     this.refreshLook();
     this.refreshLoad();
   }
@@ -139,14 +141,21 @@ export class Actor {
   /** The player gets a body of seven parts (body.js): saved = what the last raid left of it, bonus = more hit points in %, base = lasting effects (this.perks). */
   giveBody(saved = null, bonus = 0, base = this.perks) {
     embody(this, saved, bonus).base = base;
-    this.body.gear = this.gearFx();
+    this.dressBody();
     this.bleed = bleeds(this.body);
-    this.fit = condition(this.body);
     this.refreshLoad();
   }
 
-  /** What the gear that is worn does besides protecting and carrying: { effect: sum }. */
-  gearFx() { return gearEffects({ armor: this.inv.armor, helmet: this.helmet, aux: this.aux, rig: this.inv.rig, backpack: this.inv.backpack }); }
+  /** What clothes, a full set of them and the お守り do besides protecting and carrying: { effect: sum }. */
+  gearFx() { return gearEffects({ armor: this.inv.armor, helmet: this.helmet, aux: this.aux, rig: this.inv.rig, backpack: this.inv.backpack, pockets: this.inv.pockets, pouch: this.inv.pouch }); }
+  /** … worked out anew when the kit has changed, and never in between. */
+  dressBody() {
+    const w = this.worn = this.body.gear = this.gearFx();
+    this.luck = charmOf(this.inv);                            // the お守り at work, for the sign on the screen
+    for (const k of WORN_ONLY) if (w[k]) w[k] = capped(k, w[k]);
+    this.mist = w.mist || 0; this.clank = w.metal || 0;
+    this.fit = condition(this.body);
+  }
 
   /** Sum of a sense from gear and medicine in %: hear, sight, nv, fog, flash, heat, aim. */
   feels(k) { return (this.sense[k] || 0) + ((this.fit && this.fit[k]) || 0); }
@@ -210,7 +219,7 @@ export class Actor {
       if (this.heal) target = Math.min(target, PLAYER.speed.sneak);
       if (this.reload) target *= 0.85;
       if (this.fit) target *= this.fit.speed;
-      if (this.hp < this.maxHp * 0.25) target *= 0.9;
+      if (this.hp < this.maxHp * 0.25) target *= 0.9 * (1 + (this.worn.grit || 0) / 100);
       if (this.stun > 0) target *= 0.6;
       if (this.slowT > 0) target *= TRAITS.slow.k;
       if (hand === 'light') target *= TRAITS.light.k;
@@ -239,8 +248,12 @@ export class Actor {
     if (this.moving) this.walked(raid, moved, hand);
   }
 
-  /** How loud his steps are, ×. Of one of the others his own page has worked it out. */
-  footfall(hand) { return this.fit ? (1 - clamp(this.fit.quiet, -50, 60) / 100) * (hand === 'hush' ? TRAITS.hush.k : 1) + this.rattle : this.loud; }   // a heavy pack rattles
+  /** How loud his steps are, ×, in this weather and on this ground. Of one of the others his own page has worked it out, but for the metal under his feet. */
+  footfall(hand, cond, metal = false) {
+    if (!this.fit) return metal && this.clank ? this.loud * (1 - this.clank / 100) : this.loud;
+    const w = this.worn, soft = this.fit.quiet + ((cond && cond.fog === 'rain' && w.rain) || 0) + ((metal && w.metal) || 0);
+    return (1 - clamp(soft, -50, 60) / 100) * (hand === 'hush' ? TRAITS.hush.k : 1) + this.rattle;   // a heavy pack rattles
+  }
 
   /** The steps that belong to `moved` px of his way. */
   walked(raid, moved, hand) {
@@ -251,7 +264,7 @@ export class Actor {
       this.stepAcc = 0;
       const m = this.sprinting ? 'sprint' : this.sneaking ? 'sneak' : 'walk';
       const surface = raid.map.surfaceAt(this.x, this.y);
-      raid.emitNoise(this.x, this.y, NOISE.step[m] * (surface === 'metal' ? 1.3 : 1) * this.footfall(hand), 'step', this);
+      raid.emitNoise(this.x, this.y, NOISE.step[m] * (surface === 'metal' ? 1.3 : 1) * this.footfall(hand, raid.cond, surface === 'metal'), 'step', this);
       emit('step', { a: this, x: this.x, y: this.y, surface, mode: m });
     }
   }
@@ -306,6 +319,7 @@ export class Actor {
     if (this.slowT > 0) this.slowT -= dt;
     if (this.blindT > 0) this.blindT -= dt;
     if (this.mercy > 0) this.mercy -= dt;
+    if (this.safeT > 0) this.safeT -= dt;
     this.stillT = this.speed > 8 ? 0 : this.stillT + dt;
     const wd = this.weaponDef();
     this.restT += dt;
@@ -392,6 +406,7 @@ export class Actor {
     else if (this.sneaking) spread *= 0.75;
     spread *= this.accMul / (1 + (ammo.acc || 0) / 100);
     if (this.fit) spread *= (tr.calm ? this.fit.calm : this.fit.spread * (this.stamina < 15 && !this.sk.run.top ? 1.2 : 1)) / (1 + this.sense.aim / 100);
+    if (this.worn.still && !this.moving) spread *= 1 - this.worn.still / 100;
     if (this.stun > 0) spread *= 2.2;
     const ca = Math.cos(this.aim), sa = Math.sin(this.aim);
     let mx = this.x + ca * (this.r + 8), my = this.y + sa * (this.r + 8);
@@ -419,7 +434,7 @@ export class Actor {
       if (!this.god) {
         const sure = d.tr === 'sure';
         w.d = Math.max(0, (w.d ?? WEAR_MAX) - shotWear(w) * (sure ? TRAITS.sure.wear : 1));
-        if (w.ld.n > 0 && !sure && raid.rng() < jamChance(w, ammo) * (1 + this.sk.load.jam)) {
+        if (w.ld.n > 0 && !sure && raid.rng() < jamChance(w, ammo) * (1 + this.sk.load.jam) * (1 - (this.worn.jam || 0) / 100)) {
           this.jams.add(w);
           emit('jam', { a: this, w });
         }
@@ -604,7 +619,7 @@ export class Actor {
     let through = rng() < chance;
     // a master of 防具慣れ stands so that the first enemy round of the raid that meets his armour stays in it
     if (this.sk.wear.top && !this.guarded && h.from && h.from !== this && h.cls !== 'throw') { this.guarded = true; through = false; }
-    it.d = Math.max(0, it.d - wearBy * wearScale * (1 + this.sk.wear.plate) * (through ? 0.5 : 1));
+    it.d = Math.max(0, it.d - wearBy * wearScale * (1 + this.sk.wear.plate) * (1 - (this.worn.plate || 0) / 100) * (through ? 0.5 : 1));
     return through;
   }
 
@@ -671,6 +686,7 @@ export class Actor {
   /** A hit on the player: a part of the body takes it, with all that follows (body.js). */
   takeBodyHit(raid, h) {
     const rng = raid.rng, b = this.body;
+    if (this.safeT > 0) return null;                            // the light of 暁の羅針 stands between them (raid/charm.js)
     // the first hit after a quiet time never finds the head, nor do the other pellets of that shell or the next rounds of the burst, whoever
     // they were meant for: h.from.mark is of now and of the one he aims at (ai.js sets it to -1 only for shooters after the player himself)
     if (this.hurtT > FIRST_HIT) this.warnT = raid.t;
@@ -680,6 +696,8 @@ export class Actor {
     const cover = this.coverOf(rng, part), armored = !!cover;
     let dmg = h.dmg * (BODY[part].limb ? WOUND.limb : 1) * (1 - clamp(this.fit.res, -50, 60) / 100), blocked = false;
     if (raid.stations && h.from?.kind === 'ai') dmg *= 1 - ward(this.inv) / 100;
+    const once = h.shot ?? 't' + raid.t;                       // (the pellets of one shell are one hit, and so are the splinters of one grenade)
+    if (h.from && h.from !== this && (this.eased ??= once) === once) dmg *= 1 - (this.worn.first || 0) / 100;
     if (cover) {
       if (this.pierce(rng, cover, h, h.dmg && h.armorDmg !== 0 ? plateWear(raid, this, cover, h.shot) : 1)) dmg *= COMBAT.penDmgMul;
       else { blocked = true; dmg *= WOUND.blunt * (1 + this.sk.wear.blunt); }

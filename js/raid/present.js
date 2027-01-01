@@ -88,6 +88,12 @@ export function initPresent() {
   });
   // thrown things, burns and locks: the picture only
   on('boom', (e) => { const near = 1 - Math.sqrt(d2(e.x, e.y)) / (e.r * 2 + 420); if (near > 0.05) Pad.rumble('boom', 0.3 + near * 0.9); fx(() => FX.boom(e.kind, e.x, e.y, e.r, 1 - Math.sqrt(d2(e.x, e.y)) / (e.r * 2 + 260), G.raid.map.surfaceAt(e.x, e.y))); });
+  on('charm', (e) => {
+    if (e.phase !== 'rise') return;
+    fx(() => FX.boom('dawn', e.x, e.y, e.r, 0));
+    play('charm', isPlayer(e.a) ? undefined : { x: e.x, y: e.y });
+    if (isPlayer(e.a)) Pad.rumble([180, 60, 420]);
+  });
   on('bounce', (e) => fx(() => FX.bounce(e.x, e.y, e.surface)));
   on('decoy', (e) => fx(() => FX.pop(e.x, e.y)));
   on('burn', (e) => fx(() => FX.burn(e.a.x, e.a.y, e.kind)));

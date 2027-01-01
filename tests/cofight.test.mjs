@@ -376,8 +376,9 @@ test('a new man comes in at both of two hosts under the same number: that the on
 test('whoever has slept says of the men who came and died meanwhile only what is so by the clock of the raid, not by his own that has stood still', () => {
   const sleep = (w, p) => { w.page = p; p.co.hide(true); w.page = null; w.run(0.1); p.on = false; p.room.cut(true, true); w.bus.post({ room: '', peer: 'peer' + p.me, guest: false, kind: 'viewer', k: 'bye' }); }, wake = (w, p) => { p.room.cut(false); p.on = true; w.page = p; p.co.hide(false); w.page = null; };
   const come = (w, p) => { w.page = p; const { x, y } = p.raid.player, q = p.raid.spawnAI('stray', x + 90, y, { role: 'patrol', reinforcement: true }); w.page = null; return q; }, kill = (w, p, i) => { w.page = p; const e = p.raid.enemies[i]; e.lastHit = { zone: 'torso', cls: 'rifle', m: 6 }; p.raid.kill(e, p.raid.player); w.page = null; };
-  // (the men who come in think and shoot: nobody is to die of that here, whatever gun they have been given)
-  const three = (latency) => { const w = pages(3, { map: 'refinery', calm: true, net: { latency } }); for (const p of w.pages) p.raid.player.god = true; return w; };
+  // (the men who come in think and shoot: nobody is to die of that here, whatever gun they have been given; and everybody stands on open ground, wherever the draw of the entry has put them)
+  const stand = (w) => { const [x, y] = clear(w.pages[0].raid, 8); w.pages.forEach((q, n) => w.put(n, x + 40 * n, y)); };
+  const three = (latency) => { const w = pages(3, { map: 'refinery', calm: true, net: { latency } }); for (const p of w.pages) p.raid.player.god = true; stand(w); return w; };
   for (const latency of [40, 100]) {
     // a man comes in and dies at a; at b, who has slept since before that, another one under the same number; c sees that one when he wakes up, and it is he who hears of the first
     let w = three(latency), [a, b, c] = w.pages; w.run(3); sleep(w, b); w.run(1); sleep(w, c); w.run(6); const i = come(w, a).n - 1; w.run(5); kill(w, a, i); w.run(2); sleep(w, a); w.run(8);
@@ -412,7 +413,7 @@ test('who has come and died while a page slept lies there for it too: in the sam
 test('a host who lies: under one number he can send one new man after the other, but no more than two of them are mine, one if I was only near by, and nobody who cannot come late', () => {
   const lie = (kinds, by, late = 1, said = 0) => {
     const w = pages(2, { map: 'port', calm: true }), [h, g] = w.pages, n = h.raid.settled, { say } = h.co.link; let turn = 0, most = 0;
-    w.run(3); w.put(1, ...h.raid.start); w.put(0, h.raid.start[0] + 30, h.raid.start[1]); w.run(1.5);
+    w.run(3); const road = clear(h.raid, 12); w.put(1, ...road); w.put(0, road[0] + 30, road[1]); w.run(1.5);
     const at = (k) => ({ x: g.raid.player.x + 40 + (k % 16) * 12, y: g.raid.player.y + 40 });
     h.co.link.say = (lead) => {
       const o = say(lead), v = o.world, t = turn++; if (!v) return o;

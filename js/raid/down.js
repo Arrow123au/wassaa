@@ -118,7 +118,8 @@ function lie(raid, dt) {
     if (!a.left) l.here[n] = true;
     if (busy(a, 'help') && !a.silent && dist2(a.x, a.y, p.x, p.y) < BESIDE * BESIDE) {
       l.near ||= a;                                                                   // (whomever he helps: I may be wrong, and it is about seconds)
-      if (!work[n] || !mine[n]) mine[n] = whose(raid, a);
+      if (!work[n]) mine[n] = whose(raid, a);
+      else if (!mine[n]) mine[n] = Math.min(1, whose(raid, a));                         // (the one he helps may have got up just now: sure of it I can only be from his first moment on)
       work[n] += dt;
       if (mine[n] && (!l.by || work[n] > work[l.by.seat])) l.by = a;
     } else {

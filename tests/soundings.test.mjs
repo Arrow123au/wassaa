@@ -112,7 +112,7 @@ test('the 40 new items actually reach the rotating counters', () => {
   for (const turnover of [45000, 650000]) {
     p.trust = { yoichi: turnover, kanna: turnover };
     p.shop = null;
-    for (let i = 0; i < 900 && want.size; i++) {
+    for (let i = 0; i < 2500 && want.size; i++) {          // (it ends with the last of them; the more goods there are, the longer one may have to wait for one)
       p.flags.demand = i;
       for (const who of ['yoichi', 'kanna']) for (const o of traderStock(p, who)) {
         if (!o.locked && o.left > 0 && o.price > 0) want.delete(o.id);

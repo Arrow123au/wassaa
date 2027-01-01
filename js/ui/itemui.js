@@ -29,6 +29,7 @@ import { NET_TABLES, RECIPES } from '../data/hideout.js';
 import { factRows, fitsText, goodsName, gunBars, gunsFor, hands, usesOf } from './itemfacts.js';
 import { nm, ph, tx } from './dialog.js';
 import { itemImg, safe, sheet, svg } from './kitui.js';
+import { charmSay, crewHTML } from './wornui.js';
 
 /** 「突撃銃」 of a gun, 「貴金属・宝石」 of goods: the finest word there is for the kind of an item. */
 export const kindName = (d) => (d.type === 'weapon' ? WCLASS[d.wclass].name : goodsName(d));
@@ -146,7 +147,7 @@ function useRow(u) {
   const inner = svg(USE_ICON[u.kind]) + '<span>' + said(u.text) + '</span>', to = linked(u);
   return to ? '<button type="button" class="card-l"' + to + '>' + inner + svg('chevron', 'go') + '</button>' : '<p class="card-l">' + inner + '</p>';
 }
-const factHTML = (r) => '<div class="card-r' + (r.wide ? ' wide' : '') + (r.tone ? ' ' + r.tone : '') + '"><dt>' + esc(r.k) + '</dt><dd>' + esc(r.v) + (r.say ? '<small>' + tx(r.say) + '</small>' : '') + (r.p !== undefined ? '<span class="bar" data-p="' + r.p + '"><i></i></span>' : '') + '</dd></div>';
+const factHTML = (r) => '<div class="card-r' + (r.wide ? ' wide' : '') + (r.hint ? ' told' : '') + (r.tone ? ' ' + r.tone : '') + '"><dt>' + esc(r.k) + '</dt><dd>' + esc(r.v) + (r.say ? '<small>' + tx(r.say) + '</small>' : '') + (r.p !== undefined ? '<span class="bar" data-p="' + r.p + '"><i></i></span>' : '') + '</dd>' + (r.hint ? '<small class="card-hint">' + tx(r.hint) + '</small>' : '') + '</div>';
 
 /** The guns the player has, and the names of those among them that a part goes on or a round is for. */
 export const gunsOf = (p) => ownedItems(p).filter((it) => def(it).type === 'weapon');
@@ -183,7 +184,7 @@ export function pressMark(b, p, id) {
  */
 export async function itemCard(x, ctx, o = {}) {
   const p = G.profile, it = typeof x === 'string' ? { id: x } : x.type ? { id: x.id } : x, d = def(it);
-  const marked = isMarked(p, d.id);
+  const marked = isMarked(p, d.id), luck = charmSay(it);
   const uses = safe(() => usesOf(p, d.id), []) || [], from = safe(() => sourcesOf(d.id, p), []) || [], have = safe(() => ownedCount(p, d.id), 0);
   let n = 1;
   const amount = () => (o.max > 1 ? '<div class="qty" role="group" aria-label="数量" data-padrep><button class="qb" type="button" data-act="less" aria-label="減らす"' + (n <= 1 ? ' disabled' : '') + '>' + svg('minus') + '</button><b class="num" aria-live="polite">' + n +
@@ -191,9 +192,9 @@ export async function itemCard(x, ctx, o = {}) {
   const bars = d.type === 'weapon' ? '<div class="card-bars">' + gunBars(it).map((b) => '<div><span>' + esc(b.k) + '</span><span class="bar" data-p="' + b.p.toFixed(3) + '"><i></i></span></div>').join('') + '</div>' : '';
   const kind = kindName(d), rows = factRows(it, hands()).filter((r) => r.k !== '種類' && (it.u || r.k !== '数量')), goods = d.type === 'valuable' || d.type === 'junk';
   const list = (title, l, none, max = 5) => '<section class="card-s"><h4>' + title + '</h4>' + (l.slice(0, max).map(useRow).join('') || '<p class="card-none">' + none + '</p>') + (l.length > max ? '<p class="card-none">ほか ' + (l.length - max) + ' 件</p>' : '') + '</section>';
-  const s = sheet('<header class="card-top r' + d.rarity + '"><span class="card-pic">' + itemImg(d, false, '', 96) + '</span><div class="card-id"><h3>' + nm(d.name) + '</h3><p>' + rarityTag(d) + '<span>' + esc(kind) + '</span><span class="num">' + itemWeight(it.n ? it : { id: d.id }).toFixed(2).replace(/0$/, '') + ' kg</span></p>' + (o.head || '') + '</div>' +
+  const s = sheet('<header class="card-top r' + d.rarity + '"><span class="card-pic">' + itemImg(d, false, '', 96) + '</span><div class="card-id"><h3>' + nm(d.name) + '</h3><p>' + rarityTag(d) + '<span>' + esc(kind) + '</span>' + (luck && luck.t ? '<b class="luck-tag' + (luck.on ? '' : ' rest') + '">' + luck.t + '</b>' : '') + '<span class="num">' + itemWeight(it.n ? it : { id: d.id }).toFixed(2).replace(/0$/, '') + ' kg</span></p>' + (o.head || '') + '</div>' +
       '<button type="button" class="st-x" data-close aria-label="閉じる">' + svg('x') + '</button></header>' +
-    '<div class="card-body scroll"><div class="card-a"><p class="card-desc">' + tx(d.desc) + '</p>' + bars + '<dl class="card-rows">' + rows.map(factHTML).join('') + '</dl>' + fitHTML(p, d) + '</div>' +
+    '<div class="card-body scroll"><div class="card-a"><p class="card-desc">' + tx(d.desc) + '</p>' + bars + '<dl class="card-rows">' + rows.map(factHTML).join('') + '</dl>' + crewHTML(d) + (luck && luck.why ? '<p class="card-luck">' + tx(luck.why) + '</p>' : '') + fitHTML(p, d) + '</div>' +
       '<div class="card-b">' + '<p class="card-own">' + svg('stash') + (have ? '所持 <b class="num">' + fmt(have) + '</b>' + (d.stack ? '発' : '点') : '持っていない') + '</p>' + (ctx && !o.plain && !d.issue && !d.missing && !it.issued ? markButton(p, d.id) : '') + (uses.length || goods ? list('使い道', uses, '売る以外の使い道は、いまはない') : '') + list('手に入れる', from, '店にも棚にも並ばない', 6) + '</div></div>' +
     (o.acts || o.note ? '<footer class="card-foot">' + (o.note || '') + '<div class="card-do"><div class="card-n">' + amount() + '</div>' + (o.acts || []).map((a) => '<button type="button" class="btn' + (a.primary ? ' primary' : '') + '" data-act="do" data-v="' + a.act + '"' + (a.off ? ' aria-disabled="true"' : '') + '>' + a.label + '</button>').join('') + '</div></footer>' : ''),
   { cls: 'card' + (o.cls ? ' ' + o.cls : ''), label: d.name, click(b, sh) {
