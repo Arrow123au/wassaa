@@ -949,7 +949,7 @@ export default [
   // ---- the morning
   ...table('valuable', `
     @ cat=doc
-    g_d_dawn01 | 灯台守が書かなかった頁 | 夜明け簿 | dg_x_log #2f4a63 #cf9f3f | 286000 | 6 | 白紙だった最後の頁に、朝の日付がにじみ出てきた。字は守のものだ。 | 2x1 kg=0.9
+    g_d_dawn01 | 灯台守の最後の頁 | 夜明け簿 | dg_x_log #2f4a63 #cf9f3f | 286000 | 6 | 白紙のはずの頁に、朝の日付がにじみ出てきた。字は守のものだ。 | 2x1 kg=0.9
     @ cat=chem
     g_d_dawn02 | 霧の晴れた朝のびん詰め | 朝の瓶詰 | dg_x_air #cf9f3f #983b2e | 214000 | 6 | ふたは一度も開いていない。暗い部屋に置くと、壁に夜明けが映る。 | kg=0.5
     @ cat=elec
