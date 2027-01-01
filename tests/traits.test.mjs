@@ -248,7 +248,7 @@ test('出ばな, とどめ and 重ね当て: what the one who is hit has gone th
   assert.ok(n0 > 3 && n1 === n0 && Math.abs(whole / plain - TRAITS.whole.k) < 0.02, 'every pellet of the first shell'); assert.ok(Math.abs(chain / plain - 1) < 0.01);
 });
 
-test('拍子打ち, 仕返し, 霧慣れ, 低い構え: the shot itself; 分捕り: rounds come back with every enemy, never more than fit', () => {
+test('拍子打ち, 仕返し, 霧慣れ, 低い構え: the shot itself; 分捕り: rounds come back with every enemy, never more than fit or have been fired', () => {
   let g = mk('dmr_shear', { tr: 'beat' }); const dmg = []; for (let i = 0; i < 8; i++) { g.a.jams.clear(); g.w.ld.n = 9; dmg.push(shoot(g.raid, g.a, 1)[0].dmg); }
   assert.deepEqual(dmg.map((v) => +(v / dmg[0]).toFixed(2)), [1, 1, 1, TRAITS.beat.k, 1, 1, 1, TRAITS.beat.k]);
   g = mk('dmr_shear', { tr: 'grudge' }); const calm = shoot(g.raid, g.a, 1)[0].dmg; g.a.hurtT = 0; const sore = shoot(g.raid, g.a, 1)[0].dmg; g.a.jams.clear(); const later = shoot(g.raid, g.a, TRAITS.grudge.s)[0].dmg;
@@ -257,8 +257,10 @@ test('拍子打ち, 仕返し, 霧慣れ, 低い構え: the shot itself; 分捕�
   assert.ok(under('gloom', 'heavy') < under(undefined, 'heavy') * 0.75 && under('gloom', 'night') < under(undefined, 'night') * 0.75 && under('gloom', 'light') > under('gloom', 'heavy') * 1.3);
   const low = (tr, sneaking) => { const q = mk('ar_kestrel', { tr }); return spreadOf(q.raid, q.a, 0.3, () => { q.a.sneaking = sneaking; q.a.moving = true; q.a.speed = 50; }); };
   assert.ok(low('crouch', true) < low(undefined, true) * 0.65 && low('crouch', false) > low(undefined, false) * 0.9);
-  const felled = (tr, left) => { const q = mk('ar_kestrel', { tr, mag: 30 }), e = foe(q.raid, 6); e.hp = 1; e.maxHp = 100; q.w.ld.n = left; let over = 0; on('kill', () => over++); q.raid.rng = Object.assign(() => 0.5, { range: (x, y) => (x + y) / 2, int: (x) => x, chance: () => false, pick: (l) => l[0], weighted: (l) => l[0][0] }); shoot(q.raid, q.a, 1); step(q.raid, 0.4); assert.ok(e.dead); return q.w.ld.n; };
-  assert.deepEqual([felled(undefined, 10), felled('spoil', 10), felled('spoil', 28)], [9, 9 + 9, 30]);
+  const felled = (tr, left, before = 0, ld = {}) => { const q = mk('ar_kestrel', { tr, mag: 30 }), e = foe(q.raid, 6); e.hp = 1; e.maxHp = 100; e.x += 900; Object.assign(q.w.ld, ld); for (let i = 0; i < before; i++) { q.w.ld.n = left; q.w.ld.i &&= left; q.a.jams.clear(); shoot(q.raid, q.a, 1); } step(q.raid, 2); e.x -= 900; q.a.jams.clear(); q.w.ld.n = left; q.w.ld.i &&= left; q.raid.rng = Object.assign(() => 0.5, { range: (x, y) => (x + y) / 2, int: (x) => x, chance: () => false, pick: (l) => l[0], weighted: (l) => l[0][0] }); shoot(q.raid, q.a, 1); step(q.raid, 0.4); assert.ok(e.dead); return ld.i ? [q.w.ld.n, q.w.ld.i] : q.w.ld.n; };
+  assert.deepEqual([felled(undefined, 10, 20), felled('spoil', 10, 20), felled('spoil', 28, 20)], [9, 9 + 9, 30]);
+  assert.deepEqual([felled('spoil', 10), felled('spoil', 10, 4)], [10, 9 + 5], 'only what has left the gun: one precious round does not bring nine of its kind');
+  assert.deepEqual(felled('spoil', 10, 4, { i: 10 }), [14, 14], 'and what was free issue stays free issue');
   assert.ok(topMul('beat') === TRAITS.beat.k && topMul('chain') === 1 + TRAITS.chain.max && topMul('spoil') === 1 && topMul('') === 1 && topMul('far') === TRAITS.far.k, 'what a mate believes');
 });
 

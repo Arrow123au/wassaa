@@ -6,6 +6,7 @@ import { TRAITS } from '../data/traits.js';
 import { TILE } from '../config.js';
 import { GUN_SKILL, gunSkill } from '../game/skills.js';
 import { gunDef } from '../game/gun.js';
+import { issuedRounds } from '../game/itemutil.js';
 
 const R = TRAITS;
 const AMMO_MARK = 3;                    // s: a hit with a tracer (lit=1)
@@ -16,6 +17,8 @@ const POISE = 1, POISED = 0.5;          // s on the spot and without a shot, and
 const GLIDE = 0.5;                      // of what moving adds to the spread (Lv 30 of 短機関銃)
 /** Rounds fired per gun, for the free fourth one. It is not saved: no reason to reload the page. */
 const COUNT = new WeakMap();
+/** gun with 分捕り → { ammo id: [rounds fired and not yet back, how many of them of free issue] }: what comes back is what has left, or a single precious round would bring a magazine of its kind */
+const SPENT = new WeakMap();
 
 /** The trait of the gun in the runner's hand: an id of TRAITS, or ''. Those of the others do their work on their own pages. */
 export const handTrait = (a, d) => (a.kind === 'player' && !a.remote && d && d.tr) || '';
@@ -154,6 +157,7 @@ export function pass(b, a, x, y) {
 function fresh(raid, a, w, id, q, o) {
   switch (id) {
     case 'beat': { const n = (COUNT.get(w) || 0) + 1; COUNT.set(w, n); if (n % q.every === 0) o.dmg = q.k; break; }
+    case 'spoil': { const l = SPENT.get(w) || {}, s = l[w.ld.a] ||= [0, 0]; SPENT.set(w, l); s[0]++; if (issuedRounds(w) >= w.ld.n) s[1]++; break; }
     case 'grudge': if (a.hurtT < q.s) o.dmg = q.k; break;
     case 'gloom': if (raid.cond && raid.cond.fog !== 'light') o.spread = o.move = o.bloom = q.k; break;
     case 'crouch': if (a.sneaking) o.spread = o.move = o.bloom = q.k; break;
@@ -176,12 +180,14 @@ function worth(b, a, h, q) {
   if (k > 1) { h.dmg *= k; h.own = 1; }
 }
 
-/** The runner has brought down a: a gun with 分捕り gets some rounds back. They are as much his own as the ones he came with. */
+/** The runner has brought down a: a gun with 分捕り gets back some of the rounds it has fired. They are as much his own as before. */
 export function regain(raid, me, a) {
   const w = me.activeWeapon(), d = w && gunDef(w);
   if (!d || handTrait(me, d) !== 'spoil' || !w.ld?.a || a.lastHit?.cls !== d.wclass) return;
-  const n = Math.min(d.mag - w.ld.n, Math.ceil(d.mag * R.spoil.part));
+  const s = SPENT.get(w)?.[w.ld.a], n = s ? Math.min(d.mag - w.ld.n, Math.ceil(d.mag * R.spoil.part), s[0]) : 0, free = Math.min(n, s?.[1] || 0);
   if (!(n > 0)) return;
+  s[0] -= n; s[1] -= free;
+  if (free) w.ld.i = issuedRounds(w) + free;
   w.ld.n += n; me.wantReload = false;
   raid.carried?.set(w.ld.a, (raid.carried.get(w.ld.a) || 0) + n);
 }
