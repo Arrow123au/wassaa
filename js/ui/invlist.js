@@ -131,6 +131,8 @@ function about(w, d) {
     kind.push('開封', rounds.length === d.parcel.length ? '弾薬箱' : '封入品 セット');
     for (const a of rounds) kind.push(CALIBERS[a.caliber]?.name);
   }
+  if (d.casket) kind.push('封じ箱');
+  if (d.slip) kind.push({ card: '霧札', chart: '宝の地図', page: '灯台守の日誌' }[d.slip]);
   if (d.mount) kind.push('取付金具', '照準器');
   if (d.cast) kind.push('発射装置');
   if (d.plate) kind.push('防護板');

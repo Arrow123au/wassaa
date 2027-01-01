@@ -33,6 +33,22 @@ export function readPage(p, it, source) {
   return { ok: true, msg: '日誌に綴じた（' + pagesRead(p) + '/' + PAGES.length + '頁）', n: d.page, gift: GIFTS.some((g) => g.at === pagesRead(p)) };
 }
 
+/** So many copies of sheets he has read, for the first sheet that is missing */
+export const SWAP = 3;
+/** Copies in the stash of what is bound already, the cheapest first: [item, …] */
+export const sparePages = (p) => (p?.slips ? p.stash.items.map((e) => e.it).filter((it) => def(it).slip === 'page' && pageRead(p, def(it).page)).sort((a, b) => def(a).value - def(b).value || def(a).page - def(b).page) : []);
+export const missingPage = (p) => PAGES.find((q) => !pageRead(p, q.n))?.n || 0;
+/** ミナト finds somebody who has the next missing sheet twice. → { ok, msg, n, gift } */
+export function swapPages(p) {
+  const l = sparePages(p).slice(0, SWAP), n = missingPage(p);
+  if (p?.inRaid || !n || l.length < SWAP) return { ok: false, msg: n ? '重なった頁が足りない' : 'すべての頁がそろっている' };
+  for (const it of l) removeItem(p.stash, it);
+  p.slips.read.push(n);
+  p.slips.read.sort((a, b) => a - b);
+  dexAdd(p, ['dp_' + String(n).padStart(2, '0')]);
+  return { ok: true, msg: n + '頁目を日誌に綴じた', n, gift: GIFTS.some((g) => g.at === pagesRead(p)) };
+}
+
 /** Take the gift that is ready. Everything goes into the stash, or nothing. */
 export function takeGift(p) {
   const g = nextGift(p);

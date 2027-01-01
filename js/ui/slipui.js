@@ -9,7 +9,7 @@ import { ATOLL } from '../game/atoll.js';
 import { def } from '../game/itemutil.js';
 import { allItems } from '../game/inventory.js';
 import { AT_ONCE, cardsGo, cardsOf, chartsOf, laidCard, layCard } from '../game/slips.js';
-import { nextGift, pageRead, pagesRead, readPage, takeGift } from '../game/pages.js';
+import { SWAP, missingPage, nextGift, pageRead, pagesRead, readPage, sparePages, swapPages, takeGift } from '../game/pages.js';
 import { kanji } from '../data/cat/dawnpage.js';
 import { nm, nms, ph, tx } from './dialog.js';
 import { sidesHTML } from './slipmarks.js';
@@ -91,12 +91,12 @@ export function openChart(d) {
 }
 
 // ------------------------------------------------------------------ 日誌
-const sheetHTML = (q, h = 'h4') => '<article class="lg-p" data-n="' + q.n + '"><header><span class="lg-n">' + kanji(q.n) + '</span><' + h + '>' + nm(q.title) + '</' + h + '><time>' + ph(q.day.replace('　', '　|')) + '</time></header><p>' + tx(q.text) + '</p></article>';
+const sheetHTML = (q, h = 'h4') => '<article class="dia-p" data-n="' + q.n + '"><header><span class="dia-n">' + kanji(q.n) + '</span><' + h + '>' + nm(q.title) + '</' + h + '><time>' + ph(q.day.replace('　', '　|')) + '</time></header><p>' + tx(q.text) + '</p></article>';
 /** A sheet he has just read, by itself */
 export function openPage(n, gift = false) {
   const q = PAGES[n - 1];
   return sheet(sheetHTML(q, 'h3') + '<p class="sl-say">' + ph('日誌 ' + pagesRead(G.profile) + '/' + PAGES.length + '頁。|記録で|いつでも読める') + (gift ? '<br><b>' + ph('頁のあいだに、|何かがはさまっていた。|記録の日誌で|受け取れる') + '</b>' : '') +
-    '</p><div class="dlg-row"><button class="btn primary" type="button" data-close>閉じる</button></div>', { cls: 'lg-sheet', label: q.title }).done;
+    '</p><div class="dlg-row"><button class="btn primary" type="button" data-close>閉じる</button></div>', { cls: 'dia-sheet', label: q.title }).done;
 }
 /** Sheets in his bags that are not bound yet, each number once: [[grid, item], …] */
 function unread(p) {
@@ -109,17 +109,19 @@ export const unreadPages = (p) => unread(p).length;
 
 /** 記録・日誌: what has been read in its order, and a mark where sheets are missing */
 export function pagesHTML(p) {
-  const n = pagesRead(p), more = unread(p).length, g = nextGift(p);
+  const n = pagesRead(p), more = unread(p).length, twice = sparePages(p).length, g = nextGift(p);
   let h = '', gap = 0;
-  const close = (to) => { if (gap) h += '<p class="lg-gap"><span>' + ph(gap === to ? kanji(gap) + '頁目が|抜けている' : kanji(gap) + '頁から|' + kanji(to) + '頁まで|抜けている') + '</span></p>'; gap = 0; };
+  const close = (to) => { if (gap) h += '<p class="dia-gap"><span>' + ph(gap === to ? kanji(gap) + '頁目が|抜けている' : kanji(gap) + '頁から|' + kanji(to) + '頁まで|抜けている') + '</span></p>'; gap = 0; };
   for (const q of PAGES) if (pageRead(p, q.n)) { close(q.n - 1); h += sheetHTML(q); } else gap ||= q.n;
   close(PAGES.length);
-  return '<div class="lg"><section class="panel lg-top"><div class="lg-h"><h3>灯台守の日誌</h3><b class="num">' + n + '<small>/' + PAGES.length + '頁</small></b></div><span class="bar" data-p="' + (n / PAGES.length).toFixed(3) + '"><i></i></span>' +
-    (more ? '<div class="lg-do"><span>' + ph('まだ綴じていない頁が|' + more + '枚ある') + '</span><button type="button" class="btn small primary" data-act="bind">綴じて読む</button></div>' : '') +
-    (g?.ready ? '<div class="lg-do gift"><span>' + tx(g.say) + '<small>' + nms(g.ids.map((id) => ITEMS[id].name), '、') + '</small></span><button type="button" class="btn small' + (more ? '' : ' primary') + '" data-act="gift">受け取る</button></div>'
-      : g ? '<p class="lg-next">' + ph(g.at + '頁で、|はさまっていた物が|見つかる。|あと' + (g.at - n) + '頁') + '</p>' : '<p class="lg-next">' + tx('すべての頁がそろった。') + '</p>') +
-    (n ? '' : '<p class="lg-next">' + tx('鴎崎の灯台守がつけていた日誌。風に散った頁が、どの地区の箱にも紛れている。') + '</p>') + '</section>' + (n ? '<div class="lg-l">' + h + '</div>' : '') + '</div>';
+  return '<div class="dia"><section class="panel dia-top"><div class="dia-h"><h3>灯台守の日誌</h3><b class="num">' + n + '<small>/' + PAGES.length + '頁</small></b></div><span class="bar" data-p="' + (n / PAGES.length).toFixed(3) + '"><i></i></span>' +
+    (more ? '<div class="dia-do"><span>' + ph('まだ綴じていない頁が|' + more + '枚ある') + '</span><button type="button" class="btn small primary" data-act="bind">綴じて読む</button></div>' : '') +
+    (twice && missingPage(p) ? '<div class="dia-do"><span>' + ph('重なった頁が|' + twice + '枚ある。') + '<small>' + ph(SWAP + '枚で、|ミナトが次の|抜けた頁と替えてくる') + '</small></span><button type="button" class="btn small" data-act="swap"' + (twice < SWAP ? ' disabled' : '') + '>替える</button></div>' : '') +
+    (g?.ready ? '<div class="dia-do gift"><span>' + tx(g.say) + '<small>' + nms(g.ids.map((id) => ITEMS[id].name), '、') + '</small></span><button type="button" class="btn small' + (more ? '' : ' primary') + '" data-act="gift">受け取る</button></div>'
+      : g ? '<p class="dia-next">' + ph(g.at + '頁で、|はさまっていた物が|見つかる。|あと' + (g.at - n) + '頁') + '</p>' : '<p class="dia-next">' + tx('すべての頁がそろった。') + '</p>') +
+    (n ? '' : '<p class="dia-next">' + tx('鴎崎の灯台守がつけていた日誌。風に散った頁が、どの地区の箱にも紛れている。') + '</p>') + '</section>' + (n ? '<div class="dia-l">' + h + '</div>' : '') + '</div>';
 }
+const show = (n) => document.querySelector('.dia-p[data-n="' + n + '"]')?.scrollIntoView({ block: 'center' });
 export function pagesClick(act, ctx) {
   const p = G.profile;
   if (act === 'bind') {
@@ -127,7 +129,12 @@ export function pagesClick(act, ctx) {
     if (!got.length) return;
     App.sfx('search', { kind: 'paper' }); App.save(); ctx.header?.(); ctx.rerender();
     App.toast(got.length + '枚を日誌に綴じた', 'good');
-    document.querySelector('.lg-p[data-n="' + Math.min(...got.map((r) => r.n)) + '"]')?.scrollIntoView({ block: 'center' });
+    show(Math.min(...got.map((r) => r.n)));
+  } else if (act === 'swap') {
+    const r = swapPages(p);
+    App.toast(r.msg, r.ok ? 'good' : 'warn');
+    if (!r.ok) { App.sfx('ui_error'); return; }
+    App.sfx('search', { kind: 'paper' }); App.save(); ctx.header?.(); ctx.rerender(); show(r.n);
   } else if (act === 'gift') {
     const r = takeGift(p);
     if (r.ok) { App.sfx('pickup', { kind: 'cloth' }); App.save(); } else App.sfx('ui_error');

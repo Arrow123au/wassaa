@@ -102,26 +102,27 @@
 @media (prefers-reduced-motion: reduce) { .ck-stage .ck-pic, .ck-open.up .ck-pic { animation: none; } .ck-list li, .ck-open.end .ck-sum, .ck-open.up .ck-ray { transition: none; } }
 
 /* ---- 灯台守の日誌: sheets of paper, a slit where some are missing */
-.lg { display: grid; gap: 12px; align-content: start; width: 100%; max-width: 900px; margin: 0 auto; }
-.lg-top { display: grid; gap: 8px; }
-.lg-h { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-.lg-h h3 { margin: 0; font: 400 19px/1.3 var(--f-head); }
-.lg-h .num { font-size: 24px; line-height: 1; }
-.lg-h small { color: var(--mist); font-size: 14px; }
-.lg-do { display: flex; align-items: center; gap: 12px; color: var(--bone); font-size: 13px; line-height: 1.55; }
-.lg-do > span { flex: 1 1 auto; min-width: 0; }
-.lg-do small { display: block; color: var(--warn); font-size: 12px; }
-.lg-do .btn { flex: none; min-height: 44px; }
-.lg-do.gift { padding: 8px 8px 8px 12px; border: 1px solid rgba(216, 192, 122, 0.42); border-radius: 8px; background: rgba(216, 192, 122, 0.07); }
-.lg-next { margin: 0; color: var(--mist); font-size: 12.5px; line-height: 1.6; }
-.lg-l { display: grid; gap: 10px; }
-.lg-p { padding: 14px 16px 15px; border-radius: 3px 7px 4px 6px; background: linear-gradient(176deg, #e6dcc2, #d6c9a7); color: #2b2a22; box-shadow: 0 1px 0 #f4ecd6 inset, 0 2px 9px rgba(0, 0, 0, 0.35); }
-.lg-p header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; margin-bottom: 7px; padding-bottom: 6px; border-bottom: 1px solid rgba(60, 50, 24, 0.26); }
-.lg-n { flex: none; min-width: 1.6em; color: #7d5530; font-size: 13px; font-weight: 700; }
-.lg-p h4, .lg-p h3 { margin: 0; font-size: 15.5px; font-weight: 700; line-height: 1.4; }
-.lg-p time { margin-left: auto; color: #6a6247; font-size: 12px; }
-.lg-p p { margin: 0; font-size: 14px; font-weight: 500; line-height: 1.95; }
-.lg-gap { display: flex; align-items: center; gap: 12px; margin: 0; color: var(--mist-2); font-size: 12px; text-align: center; }
-.lg-gap::before, .lg-gap::after { content: ''; flex: 1 1 20px; border-top: 1px dashed var(--line); }
-.dlg.lg-sheet { width: min(100%, 520px); }
-.lg-sheet .lg-p { margin-bottom: 12px; }
+.dia { display: grid; gap: 12px; align-content: start; width: 100%; max-width: 900px; margin: 0 auto; }
+.dia-top { display: grid; gap: 8px; }
+.dia-h { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.dia-h h3 { margin: 0; font: 400 19px/1.3 var(--f-head); }
+.dia-h .num { font-size: 24px; line-height: 1; }
+.dia-h small { color: var(--mist); font-size: 14px; }
+.dia-do { display: flex; align-items: center; gap: 12px; color: var(--bone); font-size: 13px; line-height: 1.55; }
+.dia-do > span { flex: 1 1 auto; min-width: 0; }
+.dia-do small { display: block; color: var(--mist); font-size: 12px; }
+.dia-do .btn { flex: none; min-height: 44px; }
+.dia-do.gift small { color: var(--warn); }
+.dia-do.gift { padding: 8px 8px 8px 12px; border: 1px solid rgba(216, 192, 122, 0.42); border-radius: 8px; background: rgba(216, 192, 122, 0.07); }
+.dia-next { margin: 0; color: var(--mist); font-size: 12.5px; line-height: 1.6; }
+.dia-l { display: grid; gap: 10px; }
+.dia-p { padding: 14px 16px 15px; border-radius: 3px 7px 4px 6px; background: linear-gradient(176deg, #e6dcc2, #d6c9a7); color: #2b2a22; box-shadow: 0 1px 0 #f4ecd6 inset, 0 2px 9px rgba(0, 0, 0, 0.35); }
+.dia-p header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; margin-bottom: 7px; padding-bottom: 6px; border-bottom: 1px solid rgba(60, 50, 24, 0.26); }
+.dia-n { flex: none; min-width: 1.6em; color: #7d5530; font-size: 13px; font-weight: 700; }
+.dia-p h4, .dia-p h3 { margin: 0; font-size: 15.5px; font-weight: 700; line-height: 1.4; }
+.dia-p time { margin-left: auto; color: #6a6247; font-size: 12px; }
+.dia-p p { margin: 0; font-size: 14px; font-weight: 500; line-height: 1.95; }
+.dia-gap { display: flex; align-items: center; gap: 12px; margin: 0; color: var(--mist-2); font-size: 12px; text-align: center; }
+.dia-gap::before, .dia-gap::after { content: ''; flex: 1 1 20px; border-top: 1px dashed var(--line); }
+.dlg.dia-sheet { width: min(100%, 520px); }
+.dia-sheet .dia-p { margin-bottom: 12px; }

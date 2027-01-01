@@ -14,6 +14,7 @@ import { CHEST, CHEST_GRID, chestOf, digTarget, digTime } from '../js/raid/chart
 import { SLIP_RATE, leaveSlips } from '../js/raid/slipfind.js';
 import { worldHash } from '../js/raid/party.js';
 import { Raid } from '../js/raid/raid.js';
+import { LOCKS } from '../js/data/locks.js';
 import { GameMap } from '../js/world/map.js';
 
 const CHARTS = Object.values(ITEMS).filter((d) => d.slip === 'chart');
@@ -165,4 +166,29 @@ test('where the slips lie: some in every raid, the same for everybody who plays 
   const r = raid(b, 'port', { seed: 9 }), one = kinds(r); leaveSlips(r, 9); const two = kinds(r);
   for (const k in one) if (one[k] > 7) assert.ok(two[k] <= one[k] * 1.6, k + ' ' + one[k] + ' → ' + two[k]);
   assert.ok(Object.values(SLIP_RATE).every((v) => v > 0 && v < .1));
+});
+
+test('with others the slips lie in the same places on every page, whatever rumour somebody follows and whatever he has read', () => {
+  const rare = Object.values(ITEMS).filter((d) => d.rarity === 6 && !d.map && !d.story && !d.slip && d.w * d.h > 5).map((d) => d.id);
+  for (const [map, seed] of [['cape', 526], ['port', 11], ['shipyard', 91], ['refinery', 7]]) {
+    const pages = [0, 1, 2].map((seat) => {
+      const p = player(['tc_p01', 'fc_wall1']);
+      if (seat) p.rumor = { id: rare[seat * 3], map, lock: LOCKS[map].filter((l) => l[3] >= 2)[seat - 1][0], until: 99 };
+      p.slips.read = Array.from({ length: seat * 25 }, (_, i) => i + 1);
+      return raid(p, map, { seed, party: 3, seat, cardSeed: seed + seat });
+    });
+    assert.equal(new Set(pages.map(worldHash)).size, 1, map);
+    assert.ok(pages[0].containers.some((c) => c.grid.items.some((e) => def(e.it).slip)), map + ': there are some');
+    assert.ok(pages.every((r) => !r.card && !r.digs.length));
+  }
+});
+
+test('a full box takes its slip all the same', () => {
+  const r = raid(player(), 'port', { seed: 5 });
+  for (const c of r.containers) { c.grid.items = []; while (autoPlace(c.grid, newItem('g_silver'))) { /* to the brim */ } }
+  const before = r.containers.map((c) => c.grid.items.length);
+  leaveSlips(r, 5);
+  const got = r.containers.filter((c, i) => c.grid.items.length > before[i]);
+  assert.ok(got.length > 5, String(got.length));
+  for (const c of got) for (const e of c.grid.items) assert.ok(e.x + (e.it.r ? def(e.it).h : def(e.it).w) <= c.grid.w && e.y + (e.it.r ? def(e.it).w : def(e.it).h) <= c.grid.h);
 });

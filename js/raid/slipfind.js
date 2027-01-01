@@ -52,19 +52,30 @@ function draw(raid, kind, c, R) {
   return l.length ? R.pick(l).id : null;
 }
 
+/** What one page alone has put there (a rumour of his, his own draw): nobody else may notice, see worldHash in party.js */
+const mine = (it) => { const d = ITEMS[it.id]; return !d || d.rarity === 6 || d.shore; };
+/** Into the box, if the box is wide enough for it: a full one grows by a row, so that it lies there on every page whatever else is in it */
+function slipIn(c, it) {
+  const d = ITEMS[it.id], g = c.grid, h = g.h, most = Math.max(d.w, d.h);
+  if (Math.min(d.w, d.h) > CONTAINERS[c.kind].grid[0]) return false;
+  while (!autoPlace(g, it)) if (++g.h > h + most) { g.h = h; return false; }
+  return true;
+}
+
 export function leaveSlips(raid, seed) {
   const R = makeRng(seed ^ SALT), boxes = raid.containers.filter((c) => CONTAINERS[c.kind]);
   const odds = (kind, c) => SLIP_RATE[kind] * (SUITS[kind][c.kind] || 0) * (GROUND[c.tier] || 1) * (c.lock ? LOCKED : 1);
   // what the tables of the boxes have packed already counts: there are never twice as many because both do it
   const was = Object.fromEntries(KINDS.map((k) => [k, 0]));
-  for (const c of boxes) for (const { it } of c.grid.items) { const d = ITEMS[it.id], k = d?.casket ? 'casket' : d?.slip; if (k in was) was[k]++; }
+  for (const c of boxes) for (const { it } of c.grid.items) { const d = ITEMS[it.id], k = d?.casket ? 'casket' : d?.slip; if (k in was && !mine(it)) was[k]++; }
   const left = Object.fromEntries(KINDS.map((k) => [k, Math.max(0, 1 - was[k] / boxes.reduce((s, c) => s + odds(k, c), 1e-9))]));
   for (const c of boxes) for (const kind of KINDS) {
     if (R() >= odds(kind, c) * left[kind]) continue;
     const own = rowOf(seed ^ SALT ^ KINDS.indexOf(kind), c.tx + c.ty * raid.map.w), id = draw(raid, kind, c, own), it = id && newItem(id);
-    if (!it || !autoPlace(c.grid, it)) continue;
-    const l = c.grid.items;
-    l.splice(own.int(0, l.length - 1), 0, l.pop());      // the order of the list is the order in which things come to light
+    if (!it || !slipIn(c, it)) continue;
+    // the order of the list is the order in which things come to light: somewhere among those that are the same for all
+    const l = c.grid.items, e = l.pop(), all = l.filter((q) => !mine(q.it)), at = own.int(0, all.length);
+    l.splice(at < all.length ? l.indexOf(all[at]) : l.length, 0, e);
     c.orig.add(it.u); c.total = l.length; c.searched = false;
   }
 }

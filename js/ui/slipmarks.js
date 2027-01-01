@@ -10,7 +10,7 @@ export const cardBrief = (c) => (c ? '<div class="hi-card"><b>' + nm('霧札「'
 /** The same beside the map */
 export const cardRows = (c) => (c ? '<h4 class="hm-h sl">霧札・' + nm(c.name) + '</h4><p class="hm-p sl">' + sides(c) + '</p>' : '');
 
-const KAN = ['一', '二', '三', '四'];
+const KAN = ['甲', '乙', '丙', '丁'];
 /** The places that have not been dug yet: a row each with how far it is. metres: (px) → markup */
 export function digRows(raid, metres) {
   const l = raid.digs.filter((d) => !d.box), p = raid.player;

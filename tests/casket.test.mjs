@@ -7,7 +7,7 @@ import { CARDS } from '../js/data/fogcards.js';
 import { TAGS, tagged } from '../js/data/pools.js';
 import { BANDS, ODDS, contentOf, oddsRows, openCasket } from '../js/game/casket.js';
 import { THEME_KEYS, hoardWorth, poolOf } from '../js/game/hoard.js';
-import { GIFTS, nextGift, pageRead, pagesRead, readPage, takeGift } from '../js/game/pages.js';
+import { missingPage, sparePages, swapPages, GIFTS, nextGift, pageRead, pagesRead, readPage, takeGift } from '../js/game/pages.js';
 import { autoPlace, makeGrid } from '../js/game/inventory.js';
 import { newItem } from '../js/game/itemutil.js';
 import { inDex } from '../js/game/dex.js';
@@ -114,6 +114,20 @@ test('60 sheets: each is read once, in any order; the gifts come at 15, 30, 45 a
   // gifts that waited are not lost
   const q = newProfile(); q.slips.read = Array.from({ length: 31 }, (_, i) => i + 1); q.stash.h = 40;
   assert.ok(takeGift(q).ok && takeGift(q).ok && !takeGift(q).ok);
+});
+
+test('three copies of sheets he has read bring the next one that is missing, and only three', () => {
+  const p = newProfile();
+  for (const n of [1, 2, 4]) p.slips.read.push(n);
+  const give = (id) => { const it = newItem(id); assert.ok(autoPlace(p.stash, it)); return it; };
+  give('dp_01'); give('dp_02'); const fresh = give('dp_09');
+  assert.equal(sparePages(p).length, 2); assert.equal(swapPages(p).ok, false); assert.equal(p.stash.items.filter((e) => e.it.id.startsWith('dp_')).length, 3, 'nothing is taken for nothing');
+  give('dp_04'); give('dp_04');
+  const r = swapPages(p);
+  assert.deepEqual([r.ok, r.n, p.slips.read], [true, 3, [1, 2, 3, 4]]);
+  assert.equal(sparePages(p).length, 1); assert.ok(p.stash.items.some((e) => e.it === fresh), 'a sheet he has not read stays');
+  assert.equal(missingPage(p), 5);
+  p.slips.read = PAGES.map((q) => q.n); assert.equal(missingPage(p), 0); assert.equal(swapPages(p).ok, false);
 });
 
 test('the sheets make a story: 60 to 160 letters each, all of them different, with the lighthouse, the lens and the fog', () => {
