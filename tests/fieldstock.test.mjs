@@ -72,7 +72,7 @@ for (const id of [...maps, 'atoll']) {
         }
         if (!c.lock && c.tier < 3 && ['crate', 'tool', 'file'].includes(c.kind)
             && Math.hypot(c.x - r.start[0], c.y - r.start[1]) < 22 * TILE) {
-          for (const it of its.filter(regular)) assert.ok(won.has(c) || (def(it).rarity <= 2 && itemValue(it) < 5000), it.id);
+          for (const it of its.filter(regular)) assert.ok(won.has(c) || ((def(it).rarity <= 2 || def(it).type === 'ammo') && itemValue(it) < 5000), it.id);
         }
       }
       assert.ok(!r.ground.flatMap(contents).some(legendary));

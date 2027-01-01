@@ -28,7 +28,7 @@ export const CAL_VOICE = {
   '545':  { lvl: -14.4, low: -13.4, hi: 1, f: 108, tail: 1.05, brass: 1.06, rec: ['rifle_light', 1.05] },
   '357':  { lvl: -14.2, low: -11, hi: -0.3, f: 88,  tail: 1,    brass: 1.08, rec: ['revolver', 0.98] },
   '556':  { lvl: -13.8, low: -11.1, hi: 0.6, f: 100, tail: 1.03, brass: 1.02, rec: ['rifle_light', 0.99] },
-  '762s': { lvl: -13,   low: -11.4, hi: -0.4, f: 84,  tail: 0.98, brass: 0.98, rec: ['rifle_mid', 1] },
+  '762s': { lvl: -13,   low: -10.7, hi: -0.4, f: 84,  tail: 0.98, brass: 0.98, rec: ['rifle_mid', 1] },
   '68':   { lvl: -12.3, low: -7.8,  hi: 0, f: 80,  tail: 0.96, brass: 0.96, rec: ['lmg', 1] },
   '20g':  { lvl: -11.9, low: -8.6,  hi: 0.8, f: 76,  tail: 0.98, brass: 1.12, rec: ['shotgun_semi', 1.1] },
   '762':  { lvl: -11.5, low: -8.3,  hi: -0.3, f: 72,  tail: 0.93, brass: 0.92, rec: ['rifle_heavy', 1] },
@@ -55,7 +55,7 @@ const CLASS_VOICE = {
  */
 const FAM_VOICE = {
   // pistols
-  hnd: { rec: { '45': ['pistol_heavy', 0.98], '*': ['pistol', 1] },        b: 'smg_heavy', mb: 0.4, p: 0.97, f: 540,  g: 5,    hi: -1,   low: 0.6,  snap: 1,   dry: 1,   mech: [1, 1],      tail: 1 },
+  hnd: { rec: { '45': ['pistol_heavy', 0.98], '357': ['pistol_heavy', 1.03], '*': ['pistol', 1] },        b: 'smg_heavy', mb: 0.4, p: 0.97, f: 540,  g: 5,    hi: -1,   low: 0.6,  snap: 1,   dry: 1,   mech: [1, 1],      tail: 1 },
   kwz: { rec: { '45': ['pistol_heavy', 1.1], '*': ['smg', 1.08] },        b: 'pistol', mb: 0.3,     p: 1.08, f: 1500, g: 4.5,  hi: 2.5,  low: -1.4, snap: 4,   dry: 1.7, mech: [1.18, 0.8], tail: 0.8 },
   rvl: { rec: { '45': ['revolver', 0.94], '22': ['revolver', 1.25], '*': ['revolver', 1] },      b: 'rifle_mid', mb: 0.4,  p: 0.97, f: 420,  g: 4,    hi: -0.5, low: 1,    snap: 2,   dry: 0.9, mech: [0.9, 1.2],  tail: 1.25 },
   gul: { rec: { '45': ['smg_heavy', 1.06], '*': ['pistol', 1.06] },     b: 'rifle_light', mb: 0.45, p: 1.03, f: 2400, g: 5.5, hi: 2.5, low: -0.6, snap: 2,   dry: 1.1, mech: [1.08, 0.9], tail: 1.1 },

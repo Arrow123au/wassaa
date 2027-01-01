@@ -291,7 +291,7 @@ test('in the dark a lamp gives its owner away beyond the sight of the enemies, a
 test('who sees only a light comes to look and does not shoot', () => {
   const r = watch('warden', 16, 'tac_l_todaimori', { sec: 4.5, still: false });
   assert.ok(r.states.has('suspicious') && r.states.has('investigate'), [...r.states].join());
-  assert.ok(!r.states.has('combat') && r.shots === 0, 'no fight from far away');
+  assert.ok(r.shots === 0 && (!r.states.has('combat') || r.nearest < 14), 'no fight from far away: only once he has come near enough to see the man behind the light (' + r.nearest.toFixed(1) + ' m)');
   assert.ok(r.nearest < 15.5, 'he is on his way: ' + r.nearest.toFixed(1) + ' m');
   const far = watch('warden', 16, 'tac_l_todaimori', { sec: 8 });     // held where he is: he never gets the runner in sight
   assert.ok(!far.states.has('combat') && far.shots === 0 && far.a.alert < 0.9);

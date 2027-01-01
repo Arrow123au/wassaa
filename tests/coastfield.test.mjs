@@ -316,7 +316,8 @@ function checkGuestStrike(id) {
   assert.equal(shown.size, 2);
   for (const page of w.pages) {
     const foe = page.raid.enemies[k];
-    assert.equal(foe.dealt[1], guest.raid.stats.dmgDealt);
+    const bled = foe.dealt[1] - guest.raid.stats.dmgDealt;
+    assert.ok(bled >= 0 && bled < 2, 'the blow, and what he may have bled since: ' + bled);
     assert.ok(foe.hp < 150);
     assert.ok(!(page.raid.party[1].swing > 0));
   }

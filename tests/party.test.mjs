@@ -131,7 +131,7 @@ test('who comes later is the same man on every page, whatever has been rolled th
 
 test('an enemy fights whoever is there, forgets who is down, away or out, and hurts nobody but me on this page', () => {
   const [r, me, mate] = hall(), a = enemy(r, 20, 12, 0), b = a.brain;
-  put(mate, 27, 12); put(me, 36, 12); only(r, a); mate.bleed = 2; me.god = true; let hits = 0;
+  put(mate, 27, 12); put(me, 36, 17); only(r, a); mate.bleed = 2; me.god = true; let hits = 0;      // (me out of the line of fire: what misses him would hit me)
   run(r, 6, () => { if (mate.hurtT === 0) hits++; });
   assert.ok(b.state === 'combat' && b.tgt === mate && hits > 2, 'the nearer one, and he is hit: ' + hits);
   assert.deepEqual([mate.hp, mate.bleed, r.stats.dmgTaken, r.inDanger()], [mate.maxHp, 2, 0, false], 'nothing of it is decided here');

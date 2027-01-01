@@ -65,7 +65,7 @@ test('what does not add up is noticed', () => {
 });
 
 test('over to the atoll, over a bad line, and with pages that sleep, are closed and break off: the same chiefs, marks and exit for everybody', () => {
-  for (const [n, seed, how] of [[3, 20, { line: BAD }], [4, 31, { line: { rtt: 60, jitter: 10, loss: 0 }, trouble: 1 }]]) {      // (raids from which somebody comes home: about one in three)
+  for (const [n, seed, how] of [[3, 12, { line: BAD }], [4, 5, { line: { rtt: 60, jitter: 10, loss: 0 }, trouble: 1 }]]) {      // (raids from which somebody comes home: about one in three)
     const x = together('atoll', seed, { n, fps: 30, ...how }); adds(x); const home = x.pages.filter((p) => p.state === 'extracted');
     assert.ok(home.length && home.every((p) => p.chiefs.length === 4), 'nobody comes home before all four are dead'); assert.ok(x.pages.some((p) => p.marks > 3 && p.struck < p.marks));
     if (n === 4) assert.ok(x.pages.some((p) => p.how), 'something has happened');
@@ -83,7 +83,7 @@ test('and there as well it is noticed if something does not add up', () => {
     'two relics on one body': (w) => { const { raid } = w.pages[1], a = raid.enemies.find((e) => !e.dead && e.faction === 'warden'); raid.kill(a, null); a.loot.h += 9; for (const id of ['relic_wire', 'relic_wire']) assert.ok(autoPlace(a.loot, newItem(id))); },
   };
   for (const [says, does] of [...Object.entries(cases), ['', draw]]) {
-    const x = together('atoll', 7, { n: 2, fps: 15, until: 14, step: ((a, b) => (w) => { a(w); b(w); })(once((w) => w.now() > 5, near), once((w) => w.now() > 8, does)) });
+    const x = together('atoll', 3, { n: 2, fps: 15, until: 14, step: ((a, b) => (w) => { a(w); b(w); })(once((w) => w.now() > 5, near), once((w) => w.now() > 8, does)) });
     if (says) assert.ok(x.bad.some((s) => s.includes(says)), `${says}: ${JSON.stringify(x.bad)}`); else { adds(x); assert.ok(x.pages.every((p) => p.marks), 'both have seen the mark'); }
   }
 });

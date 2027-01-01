@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import GOODS from '../js/data/cat/dawngoods.js';
 import { forms } from '../js/render/plates.js';
+import { DAYBREAK } from '../js/data/dawn.js';
 import { ITEMS } from '../js/data/items.js';
 import { SETS } from '../js/data/sets.js';
 import { unread } from '../js/ui/kana.js';
@@ -26,7 +27,8 @@ test('names, stories and readings', () => {
 });
 
 test('at least sixty new drawings, and none of them is left unused', () => {
-  const used = new Set(GOODS.map((d) => d.icon)), own = forms().filter((k) => k.startsWith('dg_'));
+  const mineToo = new Set(GOODS.map((d) => d.id)), elsewhere = new Set(DAYBREAK.filter((d) => !mineToo.has(d.id)).map((d) => d.icon));      // other parts of the chapter call theirs dg_ as well
+  const used = new Set(GOODS.map((d) => d.icon)), own = forms().filter((k) => k.startsWith('dg_') && !elsewhere.has(k));
   assert.ok(own.length >= 60, own.length);
   assert.deepEqual(own.filter((k) => !used.has(k)), []);
 });

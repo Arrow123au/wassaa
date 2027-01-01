@@ -95,7 +95,7 @@ test('order: every mode keeps every item, 種類 goes by the catalogue, the othe
   assert.ok(down(sortItems(all, 'cell'), perCell));
   assert.ok(down(sortItems(all, 'rarity'), (it) => rarOf(def(it))));
   const sorted = sortItems(all, 'rarity').map(it => rarOf(def(it)));
-  assert.deepEqual(sorted.slice(0, 35), [...Array(34).fill(7), 6], 'four atoll relics and thirty shore treasures come first, followed by 幻');
+  assert.deepEqual(sorted.slice(0, 38), [8, 8, 8, ...Array(34).fill(7), 6], 'the three of 暁級, then four atoll relics and thirty shore treasures, followed by 幻');
   assert.equal(sorted.filter(r => r < 7)[0], 6);
 });
 

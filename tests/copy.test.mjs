@@ -162,7 +162,7 @@ test('a code is found in whatever is pasted, and what is wrong with it is told',
   for (const s of ['FOGLINE1..', 'FOGLINE1.abc.', 'FOGLINE0.abc.', text.replace(/.{5}\.$/, '.'), text.slice(0, 200) + text.slice(210), text.slice(0, 300) + (text[300] === 'A' ? 'B' : 'A') + text.slice(301), text.toLowerCase().replace('fogline', 'FOGLINE')]) {
     assert.equal(why(s), 'bad', s.slice(0, 40));
   }
-  for (const s of ['FOGLINE2.' + text.slice(9), 'FOGLINE12.x', code(p, 'BETA 99.0'), code(p, VERSION + '.9'), code(p, '99')]) assert.equal(why(s), 'newer', s.slice(0, 20));
+  for (const s of ['FOGLINE2.' + text.slice(9), 'FOGLINE12.x', code(p, '2.1'), code(p, VERSION + '.9'), code(p, '99')]) assert.equal(why(s), 'newer', s.slice(0, 20));
   ok(code(p, 'BETA 0.9'), 'of an older version');
   assert.ok(newer('BETA 1.4.1', 'BETA 1.4') && newer('BETA 1.10', 'BETA 1.9') && newer('1.0', 'BETA 1.9') && !newer('BETA 1.4', 'BETA 1.4') && !newer('ALPHA 9', 'BETA 1') && !newer('BETA 1.4', 'BETA 1.4.1'));
 });
