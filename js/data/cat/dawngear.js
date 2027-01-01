@@ -538,7 +538,7 @@ export default [
     dg_amimoto_b2 | 曳き綱の大輪荷 | 大輪荷 | dgb_coil | 6100 | 2 | 輪の真ん中に手荷物が入る。 | grid=4x4 spd=-3 load=-20 fx=carry:3,swap:-6 3x3 kg=1.2
     dg_amimoto_b3 | 大漁祝いの浮き網荷 | 祝い網荷 | dgb_net.1 | 9000 | 3 | 魚はもう入れない。宝物だけだ。 | grid=5x4 spd=-5 load=-16 fx=search:9,purse:3,quiet:-7 3x2 kg=1.1
     dg_amimoto_b4 | 網干し竿の二段荷 | 網干し荷 | dgb_frame.1 | 19200 | 4 | 竿と網と昼飯。三つとも背に載る。 | grid=7x5 spd=-4 load=-8 fx=search:9,hunger:7,run:-3 4x4 kg=1.8
-    dg_amimoto_b5 | 網元の染め包み | 染め包み | dgb_cloth | 4400 | 2 | 浜の者はこの包みに道をあける。 | grid=5x3 spd=-1 fx=carry:3,search:-6 3x3 kg=0.8
+    dg_amimoto_b6 | 網元の染め包み | 染め包み | dgb_cloth | 4400 | 2 | 浜の者はこの包みに道をあける。 | grid=5x3 spd=-1 fx=carry:3,search:-6 3x3 kg=0.8
     @ crew=hikibune
     dg_hikibune_b1 | 曳航索の背負い輪 | 曳航索 | dgb_coil | 1200 | 1 | これで千トンを引いた。荷など軽い。 | grid=4x2 spd=-1 fx=carry:3,thirst:-11 2x2 kg=0.7
     dg_hikibune_b2 | 圧縮空気の大瓶荷 | 圧縮瓶荷 | dgb_tank | 3400 | 2 | 船底の穴をふくらませて塞ぐ瓶だった。 | grid=4x3 spd=-4 load=-23 fx=blast:19,quiet:-4 3x2 kg=1.3

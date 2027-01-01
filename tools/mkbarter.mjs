@@ -13,6 +13,7 @@ import { TIDE } from '../js/data/tide.js';
 import { TREK } from '../js/data/trek.js';
 import { RARE_MARKUP, TRUST } from '../js/data/traders.js';
 import { BARTER } from '../js/data/barter.js';
+import { DAYBREAK } from '../js/data/dawn.js';
 
 /** trader: [what he gives: type → how many rows], the kinds of goods he wants */
 const PLAN = {
@@ -46,6 +47,16 @@ const TREK_OFFERS = {
   yura: { valuable: 12 },
 };
 const trekPlan = Object.fromEntries(Object.entries(TREK_OFFERS).map(([id, out]) => [id, { out, cats: [...PLAN[id].cats, 'book'] }]));
+
+// 霧が晴れる日: a fourth list, made like the third. ユラ deals in お守り.
+const DAWN_OFFERS = {
+  yoichi: { weapon: 16, part: 24, ammo: 5 },
+  nagi: { med: 10, food: 12 },
+  kanna: { armor: 9, helmet: 9, aux: 8, rig: 8, backpack: 8 },
+  toji: { throw: 7, tool: 7 },
+  yura: { charm: 26, valuable: 8 },
+};
+const dawnPlan = Object.fromEntries(Object.entries(DAWN_OFFERS).map(([id, out]) => [id, { out, cats: PLAN[id].cats }]));
 
 const pack = (d) => (d.type === 'ammo' ? Math.max(5, Math.round(d.stack / (d.rarity > 2 ? 3 : 1.5) / 5) * 5) : 1);
 const trustOf = (d) => Math.max(1, d.rarity - 1);
@@ -154,13 +165,16 @@ function generate(plan, stock, seed, kept, takes = stock, before = [], spare = [
   return { rows, none: goods.filter((d) => own.has(d) && !used.get(d.id)) };
 }
 
-const tideIds = new Set(TIDE.map((d) => d.id)), trekIds = new Set(TREK.map((d) => d.id));
-const trekRow = (r) => trekIds.has(r.get[0]) || r.give.some(([g]) => trekIds.has(g));
-const earlier = generate(PLAN, Object.values(ITEMS).filter((d) => !tideIds.has(d.id) && !trekIds.has(d.id)), 20261222, old.filter((r) => !tideIds.has(r.get[0]) && !trekRow(r)));
-const later = generate(tidePlan, TIDE, 20261223, old.filter((r) => tideIds.has(r.get[0]) && !trekRow(r)));
-const newest = generate(trekPlan, TREK, 20261224, old.filter(trekRow), Object.values(ITEMS), [...earlier.rows, ...later.rows], Object.values(ITEMS).filter((d) => !tideIds.has(d.id) && !trekIds.has(d.id)));
-const rows = [...earlier.rows, ...later.rows, ...newest.rows];
-const none = [...earlier.none, ...later.none, ...newest.none];
+const ids = (l) => new Set(l.map((d) => d.id)), tideIds = ids(TIDE), trekIds = ids(TREK), dawnIds = ids(DAYBREAK);
+const touches = (set) => (r) => set.has(r.get[0]) || r.give.some(([g]) => set.has(g));
+const dawnRow = touches(dawnIds), trek = touches(trekIds), trekRow = (r) => !dawnRow(r) && trek(r), early = (r) => !dawnRow(r) && !trek(r);
+const first = Object.values(ITEMS).filter((d) => !tideIds.has(d.id) && !trekIds.has(d.id) && !dawnIds.has(d.id)), known = [...first, ...TIDE, ...TREK];
+const earlier = generate(PLAN, first, 20261222, old.filter((r) => !tideIds.has(r.get[0]) && early(r)));
+const later = generate(tidePlan, TIDE, 20261223, old.filter((r) => tideIds.has(r.get[0]) && early(r)));
+const newest = generate(trekPlan, TREK, 20261224, old.filter(trekRow), known, [...earlier.rows, ...later.rows], first);
+const last = generate(dawnPlan, DAYBREAK, 20270101, old.filter(dawnRow), [...known, ...DAYBREAK], [...earlier.rows, ...later.rows, ...newest.rows], known);
+const rows = [...earlier.rows, ...later.rows, ...newest.rows, ...last.rows];
+const none = [...earlier.none, ...later.none, ...newest.none, ...last.none];
 const text = `// FOGLINE — barter rows. Made by tools/mkbarter.mjs from the catalogue; do not edit by hand.
 // { id, by: trader, lv: trust, max: times per round, get: [item, n], give: [[item, n], …] }
 const row = ([id, by, lv, max, get, give]) => ({ id, by, lv, max, get, give });

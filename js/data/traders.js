@@ -152,12 +152,12 @@ export const TRADERS = {
     rota: [['@throw:frag', 2, 1], ['@throw:smoke', 1, 1], ['@throw:flash', 1, 1], ['@throw:fire', 1, 1], ['@throw:decoy', 1, 1], ['@throw:gas', 1, 2], ['@throw:flare', 1, 1], ['@kit', 8, 1], ['@hard', 2, 1], ['@tool', 1, 1], ['@ind', 1, 2]],
   },
   yura: {
-    id: 'yura', name: 'ユラ', title: '古物と噂', color: '#b06a86', service: 'rumor', rate: 0.5, buys: ['key', 'doc', 'book', 'elec', 'jewel', 'art', 'coll', 'souv', 'toy'],
+    id: 'yura', name: 'ユラ', title: '古物と噂', color: '#b06a86', service: 'rumor', rate: 0.5, buys: ['key', 'doc', 'book', 'elec', 'jewel', 'art', 'coll', 'souv', 'toy', 'charm', 'slip'],
     about: '質屋の娘。鍵と書類と古物を扱い、幻の品の噂をどこからか聞いてくる。',
     greeting: ['しっ。……いま、鍵の音がした。', '持ち主のいない物には、だいたい物語がついてる。', '噂は商品。でも、最初の一つはおまけ。', '本物？ 本物だと思う人がいれば、本物だよ。', '鴎崎の地下潮位渠、番号札のついた木箱が眠ってるんだって。', '通信室で耳をすませてみて。受信機の場所くらいは聞こえるから。'],
     lines: { buy: ['なくさないで。二本目はないから。', '開けたら、何があったか教えて。', 'その鍵、冷たいでしょう。ずっと海のそばにあったから。'], sell: ['ふふ、これは待ってる人がいる。', '傷も値打ちのうち。', 'いい古物ね。封鎖の前の匂いが残ってる。'], poor: ['物語だけなら、ただで聞かせてあげる。'], locked: ['それを知るには、まだ早い。'], levelup: ['あなたには、ほんとうの噂を話すね。', 'ここまで集めてくれたお礼。秘密の引き出しも開けてあげる。'] },
     base: [],
-    rota: [['@key', 6, 1], ['@elec', 2, 1], ['@doc', 1, 1], ['@coll', 2, 2], ['@jewel', 1, 2], ['@art', 1, 3]],
+    rota: [['@key', 6, 1], ['@charm', 2, 1], ['@elec', 2, 1], ['@doc', 1, 1], ['@coll', 2, 2], ['@jewel', 1, 2], ['@art', 1, 3]],
   },
 };
 export const TRADER_IDS = Object.keys(TRADERS);

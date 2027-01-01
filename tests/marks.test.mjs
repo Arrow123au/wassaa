@@ -56,7 +56,7 @@ test('old saves, two profiles, a whole book of marks and a transfer code stay in
   assert.equal(migrate(a).flags.marks, '');
   a.stats.raids = 7;
   a.flags.marks = writeIndex(new Set(ids.map(dexCode)));
-  assert.ok(a.flags.marks.length < 2000);
+  assert.ok(a.flags.marks.length < 2600);   // 11,000 kinds of things, all of them marked
   const state = a.dex;
   const decoded = readCopy(await writeCopy(a));
   assert.ok(decoded.ok, decoded.why);
