@@ -3,16 +3,18 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeRng } from '../js/core/util.js';
 import { ITEMS } from '../js/data/items.js';
+import { STORY_TASKS } from '../js/data/campaign.js';
 import { LOCKS } from '../js/data/locks.js';
 import { MAPS } from '../js/data/maps.js';
 import { RARES } from '../js/data/pools.js';
 import { PERKS, perkText, SETS } from '../js/data/sets.js';
 import { TRADERS } from '../js/data/traders.js';
-import { dexAdd, dexCode, dexCount, dexNote, handIn, inDex, mendDex, perksOf, rollRumor, setPerk, setState, setsWanting } from '../js/game/dex.js';
+import { dexAdd, dexCode, dexCount, dexNote, handIn, inDex, mendDex, perksOf, rollRumor, rumorChance, setPerk, setState, setsWanting } from '../js/game/dex.js';
 import { countItem, makeGrid } from '../js/game/inventory.js';
 import { newItem } from '../js/game/itemutil.js';
 import { applyRaidResult, beginRaid, buy, claimFreeKit, giveItems, migrate, newProfile, quickResupply, sellPrice, shopOffers, taskDef } from '../js/game/profile.js';
 import { barter, barterOf } from '../js/game/shop.js';
+import { storyPerk } from '../js/game/campaign.js';
 import { collectReturns } from '../js/game/care.js';
 import { collectAll, craft, ensureHideout, RECIPES } from '../js/game/hideout.js';
 import { TRADER_IDS } from '../js/data/traders.js';
@@ -155,6 +157,15 @@ test('rumours: name a 幻 item and a locked container on a map the runner can go
   rollRumor(p, makeRng(3), { force: true });
   dexAdd(p, [p.rumor.id]);
   assert.equal(rollRumor(p, { chance: () => false }), null, 'found');
+});
+
+test('rumours: with every collection and the whole story they stay as seldom as the boxes of the red ground', () => {
+  const p = someone(20), q = someone(20);
+  for (const s of SETS) q.sets[s.id] = true;
+  for (const t of STORY_TASKS) q.tasks[t.id] = { state: 'claimed', progress: 1 };
+  assert.ok(setPerk(q, 'rumor') >= 20 && storyPerk(q, 'rumor') > 0);
+  assert.ok(rumorChance(q) > rumorChance(p) * 1.4, 'worth having: ' + rumorChance(q));
+  assert.ok(rumorChance(q) < 1 / 15, 'a certain 幻 in one raid of ' + 1 / rumorChance(q));
 });
 
 test('幻 items: enough of them, worth a lot, one name each, and nobody sells them', () => {

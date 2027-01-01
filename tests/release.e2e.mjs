@@ -117,7 +117,7 @@ async function play(width, height) {
     assert.deepEqual(await page.evaluate(() => {
       const p = window.__fog.G.profile;
       return [p.credits, ...['kit_t_reedkey', 'g_t_tool_awl', 'g_t_hard_spring'].map((id) => p.stash.items.filter((e) => e.it.id === id).length)];
-    }), [9200, 1, 0, 0]);
+    }), [9120, 1, 0, 0]);      // 10,000 less the fee (880)
     await press('.ho-none [data-act="clear"]');
     assert.equal(await page.locator('.ho-work .ho-rc').count(), 41);
     if (await page.locator('.ho-jump').isVisible()) await press('.ho-jump');               // in a wide window the next level stands beside the list
@@ -145,7 +145,7 @@ async function play(width, height) {
       const { inDex } = await import('./js/game/dex.js'), f = window.__fog, p = f.G.profile;
       f.G.dev = false; f.App.applySettings();
       return [p.flags.news, p.sets.tide_morning, p.credits, inDex(p, 'kit_t_reedkey'), inDex(p, 'bp_t_baguette')];
-    }), [VERSION.replace('BETA ', ''), true, 9200 + morning.reward.cr, true, true]);
+    }), [VERSION.replace('BETA ', ''), true, 9120 + morning.reward.cr, true, true]);
     step = 'saved finds';
     await press('.ti-start'); await hub(); await tab('records'); await records('dex');
     await filter('');
