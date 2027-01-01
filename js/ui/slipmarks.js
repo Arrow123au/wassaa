@@ -2,7 +2,8 @@
 import { cardOf, sides as both } from '../data/fogcards.js';
 import { nm, ph, tx } from './dialog.js';
 
-const sides = (c) => '<span class="sl-up">' + tx(c.up) + '</span><span class="sl-dn">' + tx(c.down) + '</span>';
+const num = (s) => tx(s.replace(/ (?=[−+×\d])/g, '\u00a0'));      // a number stays with its word
+const sides = (c) => '<span class="sl-up">' + num(c.up) + '</span><span class="sl-dn">' + num(c.down) + '</span>';
 /** What a card (its definition) does, for good and for bad */
 export const sidesHTML = (d) => { const { c, lv } = cardOf(d); return sides(both(c, lv)); };
 /** Under the weather in the intro: what was laid, for good and for bad. '' without a card */
