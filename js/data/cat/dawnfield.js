@@ -26,16 +26,16 @@ export default [
     th_d_paper | 紙つぶての遠投煙玉 | 紙煙玉 | df_lamp.3 #d5ccb2 #7c8a6a *crane | 2900 | 3 | 和紙を固めただけなので羽のように軽い。向かいの岸まで届く。 | kg=0.15 rad=3.6 fuse=1 thr=18 dur=22
     th_d_kiln | 窯元の白煙壺 | 白煙壺 | df_pot #c4b79c #80604a *maple | 7000 | 4 | 素焼きの壺いっぱいの煙。重いが、広場をまるごと隠して一分近くもつ。 | kg=1 rad=7.8 fuse=2.6 thr=7 dur=57
     th_d_stage | 芝居小屋の幕煙 | 幕煙 | df_lamp.1 #7a3b46 #d9c27a *star | 7550 | 4 | 舞台を一瞬で隠すための筒。落ちたと同時に視界が閉じる。 | kg=0.35 rad=6 fuse=0.3 thr=13 dur=26
-    th_d_morning | 朝霧を詰めた大筒 | 朝霧筒 | kp_can #8fa6a3 #e0d9c4 *wave | 13500 | 5 | 霧の朝にだけ仕込むという。中身は誰も教えてくれない。 | kg=0.55 rad=6.6 fuse=1.1 thr=12 dur=44
+    th_d_morning | 朝霧を詰めた大筒 | 朝霧筒 | kp_can #8fa6a3 #e0d9c4 *wave | 15200 | 5 | 霧の朝にだけ仕込むという。中身は誰も教えてくれない。 | kg=0.58 rad=7 fuse=0.7 thr=17 dur=49
     @ kind=flash
     th_d_bulb | 工事灯の割れ球 | 割れ球 | df_bulb #7d6a4a #e0c56a *bolt | 1500 | 2 | 余分な電気をため込ませた電球。光は強いが一部屋分もない。 | kg=0.2 rad=3 fuse=1.2 thr=12 dur=4
     th_d_photo | 写真館の発光箱 | 発光箱 | df_bulb.3 #3f464a #dfe3d3 *eye | 1850 | 2 | 記念写真の強い光をもう一度だけ。腕を伸ばした先なら十分。 | kg=0.5 rad=4.4 fuse=0.5 thr=7 dur=3
     th_d_hanabi | 花火屋の白星 | 白星 | df_lamp.4 #5b4a6b #e6dca8 *star | 2250 | 2 | 打ち上げ花火の芯だけを取り出した。開くまでが長く、広く照る。 | kg=0.3 rad=5.4 fuse=3.2 thr=13 dur=2.6
     th_d_weld | 溶接工の閃光玉 | 溶接閃光 | df_tin.2 #545d61 #e29b4f *bolt | 2900 | 3 | 黒崎の溶接場と同じ光。面を付けない者はしばらく何も見えない。 | kg=0.6 rad=4.4 fuse=1.8 thr=9 dur=7.4
     th_d_foil | 魚鱗箔の閃光筒 | 魚鱗箔 | df_jar.3 #456a78 #c5d2cc *fish | 3300 | 3 | 光る箔が空中で舞う。遠くの見張り台へ投げ込むのに向く。 | kg=0.18 rad=5 fuse=2.2 thr=17 dur=3.4
-    th_d_mirror | 灯台鏡の閃光弾 | 灯台鏡 | df_bulb.2 #8a6b3c #d9dccb *tower | 7000 | 4 | 灯台の予備鏡を割って外側に貼った。重いぶん、倉庫の隅まで届く。 | kg=0.79 rad=6.9 fuse=1.6 thr=8 dur=7
-    th_d_storm | 雷雲の空き瓶 | 雷雲瓶 | df_jar.2 #35485c #86b9d6 *bolt | 8750 | 4 | ふたを外すと瓶の中で青い火花が走る。目を閉じる暇は短い。 | kg=0.38 rad=6.2 fuse=0.6 thr=16 dur=5
-    th_d_eclipse | 皆既の閃光珠 | 皆既珠 | df_lamp.2 #2c3036 #e8b64c *moon | 13500 | 5 | 昼と夜が入れ替わるほどの光。見た者は輪のような残像に悩む。 | kg=0.44 rad=7.3 fuse=1.3 thr=13 dur=7
+    th_d_mirror | 灯台鏡の閃光弾 | 灯台鏡 | df_bulb.2 #8a6b3c #d9dccb *tower | 7000 | 4 | 灯台の予備鏡を割って外側に貼った。重いぶん、倉庫の隅まで届く。 | kg=0.75 rad=7.1 fuse=1.6 thr=8 dur=7
+    th_d_storm | 雷雲の空き瓶 | 雷雲瓶 | df_jar.2 #35485c #86b9d6 *bolt | 7000 | 4 | ふたを外すと瓶の中で青い火花が走る。目を閉じる暇は短い。 | kg=0.39 rad=5 fuse=0.6 thr=13 dur=5
+    th_d_eclipse | 皆既の閃光珠 | 皆既珠 | df_lamp.2 #2c3036 #e8b64c *moon | 13500 | 5 | 昼と夜が入れ替わるほどの光。見た者は輪のような残像に悩む。 | kg=0.42 rad=7.6 fuse=1.2 thr=13 dur=7
     @ kind=fire
     th_d_oil | 揚げ油の火瓶 | 油火瓶 | df_jar.2 #6f4631 #c88a3a *flame | 1150 | 1 | 食堂の使い古した油。燃え広がりは小さいが、消えるまでしつこい。 | kg=0.7 rad=2.2 fuse=1.6 thr=9 dur=16 dmg=9
     th_d_match | マッチ束の火玉 | マッチ玉 | df_bundle.2 #c9a66a #a33a2e *flame | 1050 | 1 | 箱ごと縛って擦るだけ。ぱっと燃えて、ぱっと終わる。 | kg=0.2 rad=2.4 fuse=0.6 thr=10 dur=6 dmg=11
@@ -64,7 +64,7 @@ export default [
     th_d_pest | 害虫屋の噴き玉 | 噴き玉 | df_pot.4 #7a8a52 #40362c *skull | 4500 | 3 | 駆除の薬を倍の濃さにした。狭い部屋を長く使えなくする。 | kg=0.35 rad=3.2 fuse=2.8 thr=11 dur=34 dmg=3
     th_d_sump | 廃油槽の重い煙 | 重煙 | df_bundle.4 #39413c #7f7a3e *rad | 9600 | 4 | 潮見の廃油槽から汲んだ。低く重くたまり、しばらく動かない。 | kg=1 rad=5.4 fuse=2 thr=8 dur=40 dmg=3
     th_d_mustard | からし屋の黄煙 | 黄煙 | df_sack.2 #c09a35 #e0c050 *flame | 11500 | 4 | 粉からしを倍に利かせた。遠くへ飛び、逃げ道を一つ消せる。 | kg=0.3 rad=4.8 fuse=1 thr=16 dur=18 dmg=5
-    th_d_ward | 隔離棟の封鎖瓶 | 封鎖瓶 | df_jar.2 #3f4f58 #b9c46a *skull | 16500 | 5 | 棟ごと閉じるために一本ずつ置かれていた。人へ投げる物ではない。 | kg=0.73 rad=6.6 fuse=1.7 thr=12 dur=27 dmg=5
+    th_d_ward | 隔離棟の封鎖瓶 | 封鎖瓶 | df_jar.2 #3f4f58 #b9c46a *skull | 16500 | 5 | 棟ごと閉じるために一本ずつ置かれていた。人へ投げる物ではない。 | kg=0.72 rad=6.3 fuse=1.7 thr=11 dur=25 dmg=5
     @ kind=flare
     th_d_candle | ろうそくの投げ灯籠 | 投げ灯籠 | df_lamp.1 #d9d0b8 #d99a45 *moon | 1000 | 1 | 小さな灯りが足元に落ちるだけ。静かな夜にはそれで足りる。 | kg=0.15 rad=2.8 fuse=0.4 thr=10 dur=70
     th_d_sparkler | 手持ち花火の束 | 花火束 | df_bundle.2 #a8433a #e0c05a *star | 700 | 1 | 夏の残り物。明るいが短い。 | kg=0.1 rad=4.6 fuse=0.3 thr=9 dur=14
@@ -397,7 +397,7 @@ export default [
     food_d_m_pilaf | 急行列車の洋食皿 | 洋食皿 | df_curry.2 #a8442f #e0b85a *arrow | 4750 | 4 | 揺れる車内で一滴もこぼさない給仕がいた。2回食べられる。 | 2x1 e=46 w=8 t=3.2 n=2 kg=0.7 b=aim:4:360,carry:3:360
     food_d_m_oden | 雪の日の一斗缶おでん | 一斗缶煮 | kf_tin #8a949a #b5803a *snow | 4450 | 4 | 缶ごと火にかける。大根は最後の者に残しておく。6回食べられる。 | 2x1 e=22 w=14 t=3.2 n=6 kg=2.2 b=res:3:300
     food_d_m_kaiseki | 料亭「朝霧」の八寸 | 八寸 | df_bento.1 #2f2a2c #d9a84a *maple | 9800 | 5 | 一口ずつ季節が変わる。八つの器を8回に分けて味わう。 | 2x1 e=24 w=10 t=1.6 n=8 kg=0.9 b=med:14:420,aim:4:420
-    food_d_m_captain | 船長交代の晩餐 | 交代晩餐 | df_curry.3 #6a3a2a #e0c070 *anchor | 9800 | 5 | 船を降りる者が最後に焼いた肉。席を譲るときに食べる。2回食べられる。 | 2x1 e=70 w=10 t=4.6 n=2 kg=1.1 b=stam:14:360,res:3:360
+    food_d_m_captain | 船長交代の晩餐 | 交代晩餐 | df_curry.3 #6a3a2a #e0c070 *anchor | 8550 | 5 | 船を降りる者が最後に焼いた肉。席を譲るときに食べる。2回食べられる。 | 2x1 e=62 w=10 t=4.6 n=2 kg=1.1 b=stam:11:300,res:2:300
     food_d_m_pill | 研究棟の一粒食 | 一粒食 | df_vial.2 #5f8f9a #d9d4c0 *hex | 6000 | 5 | 一粒で一食ぶん。満腹になるが、食べた気はしない。5回飲める。 | e=46 w=-12 t=1 n=5 kg=0.03 b=hunger:16:600
     food_d_m_toast | 焦がしすぎた厚切り食パン | 焦げパン | tf_loaf #6a4228 #c9a068 | 360 | 1 | 煙で位置が知れるほど焼いた。炭の所は腹によい。 | e=25 w=-7 t=1.4 kg=0.15
     food_d_m_soupcube | 鍋いらずの汁玉 | 汁玉 | kf_sweets.1 #a86a34 #e0c890 *drop | 970 | 2 | 口に含んで水を飲めば腹の中で汁になる。4回使える。 | e=20 w=-8 t=1 n=4 kg=0.06
