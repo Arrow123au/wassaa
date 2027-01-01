@@ -47,9 +47,9 @@ test('all 44 ingredients have a route, region-bound and rare sets do not open on
     assert.equal(new Set(offers.map((o) => o.id)).size, offers.length);
     for (const o of offers) all.set(o.id, o);
   }
-  assert.equal(all.size, 198);
+  assert.equal(all.size, 277);
   assert.equal([...all.keys()].filter((id) => fresh.has(id)).length, 85);
-  assert.deepEqual([1, 2, 3].map((n) => [...all.values()].filter((o) => o.level === n).length), [66, 83, 49]);
+  assert.deepEqual([1, 2, 3].map((n) => [...all.values()].filter((o) => o.level === n).length), [71, 114, 92]);
   // The fee alone covers value. Even the best trader, hot demand and all perks cannot buy it back for more.
   p.sets = Object.fromEntries(SETS.map((s) => [s.id, true]));
   for (const [id, o] of all) {
@@ -107,7 +107,7 @@ test('the one piece a collection still lacks may be legendary or belong to one s
     assert.equal(stashCount(p, id), 1);
     assert.equal(salvageOffer(p, id), null);
   }
-  assert.deepEqual([legends, bound > 0], [9, true]);
+  assert.deepEqual([legends, bound > 0], [15, true]);
 });
 
 test('two pieces of that kind can be had one after the other, a third or an ordinary one closes the way', () => {

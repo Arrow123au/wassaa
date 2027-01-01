@@ -125,7 +125,7 @@ async function play(width, height) {
 
     step = 'request, clue, return';
     await tab('records'); await records('sets');
-    assert.equal(await page.locator('.cs[data-set]').count(), 38);
+    assert.equal(await page.locator('.cs[data-set]').count(), 58);
     const unknown = '[data-set="tide_two17"] [data-id="x_t_comet"]';
     assert.ok(!(await page.locator(unknown).getAttribute('aria-label')).includes(ITEMS.x_t_comet.name));
     await press(unknown);
