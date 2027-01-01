@@ -149,7 +149,11 @@ async function visit(browser, size) {
     await page.waitForFunction(() => document.querySelectorAll('.inv-loot .ig:not(.il-list):not(.fa) .iq:not([hidden])').length === 3);
     await page.evaluate(() => T.box.seen.add(T.box.grid.items[0].it.u));
     await page.waitForFunction(() => document.querySelectorAll('.inv-loot .iq:not([hidden])').length === 2 && document.querySelectorAll('.inv-loot .ii:not([hidden])').length === 1);
+    await page.evaluate(() => { for (const e of T.box.grid.items) T.box.seen.add(e.it.u); T.box.searched = true; });
+    await page.waitForFunction(() => !document.querySelector('.inv-loot .iq:not([hidden])') && /\d/.test(document.querySelector('.il-dear').textContent));
     await shot('box');
+    const bar = await page.evaluate(() => [...document.querySelectorAll('.il-btns button')].filter(b => b.getClientRects().length).map(b => { const r = b.getBoundingClientRect(), c = [...b.children].filter(e => e.getClientRects().length).map(e => e.getBoundingClientRect()); return [b.textContent, r.right <= innerWidth + 1 && r.width >= 36 && c.every(q => q.left >= r.left + 1 && q.right <= r.right - 1) && b.scrollWidth <= b.clientWidth + 1]; }));
+    assert.ok(bar.length === 5 && bar.every(b => b[1]), size + ' ' + JSON.stringify(bar));
     assert.deepEqual(errors, []);
     console.log('PASS ' + size + ' figure, lids, cells, load of a bag, list, box');
   } catch (e) {

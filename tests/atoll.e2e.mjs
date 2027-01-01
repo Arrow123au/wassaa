@@ -77,7 +77,7 @@ async function cross(width, height) {
     const prof = expedition(); takePass(prof); prof.flags.map = 'port';
     await ev(async p => {
       const f = window.__fog, { NEWS } = await import('./js/ui/news.js');
-      p.flags.news = NEWS.id; p.settings.fullscreen = p.settings.tips = false;
+      p.flags.news = NEWS.id; p.settings.fullscreen = p.settings.tips = false; p.settings.lootList = true;
       f.G.profile = p;
       f.App.save(); f.App.applySettings(); f.App.show('hub', 'deploy');
     }, prof);

@@ -423,7 +423,7 @@ img:not([src]) { visibility: hidden; }   /* a picture still being drawn: browser
 .il-prog[hidden] { display: none; }
 .il-prog i { display: block; height: 100%; background: var(--bone); transform: scaleX(0); transform-origin: 0 50%; transition: transform .2s linear; }
 .il-btns { display: flex; flex: 1 1 318px; gap: 6px; }
-.il-b { position: relative; flex: 1 1 0; min-width: 0; min-height: 40px; padding: 0 6px; gap: 5px; font-size: 13.5px; white-space: nowrap; }
+.il-b { position: relative; flex: 1 1 auto; min-width: 0; min-height: 40px; padding: 0 7px; gap: 5px; font-size: 13.5px; white-space: nowrap; }
 .il-b::after, .il-view::after { content: ''; position: absolute; inset: -3px 0; }   /* a finger needs 44 px, the bar stays slim */
 .il-b b { font-weight: 700; }
 .il-b .num { font: 700 15px/1 var(--f-num), var(--f-jp); }
@@ -435,6 +435,7 @@ img:not([src]) { visibility: hidden; }   /* a picture still being drawn: browser
 .btn.il-dear:not(:disabled) { border-color: rgba(216, 192, 122, .6); background: #33301f; color: #f3e3b0; }
 .il-view { position: relative; flex: 0 0 42px; min-height: 40px; min-width: 42px; padding: 0; }
 .il-view svg { width: 19px; height: 19px; }
+@container loot (max-width: 345px) { .il-btns { gap: 4px; } .il-b { padding: 0 4px; gap: 3px; font-size: 12px; } .il-b .num { font-size: 14px; } .il-view { flex-basis: 38px; min-width: 38px; } }
 .inv-raid.low .il-name { font-size: 15px; }
 .inv-raid.low :is(.il-b, .il-view) { min-height: 36px; }
 .inv-raid.low .il-head { padding-bottom: 7px; }
