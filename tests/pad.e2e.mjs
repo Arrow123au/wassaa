@@ -315,10 +315,12 @@ async function play(P) {
     for (const id of ['v_watch', 'bandage']) { autoPlace(rig.g, newItem(id)); autoPlace(pockets, newItem(id)); }
     const grid = remains({ primary: null, secondary: null, armor: newItem('vest_plate'), helmet: null, aux: null, rig, backpack, pockets });
     window.__body = bodyOf(grid);
+    r.updateLooting = () => {};          // on a slow machine all the bags would be open before the ring is there
     r.openLoot({ type: 'corpse', obj: { x: p.x, y: p.y, loot: grid }, grid, name: '遺体' });
   });
   const lid = await until(() => !!document.querySelector('.fa-lid[data-k="backpack"]'));
   const sent = lid && await P.press('.fa-lid[data-k="backpack"]', 150) && await until(() => window.__body.now === 'backpack' || window.__body.bags.find((b) => b.key === 'backpack').open, null, 3000);
+  await ev(() => { delete window.__fog.G.raid.updateLooting; });
   const all = await until(() => window.__body.searched, null, 15000), ring = await ev(() => !!document.activeElement?.closest('.inv-loot') || !!window.__fog.PadNav.cur?.closest('.inv-loot'));
   await shot('body');
   check('raid: the lids of the bags of a fallen enemy are in reach, × opens this one first, the ring stays with him', lid && sent && all && ring, { lid, sent, all, ring });

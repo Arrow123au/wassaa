@@ -1420,6 +1420,7 @@ async function run(width, height, how) {
     return bad;
   });
   check(D + 'hints and toasts of the raid: no broken line', !said.length, said);
+  await page.waitForFunction(() => document.querySelector('.hud-intro').hidden);      // good news waits until the card of the beginning is gone
   check(D + 'raid: a quiet word when a safe return would bring a level', await look(async () => {
     const S = await import('/js/game/skills.js'), F = window.__fog, r = F.G.raid, d = r.deeds; r.player.hurtT = 99; r.player.god = true; r.actors.forEach((a) => { if (a.kind === 'ai') a.brain.state = 'patrol'; });
     d.t = 60; d.saidAt = 0; d.count('search', 8.5); d.step(r, 0);
