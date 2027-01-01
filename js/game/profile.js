@@ -527,7 +527,7 @@ export function refreshTasks(p, done = null) {
       if (s.state !== 'locked') s.state = s.progress === t.goal.n ? 'done' : 'active';
     }
     const at = s.state === 'locked' || s.state === 'active' ? standing(p, t.goal) : null;
-    if (at !== null && at > (s.progress || 0)) s.progress = Math.min(t.goal.n || 1, at);
+    if (at !== null && (at > (s.progress || 0) || t.goal.type === 'streak')) s.progress = Math.min(t.goal.n || 1, at);   // a run that broke begins again at 0
     if (at !== null && s.state === 'active' && s.progress >= (t.goal.n || 1)) { s.state = 'done'; if (done) done.push(t.id); }
     if (s.state !== 'locked') continue;
     const reqOk = (t.requires || []).every((r) => p.tasks[r] && p.tasks[r].state === 'claimed');

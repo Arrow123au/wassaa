@@ -220,6 +220,19 @@ test('goals: what counts and what does not', () => {
   assert.equal(killsFor({ faction: 'stray' }, { stray: 1, warden: 4 }, [], { stray: 2 }), 3);
 });
 
+test('goals: a run of homecomings that broke begins again at 0 on the card as well', () => {
+  const p = level(newProfile(), 6), job = p.tasks.na_return = { state: 'active', progress: 0 };
+  p.flags.tutorial = false;
+  const seen = ['extracted', 'extracted', 'dead', 'extracted', 'extracted', 'extracted'].map((state) => {
+    beginRaid(p); applyRaidResult(p, result({ state, xp: 0 }), { net: false });
+    return job.progress;
+  });
+  assert.deepEqual(seen, [1, 2, 0, 1, 2, 3]);
+  assert.equal(job.state, 'done');
+  beginRaid(p); applyRaidResult(p, result({ state: 'dead', xp: 0 }), { net: false });
+  assert.deepEqual(job, { state: 'done', progress: 3 }, 'what is done stays done');
+});
+
 // ------------------------------------------------------------------ perks
 test('perks: each is given once, adds up where it should, and is read from the finished request alone', () => {
   const given = STORY_TASKS.map((t) => t.reward.perk).filter(Boolean);
