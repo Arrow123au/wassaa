@@ -52,7 +52,7 @@ export default [
     dg_tokei_a5 | 振り子箱の木胴 | 振り子胴 | dga_stave.1 | 24500 | 3 | 箱の板は百年物。響かないよう中に布を張った。 | tier=3 dur=75 mat=comp cov=arms spd=-1 fx=still:10,quiet:9 2x3 kg=4.8
     @ crew=watashi
     dg_watashi_a1 | 乗客用の四角胴衣 | 乗客胴 | dga_cork | 3100 | 1 | どの座席の下にもあった胴衣。一着だけ残っていた。 | tier=1 dur=39 mat=poly cov=legs,belly,arms spd=-2 fx=hunger:10,run:-2 2x3 kg=2.9
-    dg_watashi_a2 | 渡船係の金ボタン服 | 渡船服 | dga_uni | 10400 | 2 | 切符を切る手が速い人の服。 | tier=3 dur=45 mat=aramid cov=belly spd=-3 fx=swap:10,thirst:-7 2x3 kg=4.6
+    dg_watashi_a2 | 渡船係の金ボタン服 | 渡船服 | dga_uni | 10400 | 2 | 切符を切る手が速い人の服。 | tier=3 dur=45 mat=aramid cov=belly spd=-3 fx=swap:10,thirst:-10 2x3 kg=4.6
     dg_watashi_a3 | 護衛船の小札着 | 護衛小札 | dga_scale | 27500 | 3 | 船べりから撃たれるのに慣れた者の小札。 | tier=4 dur=90 mat=steel spd=-8 fx=first:27,run:-1 3x3 kg=13.2
     dg_watashi_a4 | 舳先番の三段胴 | 舳先胴 | dga_rivet.1 | 43500 | 4 | 最初の一発はいつも舳先が受ける。 | tier=4 dur=125 mat=steel spd=-7 fx=first:34,blast:18,stam:-6 2x3 kg=16.4
     dg_watashi_a5 | 船長席の守り胴 | 船長胴 | dga_cross | 73000 | 5 | 船長を最後まで立たせておくための胴。 | tier=5 dur=93 mat=titan cov=belly,arms,legs spd=-10 fx=first:25,aim:4,hunger:-8 3x3 kg=10
@@ -73,7 +73,7 @@ export default [
     dg_yubin_a2 | 冬便の綿上着 | 冬便着 | dga_quilt | 7200 | 2 | 内袋に手紙、外袋に弾。どちらも濡らさない。 | tier=2 dur=48 mat=aramid cov=arms,neck spd=-2 fx=rain:20,search:-5 3x3 kg=2.7
     dg_yubin_a3 | 仕分け台の大前掛け | 仕分前掛 | dga_bib.1 | 24000 | 3 | 腰の袋が宛先の数だけある。 | tier=4 dur=61 mat=poly cov=neck,legs,arms spd=-4 fx=search:10,stam:-9 2x3 kg=5.4
     dg_yubin_a4 | 嵐便の二枚合羽 | 嵐合羽 | dga_cape | 52500 | 4 | 嵐の日も休まなかった人の合羽。重いが走れる。 | tier=4 dur=110 mat=comp cov=belly spd=-4 fx=rain:26,stam:9,blast:-10 3x3 kg=7.2
-    dg_yubin_a5 | 消印胴の網当て | 消印胴 | dga_rope.1 | 7200 | 2 | 最後の便の消印が胸の板に押してある。 | tier=2 dur=44 mat=poly cov=belly,legs spd=-1 fx=run:3,quiet:-6 2x3 kg=3.1
+    dg_yubin_a5 | 消印胴の網当て | 消印胴 | dga_rope.1 | 7200 | 2 | 最後の便の消印が胸の板に押してある。 | tier=2 dur=44 mat=poly cov=belly,legs spd=-1 fx=run:3,quiet:-8 2x3 kg=3.1
     @ crew=hachi
     dg_hachi_a1 | 蜂守りの白帯着 | 蜂守り着 | dga_quilt.1 | 2100 | 1 | 蜂は白を怒らない。縫い目も塞いである。 | tier=1 dur=28 mat=aramid fx=clot:16,run:-1 2x3 kg=1.1
     dg_hachi_a2 | 巣箱番の頭巾合羽 | 巣箱合羽 | dga_cape.1 | 9200 | 2 | 顔まで覆う合羽。動きはゆっくりになる。 | tier=3 dur=44 mat=poly spd=-3 fx=quiet:9,stam:-7 2x3 kg=4.7
@@ -87,7 +87,7 @@ export default [
     dg_himuro_a4 | 氷室戸の鉄胸 | 氷室戸 | dga_rivet | 33000 | 4 | 二重戸の外側を切り出した。内は木で裏打ち。 | tier=4 dur=53 mat=titan spd=-1 fx=plate:18,hunger:13,run:-2 2x2 kg=4.6
     dg_himuro_a5 | 氷ばさみの板胴 | 氷板胴 | dga_stave | 9000 | 2 | はさみの跡が残る板。熱い所で冷たく感じる。 | tier=2 dur=61 mat=poly cov=belly,arms spd=-3 fx=thirst:9,plate:8 3x3 kg=3.5
     @ crew=shioya
-    dg_shioya_a1 | 釜焚きの塩前掛け | 塩前掛 | dga_bib | 5600 | 1 | 塩を吹いて固くなった前掛け。刃が止まる。 | tier=2 dur=42 mat=aramid cov=arms,belly,legs spd=-4 fx=clot:16,thirst:-6 3x3 kg=4.5
+    dg_shioya_a1 | 釜焚きの塩前掛け | 塩前掛 | dga_bib | 5600 | 1 | 塩を吹いて固くなった前掛け。刃が止まる。 | tier=2 dur=42 mat=aramid cov=arms,belly,legs spd=-4 fx=clot:16,thirst:-10 3x3 kg=4.5
     dg_shioya_a2 | 浜子の藍着 | 藍着 | dga_quilt.1 | 10800 | 2 | 汗と潮で色が抜けた。体によくなじむ。 | tier=3 dur=41 mat=aramid cov=belly spd=-2 fx=hunger:10,quiet:5 2x3 kg=3.8
     dg_shioya_a3 | 塩俵の竹胴 | 塩俵胴 | dga_stave | 14000 | 3 | 俵を縛る竹で編んだ。塩がまだ挟まっている。 | tier=3 dur=54 mat=comp fx=clot:21,run:-2 2x3 kg=3.7
     dg_shioya_a4 | 大釜の底板胴 | 大釜胴 | dga_rivet.1 | 37000 | 4 | 百年炊いた釜の底。焦げが鋼を守っている。 | tier=4 dur=102 mat=steel cov=belly,legs spd=-9 fx=clot:21,plate:10,thirst:-13 3x3 kg=15.5
@@ -118,7 +118,7 @@ export default [
     dg_shiosai_a5 | 千秋楽の緞帳着 | 緞帳着 | dga_quilt.1 | 97500 | 5 | 厚い緞帳を仕立て直した。拍手の音がしみている。 | tier=5 dur=113 mat=aramid cov=arms,neck,legs spd=-4 fx=quiet:15,mist:13,stam:-9 2x3 kg=7.8
     @ crew=kazami
     dg_kazami_a1 | 雨読みの羽根合羽 | 羽根合羽 | dga_cape | 3000 | 1 | 雨粒の音を聞くための薄い布。自分の音は消える。 | tier=1 dur=50 mat=aramid cov=belly,legs spd=-3 fx=rain:19,blast:-7 2x3 kg=3.2
-    dg_kazami_a2 | 塾生の空色上着 | 空色着 | dga_quilt | 9600 | 2 | 雲の形が裏地に十種描いてある。 | tier=3 dur=56 mat=aramid cov=belly spd=-3 fx=hear:6,quiet:-6 2x3 kg=4.9
+    dg_kazami_a2 | 塾生の空色上着 | 空色着 | dga_quilt | 9600 | 2 | 雲の形が裏地に十種描いてある。 | tier=3 dur=56 mat=aramid cov=belly spd=-3 fx=hear:6,quiet:-8 2x3 kg=4.9
     dg_kazami_a3 | 風車羽根の板胴 | 風車胴 | dga_stave.1 | 18100 | 3 | 折れた羽根を削って並べた。風は通し、弾は通さない。 | tier=3 dur=67 mat=comp cov=arms spd=-1 fx=run:3,plate:-10 2x3 kg=3.4
     dg_kazami_a4 | 気球係の革留め服 | 気球服 | dga_uni | 46500 | 4 | 高い所は寒い。だから内側は毛だ。 | tier=4 dur=124 mat=comp cov=neck spd=-3 fx=hunger:14,sight:5,quiet:-10 3x3 kg=8.5
     dg_kazami_a5 | 風見鶏の丸胴 | 鶏丸胴 | dga_cross.1 | 73500 | 5 | 鶏は北を向いたまま。弾はその下で止まる。 | tier=5 dur=93 mat=titan cov=belly,arms,legs spd=-10 fx=rain:28,hear:9,carry:-4 3x3 kg=9.7
@@ -163,7 +163,7 @@ export default [
     dg_minasoko_h5 | 二つ窓の半潜り面 | 二つ窓 | dgh_mask.1 | 7900 | 3 | 沈んだ倉庫を歩くための面。濁った息を吸わずに済む。 | tier=3 dur=38 mat=comp hear=-8 sight=-8 face=1 fx=fog:13,res:3 2x2 kg=1.3
     @ crew=takaento
     dg_takaento_h1 | 見習いのすす帽 | すす帽 | dgh_cap | 1200 | 1 | 色はもう誰にも分からない。つばだけは新しい。 | tier=1 dur=21 mat=poly fx=stam:8 2x2 kg=0.4
-    dg_takaento_h2 | 口布つきのすす頭巾 | 口布頭巾 | dgh_hood.1 | 5800 | 2 | 口まで覆うので、灰の中でも咳をしない。 | tier=3 dur=43 mat=aramid spd=-1 hear=-6 fx=fog:10 2x2 kg=1.9
+    dg_takaento_h2 | 口布つきのすす頭巾 | 口布頭巾 | dgh_hood.1 | 5800 | 2 | 口まで覆うので、灰の中でも咳をしない。 | tier=3 dur=43 mat=aramid spd=-1 hear=-6 fx=fog:12 2x2 kg=1.9
     dg_takaento_h3 | 炉さらいの灯り兜 | 炉さらい | dgh_mine | 9100 | 3 | 炉の底に潜る兜。灯りは弱いが手が空く。 | tier=4 dur=39 mat=comp spd=-1 lamp=1 fx=thirst:-10 2x2 kg=1.5
     dg_takaento_h4 | 高所組の鶏冠兜 | 鶏冠兜 | dgh_crest | 21300 | 4 | 落ちてくる工具は鶏冠が受ける。首は疲れる。 | tier=4 dur=61 mat=steel spd=-5 fx=blast:22,stam:-10 2x2 kg=3
     dg_takaento_h5 | 煙突頭の釣鐘兜 | 釣鐘兜 | dgh_bell.1 | 60000 | 5 | 頭だけがかぶる鋼の鐘。中はひどく静かだ。 | tier=5 dur=66 mat=titan hear=-7 sight=-4 face=1 noaux=1 fx=res:4,plate:10 2x2 kg=2.2
@@ -175,7 +175,7 @@ export default [
     dg_isaribi_h5 | 火守りの黒面兜 | 黒面兜 | dgh_mask | 91500 | 5 | 目の穴だけが細く開く。火のそばでも影にしか見えない。 | tier=6 dur=78 mat=titan spd=-2 sight=-5 face=1 noaux=1 fx=mist:20 2x2 kg=3.5
     @ crew=tebata
     dg_tebata_h1 | 手旗生の日よけ帽 | 日よけ帽 | dgh_cap.1 | 1000 | 1 | 後ろの布が首を守る。一日振っても焼けない。 | tier=1 dur=17 mat=aramid spd=-1 fx=stam:10 2x2 kg=0.5
-    dg_tebata_h2 | 塔番の眼鏡帽 | 塔番帽 | dgh_flap | 5600 | 2 | 眼鏡を下ろすと、遠くの旗の色が分かる。 | tier=3 dur=42 mat=aramid spd=-2 hear=-6 sight=+4 2x2 kg=1.6
+    dg_tebata_h2 | 塔番の眼鏡帽 | 塔番帽 | dgh_flap | 5600 | 2 | 眼鏡を下ろすと、遠くの旗の色が分かる。 | tier=3 dur=42 mat=aramid spd=-2 hear=-6 sight=+4 fx=thirst:-11 2x2 kg=1.6
     dg_tebata_h3 | 旗手の白帯兜 | 白帯兜 | dgh_bowl | 8600 | 3 | 白い帯は味方への目印。敵にもそうだ。 | tier=3 dur=34 mat=steel spd=-1 hear=+12 sight=-5 fx=mist:12 2x2 kg=1.8
     dg_tebata_h4 | 合図角の前立て兜 | 合図角 | dgh_crest.1 | 20500 | 4 | 角は旗を掛ける台。頭の向きで味方に伝わる。 | tier=5 dur=51 mat=alu spd=-3 noaux=1 fx=way:47,stam:-8 2x2 kg=3.1
     dg_tebata_h5 | 灯号室の縦窓兜 | 灯号兜 | dgh_bell | 340000 | 6 | 一寸の窓ごしに、百の灯号を一晩で読んだ人の兜。 | tier=6 dur=78 mat=steel spd=-2 hear=-4 sight=+8 face=1 fx=way:40,quiet:-5 2x2 kg=2.7
@@ -210,7 +210,7 @@ export default [
     dg_bidoro_h4 | 吹き竿頭の釣鐘兜 | 吹き竿兜 | dgh_bell | 31500 | 4 | 中で息を止めると、自分の脈だけが鳴る。 | tier=4 dur=61 mat=steel spd=-3 hear=-7 face=1 fx=still:11 2x2 kg=2.7
     dg_bidoro_h5 | 砕き場の粉除け笠 | 粉除け笠 | dgh_veil | 3000 | 2 | 細かい硝子を網が受ける。目の前が少し白い。 | tier=2 dur=29 mat=poly sight=-4 fx=clot:13,fog:8 2x2 kg=0.9
     @ crew=todai
-    dg_todai_h1 | 灯守りの首布帽 | 灯守り帽 | dgh_cap.1 | 2000 | 1 | 夜じゅう灯を見上げる首を温める布。 | tier=2 dur=18 mat=aramid fx=fog:11 2x2 kg=0.9
+    dg_todai_h1 | 灯番の首布帽 | 灯番帽 | dgh_cap.1 | 2000 | 1 | 夜じゅう灯を見上げる首を温める布。 | tier=2 dur=18 mat=aramid fx=fog:11 2x2 kg=0.9
     dg_todai_h2 | 霧笛番の毛頭巾 | 霧笛頭巾 | dgh_hood | 3000 | 2 | 笛の真横で眠れるほど厚い。 | tier=2 dur=25 mat=aramid hear=-6 fx=res:4 2x2 kg=0.9
     dg_todai_h3 | 階段番の額灯兜 | 階段灯 | dgh_mine | 12400 | 3 | 二百段を照らす。灯りは弱い。足元だけでいい。 | tier=4 dur=54 mat=poly spd=-2 sight=-7 lamp=1 fx=stam:10 2x2 kg=2
     dg_todai_h4 | 灯室の丸窓兜 | 丸窓兜 | dgh_dive | 26500 | 4 | 灯室の窓を前に付けた。霧が薄く見える。 | tier=5 dur=57 mat=alu spd=-4 hear=-8 sight=+6 face=1 noaux=1 2x2 kg=2.8
@@ -311,7 +311,7 @@ export default [
     @ crew=takaento
     dg_takaento_r1 | 四つ鉤の登り帯 | 四つ鉤 | dgr_hook.1 | 2000 | 1 | 鉤を鉄に掛けて両手を空ける。物を探すのも早い。 | grid=6x1 spd=-1 rld=+4 fx=search:8,quiet:-4 2x2 kg=0.35
     dg_takaento_r2 | 煙道掃除の道具巻き | 煙道巻 | dgr_roll | 8600 | 2 | 筒ブラシの穴に弾倉が合う。偶然にしては良い。 | grid=5x2 spd=-1 rld=+12 fx=swap:8,carry:-2 2x3 kg=0.85
-    dg_takaento_r3 | 縄ばしごの襷袋 | 縄襷 | dgr_sash | 23500 | 3 | 片掛けなので登る足を邪魔しない。 | grid=5x3 spd=-1 rld=+2 fx=run:3,thirst:-7 2x3 kg=1.5
+    dg_takaento_r3 | 縄ばしごの襷袋 | 縄襷 | dgr_sash | 23500 | 3 | 片掛けなので登る足を邪魔しない。 | grid=5x3 spd=-1 rld=+2 fx=run:3,thirst:-10 2x3 kg=1.5
     dg_takaento_r4 | 高所の十字襷 | 高所襷 | dgr_sash.1 | 38500 | 4 | 袋が体に張りつく。風にも鉄の音にも強い。 | grid=6x3 spd=-2 rld=+13 fx=metal:19,swap:9 3x3 kg=1.4
     dg_takaento_r5 | 頂上の命環 | 頂上環 | dgr_hook | 76500 | 5 | ここまで登った者だけが使える環。足が先に動く。 | grid=6x4 spd=-7 rld=+11 fx=run:5,metal:25,thirst:-8 3x4 kg=3.8
     @ crew=isaribi
@@ -333,7 +333,7 @@ export default [
     dg_kujira_r4 | 潮吹き印の水樽 | 潮吹樽 | dgr_keg | 38500 | 4 | 二日分の水。揺れるたびに海の音がする。 | grid=4x5 spd=-2 rld=+9 fx=thirst:17,quiet:-10,carry:4 3x4 kg=2.3
     dg_kujira_r5 | 銛綱かごの胸網 | 銛綱網 | dgr_net | 24000 | 3 | 綱がからまない編み方。投げ物もからまない。 | grid=6x3 spd=-5 rld=+4 fx=toss:9,swap:7 3x3 kg=2.8
     @ crew=shiraiwa
-    dg_shiraiwa_r1 | のみ五本の胸巻き | のみ五本 | dgr_roll | 4700 | 1 | 一番細いのみは錠前にも効く。 | grid=4x2 rld=-2 fx=pry:9,thirst:-5 2x2 kg=0.75
+    dg_shiraiwa_r1 | のみ五本の胸巻き | のみ五本 | dgr_roll | 4700 | 1 | 一番細いのみは錠前にも効く。 | grid=4x2 rld=-2 fx=pry:12,thirst:-5 2x2 kg=0.75
     dg_shiraiwa_r2 | 石工の二枚袋 | 石工袋 | dgr_apron | 6200 | 2 | 底が二重で、とがった石でも破れない。 | grid=5x2 spd=-3 rld=+9 fx=carry:4,run:-2 2x3 kg=0.95
     dg_shiraiwa_r3 | 滑車係の四つ鉤 | 滑車鉤 | dgr_hook.1 | 20500 | 3 | 滑車の数だけ荷が軽くなる。 | grid=4x4 spd=-3 rld=+6 fx=carry:5,quiet:-8 3x3 kg=2.6
     dg_shiraiwa_r4 | 岸壁組の石板胴 | 岸壁胴 | dgr_plate | 38000 | 4 | 内側に薄石を一枚。冷たくて、よく止まる。 | tier=3 dur=46 mat=comp cov=belly grid=5x3 spd=-6 fx=blast:26,run:-3 3x3 kg=8.6
@@ -373,21 +373,21 @@ export default [
     dg_hachi_r2 | 蜜刀の胸巻き | 蜜刀巻 | dgr_roll | 12100 | 2 | ろうを切る刃は音を立てない。 | grid=4x3 spd=-3 rld=+8 fx=quiet:7,clot:10 3x2 kg=1.9
     dg_hachi_r3 | 蜜樽の胸提げ | 蜜樽提 | dgr_keg | 21500 | 3 | 底に残った蜜を水に溶かす。一口で足りる。 | grid=5x3 spd=-1 rld=+8 fx=hunger:12,run:-2 2x3 kg=1.6
     dg_hachi_r4 | 採蜜の二つ袋前掛け | 採蜜前掛 | dgr_apron | 34500 | 4 | べたつく手でも開けられる大きな袋。 | grid=6x3 spd=-2 rld=+14 fx=med:12,quiet:7,stam:-10 3x3 kg=1.6
-    dg_hachi_r5 | 巣箱つりの胸環 | 巣箱環 | dgr_hook | 6000 | 2 | 重い箱を輪に掛けて運ぶ。 | grid=4x2 rld=+14 fx=carry:3,quiet:7 2x2 kg=0.6
+    dg_hachi_r5 | 巣箱つりの胸環 | 巣箱環 | dgr_hook | 6000 | 2 | 重い箱を輪に掛けて運ぶ。 | grid=4x2 rld=+14 fx=carry:4,quiet:7 2x2 kg=0.6
     @ crew=himuro
-    dg_himuro_r1 | 雪解け水の胸樽 | 雪解け樽 | dgr_keg | 4700 | 1 | 冷たいまま夜まで飲める。 | grid=4x2 spd=-3 rld=+7 fx=thirst:7 2x2 kg=1.4
+    dg_himuro_r1 | 雪解け水の胸樽 | 雪解け樽 | dgr_keg | 4700 | 1 | 冷たいまま夜まで飲める。 | grid=4x2 spd=-3 rld=+7 fx=thirst:6 2x2 kg=1.4
     dg_himuro_r2 | 氷ばさみの腰環 | 氷ばさみ | dgr_hook | 5200 | 2 | 重い氷を下げる環。荷が腰に乗る。 | grid=5x2 spd=-1 rld=-8 fx=carry:3,swap:-7 2x3 kg=1.2
     dg_himuro_r3 | 冷水瓶の二つ掛け | 冷水掛 | dgr_flask | 18200 | 3 | 瓶のまわりにおがくずを詰めた。 | grid=6x3 spd=-5 rld=-4 fx=thirst:13,stam:6,run:-2 3x3 kg=1.7
     dg_himuro_r4 | 氷室守りの板袋胴 | 氷室守胴 | dgr_plate.1 | 33000 | 4 | 板は冬に鍛えた。割れにくい。 | tier=5 dur=51 mat=ceramic grid=5x2 spd=-5 fx=plate:14,thirst:9,quiet:-6 3x3 kg=10.8
     dg_himuro_r5 | 削り氷屋の九つ箱胴 | 九つ箱 | dgr_chest.1 | 77500 | 5 | シロップの瓶が九本。今は薬がきれいに並ぶ。 | grid=6x4 spd=-4 rld=+15 fx=med:20,thirst:12,hunger:14 3x4 kg=3.2
     @ crew=shioya
     dg_shioya_r1 | 塩分けの三つ袋 | 塩分け袋 | dgr_apron.1 | 1400 | 1 | 粗塩、焼き塩、にがり。傷には粗塩だ。 | grid=3x2 spd=-4 rld=-8 fx=clot:15 2x2 kg=0.8
-    dg_shioya_r2 | 天秤棒の両袋 | 天秤袋 | dgr_twin | 5200 | 2 | 両肩に同じ重さ。塩屋は歩くのが上手い。 | grid=3x3 spd=-1 rld=+4 fx=carry:3,quiet:-5 2x3 kg=0.95
+    dg_shioya_r2 | 天秤棒の両袋 | 天秤袋 | dgr_twin | 5200 | 2 | 両肩に同じ重さ。塩屋は歩くのが上手い。 | grid=3x3 spd=-1 rld=+4 fx=carry:3,quiet:-5,thirst:-11 2x3 kg=0.95
     dg_shioya_r3 | 焼き塩の小樽 | 焼塩樽 | dgr_keg.1 | 18100 | 3 | なめれば腹がもつ。水は多めに。 | grid=5x3 spd=-2 rld=-3 fx=hunger:14,thirst:-6,clot:16 3x3 kg=1.5
     dg_shioya_r4 | 塩蔵の小引き出し | 塩蔵引出 | dgr_chest.1 | 34500 | 4 | 湿らせない引き出しは、薬も弾も守る。 | grid=6x3 spd=-1 rld=+7 fx=clot:26,med:8,carry:-4 3x3 kg=1.8
     dg_shioya_r5 | 塩干し網の胸掛け | 塩干し網 | dgr_net | 12000 | 2 | 干し魚をつるした網。匂いで仲間が寄ってくる。 | grid=3x4 spd=-2 rld=+7 fx=hunger:10,search:5 2x3 kg=1.4
     @ crew=amimoto
-    dg_amimoto_r1 | 小魚よりの胸網 | 小魚網 | dgr_net | 2400 | 1 | 小さい物ほど底に残る網。 | grid=3x2 fx=search:9 2x2 kg=0.2
+    dg_amimoto_r1 | 小魚よりの胸網 | 小魚網 | dgr_net | 2400 | 1 | 小さい物ほど底に残る網。 | grid=3x2 fx=search:8 2x2 kg=0.2
     dg_amimoto_r2 | 浜勘定の四つ袋 | 浜勘定 | dgr_belt | 6100 | 2 | 一つは自分、一つは船、一つは浜、一つは海の分。 | grid=4x2 rld=+14 fx=purse:3,quiet:-5 2x1 kg=0.7
     dg_amimoto_r3 | 浮き玉数えの網着 | 玉数え着 | dgr_net.1 | 22000 | 3 | 浮き玉の数で持ち物の数が分かる。 | grid=6x3 spd=-4 rld=-6 fx=search:8,carry:-4 3x3 kg=1.7
     dg_amimoto_r4 | 網針の七本巻き | 網針巻 | dgr_roll.1 | 38500 | 4 | 目の細かさで針を替える。 | grid=6x3 spd=-1 rld=+7 fx=search:13,quiet:6 3x3 kg=2.1
@@ -423,7 +423,7 @@ export default [
     dg_tatara_r4 | 鉄流しの胸板胴 | 鉄流し胴 | dgr_plate | 34000 | 4 | 流した鉄が冷える前に叩いた板。 | tier=5 dur=44 mat=ceramic grid=5x2 spd=-7 fx=res:4,blast:15,run:-3 3x3 kg=9.7
     dg_tatara_r5 | ふいご直しの五本巻き | ふいご巻 | dgr_roll | 24000 | 3 | 革針と槌と鋲。火を絶やさない道具だ。 | grid=5x3 spd=-1 rld=+3 fx=blast:22,jam:14 2x3 kg=1.6
     @ crew=ohashi
-    dg_ohashi_r1 | 鋲袋の四つ帯 | 鋲袋帯 | dgr_belt | 3900 | 1 | 投げられた鋲を袋で受ける名人がいた。 | grid=2x4 spd=-2 fx=metal:11 2x1 kg=2.3
+    dg_ohashi_r1 | 鋲袋の四つ帯 | 鋲袋帯 | dgr_belt | 3900 | 1 | 投げられた鋲を袋で受ける名人がいた。 | grid=2x4 spd=-2 fx=metal:17 2x1 kg=2.3
     dg_ohashi_r2 | 安全索の四つ鉤 | 安全索鉤 | dgr_hook.1 | 12400 | 2 | 必ず二つ掛けてから次を外す。 | grid=4x3 fx=plate:15,run:-2 3x2 kg=1.3
     dg_ohashi_r3 | 高所の工具十字帯 | 工具十字 | dgr_sash.1 | 17500 | 3 | 落とせば川まで三秒。だから残らずひもで結ぶ。 | grid=5x3 rld=-8 fx=metal:25,jam:21,search:-8 3x3 kg=0.65
     dg_ohashi_r4 | 締め鍵の七本巻き | 締め鍵巻 | dgr_roll.1 | 47500 | 4 | 大きさの違う鍵が七本。銃のねじも締まる。 | grid=4x5 spd=-2 rld=+10 fx=jam:22,swap:10,quiet:-6 3x4 kg=2.6
@@ -457,7 +457,7 @@ export default [
     dg_minasoko_b5 | 沈み倉の大荷袋 | 沈み倉 | dgb_dry.1 | 43000 | 5 | 沈んだ倉から一度に運び出すための袋。底まで乾く。 | grid=7x5 spd=-2 load=-8 fx=carry:7,fog:16,run:-3 2x3 kg=2.2
     @ crew=takaento
     dg_takaento_b1 | 登り綱の輪束 | 輪束 | dgb_coil | 2150 | 1 | 綱を巻いて背負うだけの荷。軽い者ほど高く登る。 | grid=3x4 spd=-4 load=-2 fx=stam:11 2x3 kg=1.4
-    dg_takaento_b2 | れんが運びの背負子 | れんが子 | dgb_frame | 6100 | 2 | れんが二十枚の重さを腰へ逃がす。 | grid=4x5 spd=-5 load=-5 fx=carry:3,run:-2 2x3 kg=1.1
+    dg_takaento_b2 | れんが運びの背負子 | れんが子 | dgb_frame | 6100 | 2 | れんが二十枚の重さを腰へ逃がす。 | grid=4x5 spd=-5 load=-5 fx=carry:3,run:-3 2x3 kg=1.1
     dg_takaento_b3 | すす落としの蓋かご | すす籠 | dgb_creel.1 | 14200 | 3 | 蓋があるので灰がこぼれない。歩く音も小さい。 | grid=6x4 spd=-1 load=-13 fx=quiet:10,thirst:-7 2x3 kg=3.2
     dg_takaento_b4 | 頂上泊まりの綱荷 | 頂上荷 | dgb_coil.1 | 27000 | 4 | 夜を越す道具と綱を一つに。足場の上でも揺れない。 | grid=6x6 spd=-4 load=-12 fx=metal:26,stam:13,search:-9 4x4 kg=1.8
     dg_takaento_b5 | 煙突守の寝袋荷 | 寝袋荷 | dgb_tall.1 | 11200 | 3 | 火の消えた煙突で眠る人の荷。下に寝袋を巻く。 | grid=3x7 spd=-2 load=-9 fx=metal:20,hunger:9 3x3 kg=2.1
@@ -486,7 +486,7 @@ export default [
     dg_shiraiwa_b4 | 割り符の石箱荷 | 石箱荷 | dgb_trunk.1 | 30000 | 4 | 三段の引き出しに石の見本。今は弾の見本だ。 | grid=4x8 spd=-3 load=-22 fx=carry:3,search:7,run:-2 3x4 kg=3.6
     dg_shiraiwa_b5 | 大石組の二段背負子 | 大石子 | dgb_frame.1 | 42500 | 5 | 二人で運ぶ荷を一人で運ぶ枠。足は遅くなる。 | grid=6x8 spd=-9 load=-15 fx=carry:4,blast:19,run:-3 4x5 kg=4.3
     @ crew=tokei
-    dg_tokei_b1 | 懐中時計の行商箱 | 行商箱 | dgb_trunk.1 | 700 | 1 | 引き出しは綿張り。割れ物が割れない。 | grid=2x3 spd=-1 load=-15 fx=quiet:8 2x2 kg=0.55
+    dg_tokei_b1 | 懐中時計の行商箱 | 行商箱 | dgb_trunk.1 | 700 | 1 | 引き出しは綿張り。割れ物が割れない。 | grid=2x3 spd=-1 load=-15 fx=quiet:8,thirst:11 2x2 kg=0.55
     dg_tokei_b2 | 修理屋の出張かばん | 出張鞄 | dgb_post | 6300 | 2 | 呼ばれた家へ歩いて行く。帰りは歩きが速い。 | grid=4x5 spd=-5 load=-8 fx=swap:8,hunger:-5 2x3 kg=1.1
     dg_tokei_b3 | 柱時計の背負い箱 | 柱時計荷 | dgb_lamp | 13800 | 3 | 硝子窓の中に荷が見える。忘れ物がない。 | grid=4x6 spd=-4 load=-15 fx=search:10,carry:3,toss:-5 3x4 kg=3.2
     dg_tokei_b4 | 振り子運びの長持 | 振り子荷 | dgb_trunk | 23000 | 4 | 揺らすと狂う物を運ぶ箱。歩き方が静かになる。 | grid=8x4 spd=-5 load=-16 fx=quiet:12,jam:21,run:-2 4x4 kg=1.6
@@ -502,7 +502,7 @@ export default [
     dg_bidoro_b2 | ガラスくずの蓋かご | くず籠 | dgb_creel.1 | 5900 | 2 | 破片が飛び出さない蓋。中は布張り。 | grid=5x4 spd=-3 fx=search:8,stam:-5 3x3 kg=1.2
     dg_bidoro_b3 | 色窓の背負い灯籠 | 色窓荷 | dgb_lamp.1 | 8600 | 3 | 四枚の色窓。日が差すと背中に模様が出る。 | grid=8x3 spd=-4 fx=still:9,carry:2,quiet:-7 3x4 kg=3.2
     dg_bidoro_b4 | 温室硝子の箱荷 | 温室荷 | dgb_lamp | 23000 | 4 | 苗を運んだ箱。手当ての品が凍らない。 | grid=8x4 spd=-3 load=-12 fx=med:12,hunger:12,run:-2 4x4 kg=2.9
-    dg_bidoro_b5 | 大皿運びの綿張り箱 | 大皿箱 | dgb_trunk | 8700 | 3 | 綿が厚いぶん狭い。中の音は外へ出ない。 | grid=6x4 spd=-4 load=-2 fx=quiet:8,still:6,stam:-9 3x4 kg=3.5
+    dg_bidoro_b5 | 大皿運びの綿張り箱 | 大皿箱 | dgb_trunk | 8700 | 3 | 綿が厚いぶん狭い。中の音は外へ出ない。 | grid=6x4 spd=-4 load=-2 fx=quiet:8,still:7,stam:-9 3x4 kg=3.5
     @ crew=todai
     dg_todai_b1 | 当直弁当の風呂敷 | 当直包み | dgb_cloth | 620 | 1 | 灯が消えるまで食べない決まりだった。 | grid=3x2 load=-3 fx=hunger:9 2x2 kg=0.45
     dg_todai_b2 | 替え芯の背負い箱 | 替え芯箱 | dgb_lamp | 2750 | 2 | 芯は湿気を嫌う。だから箱は霧を通さない。 | grid=4x3 spd=-4 load=-20 fx=fog:15,quiet:-7 3x2 kg=1.5
@@ -514,7 +514,7 @@ export default [
     dg_yubin_b2 | 書留の鍵つき鞄 | 書留鞄 | dgb_post.1 | 3400 | 2 | 鍵は壊れたが、口の鋼は生きている。 | grid=4x4 spd=-3 load=-3 fx=quiet:9,run:-2 2x3 kg=1.3
     dg_yubin_b3 | 離れ島便の巻き袋 | 離れ島袋 | dgb_dry | 8700 | 3 | 舟が返っても、手紙は乾いていた。 | grid=5x4 spd=-2 load=-8 fx=rain:15,carry:3 3x4 kg=3
     dg_yubin_b4 | 山越え便の高背のう | 山越え嚢 | dgb_tall.1 | 24000 | 4 | 一番上に手紙、一番下に寝床。 | grid=5x6 spd=-2 load=-11 fx=stam:16,carry:4,thirst:-11 2x3 kg=3.4
-    dg_yubin_b5 | 最後の一通の大鞄 | 最後の鞄 | dgb_post.2 | 540000 | 6 | 宛名が薄れた一通が底に縫いこんである。届くまで軽い。 | grid=6x8 load=-28 fx=run:5,carry:6,stam:14 4x4 kg=2.4
+    dg_yubin_b5 | 最後の一通の大鞄 | 最後の鞄 | dgb_post.2 | 520000 | 6 | 宛名が薄れた一通が底に縫いこんである。届くまで軽い。 | grid=6x7 load=-28 fx=run:5,carry:6,stam:14 3x3 kg=2.4
     @ crew=hachi
     dg_hachi_b1 | 藁編みの巣かご | 藁巣籠 | dgb_creel | 1150 | 1 | 空の巣は軽く、歩いても音がしない。 | grid=3x3 spd=-2 fx=quiet:7 3x2 kg=1.2
     dg_hachi_b2 | 巣箱二段の背負い枠 | 巣箱枠 | dgb_frame.1 | 5000 | 2 | 上の箱で眠る蜂を起こさない歩き方。 | grid=5x4 spd=-5 fx=quiet:7,run:-2 4x3 kg=1.8
@@ -523,13 +523,13 @@ export default [
     dg_hachi_b5 | 女王を移す金の巣箱荷 | 金巣箱 | dgb_lamp.1 | 6000 | 2 | 群れは箱を追って飛ぶ。背負う者の足音も聞かずに。 | grid=4x4 spd=-2 load=-2 fx=quiet:9,carry:3,reg:1 3x3 kg=1.4
     @ crew=himuro
     dg_himuro_b1 | おがくず詰めの保冷袋 | 保冷袋 | dgb_dry.1 | 690 | 1 | 何を入れても傷まない。少し木の匂いが付く。 | grid=2x3 spd=-1 load=-17 fx=hunger:8 2x2 kg=0.6
-    dg_himuro_b2 | 氷塊運びの背負い枠 | 氷塊枠 | dgb_frame | 4700 | 2 | 背中に当たる所だけ羊の毛。 | grid=4x4 spd=-2 fx=carry:4,thirst:-7 3x3 kg=1.6
+    dg_himuro_b2 | 氷塊運びの背負い枠 | 氷塊枠 | dgb_frame | 4700 | 2 | 背中に当たる所だけ羊の毛。 | grid=4x4 spd=-2 fx=carry:4,thirst:-10 3x3 kg=1.6
     dg_himuro_b3 | 二重壁の氷箱荷 | 二重氷箱 | dgb_trunk | 11000 | 3 | 壁が二枚なので中は狭い。外は叩かれても平気。 | grid=5x5 spd=-2 load=-7 fx=thirst:13,blast:11,quiet:-6 3x4 kg=3.8
     dg_himuro_b4 | 雪水の大瓶荷 | 雪水荷 | dgb_tank | 23000 | 4 | 背中がずっと涼しい。 | grid=8x4 spd=-2 load=-7 fx=thirst:11,carry:4,stam:-11 3x4 kg=3
     dg_himuro_b5 | 氷上舟の貝形荷 | 氷上荷 | dgb_shell.1 | 77500 | 5 | ひっくり返して雪の上を引けた背荷。 | grid=8x6 spd=-4 load=-19 fx=carry:5,plate:16,run:-3 4x5 kg=2.6
     @ crew=shioya
     dg_shioya_b1 | 塩籠の背負い | 塩籠 | dgb_creel | 2100 | 1 | にがりが抜けるよう、編み目が粗い。 | grid=4x3 spd=-3 fx=clot:11,fog:-7 3x2 kg=0.7
-    dg_shioya_b2 | 薪運びの背負い枠 | 薪枠 | dgb_frame | 6000 | 2 | 釜は一日で百束を食べる。 | grid=6x3 spd=-2 load=-2 fx=carry:4,hunger:-8 3x3 kg=1.5
+    dg_shioya_b2 | 薪運びの背負い枠 | 薪枠 | dgb_frame | 6000 | 2 | 釜は一日で百束を食べる。 | grid=6x3 spd=-2 load=-2 fx=carry:4,hunger:-10 3x3 kg=1.5
     dg_shioya_b3 | 塩蔵の段箱荷 | 塩蔵箱 | dgb_trunk.1 | 11200 | 3 | 箱の木が塩を吸い、虫も湿気も寄せない。 | grid=6x4 spd=-4 load=-5 fx=hunger:13,clot:13 3x3 kg=3.5
     dg_shioya_b4 | 塩屋の格子包み | 格子包み | dgb_cloth.1 | 26000 | 4 | 一包みで冬が越せた。 | grid=8x4 spd=-4 load=-11 fx=hunger:14,stam:12,quiet:-6 3x3 kg=1.6
     dg_shioya_b5 | 大塩俵の蓋かご | 大塩俵 | dgb_creel.1 | 8800 | 3 | 藁の底が荷の音を吸う。 | grid=5x4 spd=-5 load=-11 fx=clot:17,quiet:7,run:-1 3x2 kg=1.3
@@ -540,7 +540,7 @@ export default [
     dg_amimoto_b4 | 網干し竿の二段荷 | 網干し荷 | dgb_frame.1 | 19200 | 4 | 竿と網と昼飯。三つとも背に載る。 | grid=7x5 spd=-4 load=-8 fx=search:9,hunger:7,run:-3 4x4 kg=1.8
     dg_amimoto_b5 | 網元の染め包み | 染め包み | dgb_cloth | 4400 | 2 | 浜の者はこの包みに道をあける。 | grid=5x3 spd=-1 fx=carry:3,search:-6 3x3 kg=0.8
     @ crew=hikibune
-    dg_hikibune_b1 | 曳航索の背負い輪 | 曳航索 | dgb_coil | 1200 | 1 | これで千トンを引いた。荷など軽い。 | grid=4x2 spd=-1 fx=carry:3 2x2 kg=0.7
+    dg_hikibune_b1 | 曳航索の背負い輪 | 曳航索 | dgb_coil | 1200 | 1 | これで千トンを引いた。荷など軽い。 | grid=4x2 spd=-1 fx=carry:3,thirst:-11 2x2 kg=0.7
     dg_hikibune_b2 | 圧縮空気の大瓶荷 | 圧縮瓶荷 | dgb_tank | 3400 | 2 | 船底の穴をふくらませて塞ぐ瓶だった。 | grid=4x3 spd=-4 load=-23 fx=blast:19,quiet:-4 3x2 kg=1.3
     dg_hikibune_b3 | 船底道具の丸袋 | 船底袋 | dgb_dry | 11200 | 3 | 鉄の床に置いても鳴らない底革。 | grid=6x5 spd=-4 fx=metal:22,carry:-3 4x3 kg=2.7
     dg_hikibune_b4 | 錨運びの鉄枠荷 | 錨枠荷 | dgb_frame | 28500 | 4 | 枠だけで重い。載せる物はもっと重くていい。 | grid=7x5 spd=-5 load=-12 fx=carry:4,metal:17,run:-3 2x3 kg=3.8
@@ -571,7 +571,7 @@ export default [
     dg_tatara_b5 | 鋳鉄の貝板荷 | 貝板荷 | dgb_shell.1 | 55500 | 5 | 火に向ける背中を守る大きな板。 | grid=8x6 spd=-6 load=-14 fx=blast:28,res:4,run:-3 4x4 kg=5.3
     @ crew=ohashi
     dg_ohashi_b1 | 昼飯の格子布包み | 昼飯包み | dgb_cloth.1 | 1200 | 1 | 橋げたに腰かけて食べる飯が一番うまい。 | grid=4x2 fx=hunger:10 2x2 kg=0.55
-    dg_ohashi_b2 | ボルト運びの鉄底かご | 鉄底籠 | dgb_creel | 4500 | 2 | 底は鉄、縁は竹。揺れても落ちない。 | grid=4x4 spd=-2 fx=carry:3,quiet:-7 3x3 kg=1.6
+    dg_ohashi_b2 | ボルト運びの鉄底かご | 鉄底籠 | dgb_creel | 4500 | 2 | 底は鉄、縁は竹。揺れても落ちない。 | grid=4x4 spd=-2 fx=carry:3,quiet:-8 3x3 kg=1.6
     dg_ohashi_b3 | 足場板の二段子 | 足場子 | dgb_frame.1 | 13200 | 3 | 板と綱を一度に上げる枠。 | grid=5x5 spd=-3 fx=metal:21,carry:3,stam:-7 3x3 kg=3.1
     dg_ohashi_b4 | 橋守りの寝袋背のう | 橋守り嚢 | dgb_tall.1 | 21000 | 4 | 完成した後も、橋の上で寝起きした人の荷。 | grid=7x5 spd=-6 load=-10 fx=metal:25,plate:14,carry:-3 3x3 kg=3
     dg_ohashi_b5 | 吊り索の大輪荷 | 吊り索荷 | dgb_coil | 76500 | 5 | 橋をつった索の残り。輪が揺れを吸う。 | grid=8x5 spd=-1 load=-14 fx=carry:6,metal:26,toss:-7 4x4 kg=2
@@ -582,13 +582,13 @@ export default [
     dg_yomawari_b4 | 負傷者運びの背負子 | 負傷者子 | dgb_frame | 20500 | 4 | 人ひとりを背負える枠。自分が傷ついても歩ける。 | grid=6x5 spd=-4 load=-8 fx=grit:20,carry:3,search:-9 4x4 kg=3.6
     dg_yomawari_b5 | 夜道の灯し箱荷 | 灯し箱 | dgb_lamp | 8600 | 3 | 待つ人に見えるよう、大きな窓を付けた。 | grid=3x7 spd=-2 load=-10 fx=med:15,hunger:10,quiet:-6 3x3 kg=2.3
     @ crew=hatogoya
-    dg_hatogoya_b1 | 鳩籠の背負い | 鳩籠荷 | dgb_creel.1 | 850 | 1 | 放した後の帰り道は、とても軽い。 | grid=4x2 spd=-3 load=-1 fx=hear:7 2x2 kg=0.65
+    dg_hatogoya_b1 | 鳩籠の背負い | 鳩籠荷 | dgb_creel.1 | 850 | 1 | 放した後の帰り道は、とても軽い。 | grid=4x2 spd=-3 load=-1 fx=hear:7,thirst:11 2x2 kg=0.65
     dg_hatogoya_b2 | 巣房つきの背負い箱 | 巣房箱 | dgb_lamp | 5000 | 2 | 一羽ずつの部屋に一つずつ荷を入れる。 | grid=6x3 spd=-2 load=-1 fx=search:8,run:-2 3x3 kg=1.5
     dg_hatogoya_b3 | 藁と豆の大包み | 藁豆包み | dgb_cloth | 9100 | 3 | 巣の藁は腹に当てると暖かい。 | grid=5x4 spd=-5 load=-13 fx=hunger:14,learn:3 3x2 kg=1.1
     dg_hatogoya_b4 | 伝書局の封印鞄 | 封印鞄 | dgb_post.1 | 20500 | 4 | 封を破った者の名は帳面に残る。 | grid=5x6 spd=-3 load=-3 fx=learn:3,run:3,thirst:-7 4x4 kg=1.5
     dg_hatogoya_b5 | 海越え便の丸袋 | 海越え袋 | dgb_dry | 6000 | 2 | 舟で運ぶ鳩のための濡れない袋。 | grid=6x3 spd=-2 fx=hear:5,rain:12 3x3 kg=1.1
     @ crew=kurotan
-    dg_kurotan_b1 | 石炭の背負いかご | 石炭籠 | dgb_creel | 1150 | 1 | 二十貫入る。誰も軽いとは言わなかった。 | grid=3x3 spd=-3 fx=carry:2 2x2 kg=1.7
+    dg_kurotan_b1 | 石炭の背負いかご | 石炭籠 | dgb_creel | 1150 | 1 | 二十貫入る。誰も軽いとは言わなかった。 | grid=3x3 spd=-3 fx=carry:2,hunger:-11 2x2 kg=1.7
     dg_kurotan_b2 | 竪坑綱の大輪荷 | 竪坑綱荷 | dgb_coil | 5700 | 2 | 底まで届く長さの綱。輪の中が空いている。 | grid=6x3 spd=-3 load=-7 fx=search:8,stam:-5 3x2 kg=1.9
     dg_kurotan_b3 | 坑内泊まりの背のう | 坑内嚢 | dgb_tall.1 | 12100 | 3 | 二日出られないつもりで詰める。 | grid=5x5 spd=-5 load=-16 fx=hunger:10,first:20,run:-2 2x3 kg=3.6
     dg_kurotan_b4 | 鶴嘴番の二段荷 | 鶴嘴荷 | dgb_frame.1 | 27000 | 4 | 鶴嘴の柄が背骨になっている。 | grid=5x6 spd=-4 load=-12 fx=search:9,carry:4,stam:-8 2x3 kg=3.5
@@ -598,13 +598,13 @@ export default [
   ...table('aux', `
     @ crew=minasoko
     dg_minasoko_x1 | 鼻当てつき吸い口 | 吸い口 | dgx_tube | 2000 | 1 | 鼻をつまんで口で吸う。それだけで霧は楽になる。 | hear=-5 fog=+20 1x1 kg=0.14
-    dg_minasoko_x2 | 曲がり管の吸い筒 | 吸い筒 | dgx_tube.1 | 3600 | 2 | 管の先を高くして歩く。妙な姿だが、むせない。 | fog=+22 fx=stam:8,search:-7 1x1 kg=0.29
+    dg_minasoko_x2 | 曲がり管の吸い筒 | 吸い筒 | dgx_tube.1 | 3600 | 2 | 管の先を高くして歩く。妙な姿だが、むせない。 | fog=+22 fx=stam:8,search:-8 1x1 kg=0.29
     dg_minasoko_x3 | 牡蠣殻削りの水眼鏡 | 水眼鏡 | dgx_gog | 12900 | 3 | 水しぶきにも閃光にも曇らない厚い硝子。 | hear=-4 sight=+6 flash=+75 2x1 kg=0.24
     dg_minasoko_x4 | 両あご濾しの息面 | 両濾面 | dgx_mask.1 | 38000 | 4 | 炭を二つに分けた面。走っても息が続く。 | fog=+68 aim=-2 fx=stam:12,search:10 1x1 kg=0.41
     dg_minasoko_x5 | 深さ読みの腕計 | 深さ計 | dgx_wrist | 5000 | 2 | 針が振れる前に手を止める癖がつく。 | aim=+7 fx=search:-7,stam:9 1x1 kg=0.09
     @ crew=takaento
     dg_takaento_x1 | 熱れんがの革手 | 熱革手 | dgx_glove | 1500 | 1 | 熱い段もつかめる。指先の感覚は少し鈍い。 | fx=metal:19,search:-6 1x1 kg=0.16
-    dg_takaento_x2 | 灰除けの首巻き | 灰首巻 | dgx_scarf | 3600 | 2 | 鼻まで上げると世界が少し澄む。 | fog=+24 aim=-2 fx=stam:7 1x1 kg=0.19
+    dg_takaento_x2 | 灰除けの首巻き | 灰首巻 | dgx_scarf | 3600 | 2 | 鼻まで上げると世界が少し澄む。 | fog=+24 aim=-2 fx=stam:11 1x1 kg=0.19
     dg_takaento_x3 | 煙道のぞきの額灯 | 煙道灯 | dgx_lamp | 7400 | 3 | 暗い管の奥を照らす灯。手元がよく見える。 | aim=+5 fx=search:16,quiet:-6 1x1 kg=0.32
     dg_takaento_x4 | 頂上から呼ぶ伝声筒 | 伝声筒 | dgx_horn | 26000 | 4 | 耳に当てれば、下の足音が上がってくる。 | hear=+30 aim=+6 fx=toss:-8 1x1 kg=0.22
     dg_takaento_x5 | 一番登りの腕巻き | 一番腕 | dgx_band | 3600 | 2 | 最初に頂へ立った者がもらう。足の運びが違う。 | aim=+4 fx=run:4,still:-3 1x1 kg=0.12
@@ -653,7 +653,7 @@ export default [
     @ crew=todai
     dg_todai_x1 | 夜番の藍首巻き | 藍首巻 | dgx_scarf | 2500 | 1 | 端に灯の数だけ縫い目がある。 | sight=-2 fog=+18 fx=hunger:5 1x1 kg=0.19
     dg_todai_x2 | 灯台守の青庇 | 青庇 | dgx_visor | 4200 | 2 | 灯と海を見比べるための色。 | sight=+10 fx=stam:-6 2x1 kg=0.28
-    dg_todai_x3 | 油煙よけの口当て | 口当て | dgx_mask | 12800 | 3 | すすで黒くなるのは外側だけだ。 | fog=+31 aim=+3 fx=stam:8 1x1 kg=0.33
+    dg_todai_x3 | 油煙よけの口当て | 口当て | dgx_mask | 12800 | 3 | すすで黒くなるのは外側だけだ。 | fog=+31 aim=+3 fx=stam:10 1x1 kg=0.33
     dg_todai_x4 | 消えずの四角額灯 | 消えず灯 | dgx_lamp.1 | 34000 | 4 | 風の中で一度も消えなかった灯。 | sight=+19 fog=+24 fx=mist:-9,search:9 1x1 kg=0.2
     dg_todai_x5 | 霧見の黄硝子眼鏡 | 黄硝子 | dgx_gog | 86000 | 5 | 黄色い海に、船の影だけが黒い。 | sight=+22 fog=+27 flash=-16 aim=+7 2x1 kg=0.25
     @ crew=yubin

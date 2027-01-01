@@ -9,20 +9,20 @@ export default [
     dc_tag3 | 乗船番号四百七 | 四〇七 | dc_tag #b0683f #e4d8b8 *ship | 4800 | 3 | 最後の便に乗らなかった人の番号。だから運がいい。 | fx=first:23,run:-2 kg=0.04
     dc_tag4 | 立入禁止の小札 | 禁止札 | dc_tag.1 #434b4d #d9b64c *bolt | 31500 | 4 | 禁じられた扉ほど、なぜか早く開く。 | fx=pry:27,swap:12,quiet:-11 kg=0.04
     dc_tag5 | 一等乗務員の胸章 | 胸章 | dc_tag #c69a3f #7c2f28 *star4 | 18500 | 4 | 胸に付けると背筋が伸び、足もとがおろそかになる。 | fx=aim:8,hear:9,run:-3 kg=0.04
-    dc_plate1 | 名前のない認識票 | 無名票 | dc_plate #a9b1ae #31456b *wave | 1450 | 1 | 名前の所だけ、きれいに磨き減っている。 | fx=res:5,sight:-3 kg=0.04
+    dc_plate1 | 名前のない認識票 | 無名票 | dc_plate #a9b1ae #31456b *wave | 1450 | 1 | 名前の所だけ、きれいに磨き減っている。 | fx=res:3,toss:-10 kg=0.04
     dc_plate2 | 救護係の色分け票 | 救護票 | dc_plate #4f7a57 #e4d8b8 *heart | 2300 | 2 | 色は軽傷の緑。できればずっと緑でいたい。 | fx=clot:18,toss:-5 kg=0.04
     dc_plate3 | 二人分の認識票 | 二人票 | dc_plate.1 #a9b1ae #434b4d *heart | 10500 | 3 | 一枚は自分の物ではない。返す相手を探している。 | fx=grit:20,med:10,search:-9 kg=0.04
     dc_plate4 | 撃ち抜かれた認識票 | 穴票 | dc_plate #b0683f #2c3236 *skull | 26500 | 4 | 穴は一つ。持ち主はぴんぴんしている。 | fx=first:40,plate:15,aim:-7 kg=0.04
-    dc_plate5 | 隊長と副長の札 | 隊長札 | dc_plate.1 #434b4d #a8452f *shield | 55000 | 5 | 離れると二人とも負けた。一緒に下げておくこと。 | fx=plate:30,res:6,stam:-28 kg=0.04
+    dc_plate5 | 隊長と副長の札 | 隊長札 | dc_plate.1 #434b4d #a8452f *shield | 55000 | 5 | 離れると二人とも負けた。一緒に下げておくこと。 | fx=plate:35,res:4,stam:-28 kg=0.04
     dc_board1 | 漁協の木札 | 漁協札 | dc_board #8a6240 #e4d8b8 *fish | 670 | 1 | 市場に入れる札。魚の匂いで猫が寄る。 | fx=hunger:7,quiet:-4 kg=0.04
     dc_board2 | 山小屋の宿札 | 山宿札 | dc_board.1 #8a6240 #434b4d *mount | 2050 | 2 | 泊まった夜の数だけ焼き印がある。 | fx=stam:11,hear:-5 kg=0.04
     dc_board3 | 晴れ待ちの木札 | 晴れ札 | dc_board.1 #d9cfb4 #a8452f *sun | 2400 | 2 | 裏に「明日」とだけ書いてある。 | fx=sight:6,thirst:-5 kg=0.04
     dc_board4 | 時計塔の通行札 | 通行札 | dc_board #434b4d #c69a3f *gear | 12100 | 3 | 塔番に見せると、黙って脇の階段を指す。 | fx=way:47,quiet:9,carry:-3 kg=0.04
     dc_board5 | 火の用心の拍子札 | 火用心 | dc_board #5f4433 #c77a35 *flame | 20500 | 4 | 二枚で一組。鳴らすと皆が足もとを確かめた。 | fx=blast:29,clot:19,hear:-10 kg=0.04
     dc_letter1 | 恋文の切れ端 | 恋文 | dc_letter #b87a84 #31456b *bird | 380 | 1 | 「霧が」の後が破れている。 | fx=stam:7,still:-5 kg=0.01
-    dc_letter2 | ほどけない結び文 | 結び文 | dc_letter #e4d8b8 #a8452f *moon | 4600 | 3 | 中身はまだ読んでいない。読むと帰れない気がする。 | fx=res:6,learn:-4 kg=0.01
+    dc_letter2 | ほどけない結び文 | 結び文 | dc_letter #e4d8b8 #a8452f *moon | 4600 | 3 | 中身はまだ読んでいない。読むと帰れない気がする。 | fx=res:4,still:7,learn:-4 kg=0.01
     dc_letter3 | 出せなかった手紙 | 未投函 | dc_letter.1 #e4d8b8 #a8452f *heart | 12500 | 3 | 切手は貼ってある。帰ったら出す、と決めた。 | fx=grit:17,run:3,aim:-4 kg=0.01
-    dc_letter4 | 船長あての封書 | 船長宛 | dc_letter.1 #7fa3b8 #31456b *anchor | 14000 | 4 | 「沈んでから開けること」と表書きがある。 | fx=res:6,way:38,swap:-17 kg=0.01
+    dc_letter4 | 船長あての封書 | 船長宛 | dc_letter.1 #7fa3b8 #31456b *anchor | 14000 | 4 | 「沈んでから開けること」と表書きがある。 | fx=res:4,way:45,swap:-17 kg=0.01
     dc_letter5 | 黒封筒の招待状 | 黒封筒 | dc_letter.1 #2c3236 #c69a3f *crown | 105000 | 5 | 日付は今日。場所は霧の一番濃い所。 | fx=purse:7,mist:30,hear:-18 kg=0.01
     dc_beads1 | 桃の木の数玉 | 桃数玉 | dc_beads.1 #8a6240 #434b4d | 1100 | 1 | 迷ったら一つずつ数える。八つで落ち着く。 | fx=still:8,search:-7 kg=0.04
     dc_beads2 | 浜硝子の腕輪 | 浜硝子 | dc_beads #4f8a96 #e4d8b8 | 1700 | 2 | 波で角の取れた硝子だけを通した。 | fx=clot:14,run:-2 kg=0.04
@@ -45,14 +45,14 @@ export default [
     dc_chime2 | 教室の手鐘 | 手鐘 | dc_chime #a9b1ae #31456b | 1900 | 2 | 鳴ると誰もが席につく。大人でもそうだ。 | fx=learn:4,toss:-8 kg=0.18
     dc_chime3 | ひび割れた半鐘 | 半鐘 | dc_chime.1 #b0683f #434b4d | 6600 | 3 | 低い音しか出ない。火の回りが早い日にだけ鳴った。 | fx=blast:21,run:2,hear:-6 kg=0.18
     dc_chime4 | 出航三分前の鐘 | 三分前 | dc_chime.1 #c69a3f #a8452f | 15300 | 4 | この音を聞いて走らなかった者はいない。 | fx=run:5,stam:11,still:-11 kg=0.18
-    dc_chime5 | 沈んだ船の鐘 | 沈船鐘 | dc_chime #434b4d #e4d8b8 | 64500 | 5 | 嵐の前に一度だけ、水の底の音で鳴る。 | fx=rain:40,res:6,swap:-19 kg=0.18
+    dc_chime5 | 沈んだ船の鐘 | 沈船鐘 | dc_chime #434b4d #e4d8b8 | 64500 | 5 | 嵐の前に一度だけ、水の底の音で鳴る。 | fx=rain:40,res:4,swap:-15 kg=0.18
     dc_wind1 | 金魚の風鈴 | 金魚鈴 | dc_wind #7fa3b8 #a8452f *fish | 1000 | 1 | 風が止まると霧が来る。鳴っているうちに歩く。 | fx=rain:18,blast:-11 kg=0.04
     dc_wind2 | 軒先のびいどろ鈴 | 軒先鈴 | dc_wind.1 #4f7a57 #e4d8b8 | 1200 | 1 | 家はなくなったが、鈴は割れずに落ちていた。 | fx=plate:14,jam:-17 kg=0.04
     dc_wind3 | 水玉の風鈴 | 水玉鈴 | dc_wind.1 #31456b #d9b64c | 4400 | 2 | 雨粒の模様。雨の日によく鳴る。 | fx=rain:23,stam:7,hear:-4 kg=0.04
     dc_wind4 | 鉄の風鈴 | 鉄風鈴 | dc_wind #434b4d #c69a3f *moon | 7800 | 3 | 重くて滅多に鳴らない。鳴った日は遠くまで響く。 | fx=metal:25,rain:16,toss:-9 kg=0.04
     dc_whistle1 | 主審の笛 | 主審笛 | dc_whistle #a8452f #a9b1ae | 2000 | 2 | 吹けば両方が止まる。止まらない相手もいる。 | fx=swap:9,stam:-5 kg=0.04
     dc_whistle2 | 竹の呼子 | 呼子 | dc_whistle.1 #8a6240 #e4d8b8 | 2400 | 2 | 鳥の声に似せてある。鳥は来なかった。 | fx=hear:9,hunger:-5 kg=0.04
-    dc_whistle3 | 救命具に付いていた笛 | 救命笛 | dc_whistle #a9b1ae #3f6288 | 5200 | 2 | 吹いた跡がない。使わずに済んだ、いい笛だ。 | fx=res:6,first:19,carry:-2 kg=0.04
+    dc_whistle3 | 救命具に付いていた笛 | 救命笛 | dc_whistle #a9b1ae #3f6288 | 5200 | 2 | 吹いた跡がない。使わずに済んだ、いい笛だ。 | fx=res:4,first:22,carry:-2 kg=0.04
     dc_whistle4 | 港湾警備の号笛 | 警備笛 | dc_whistle #434b4d #c69a3f | 12300 | 3 | 短く二回で「下がれ」。体が先に動く。 | fx=run:4,first:20,aim:-4 kg=0.04
     dc_whistle5 | 骨の細笛 | 骨細笛 | dc_whistle.1 #d9cfb4 #434b4d | 15500 | 4 | 音は出ない。犬と、霧の中の何かだけが振り向く。 | fx=hear:12,mist:19,quiet:-14 kg=0.04
     dc_shell1 | 帆立の殻守り | 帆立 | dc_shell #e4d8b8 #b87a84 | 790 | 1 | 潮干狩りで最初に見つけた一枚。 | fx=thirst:7,blast:-6 kg=0.04
@@ -66,7 +66,7 @@ export default [
     dc_conch4 | 法螺吹きの貝 | 法螺貝 | dc_conch.1 #b0683f #e4d8b8 | 17000 | 4 | 嘘を言うと鳴る、という嘘をつくための貝。 | fx=toss:15,blast:17,learn:-4 kg=0.12
     dc_conch5 | 黒潮の巻貝 | 黒潮貝 | dc_conch #2c3236 #6fa088 | 115000 | 5 | 潮の向きが変わる前に、中の音が先に変わる。 | fx=hear:18,fog:27,med:-24 kg=0.12
     dc_urchin1 | 花の模様のうに殻 | 花うに | dc_urchin #d9cfb4 #8a6240 | 450 | 1 | 棘はみな落ちて、模様だけが残った。 | fx=clot:13,search:-7 kg=0.04
-    dc_urchin2 | 紫うにの殻 | 紫うに | dc_urchin.1 #6b5580 #e4d8b8 | 7100 | 3 | 棘の跡が点になっている。数えると眠くなる。 | fx=res:5,jam:23,swap:-9 kg=0.04
+    dc_urchin2 | 紫うにの殻 | 紫うに | dc_urchin.1 #6b5580 #e4d8b8 | 7100 | 3 | 棘の跡が点になっている。数えると眠くなる。 | fx=res:4,jam:27,swap:-9 kg=0.04
     dc_urchin3 | 海の銀貨 | 海銀貨 | dc_urchin #4f8a96 #c69a3f | 5800 | 3 | 浜ではこれでもなじみの店なら一杯飲めた。 | fx=purse:3,thirst:11,stam:-12 kg=0.04
     dc_urchin4 | 棘の痕の守り | 棘守り | dc_urchin.1 #a8452f #d9b64c | 17300 | 4 | 刺された痕を丸く縫い取ったような殻。 | fx=plate:20,clot:18,run:-3 kg=0.04
     dc_star1 | 五つ腕のひとで | ひとで | dc_star #c77a35 #e4d8b8 | 370 | 1 | 腕をなくしても生えてくる。見習いたい。 | fx=clot:11,aim:-4 kg=0.04
@@ -81,14 +81,14 @@ export default [
     dc_stone1 | 縞の入った浜石 | 縞石 | dc_stone.1 #4f8a96 #e4d8b8 | 880 | 1 | 縞が途切れず一周している石は縁起がいい。 | fx=first:20,thirst:-7 kg=0.16
     dc_stone2 | 穴あき石 | 穴石 | dc_stone #7d8684 #a8452f | 1750 | 2 | 穴からのぞくと、霧の中の人影が逆さに見える。 | fx=sight:4,carry:-3 kg=0.16
     dc_stone3 | 川底の黒石 | 黒石 | dc_stone #434b4d #7fa3b8 | 1800 | 2 | 握っていると手のひらの温度で少し軽くなる。 | fx=still:6,stam:-6 kg=0.16
-    dc_stone4 | 地層の赤石 | 赤石 | dc_stone.1 #a8452f #d9cfb4 | 12100 | 3 | 一筋が千年。急いでも仕方がないと思えてくる。 | fx=res:6,still:8,swap:-9 kg=0.16
+    dc_stone4 | 地層の赤石 | 赤石 | dc_stone.1 #a8452f #d9cfb4 | 12100 | 3 | 一筋が千年。急いでも仕方がないと思えてくる。 | fx=res:4,still:9,swap:-9 kg=0.16
     dc_stone5 | 青い穴石 | 青穴石 | dc_stone #6fa088 #c69a3f | 31500 | 4 | 水に沈めると、穴から泡がひとつ必ず上がる。 | fx=fog:28,stam:12,blast:-22 kg=0.16
     dc_bottle1 | 浜の砂の小瓶 | 砂小瓶 | dc_bottle #4f8a96 #e4d8b8 | 1650 | 1 | 封鎖の前の浜。歩くたびにさらさら鳴る。 | fx=thirst:13,quiet:-6 kg=0.15
     dc_bottle2 | 二色砂の小瓶 | 二色瓶 | dc_bottle.1 #a8452f #d9b64c | 4100 | 2 | 振っても混ざらない。仲の悪い砂だ。 | fx=swap:13,search:8,hear:-6 kg=0.15
     dc_bottle3 | 鉄くずの小瓶 | 鉄小瓶 | dc_bottle #434b4d #a9b1ae | 7700 | 3 | 撃たれて出てきた破片を捨てずに入れている。 | fx=clot:21,plate:11,carry:-3 kg=0.15
     dc_bottle4 | 星砂の小瓶 | 星砂瓶 | dc_bottle #c69a3f #a8452f | 9400 | 3 | 一粒ずつが小さな星の形。数えた人はいない。 | fx=learn:5,search:10,run:-3 kg=0.15
     dc_bottle5 | 霧を詰めた小瓶 | 霧小瓶 | dc_bottle.1 #31456b #7fa3b8 | 38000 | 4 | ふたを開けると薄くなる。閉めると、また濃い。 | fx=mist:31,fog:19,sight:-6 kg=0.15
-    dc_bottle6 | 燃え残りの灰瓶 | 灰小瓶 | dc_bottle.1 #2c3236 #c77a35 | 45500 | 5 | 帰れなかった家の灰。軽いのに、いちばん重い。 | fx=res:6,grit:26,carry:-9 kg=0.15
+    dc_bottle6 | 燃え残りの灰瓶 | 灰小瓶 | dc_bottle.1 #2c3236 #c77a35 | 45500 | 5 | 帰れなかった家の灰。軽いのに、いちばん重い。 | fx=res:4,grit:31,carry:-9 kg=0.15
     dc_fish1 | 木彫りの鰹 | 木鰹 | dc_fish #8a6240 #a8452f | 760 | 1 | 削ればだしが出そうな艶をしている。 | fx=hunger:10,toss:-7 kg=0.04
     dc_fish2 | 子どもの彫った魚 | 子彫魚 | dc_fish #7fa3b8 #31456b | 4800 | 2 | ひれが一枚多い。よく泳ぐそうだ。 | fx=stam:13,thirst:11,still:-6 kg=0.04
     dc_fish3 | 縞鯛の彫り物 | 縞鯛 | dc_fish.1 #c77a35 #2c3236 | 13000 | 3 | 縞の数だけ荒波を越えた船に付いていた。 | fx=rain:26,run:3,carry:-3 kg=0.04
@@ -130,12 +130,12 @@ export default [
     dc_mask2 | 泣き笑いの面 | 泣き笑い | dc_mask #a9b1ae #7fa3b8 | 2400 | 2 | 角度で顔が変わる。今日は笑っている。 | fx=res:4,stam:8,aim:-4 kg=0.04
     dc_mask3 | 赤鬼の小面 | 赤鬼 | dc_mask.1 #a8452f #c69a3f | 7000 | 3 | 腹を立てた顔のまま三百年。疲れを知らない。 | fx=grit:16,aim:5,hear:-7 kg=0.04
     dc_mask4 | 青鬼の小面 | 青鬼 | dc_mask.1 #3f6288 #d9cfb4 | 14200 | 3 | 赤いのより少し気が長い。 | fx=still:12,aim:5,stam:-8 kg=0.04
-    dc_mask5 | 夜の笑い面 | 夜笑い | dc_mask #2c3236 #c69a3f | 48500 | 5 | 暗がりでは、笑っているのは面だけになる。 | fx=mist:32,res:6,learn:-9 kg=0.04
-    dc_mask6 | 角の折れた白鬼 | 白鬼 | dc_mask.1 #e4d8b8 #31456b | 61500 | 5 | 折れた角は自分で埋めたという。 | fx=aim:13,res:6,blast:-34 kg=0.04
+    dc_mask5 | 夜の笑い面 | 夜笑い | dc_mask #2c3236 #c69a3f | 48500 | 5 | 暗がりでは、笑っているのは面だけになる。 | fx=mist:38,res:4,learn:-9 kg=0.04
+    dc_mask6 | 角の折れた白鬼 | 白鬼 | dc_mask.1 #e4d8b8 #31456b | 61500 | 5 | 折れた角は自分で埋めたという。 | fx=aim:15,res:4,blast:-34 kg=0.04
     dc_key1 | 雨戸の銅鍵 | 雨戸鍵 | dc_key #b0683f #7fa3b8 | 610 | 1 | 嵐の前に一度だけ使う鍵。 | fx=rain:16,search:-7 kg=0.04
     dc_key2 | 楽屋の鍵 | 楽屋鍵 | dc_key #c69a3f #8a6240 | 2050 | 2 | 回すと、まだ化粧の匂いがするそうだ。 | fx=pry:15,quiet:-6 kg=0.04
     dc_key3 | 合わない鍵 | 合わぬ鍵 | dc_key.1 #a9b1ae #6fa088 | 4100 | 2 | どの扉にも合わない。だから盗まれない。 | fx=purse:3,pry:13,toss:-7 kg=0.04
-    dc_key4 | 牢の大鍵 | 牢の鍵 | dc_key.1 #434b4d #a8452f | 22500 | 4 | 開ける側で持つのと、中で持つのでは重さが違う。 | fx=pry:27,res:5,hear:-11 kg=0.04
+    dc_key4 | 牢の大鍵 | 牢の鍵 | dc_key.1 #434b4d #a8452f | 22500 | 4 | 開ける側で持つのと、中で持つのでは重さが違う。 | fx=pry:32,res:4,hear:-11 kg=0.04
     dc_key5 | 霧の門の鍵 | 霧門鍵 | dc_key #2c3236 #c69a3f | 74000 | 5 | 門はどこにもない。鍵の方が先に見つかった。 | fx=way:77,fog:21,still:-16 kg=0.04
     dc_lock1 | 日記帳の小錠 | 日記錠 | dc_lock #a9b1ae #a8452f *star4 | 540 | 1 | 鍵はなくした。だから自分でも読めない。 | fx=learn:3,stam:-8 kg=0.14
     dc_lock2 | 開いたままの錠 | 開き錠 | dc_lock.1 #434b4d #a9b1ae | 2650 | 2 | 閉め忘れではない。閉まらないのだ。 | fx=run:2,pry:13,plate:-9 kg=0.14
@@ -182,7 +182,7 @@ export default [
     dc_braid2 | 草のつるの腕輪 | つる腕輪 | dc_braid.1 #4f7a57 #d9b64c | 1950 | 1 | 編んだばかりの匂いがする。もうじき枯れる。 | fx=med:13,still:-3 kg=0.02
     dc_braid3 | 漁師の藍組み紐 | 藍組紐 | dc_braid #31456b #7fa3b8 | 4400 | 2 | 濡れると締まり、乾くとゆるむ。 | fx=clot:20,rain:17,sight:-4 kg=0.02
     dc_braid4 | 勝ち組の金糸紐 | 金糸紐 | dc_braid #c69a3f #7c2f28 | 8100 | 3 | 勝った側が敗けた側に渡した紐。 | fx=aim:9,run:2,res:-5 kg=0.02
-    dc_braid5 | 髪を編みこんだ紐 | 髪編紐 | dc_braid.1 #2c3236 #a8452f | 15100 | 4 | 誰の髪かは聞かないことにしている。 | fx=res:6,med:15,hunger:-16 kg=0.02
+    dc_braid5 | 髪を編みこんだ紐 | 髪編紐 | dc_braid.1 #2c3236 #a8452f | 15100 | 4 | 誰の髪かは聞かないことにしている。 | fx=res:4,med:18,hunger:-16 kg=0.02
     dc_pouch1 | 朱色の守り袋 | 朱守り袋 | dc_pouch #a8452f #c69a3f *star4 | 990 | 1 | 中を見てはいけない。見た者は「米だった」と言う。 | fx=hunger:12,hear:-6 kg=0.04
     dc_pouch2 | 水難よけの袋 | 水難袋 | dc_pouch.1 #31456b #e4d8b8 *drop | 3100 | 2 | 濡れても中だけは乾いている。 | fx=rain:18,thirst:10,quiet:-8 kg=0.04
     dc_pouch3 | 忘れ物の守り袋 | 忘れ袋 | dc_pouch #2c3236 #7fa3b8 *moon | 1700 | 2 | 持ち主の名は縫い取られ、ほどかれている。 | fx=mist:12,learn:-3 kg=0.04
@@ -234,7 +234,7 @@ export default [
     dc_leaf1 | 押し葉の栞 | 押し葉 | dc_leaf #4f7a57 #8a6240 | 1150 | 1 | 本の百三十頁に挟まっていた。続きは読めない。 | fx=learn:4,quiet:-7 kg=0.01
     dc_leaf2 | 四つ葉の押し守り | 四つ葉 | dc_leaf.1 #4f7a57 #d9b64c | 4500 | 2 | 探している間は見つからなかった。 | fx=purse:3,first:21,hunger:-8 kg=0.01
     dc_leaf3 | 霜の付いた紅葉 | 霜紅葉 | dc_leaf #a8452f #c69a3f | 3000 | 2 | 冬の最初の朝の色をそのまま固めた。 | fx=thirst:12,res:3,blast:-12 kg=0.01
-    dc_leaf4 | 錫の四つ葉 | 錫四つ葉 | dc_leaf.1 #a9b1ae #6fa088 | 9700 | 3 | 本物は枯れる。だから写しを作って本物は植えた。 | fx=res:6,stam:12,toss:-9 kg=0.01
+    dc_leaf4 | 錫の四つ葉 | 錫四つ葉 | dc_leaf.1 #a9b1ae #6fa088 | 9700 | 3 | 本物は枯れる。だから写しを作って本物は植えた。 | fx=res:4,stam:14,toss:-9 kg=0.01
     dc_acorn1 | 拾いたてのどんぐり | どんぐり | dc_acorn #8a6240 #5f4433 | 570 | 1 | 植えれば木になる。今はポケットの中で眠る。 | fx=hunger:10,still:-6 kg=0.04
     dc_acorn2 | 双子のくるみ守り | くるみ | dc_acorn.1 #8a6240 #e4d8b8 | 3600 | 2 | 割らずに振って音を聞く。腹の足しにはならない。 | fx=plate:16,hunger:8,swap:-10 kg=0.04
     dc_acorn3 | 渋柿の種 | 渋柿種 | dc_acorn.1 #7c2f28 #8a6240 | 7300 | 3 | 渋が抜けるのを待てる人だけに甘い。 | fx=still:8,hunger:10,run:-2 kg=0.04
