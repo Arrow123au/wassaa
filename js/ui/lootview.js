@@ -10,6 +10,7 @@ import { def, issuedName, itemSize, itemValue, magOf } from '../game/itemutil.js
 import { isGear, wornLike } from './invcard.js';
 import { GridView, SCALE_X, cellBar, fmtN, gridSig, gunMarks, h, setIcon, svg } from './invgrid.js';
 import { better, cellsOf, isValuable, perCell, rarOf, sortItems } from './invlist.js';
+import { piercing } from '../game/gunscore.js';
 import { factLine, gunsFor, usesOf } from './itemfacts.js';
 
 const GAP = 6, HEAD = 20;
@@ -93,7 +94,7 @@ function strength(s, it, d) {
     case 'rig': case 'backpack': return { main: room(d) + 'マス', sub: mine(x => room(x) + 'マス'), more: d.tier ? 'クラス' + d.tier : '', mark: free ? 1 : mark };
     case 'aux': return { main: facts(d)[0] || '補助装備', sub: worn ? 'いま ' + w.short : 'いまは無し', mark: free ? 1 : mark };
   }
-  if (d.type === 'ammo') return { main: '貫通 ' + d.pen, sub: it.issued ? '支給品' : '威力 ' + (d.pellets > 1 ? d.dmg + '×' + d.pellets : d.dmg), mark: 0 };
+  if (d.type === 'ammo') return { main: '貫通 ' + d.pen, long: piercing(d) ? '防具' + piercing(d) + 'まで抜く' : '防具に弱い', sub: it.issued ? '支給品' : '威力 ' + (d.pellets > 1 ? d.dmg + '×' + d.pellets : d.dmg), mark: 0 };
   const f = facts(d), left = d.uses > 1 ? '残り' + (it.q ?? d.uses) + '回' : '';
   return { main: f[0] || '', sub: left || f[1] || '', mark: 0 };
 }
@@ -345,7 +346,9 @@ export class LootView extends GridView {
     const need = widthOf(f.main, 11.5) + (f.fit ? 22 : 4);
     if (first && need + worth > left) first = f.fit ? tag(['fit', '']) : '';
     if (first) left -= first.includes(esc(f.main)) ? need : 20;
-    const [shown, px2] = this.choose(tags, left, worth), say = gear ? '' : d.uses > 1 && f.sub ? f.sub : f.main;
+    const [shown, px2] = this.choose(tags, left, worth);
+    let say = gear ? '' : d.uses > 1 && f.sub ? f.sub : f.main;
+    if (f.long && widthOf(f.long, 11.5) + worth + 6 <= px2) say = f.long;      // what a round does to plates says more than its figure
     return '<b class="il-n" style="font-size:' + px + 'px">' + name + '</b><span class="il-l">' + (n ? '<b class="il-q">' + n + '</b>' : '') + first + arrow(f) + shown.map(tag).join('') +
       (say && widthOf(say, 11.5) + worth + 6 <= px2 ? '<span class="il-s">' + esc(say) + '</span>' : '') + price(it, px2, true) + '</span>';
   }
