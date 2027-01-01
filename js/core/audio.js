@@ -21,7 +21,7 @@
 import { clamp, makeRng } from './util.js';
 import {
   CORE_BANKS, CUE_NAMES, SHOT_SETS, bankInfo, bankReady, clip, cueFor, cueOf, cueReady, dropBank, familyOf, loadBank, loadBanks, loadCue, pickVariant, setOf,
-  healSoundOf, itemSoundOf, soundSetOf, standIn,
+  gunSound, healSoundOf, itemSoundOf, soundSetOf, isVoiced, standIn, voiced, voicedCount, voiceFor,
 } from './samples.js';
 import { TUNES, HUB_TUNES, loadTape, openTape, createPlayer } from './music.js';
 
@@ -33,7 +33,7 @@ const hasOwn = (o, key) => typeof key === 'string' && Object.prototype.hasOwnPro
 
 /** Max concurrent sfx/ui voices (ambient beds and heartbeat are not counted). */
 export const MAX_VOICES = 32;
-export { CUE_NAMES, SHOT_SETS, healSoundOf, itemSoundOf, loadBanks, loadCue, soundSetOf };
+export { CUE_NAMES, SHOT_SETS, gunSound, healSoundOf, itemSoundOf, loadBanks, loadCue, soundSetOf, voiceFor };
 export const WCLASSES = ['pistol', 'smg', 'shotgun', 'rifle', 'dmr'];
 export const SURFACES = ['grass', 'asphalt', 'concrete', 'gravel', 'indoor', 'metal', 'water'];
 export const STEP_MODES = ['sneak', 'walk', 'sprint'];
@@ -1228,6 +1228,8 @@ const AMB_CFG = {
 const BURST = 0.25;
 /** Level of the rain in the open: as loud as the bed of the harbour (tools/audiotest.html measures both). */
 const RAIN_GAIN = 0.13;
+/** What the hands do with a gun: it sounds as heavy as the gun is. */
+const HAND_WORK = new Set(['dry', 'swap', 'jam', 'unjam', 'reload']);
 const sstep = (x, a, b) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
 const GROUND = { grass: 'soft', gravel: 'soft', water: '', metal: 'metal' };
 /** Final ceiling: straight up to 0.8, then rounded, never above 0.98. Catches what the limiter lets through. */
@@ -1315,6 +1317,9 @@ class Engine {
     this.ground = 'concrete';   // what the player last stepped on: brass falls on it
     this.tails = new Map();     // reflections per gun: { t, slot, id }
     this.bodies = new Map();    // last round of each gun: { t, v: [[slot, id], …] }
+    this.warm = '';             // the voice that was made ready for the player
+    this.heard = new Set();     // voices (and layers) that are ready or on the list
+    this.todo = [];             // buffers of voices still to be made: [voice, layer, variant]
     this.loops = new Map();     // key → running loop
     this.Q = { gain: 0, fc: 0, pan: 0, u: 0, d: 0, own: true };
     this.stats = { played: 0, dropped: 0, stolen: 0, culled: 0, maxVoices: 0, beats: 0 };
@@ -1474,7 +1479,10 @@ class Engine {
       name = q[0];
       if (q[1]) o = Object.assign({}, o, q[1]);
     }
-    if (name === 'shot' && o.sup) o = Object.assign({}, o, { vol: (Number.isFinite(o.vol) ? o.vol : 1) * 0.5 });
+    if (name === 'shot') { // one of the five guns of the synthesis, tuned to the caliber and the silencer of this one
+      const q = voiceFor(o).syn;
+      o = Object.assign({}, o, { wclass: q.wclass, rate: (o.rate > 0 ? o.rate : 1) * q.rate, vol: (Number.isFinite(o.vol) ? clamp(o.vol, 0, 4) : 1) * q.vol });
+    }
     const S = SOUNDS[name];
     const now = ctx.currentTime, P = this.P;
     const t = Number.isFinite(o.when) && o.when > now ? o.when : now;
@@ -1561,16 +1569,19 @@ class Engine {
     return true;
   }
 
-  /** Start one variant of a cue. Place and level come from this.Q; mul: extra gain. @returns the voice slot, or null */
-  _cue(name, t, mul, F, bus, rate = 1) {
+  /**
+   * Start one variant of a cue. Place and level come from this.Q; mul: extra gain. V, layer: the voice of a gun and which of its
+   * buffers, in place of the plain recording (gunvoice.js; they are made at their level). @returns the voice slot, or null
+   */
+  _cue(name, t, mul, F, bus, rate = 1, V = null, layer = '') {
     const cue = cueOf(name), Q = this.Q, ctx = this.ctx;
     if (!cue || !bankReady(cue.bank)) return null;
-    const g = Q.gain * mul * cue.gain * F.mix * (1 + (this.rng() * 2 - 1) * F.vj);
+    const g = Q.gain * mul * (V ? 1 : cue.gain) * F.mix * (1 + (this.rng() * 2 - 1) * F.vj);
     if (!(g >= 0.0008)) { this.stats.culled++; return null; }
-    const loud = g * (F.group === 'ui' || F.group === 'sting' ? 4 : 1);
+    const loud = g * (F.group === 'ui' || F.group === 'sting' || F.group === 'wonder' ? 4 : 1);
     const slot = this._slot(t, loud, F.group, F.cap);
     if (!slot) { this.stats.dropped++; return null; }
-    const buf = clip(ctx, cue, pickVariant(cue, this.rng, this.lastVar));
+    const buf = V ? voiced(ctx, V, layer, this._variant(V, layer)) : clip(ctx, cue, pickVariant(cue, this.rng, this.lastVar));
     if (!buf) return null;
     const k = this.kit, vg = ctx.createGain(), src = ctx.createBufferSource();
     vg.gain.value = g;
@@ -1605,7 +1616,7 @@ class Engine {
     let c = cueFor(name, o, this.P);
     if (!c || !cueReady(c)) return null;
     const own = !Number.isFinite(o.x), F = familyOf(c), cue = cueOf(c);
-    const rate = o.rate > 0 ? clamp(o.rate, 0.25, 4) : 1;
+    const rate = (o.rate > 0 ? clamp(o.rate, 0.25, 4) : 1) * (o.gun && HAND_WORK.has(c.split('.')[0]) ? voiceFor(o).hand : 1); // a heavy gun is worked with a lower sound
     if (name === 'step' && own) this.ground = this.P.surface;
     if (name === 'whiz' && !o.heavy && this.rng() < 0.35 && cueReady('crack')) c = 'crack'; // some rounds snap, some hiss
     if (cue.bus !== 'sfx') { this.Q.gain = Number.isFinite(o.vol) ? clamp(o.vol, 0, 4) : 1; this.Q.fc = this.Q.pan = this.Q.u = this.Q.d = 0; this.Q.own = true; } else if (!this._place(o, F)) return false;
@@ -1614,11 +1625,13 @@ class Engine {
     if (name === 'reload_done' && o.time > 0) c = c.replace(/in$/, 'bolt'); // the magazine went in on the way
     const v = this._cue(c, t, 1, F, bus, rate);
     if (!v) return false;
+    if (name === 'swap' && own && o.gun) { const V = voiceFor(o); this._warm(V, V.sup ? 'sup' : 'near', true); }   // the gun that is being drawn
     if (name === 'survive' || name === 'kia' || name === 'mia') this.stinger = v.end;
     if (F.group === 'heal' && o.time > 0) this._heal(c, v.end, t + clamp(o.time, 0.5, 20), F, bus, rate);
     if (name === 'reload' && o.time > 0) this._reload(c.slice(0, -4), t, clamp(o.time, 0.6, 10), F, rate);
     if (name === 'reload_done' && !(o.time > 0)) this._cue(c.replace(/in$/, 'bolt'), t + 0.2, 0.9, F, bus, rate);
     if (name === 'step' && own && this.P.mode === 'sprint' && this.rng() < 0.5) this._cue('cloth', t + 0.05, 1, familyOf('cloth'), bus);
+    if (F.group === 'wonder' && c !== 'charm') this._duck(t, 0.5, Math.max(0.12, v.end - t - 1.2));   // the music makes room
     if (c.startsWith('explode.') || c === 'flashbang') this._duck(t, 1 - 0.7 * Math.min(1, this.Q.gain));
     return true;
   }
@@ -1656,22 +1669,22 @@ class Engine {
   }
 
   _shot(o, t) {
-    const set = setOf(o), S = SHOT_SETS[set], F = familyOf('shot'), Q = this.Q, r = this.rng;
-    const own = !Number.isFinite(o.x) || !Number.isFinite(o.y), sup = !!o.sup, n = 'shot.' + set;
-    if (!this._place(o, F, S.range * (sup ? 0.4 : 1))) return false;
+    const V = voiceFor(o), S = SHOT_SETS[V.set], F = familyOf('shot'), Q = this.Q, r = this.rng;
+    const own = !Number.isFinite(o.x) || !Number.isFinite(o.y), sup = V.sup, n = 'shot.' + V.a;
+    if (!this._place(o, F, V.range)) return false;
     const rate = o.rate > 0 ? clamp(o.rate, 0.25, 4) : 1, d = Q.d, bus = this.gunIn, level = Q.gain;
     let v = null;
     const key = own ? 'me' : Math.round(o.x / 160) + ',' + Math.round(o.y / 160), B0 = this.bodies.get(key), now = [];
-    if (B0 && t >= B0.t && t - B0.t < BURST) for (const [s, id] of B0.v) if (s.id === id && s.busy && s.end > t) this._kill(s, t + 0.004, 0.08); // rounds of a burst stay apart
-    const layer = (c, w) => { const s = this._cue(c, t, w, F, bus, rate); if (s) { v = s; now.push([s, s.id]); } };
-    if (sup) layer(n + '.sup', 1);
+    if (B0 && t >= B0.t && t - B0.t < BURST) for (const [s, id] of B0.v) if (s.id === id && s.busy && s.end > t) this._kill(s, t + 0.004, V.fade); // rounds of a burst stay apart
+    const layer = (c, w) => { const s = this._cue(n + '.' + c, t, w, F, bus, rate, V, c); if (s) { v = s; now.push([s, s.id]); this._warm(V, c, own); } };
+    if (sup) layer('sup', 1);
     else {
       // Equal power between the recordings made next to the gun, down the range and far away.
       const far = bankReady('far'), a = far ? sstep(d, 220, 560) * Math.PI / 2 : 0, b = far ? sstep(d, 720, 1250) * Math.PI / 2 : 0;
       const wn = Math.cos(a), wm = Math.sin(a) * Math.cos(b), wf = Math.sin(b);
-      if (wn > 0.12) layer(n + '.near', wn);
-      if (wm > 0.12) layer(n + '.mid', wm);
-      if (wf > 0.12) layer(n + '.far', wf);
+      if (wn > 0.12) layer('near', wn);
+      if (wm > 0.12) layer('mid', wm);
+      if (wf > 0.12) layer('far', wf);
     }
     if (!v) return false;
     this.bodies.delete(key);
@@ -1679,30 +1692,74 @@ class Engine {
     if (this.bodies.size > 12) this.bodies.delete(this.bodies.keys().next().value);
     if (!sup && level > 0.3) this._duck(t, 1 - 0.55 * Math.min(1, level));
     const indoor = o.indoor === undefined ? this.indoor : !!o.indoor;
-    if (d < 1000) this._tail(key, set, S, o, t, sup, indoor, rate);
+    if (d < 1000) this._tail(key, V, o, t, sup, indoor, rate);
     if (d < 240) {
-      const M = familyOf('mech'), c = 'mech.' + S.cls;
+      const M = familyOf('mech'), c = 'mech.' + S.cls, mr = rate * V.mech[0];
       if (cueOf(c) && this._place(o, M)) {
-        if (S.mech) this._cue(c, t + S.mech, 1.3, M, this.sfxIn, rate);
-        else if (sup || r() < 0.5) this._cue(c, t + 0.03, sup ? 1.8 : 1, M, this.sfxIn, rate);
+        if (S.mech) this._cue(c, t + S.mech, 1.3 * V.mech[1], M, this.sfxIn, mr);
+        else if (sup || r() < 0.5) this._cue(c, t + 0.03, (sup ? 1.8 : 1) * V.mech[1], M, this.sfxIn, mr);
       }
       const G = hasOwn(GROUND, this.ground) ? GROUND[this.ground] : 'concrete', B = familyOf('case');
       if (S.cls !== 'revolver' && G && r() < 0.7 && this._place(o, B)) {
-        this._cue(S.cls === 'shotgun' && G !== 'soft' ? 'casehull' : 'case.' + G, t + (S.mech ? S.mech + 0.3 : 0.36) + r() * 0.16, 1, B, this.sfxIn, S.cls === 'pistol' || S.cls === 'smg' ? 1.1 : S.cls === 'sniper' ? 0.8 : 1);
+        this._cue(S.cls === 'shotgun' && G !== 'soft' ? 'casehull' : 'case.' + G, t + (S.mech ? S.mech + 0.3 : 0.36) + r() * 0.16, 1, B, this.sfxIn, V.brass);
       }
     }
     return true;
   }
 
+  /** The variants of a gun's voice are made one at a time between two frames, those of the player's gun first: at most the first shot of a gun waits for one. */
+  _warm(V, layer, own) {
+    if (this.offline) return;
+    if (own ? this.warm === V.key : this.heard.has(V.key + layer)) return;
+    if (own) this.warm = V.key;
+    if (this.heard.size > 160) this.heard.clear();
+    this.heard.add(V.key + layer);
+    for (let i = 0, n = voicedCount(V, layer); i < n; i++) if (!isVoiced(V, layer, i)) this._later(V, layer, i, own);
+  }
+
+  _later(V, layer, i, first) {
+    const q = this.todo;
+    if (first) q.unshift([V, layer, i]); else if (q.length < 60) q.push([V, layer, i]); else return;
+    if (q.length > 1) return;    // the timer runs
+    const next = () => {
+      const w = q[0];
+      try { voiced(this.ctx, w[0], w[1], w[2]); } catch (e) { warn(e); }
+      q.splice(q.indexOf(w), 1);
+      if (q.length) setTimeout(next, 30);
+    };
+    setTimeout(next, 30);
+  }
+
+  /** Somebody with this gun is near (d: px; below 0 it is the player's own): one variant of what will be heard of him is made in time. */
+  expect(o, d) {
+    if (this.offline || !this.samples || !bankReady('guns')) return;
+    const V = voiceFor(o);
+    if (d < 0) { this._warm(V, V.sup ? 'sup' : 'near', true); return; }
+    for (const layer of V.sup ? ['sup'] : d < 220 ? ['near'] : d < 560 ? ['near', 'mid'] : ['mid']) {
+      if (layer === 'mid' && !bankReady('far')) continue;
+      let any = false;
+      for (let i = voicedCount(V, layer) - 1; i >= 0 && !any; i--) any = isVoiced(V, layer, i);
+      if (!any && !this.todo.some((w) => w[0].key === V.key && w[1] === layer)) this._later(V, layer, 0);
+    }
+  }
+
+  /** Variant of a voice for this shot: one that is ready, if there is one. */
+  _variant(V, layer) {
+    const c = { name: V.key + layer, n: voicedCount(V, layer) }, i = pickVariant(c, this.rng, this.lastVar);
+    if (this.offline || isVoiced(V, layer, i)) return i;
+    for (let j = 1; j < c.n; j++) if (isVoiced(V, layer, (i + j) % c.n)) return (i + j) % c.n;
+    return i;
+  }
+
   /** Reflections of the surroundings: once per burst and gun; a longer burst renews them softly. */
-  _tail(key, set, S, o, t, sup, indoor, rate) {
+  _tail(key, V, o, t, sup, indoor, rate) {
     const e = this.tails.get(key);
     if (e && t >= e.t && t - e.t < BURST) return;
     const F = familyOf('tail');
-    if (!this._place(o, F, S.range)) return;
+    if (!this._place(o, F, sup ? V.range * 2.5 : V.range)) return;
     if (e && e.slot.id === e.id && e.slot.busy && e.slot.end > t) this._kill(e.slot, t + 0.07, 0.09);
-    const g = S.tail * (sup ? 0.22 : 1) * (indoor ? 1.15 : 1);
-    const v = this._cue(indoor ? 'tail.indoor' : 'tail.open', t + (indoor ? 0.012 : 0.07), g, F, this.gunIn, rate);
+    const g = V.tail[1] * (sup ? 0.22 : 1) * (indoor ? 1.15 : 1);
+    const v = this._cue(indoor ? 'tail.indoor' : 'tail.open', t + (indoor ? 0.012 : 0.07), g, F, this.gunIn, rate * V.tail[0]);
     if (!v) return;
     this.tails.delete(key);
     this.tails.set(key, { t, slot: v, id: v.id });
@@ -1721,11 +1778,11 @@ class Engine {
   }
 
   /** Ambience and music step back for a moment (g: how far) and return. */
-  _duck(t, g) {
+  _duck(t, g, hold = 0.12) {
     const p = this.duck.gain;
     p.cancelScheduledValues(t);
     p.setTargetAtTime(g, t, 0.015);
-    p.setTargetAtTime(1, t + 0.12, 0.4);
+    p.setTargetAtTime(1, t + hold, 0.4);
   }
 
   /**
@@ -1749,7 +1806,7 @@ class Engine {
       if (pn) { vg.connect(pn); pn.connect(bus); } else vg.connect(bus);
       src.buffer = buf; src.loop = true;
       src.connect(lp);
-      src.start(t, this.offline ? 0 : this.rng() * buf.duration * 0.9);
+      src.start(t, this.offline || familyOf(name).beat ? 0 : this.rng() * buf.duration * 0.9);
       src.__vg = vg; src.__lp = lp; src.__pn = pn;
       src.onended = onVoiceEnded;
       L = { name, cue, src, vg, lp, pn, o, F: familyOf(name) };
@@ -2169,15 +2226,23 @@ class Engine {
 // Public facade (live engine, created lazily in init())
 // ---------------------------------------------------------------------------------------------
 let _eng = null, _tried = false, _unlocked = false, _autoSusp = false;
-const _pend = { vol: null, lx: 0, ly: 0, muffle: 0, amb: null, music: null, tune: null, indoor: false, tide: 0, rain: 0 };
+const _pend = { cue: null, vol: null, lx: 0, ly: 0, muffle: 0, amb: null, music: null, tune: null, indoor: false, tide: 0, rain: 0 };
+
+/** The sounds of the title come with the very tap that wakes the audio up: they are kept until it runs and their bank is there, if that is soon. */
+const OPENING = new Set(['title.start', 'logo']), OPENING_WAIT = 1500;
+function opening(c) {
+  const late = () => Date.now() - c.at > OPENING_WAIT;
+  loadBank('dawn').then((ok) => { if (ok && !late() && _eng) _eng.play(c.name, c.o); }).catch(warn);
+}
 
 /** Start the ambient bed and the music requested while the context could not run (no user gesture yet, or hidden). */
 function startPending() {
   try {
     if (!_eng || _eng.ctx.state !== 'running') return;
     _eng.loadSamples().catch(warn);
-    const { amb, music } = _pend;
-    _pend.amb = _pend.music = null;
+    const { amb, music, cue } = _pend;
+    _pend.amb = _pend.music = _pend.cue = null;
+    if (cue) opening(cue);
     if (amb) _eng.startAmbient(amb);
     if (music) _eng.startMusic(music);
   } catch (e) { warn(e); }
@@ -2234,6 +2299,7 @@ export const Audio = {
       const eng = _eng;
       try { ctx.addEventListener('statechange', startPending); } catch (e) { /* old Safari: covered by unlock() */ }
       setTimeout(() => { try { eng._ready(); } catch (e) { warn(e); } }, 250);   // the title is painted first; a sound that comes earlier does it itself
+      setTimeout(() => { loadBank('dawn').catch(warn); }, 300);   // small, and wanted with the first tap
       setTimeout(() => { eng.startBake().catch(warn); }, 400);
       installGestureHooks();
       return true;
@@ -2284,7 +2350,21 @@ export const Audio = {
    * @returns {boolean} true if a voice was started
    */
   play(name, opts) {
-    try { const e = live(); return e ? e.play(name, opts) : false; } catch (e) { warn(e); return false; }
+    try {
+      const e = live();
+      if (!e) return false;
+      if (OPENING.has(name) && (e.ctx.state !== 'running' || !cueReady(name)) && !(typeof document !== 'undefined' && document.hidden)) {
+        const c = { name, o: opts, at: Date.now() };
+        if (e.ctx.state === 'running') opening(c); else _pend.cue = c;
+        return false;
+      }
+      return e.play(name, opts);
+    } catch (e) { warn(e); return false; }
+  },
+
+  /** A gun that may be heard soon (o: gunSound(def), d: distance in px, below 0 = in the player's hands): its voice is made ahead, off the frame it fires in. */
+  expect(o, d) {
+    try { if (_eng && _eng.ctx.state === 'running') _eng.expect(o, d); } catch (e) { warn(e); }
   },
 
   /** Break off a treatment, a search or a reload that was interrupted: 'heal', 'search', 'reload', 'breath'. */

@@ -8,6 +8,7 @@ Writes  assets/sfx/<bank>.mp3    sprites behind a marker click
         js/data/sfx.js           bank list and cue table (generated, do not edit)
         docs/SOUNDS.md           only the list of sources between the two markers
 Same input, same output: no dates, no metadata. Needs ffmpeg (libmp3lame) and numpy; the game needs neither.
+Afterwards run tools/sfx/dawn.py: its bank is made from these ones and adds itself to js/data/sfx.js.
 --check stops after the format check. --bank packs one bank again and leaves the other files alone (for tuning).
 """
 import json, os, re, subprocess, sys, tempfile, wave

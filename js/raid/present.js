@@ -3,7 +3,7 @@
 // persistent entity is triggered from here.
 import { on } from '../core/events.js';
 import { G } from '../core/state.js';
-import { Audio, healSoundOf, itemSoundOf, loadCue, soundSetOf } from '../core/audio.js';
+import { Audio, gunSound, healSoundOf, itemSoundOf, loadCue } from '../core/audio.js';
 import { FX } from '../render/fx.js';
 import { muzzleOf } from '../render/folk.js';
 import { Input } from '../core/input.js';
@@ -42,19 +42,19 @@ function hud(fn) { try { fn(); } catch (e) { /* hud cue only */ } }
 /** How far sounds carry in this weather: the rain that hides the runner's steps from the enemies hides theirs from him. */
 const reach = () => G.raid?.cond?.noiseMul || 1;
 
-/** Adds what the weapon in an actor's hands sounds like: sound set, suppressor, length of the reload. */
+/** Adds what the weapon in an actor's hands sounds like: its voice, suppressor, length of the reload. */
 function gunOf(a, o) {
   try {
     const d = a.weaponDef();
-    if (d) { o.set = soundSetOf(d); o.sup = !!d.sup; }
+    if (d) Object.assign(o, gunSound(d));
     if (a.reload && !a.reload.one) o.time = a.reload.total - a.reload.t;   // a master goes on where he left off; round by round every one is heard when it goes in
     o.indoor = G.raid.map.isIndoor(Math.floor(a.x / 32), Math.floor(a.y / 32));   // the room around the gun answers
   } catch (e) { /* the class alone will do */ }
   return o;
 }
 
-/** Heavy, fast rounds pass with a thump instead of a hiss. */
-const HEAVY = { dmr: 1, sniper: 1, antimat: 1, rifle_heavy: 1 };
+/** Calibers that pass with a thump instead of a hiss. */
+const HEAVY = { 762: 1, 86: 1, 127: 1 };
 
 /** What is heard over the thud when a chief of the atoll strikes: his chain, his mirrors, his cable, the water. */
 const STRUCK = { chain: 'lock_break', glass: 'hit.glass', wire: 'crack', well: 'hit.water' };
@@ -168,21 +168,21 @@ export function initPresent() {
     try { Input.haptic([40, 70, 40]); } catch (e) { /* ignore */ }
   });
 
-  on('whiz', (e) => play('whiz', { x: e.x, y: e.y, heavy: !!HEAVY[e.from ? gunOf(e.from, {}).set : ''] }));
-  on('dry', ({ a, door }) => { if (isPlayer(a)) play(door ? 'key_turn' : 'dry'); });
+  on('whiz', (e) => play('whiz', { x: e.x, y: e.y, heavy: !!HEAVY[e.from ? gunOf(e.from, {}).gun?.caliber : ''] }));
+  on('dry', ({ a, door }) => { if (isPlayer(a)) { if (door) play('key_turn'); else play('dry', gunOf(a, {})); } });
 
   on('reload', ({ a, phase, clear }) => {
     if (clear) {   // a stoppage: the bolt is worked by hand
-      if (phase === 'start') { if (isPlayer(a)) play('unjam'); else if (d2(a.x, a.y) < 300 * 300) play('unjam', { x: a.x, y: a.y, vol: 0.6, reach: reach() }); }
+      if (phase === 'start') { if (isPlayer(a)) play('unjam', gunOf(a, {})); else if (d2(a.x, a.y) < 300 * 300) play('unjam', gunOf(a, { x: a.x, y: a.y, vol: 0.6, reach: reach() })); }
       return;
     }
-    if (phase === 'one') { if (isPlayer(a)) play(loadCue(gunOf(a, {}))); return; }   // loading round by round (trait 'shell')
+    if (phase === 'one') { if (isPlayer(a)) { const o = gunOf(a, {}); play(loadCue(o), { gun: o.gun }); } return; }   // loading round by round (trait 'shell')
     const name = phase === 'done' ? 'reload_done' : 'reload', time = phase === 'done' ? 1 : 0; // 1: the magazine already went in
     if (isPlayer(a)) play(name, gunOf(a, { time }));
     else if (d2(a.x, a.y) < 420 * 420) play(name, gunOf(a, { x: a.x, y: a.y, vol: 0.6, time, reach: reach() }));
   });
 
-  on('swap', ({ a, phase }) => { if (phase === 'start' && isPlayer(a)) play('swap'); });
+  on('swap', ({ a, phase }) => { if (phase === 'start' && isPlayer(a)) play('swap', gunOf(a, {})); });
   // a strike at arm's length: the sleeve, and the air it cuts (the whizz of a heavy round, slowed down). Whether it landed says 'hit'
   on('swing', ({ a }) => {
     if (isPlayer(a)) { play('cloth', { vol: 1.8, rate: 1.15 }); play('whiz', { heavy: true, vol: 0.45, rate: 0.6 }); }
