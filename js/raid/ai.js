@@ -686,6 +686,7 @@ function perceive(raid, S, a, b) {
     let rate = 1 / (0.4 + 1.6 * (df < 0 ? 0 : df > 1 ? 1 : df));
     if (off > half * 0.5) rate *= 1 / 3;          // peripheral half of the cone (and behind, when very close)
     if (o.sneaking) rate *= 0.5;
+    if (runner && o.mist) rate *= 1 - o.mist / (raid.cond.fog === 'heavy' ? 100 : 200);   // 霧隠れ: whole in thick fog, half in other weather
     if (o.sprinting || firing(raid, o)) rate *= 1.5;
     if (lit || (runner && o.lamp && off < half)) rate *= lit ? 1.6 : 1.25;   // a light in the fog
     if (!runner) rate *= AVA_DETECT;

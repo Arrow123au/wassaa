@@ -14,6 +14,8 @@ export const MODULES = ['guns', 'parts_a', 'parts_b', 'armor', 'bags', 'meds', '
   'dawn', 'dawncharm', 'dawngear', 'dawnslip', 'dawnbounty', 'dawncase', 'dawnpage', 'dawnguns', 'dawnparts', 'dawnfield', 'dawngoods'];
 export const GOODS = ['elec', 'tool', 'hard', 'ind', 'chem', 'build', 'house', 'cloth', 'office', 'medsup', 'jewel', 'art', 'doc', 'coll', 'toy', 'sport', 'souv', 'sea', 'book'];
 export const BUFFS = ['stam', 'run', 'aim', 'carry', 'reg', 'res', 'hear', 'sight', 'nv', 'fog', 'search', 'quiet', 'thirst', 'hunger', 'med', 'blast', 'clot', 'swap', 'toss'];
+/** … and those that only clothes and お守り have */
+export const WORN = [...BUFFS, 'rain', 'metal', 'mist', 'first', 'still', 'grit', 'jam', 'plate', 'pry', 'purse', 'way', 'learn'];
 const MATS = ['aramid', 'poly', 'steel', 'alu', 'ceramic', 'titan', 'comp'];
 const COVER = ['belly', 'arms', 'legs', 'neck'];
 /** value range in CR per rarity (index = rarity); guns, armour, bags and keys may cost more */
@@ -49,7 +51,7 @@ const checkBuffs = (list, bad) => { for (const b of list || []) { if (!BUFFS.inc
 const checkWorn = (d, bad) => {
   const l = Object.entries(d.fx || {});
   if (l.length > 3) bad('fx: at most three effects');
-  for (const [k, v] of l) { if (!BUFFS.includes(k)) bad('fx: unknown effect ' + k); if (!isInt(v) || !v || Math.abs(v) > (k === 'reg' ? 6 : k === 'carry' ? 12 : k === 'run' ? 8 : 40)) bad('fx: ' + k + ':' + v + ' is out of range'); }
+  for (const [k, v] of l) { if (!WORN.includes(k)) bad('fx: unknown effect ' + k); if (!isInt(v) || !v || Math.abs(v) > (k === 'reg' ? 6 : k === 'carry' ? 12 : k === 'run' ? 8 : k === 'purse' ? 8 : k === 'way' ? 80 : 40)) bad('fx: ' + k + ':' + v + ' is out of range'); }
 };
 
 /** Checks of one definition by type; bad(message) reports. */

@@ -8,7 +8,7 @@
 import { TAU } from '../core/util.js';
 
 /** Goes up with every change of a table below. It stands in the name of the raid's room: pages that write differently never meet. */
-export const PROTOCOL = 5;
+export const PROTOCOL = 6;
 export const roomName = (code) => 'fl' + PROTOCOL + '-' + code.toLowerCase();      // the platform allows ^[a-z0-9][a-z0-9_.-]{0,47}$
 /** A short sum over a list of texts. Items travel as their place in the catalogue, so both pages must have the same one in the same order. */
 export function fingerprint(list) {
@@ -95,6 +95,7 @@ export const ME = record({
  *  reach: px from which a shot of this gun is heard, with its parts and the round that is in it (the loudest there is: 2,822). */
 export const LOOK = record({
   gun0: num(14), gun1: num(14), quiet0: flag, quiet1: flag, reach0: num(7, 24), reach1: num(7, 24), armor: num(3), helmet: num(3), pack: num(2), skill: num(2), loud: num(5, 0.05),
+  mist: num(4, 3), metal: num(4, 4),                                             // 霧隠れ and 鉄板の忍び足 (js/raid/body.js), in %: both are asked where the enemies are thought for
 });
 /** `f`: whose world I follow, and its term (seat.js). A host who leaves names the next one here. raid: which one of this room's, so that nothing
  *  of the last raid gets into the next. */
@@ -133,6 +134,7 @@ const TYPES = Object.entries({
   call: { kind: num(4), ...place },
   out: { how: word(2, 'left', 'dead', 'exit'), exit },
   pulse: { foe: must(foe), rage: flag, ...place },                               // the mark that a chief of the atoll puts on the ground
+  glare: { ...place },                                                           // the light of his 暁の羅針 (raid/charm.js): once in a raid
 }).map(([type, fields]) => ({ type, ...record(fields) }));
 const TYPE = new Map(TYPES.map((r, i) => [r.type, i]));
 export const EVENT_TYPES = TYPES.map((r) => r.type);

@@ -36,7 +36,7 @@ export function keyFor(raid, lock) {
 
 /** How the player would open it now: { way, it, need (s), noise (px) }. */
 export function lockWay(raid, c) {
-  const p = raid.player, hand = p.sk.lock, left = (1 - (c.lock.share || 0)) * (1 - (p.perks.pry || 0) / 100);
+  const p = raid.player, hand = p.sk.lock, left = (1 - (c.lock.share || 0)) * (1 - Math.min(75, (p.perks.pry || 0) + (p.worn.pry || 0)) / 100);
   const loud = NOISE.force * (1 + hand.pound) * (hand.top ? 0.5 : 1);
   const key = keyFor(raid, c.lock.id);
   if (key) return { way: 'key', it: key, need: KEY_TIME, noise: 0 };

@@ -13,7 +13,7 @@ import { fmt, makeRng } from '../core/util.js';
 import { defaultHideout, ensureHideout, netCatch, netEligible } from './hideout.js';
 import { DEED, mendRound, mendSkills, seedSkills, settle, skillOf, train } from './skills.js';
 import { addTrust, mendShop, noteSold, shopState, traderBase, traderStock, trustLevel } from './shop.js';
-import { LOW, bodyAfterRaid, bodyReport, claimInsurance, mendCare, payInsurance, returnsArrive, settleBody } from './care.js';
+import { LOW, bagHome, bodyAfterRaid, bodyReport, claimInsurance, mendCare, payInsurance, returnsArrive, settleBody } from './care.js';
 import { newLedger, mendRelay, settleRelay } from './relay.js';
 import { activeDive, mendDive, settleDive } from './dive.js';
 import { dexAdd, dexCount, dexNote, mendDex, rollRumor, setPerk } from './dex.js';
@@ -651,6 +651,7 @@ export function recoverInterruptedRaid(p, o = {}) {
     const r = applyRaidResult(p, { state: 'mia', kills: {}, xp: 0, switches: [], interrupted: true });
     trimGuns(p);
     if (p.flags) p.flags.tutorial = false;
+    o.bag = r && r.homeBag;                               // (for what is said about it: main.js)
     return r && r.protected ? 'protected' : 'mia';
   }
   releasePouch(p.loadout?.pouch);
@@ -731,7 +732,7 @@ function partsOnGuns(lo, kit) {
 /**
  * Apply a finished raid's result to the profile (the raid mutated p.loadout in place).
  * opts.rng: injectable rng for the drift net; opts.net === false skips the net.
- * Returns { levelUps, tasksDone: [ids], xp, protected, skills: [{ id, from, to, lv0, lv1 }] what was learned, caught: [tray items the drift net added], recording, fee: what the insurance of this raid cost, … }.
+ * Returns { levelUps, tasksDone: [ids], xp, protected, homeBag: { id, desk } the bag that came home by itself or null, skills: [{ id, from, to, lv0, lv1 }] what was learned, caught: [tray items the drift net added], recording, fee: what the insurance of this raid cost, … }.
  */
 export function applyRaidResult(p, result, opts = {}) {
   releasePouch(p.loadout?.pouch);
@@ -742,7 +743,7 @@ export function applyRaidResult(p, result, opts = {}) {
   p.inRaid = null;
   const guns = result.guns || partsOnGuns(p.loadout, ins?.length && kitOnly(map) && backup);     // before the loadout is emptied
   let shielded = false;
-  let recording = null, gone = [];               // ids of the gear that stayed out there, for the result screen
+  let recording = null, gone = [], homeBag = null;   // ids of the gear that stayed out there, for the result screen; the bag that came home by itself (care.js)
   const k = result.kills || {};
   for (const f of Object.keys(k)) p.stats.kills[f] = (p.stats.kills[f] || 0) + k[f];
   const st = p.stats;
@@ -770,7 +771,11 @@ export function applyRaidResult(p, result, opts = {}) {
     p.stats.streak = 0;
     // first-raid protection (tutorial): the pre-raid kit comes back; loot found in the raid is still lost
     if (p.flags && p.flags.tutorial && backup) { restoreKit(p, backup, picked); shielded = true; }
-    else { gone = SLOTS.map((s) => backup && backup[s] && backup[s].id).filter(Boolean); p.loadout = emptyLoadout(p.loadout.pouch); }
+    else {
+      homeBag = bagHome(p, backup, p.loadout.backpack);
+      gone = SLOTS.filter((s) => backup && backup[s] && !(homeBag && s === 'backpack')).map((s) => backup[s].id);
+      p.loadout = emptyLoadout(p.loadout.pouch);
+    }
   }
   cardBack(p, card);
   // task progress
@@ -821,7 +826,7 @@ export function applyRaidResult(p, result, opts = {}) {
   if (p.rumor && (fresh.includes(p.rumor.id) || returned.includes(p.rumor.id))) p.rumor = null;
   if (netEligible(result)) { shopState(p); rollRumor(p, chance); }
   if (fresh.length) refreshTasks(p, done);          // the 図鑑 may have grown enough for a job
-  return { levelUps, tasksDone: done, xp: result.xp || 0, protected: shielded, caught, recording, dive, relay, insured, fresh, covered: !!(ins && ins.length), fee, gone, skills };
+  return { levelUps, tasksDone: done, xp: result.xp || 0, protected: shielded, caught, recording, dive, relay, insured, fresh, covered: !!(ins && ins.length), fee, gone, homeBag, skills };
 }
 
 /** Is the loadout ready to deploy? Returns a hard warning string (asked for on deploy) or ''. */

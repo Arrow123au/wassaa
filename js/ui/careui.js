@@ -5,7 +5,7 @@ import { G } from '../core/state.js';
 import { esc, fmt } from '../core/util.js';
 import { def, wear } from '../game/itemutil.js';
 import { ownedItems } from '../game/profile.js';
-import { LOW, bodyReport, clinicOffer, collectReturns, insurable, insuranceCost, mender, mendWith, repair, repairOffer, returnsReady, toolFits, treat } from '../game/care.js';
+import { LOW, backTitle, bodyReport, clinicOffer, collectReturns, insurable, insuranceCost, mender, mendWith, repair, repairOffer, returnsReady, toolFits, treat } from '../game/care.js';
 import { shopRound } from '../game/shop.js';
 import { DEED, skillSet, train } from '../game/skills.js';
 import { partsOf, sockets } from '../game/gun.js';
@@ -93,7 +93,7 @@ function clinicHTML(p) {
 // ------------------------------------------------------------------ ミナト: insurance
 function insuranceHTML(p) {
   const back = returnsReady(p), on = !!p.flags.ins, list = insurable(p), cr = insuranceCost(p), by = new Map(list.map((e) => [e.slot, e]));
-  const got = back.items.length ? '<section class="sv-back"><h4>' + svg('box') + '保険で戻った装備<b class="num">' + back.items.length + '</b></h4><div class="sv-pics">' + back.items.slice(0, 8).map((it) => '<span class="r' + def(it).rarity + '" title="' + esc(def(it).name) + '">' + itemImg(def(it), false, '', 44) + '</span>').join('') +
+  const got = back.items.length ? '<section class="sv-back"><h4>' + svg('box') + backTitle(back.items) + '<b class="num">' + back.items.length + '</b></h4><div class="sv-pics">' + back.items.slice(0, 8).map((it) => '<span class="r' + def(it).rarity + '" title="' + esc(def(it).name) + '">' + itemImg(def(it), false, '', 44) + '</span>').join('') +
     '</div><button class="btn primary" type="button" data-act="fetch">倉庫へ入れる</button></section>' : '';
   const wait = back.waiting ? '<p class="sv-note wait">' + svg('clock') + ph((back.items.length ? 'ほかに' : '') + back.waiting + '点が見つかった。|次の出撃のあとに届く') + '</p>' : '';
   const rows = LOADOUT.filter(([k]) => p.loadout[k]).map(([k, name]) => {

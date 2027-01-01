@@ -210,6 +210,7 @@ export function claimInsurance(p, ins, before, after, rng, guns = {}) {
   const left = new Set(after ? GEAR.map((k) => after[k]).filter(Boolean).map((it) => it.u) : []);
   if (after) for (const it of allItems([after.pockets, after.pouch, after.rig && after.rig.g, after.backpack && after.backpack.g].filter(Boolean))) left.add(it.u);
   for (const it of allItems([p.stash])) left.add(it.u);
+  for (const r of p.returns || []) for (const it of r.items) left.add(it.u);
   const items = [];
   for (const k of GEAR) {
     const it = before[k];
@@ -224,6 +225,20 @@ export function claimInsurance(p, ins, before, after, rng, guns = {}) {
   if (items.length) (p.returns || (p.returns = [])).push({ round: shopRound(p) + 1, items });
   return items;
 }
+/**
+ * 夜明けの方舟 (home=1 in js/data/cat/dawn.js): the raid is lost, and the bag he still wore comes home by itself, with nothing in it. Only the
+ * very bag that went out with him (`before`: the kit as it was), and only if it is not there already: so there is never a second one, whatever
+ * ended the raid. Into the stash; where that has no room, to Minato's desk. Returns { id, desk } or null.
+ */
+export function bagHome(p, before, worn) {
+  const it = before && before.backpack;
+  if (!it || !def(it).home || worn?.u !== it.u || [p.stash, ...(p.returns || [])].some((g) => g.items.some((e) => (e.it || e).u === it.u))) return null;
+  const bag = { ...it, g: { ...it.g, items: [] } }, desk = !autoPlace(p.stash, bag);
+  if (desk) (p.returns || (p.returns = [])).push({ round: shopRound(p), items: [bag] });
+  return { id: it.id, desk };
+}
+/** What waits with Minato was insured, or has come by itself: a line that is true for these. */
+export const backTitle = (items) => (items.some((it) => def(it).home) ? 'ミナトに届いた装備' : '保険で戻った装備');
 /** A raid is over, however short it was: what was on its way before it is with Minato now. */
 export function returnsArrive(p) { const now = shopRound(p); for (const r of p.returns || []) r.round = Math.min(r.round, now); }
 /** Insured gear that has arrived: [items]; waiting: how many are still on the way. */
@@ -233,7 +248,7 @@ export function returnsReady(p) {
 }
 /** Move what has arrived into the stash; what finds no room stays with Minato. */
 export function collectReturns(p) {
-  const now = shopRound(p);
+  const now = shopRound(p), own = returnsReady(p).items.some((it) => def(it).home);
   let n = 0, left = 0;
   for (const r of p.returns || []) {
     if (r.round > now) continue;
@@ -241,7 +256,7 @@ export function collectReturns(p) {
   }
   p.returns = (p.returns || []).filter((r) => r.items.length);
   dexNote(p, [p.stash]);
-  return { ok: n > 0, n, left, msg: n ? '保険で戻った' + n + '点を倉庫へ入れた' + (left ? '（' + left + '点は空き待ち）' : '') : left ? '倉庫に空きがない' : '' };
+  return { ok: n > 0, n, left, msg: n ? (own ? '届いていた' : '保険で戻った') + n + '点を倉庫へ入れた' + (left ? '（' + left + '点は空き待ち）' : '') : left ? '倉庫に空きがない' : '' };
 }
 
 export function mendCare(p, mendItem) {

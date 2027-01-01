@@ -10,7 +10,7 @@ import { def, gearEffects, itemValue, itemWeight, magOf, wear } from '../game/it
 import { allItems } from '../game/inventory.js';
 import { kitOnly } from '../game/pouch.js';
 import { SLOTS, SLOT_NAMES, freeKitState, claimFreeKit, deployWarning, deployNotes, quickResupply, hotDemand, hotCat, stowLoot } from '../game/profile.js';
-import { LOW, bodyReport, clinicOffer, treat, insurable, insuranceCost, returnsReady, collectReturns } from '../game/care.js';
+import { LOW, backTitle, bodyReport, clinicOffer, treat, insurable, insuranceCost, returnsReady, collectReturns } from '../game/care.js';
 import { shopRound } from '../game/shop.js';
 import { commsIntel } from '../game/intel.js';
 import { inDex, setPerk } from '../game/dex.js';
@@ -115,7 +115,7 @@ const newsRow = (act, cls, pic, title, text, end = svg('chevron')) => '<button t
 /** Insured gear that has arrived stands above everything else: it waits to be taken. */
 function backHTML(p) {
   const back = safe(() => returnsReady(p).items, []);
-  return back.length ? '<section class="panel dp-news dp-back">' + newsRow('fetch', 'good', svg('shield'), ph('保険で戻った装備'), nms(back.slice(0, 2).map((it) => def(it).name)) + (back.length > 2 ? ph('|ほか' + (back.length - 2) + '点') : ''), '<span class="nw-go">受け取る</span>') + '</section>' : '';
+  return back.length ? '<section class="panel dp-news dp-back">' + newsRow('fetch', 'good', svg('shield'), ph(backTitle(back)), nms(back.slice(0, 2).map((it) => def(it).name)) + (back.length > 2 ? ph('|ほか' + (back.length - 2) + '点') : ''), '<span class="nw-go">受け取る</span>') + '</section>' : '';
 }
 function newsHTML(p) {
   if (!p.stats.raids) return '';

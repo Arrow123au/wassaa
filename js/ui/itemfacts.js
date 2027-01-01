@@ -24,13 +24,14 @@ import { GUN_SKILL, SKILLS, lesson, levelOf, skillSet, skilledUse } from '../gam
 import { G } from '../core/state.js';
 import { setsWanting } from '../game/dex.js';
 import { MODULES, RECIPES, moduleLevel, levelData, raidPerks } from '../game/hideout.js';
-import { FX_NAMES, capped } from '../raid/body.js';
+import { FX_NAMES, FX_SAY, capped } from '../raid/body.js';
 import { decoyReach } from '../raid/throw.js';
 import { traitOf } from '../data/traits.js';
 
 const sign = (v) => (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(Math.round(v * 10) / 10);
 const COVER = { belly: '腹', arms: '腕', legs: '脚', neck: '首' };
-export const UNIT = { stam: '%', run: '%', aim: '%', carry: ' kg', reg: '/分', res: '%', hear: '%', sight: '%', nv: '%', fog: '%', search: '%', quiet: '%', thirst: '%', hunger: '%', med: '%', blast: '%', clot: '%', swap: '%', toss: '%' };
+export const UNIT = { stam: '%', run: '%', aim: '%', carry: ' kg', reg: '/分', res: '%', hear: '%', sight: '%', nv: '%', fog: '%', search: '%', quiet: '%', thirst: '%', hunger: '%', med: '%', blast: '%', clot: '%', swap: '%', toss: '%',
+  rain: '%', metal: '%', mist: '%', first: '%', still: '%', grit: '%', jam: '%', plate: '%', pry: '%', purse: '%', way: ' m', learn: '%' };
 const THROW = { frag: '破片手榴弾', smoke: '発煙弾', flash: '閃光弾', fire: '焼夷弾', decoy: 'おとり', gas: 'ガス弾', flare: '照明弾' };
 export { THROW as THROW_NAMES };
 // At 320px a half-row has room for roughly eight Japanese characters, including its label.
@@ -70,7 +71,7 @@ const buffRows = (u) => [...(u.b || []).map((f) => row(FX_NAMES[f.id] || f.id, s
   ...(u.a || []).map((f) => row('反動：' + (FX_NAMES[f.id] || f.id), sign(f.v) + (UNIT[f.id] || '%') + '（' + clock(f.s) + '）', tone(f.v)))];
 const wearRow = (it, k = '状態') => { const [now, top, max] = wear(it); return max ? [row(k, Math.ceil(now) + '/' + Math.ceil(top), { p: now / max, m: top / max, ...(now / max < 0.35 ? { tone: 'bad' } : null) })] : []; };
 /** What worn gear does besides protecting and carrying (fx= in its row). */
-const wornRows = (d) => Object.keys(d.fx || {}).map((k) => row(FX_NAMES[k] || k, sign(d.fx[k]) + (UNIT[k] || '%'), tone(d.fx[k])));
+const wornRows = (d) => Object.keys(d.fx || {}).map((k) => row(FX_NAMES[k] || k, sign(d.fx[k]) + (UNIT[k] || '%'), { ...tone(d.fx[k]), ...(FX_SAY[k] ? { hint: FX_SAY[k] } : null) }));
 const speedRow = (d) => (d.speedMul && d.speedMul !== 1 ? [pctRow('移動速度', Math.round((d.speedMul - 1) * 100))] : []);
 const LAMPS = ['', '弱い', '中くらい', '強い'];   // lamp=1, 2, 3
 const heatRow = (d) => (d.heat ? [row('熱を見る', d.heat + ' m', { tone: 'good' })] : []);
@@ -139,6 +140,10 @@ const ROWS = {
     row('種類', THROW[d.kind]), ...(d.dmg && d.kind !== 'smoke' ? [row(d.kind === 'fire' || d.kind === 'gas' ? '毎秒のダメージ' : 'ダメージ', d.dmg)] : []), ...(d.kind === 'frag' ? [row('貫通力', d.pen || 20)] : []),
     ...(d.kind === 'decoy' ? [row('聞こえる範囲', metres(decoyReach(d)) + ' m')] : d.rad ? [row('範囲', '半径 ' + d.rad + ' m')] : []),
     ...(d.fuse ? [row('信管', d.fuse + '秒')] : []), ...(d.dur ? [row('続く時間', d.dur + '秒')] : []), row('飛距離', (d.thr || 10) + ' m'),
+  ],
+  charm: (it, d) => [
+    row('効く場所', d.rarity < 7 ? 'ポケットかセーフポーチ' : 'ポケット', { wide: true }),
+    ...(d.once === 'rise' ? [row('レイドで1度だけ', '倒れる代わりにHP1で踏みとどまる', { wide: true, tone: 'good', hint: '2.5秒のあいだ傷を負わず、強い光で近くの敵の目をくらませる' })] : []), ...wornRows(d),
   ],
   tool: (it, d) => [
     ...(d.fix ? [row('手入れ', d.fix === 'gun' ? '銃' : '防具'), row('直る量', '+' + d.amt), ...(d.loss ? [pctRow('上限の減り', -d.loss)] : [])] : []),
@@ -233,6 +238,7 @@ export function factLine(x) {
       return join(u.heal ? '回復 ' + u.heal : '', u.bl === 2 ? '大出血も止血' : u.bl || u.stopBleed ? '止血' : '', u.sg ? '手術 ' + u.sg + '%' : '', u.fr ? '骨折' : '', u.pk ? '痛み止め' : '', u.w > 0 ? '水分 +' + u.w : '', u.e > 0 ? '栄養 +' + u.e : '',
         ...(u.heal || u.bl ? [] : (u.b || []).filter((f) => f.v > 0).slice(0, 2).map((f) => FX_NAMES[f.id] + ' ' + sign(f.v) + UNIT[f.id])), d.uses > 1 ? d.uses + '回' : '');
     }
+    case 'charm': return join(TYPE_NAMES.charm, ...wornRows(d).slice(0, 2).map((r) => r.k + ' ' + r.v));
     case 'throw': return join(d.cast ? '発射装置' : '', THROW[d.kind], d.kind === 'decoy' ? metres(decoyReach(d)) + ' m 先まで聞こえる' : d.rad ? '半径 ' + d.rad + ' m' : '');
     case 'tool': return join(d.fix ? (d.fix === 'gun' ? '銃の手入れ' : '防具の手入れ') : d.pick ? '解錠 ' + d.t + '秒' : TYPE_NAMES.tool, d.uses > 1 ? d.uses + '回' : '');
     case 'key': return join(TYPE_NAMES.key, d.vault ? VAULT_BY_ID[d.vault].name : d.entry ? MAPS[d.entry].name + 'への渡航' : lockPlace(d.lock || ''));

@@ -31,6 +31,7 @@ import { scheduleSupply, updateSupply } from './supply.js';
 import { smoked, updateThrown } from './throw.js';
 import { Deeds } from './deeds.js';
 import { goDown, helpTarget, startHelp, updateDown } from './down.js';
+import { findPurse, rise } from './charm.js';
 import { busy, counts, entryPlaces, partOf, stillIn } from './party.js';
 import { leaveTreasure } from './shore.js';
 import { stockQuay } from './vault.js';
@@ -854,7 +855,7 @@ export class Raid {
         if (c.revealed >= c.grid.items.length) c.searched = true;
         if (!(p.sk.quiet.top && p.sneaking)) this.emitNoise(c.x, c.y, NOISE.search * (1 + p.sk.search.hush), 'loot', p);
         emit('search', { c, done: c.searched, it: next.it });
-        if (c.searched) this.findMore(c);
+        if (c.searched) { this.findMore(c); findPurse(this, c); }
       }
     }
   }
@@ -865,11 +866,12 @@ export class Raid {
     if (!p.down) for (const ex of this.extracts) {
       if (p.x >= ex.x && p.x <= ex.x + ex.w && p.y >= ex.y && p.y <= ex.y + ex.h) { inEx = ex; break; }
     }
-    // chance extracts reveal themselves when you get close
+    // chance extracts reveal themselves when you get close, or from farther off to whoever has the feeling for it (way, in metres)
+    const near = Math.max(200, (p.worn.way || 0) * T);
     for (const ex of this.extracts) {
       if (ex.known) continue;
       const cx = ex.x + ex.w / 2, cy = ex.y + ex.h / 2;
-      if (dist2(p.x, p.y, cx, cy) < 200 * 200) { ex.known = true; ex.knownAt = this.t; emit('toast', { msg: ex.name + (ex.open ? '：脱出可能だ' : '：今回は使えない'), kind: ex.open ? 'good' : 'warn' }); }
+      if (dist2(p.x, p.y, cx, cy) < near * near) { ex.known = true; ex.knownAt = this.t; emit('toast', { msg: ex.name + (ex.open ? '：脱出可能だ' : '：今回は使えない'), kind: ex.open ? 'good' : 'warn' }); }
     }
     if (inEx && this.usable(inEx)) {
       if (!this.extracting || this.extracting.ex !== inEx) { this.extracting = { ex: inEx, t: 0, last: RAID.extractTime }; emit('extract_open', { ex: inEx }); }
@@ -1001,6 +1003,7 @@ export class Raid {
       }
       return;
     }
+    if (this.isMe(a) && rise(this)) return;                                   // 暁の羅針: he does not fall at all (charm.js)
     if (this.co && this.isMe(a) && goDown(this, killer)) return;
     const fell = a.fallen;                                                    // the picture and the sound of it have been there already
     a.fallen = false;
@@ -1090,7 +1093,7 @@ export class Raid {
     const { assists, near, helps, downs } = this.stats, home = !this.co || state !== 'extracted' ? 0 : this.party.filter((a) => a.gone === 'out' || busy(a, 'exit')).length;
     if (this.co) xp += Math.round(worth(assists) * COOP.help + worth(near) * COOP.near);
     if (state === 'extracted') xp += Math.round(XP.extract * Math.min(1, Math.max(0.1, this.t / 120))) + Math.round(lootValue * XP.perCR);
-    xp = Math.round(xp * (1 + (this.player.perks.xp || 0) / 100) * (1 + home * COOP.home));
+    xp = Math.round(xp * (1 + ((this.player.perks.xp || 0) + (this.player.worn.learn || 0)) / 100) * (1 + home * COOP.home));
     this.result = {
       state, map: this.map.id, mapName: this.map.name, exId: ex ? ex.id : null, exName: ex ? ex.name : null,
       time: this.t, kills: { ...k }, xp, lootValue: state === 'extracted' ? lootValue : 0,
