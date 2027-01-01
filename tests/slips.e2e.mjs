@@ -65,6 +65,7 @@ async function trip(width, height, raid) {
     await hit('.sl-sheet [data-close]');
     // ---- a casket: what it holds lies in the save before it is shown, and a page that is loaded again cannot roll again
     await hit('.hub-tab[data-tab="stash"]'); await thing('ck_sea6'); await hit('[data-a="c-casket"]'); await page.waitForSelector('.ck-ask'); await clean('.ck-sheet', 'the odds'); await photo('odds');
+    assert.ok(await P(() => { const a = document.querySelector('.ck-ask'), n = a.querySelector('.sl-say:last-child').getBoundingClientRect(); return a.querySelector('.ck-odds').getBoundingClientRect().bottom <= n.top + 0.5 && n.bottom <= a.getBoundingClientRect().bottom + 1; }), tag + ' the line under the odds stands free');
     assert.equal(await page.locator('.ck-odds dt').count(), 4);
     const will = await P(async () => { const c = await import('/js/game/casket.js'); return c.contentOf(window.__fog.G.profile.stash.items.find((e) => e.it.id === 'ck_sea6').it).list; });
     await hit('[data-act="open"]'); await page.waitForSelector('.ck-open');
@@ -115,6 +116,7 @@ try {
   browser = await chromium.launch();
   await trip(844, 390, true);
   await trip(320, 568, false);
+  await trip(568, 320, false);
   await trip(390, 844, true);
   await trip(1440, 900, true);
 } finally { await browser?.close(); server.kill(); }
