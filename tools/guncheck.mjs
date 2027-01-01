@@ -3,7 +3,7 @@
 // tools/fakeaudio.mjs, which decodes the banks with ffmpeg. Without ffmpeg only the tables are checked.
 //   tables    every gun has recordings for each distance, a synthesis to stand in, and a voice no other gun has
 //   voices    loudness and bass rise with the caliber, platforms of one caliber differ, all variants of a gun are equally loud
-//   silencer  built in or screwed on: at least 8 dB quieter, and the order of the calibers stays
+//   silencer  built in or screwed on: at least 7.5 dB quieter, and the order of the calibers stays
 //   engine    fainter with every step away, automatic fire stays apart and below full scale, a shot costs few nodes
 // --all: a line per gun · --gun: one gun, also with a silencer · --wav: what was measured, to listen to. Exit code 1 when something is wrong.
 import fs from 'node:fs';
@@ -62,10 +62,10 @@ export async function audit(opt = {}) {
       for (let i = 0; i < fams.length; i++) for (let j = 0; j < i; j++) { const a = distance(fams[i].m, fams[j].m); if (!near || a < near.a) near = { a, who: fams[j].f + '/' + fams[i].f }; }
       cells.push({ cls, cal, n: q.length, open: open.length ? merge(open.map((g) => g.m)) : null, sup: sup.length ? merge(sup.map((g) => g.m)) : null, near });
     }
-    // the class as a whole, and every platform that comes in several calibers (a platform leans to bass or treble, which may shift a class by half a dB)
+    // the class as a whole, and every platform that comes in several calibers (a platform with few guns may scatter by half a dB)
     const rising = (key) => {
       const bad = [], go = (name, r, slack) => { for (let i = 1; i < r.length; i++) if (!(r[i][1] > r[i - 1][1] - slack)) bad.push(name + ' ' + r[i - 1][0] + ' ' + r[i - 1][1].toFixed(1) + ' → ' + r[i][0] + ' ' + r[i][1].toFixed(1)); };
-      for (const cls of CLASSES) go(cls, cells.filter((c) => c.cls === cls && c.open).map((c) => [c.cal, c.open[key]]), 0.6);
+      for (const cls of CLASSES) go(cls, cells.filter((c) => c.cls === cls && c.open).map((c) => [c.cal, c.open[key]]), 0);
       for (const fam of V.VOICED) go(fam, ORDER.map((cal) => guns.filter((g) => g.fam === fam && g.cal === cal && !g.sup)).filter((q) => q.length).map((q) => [q[0].cal, avg(q, (g) => g.m[key])]), 0.5);
       return bad;
     };
