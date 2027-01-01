@@ -1582,6 +1582,10 @@ img:not([src]) { visibility: hidden; }   /* a picture still being drawn: browser
 .il-m svg { width: 12px; height: 12px; }
 .il-m svg path { fill: currentColor; }
 .il-m.up { color: #8fe3a4; } .il-m.dn { color: #c98a80; }
+.il-gr { position: absolute; left: -48px; bottom: 0; display: flex; align-items: center; gap: 3px; }   /* over the lower left of the picture, as on the slots of the own guns */
+.il-c .il-gr { left: -2px; }
+.il-gr .il-m { filter: drop-shadow(0 0 1px #0b1110) drop-shadow(0 0 2px #0b1110); }
+.il-gr .il-m svg { width: 14px; height: 14px; }
 .il-p { display: inline-flex; align-items: center; gap: 2px; font-style: normal; color: var(--mist); }
 .il-p svg { width: 13px; height: 13px; } .il-p b { font: 600 12px/1 var(--f-num); }
 .il-i { position: absolute; right: 0; top: 0; z-index: 2; width: 30px; height: 30px; color: rgba(201, 196, 182, .72); cursor: help; }

@@ -9,7 +9,7 @@ import { allItems, autoPlace, canPlace, loadRounds, makeGrid, removeItem, unload
 import { def, issuedRounds, magOf, newItem } from '../js/game/itemutil.js';
 import { newProfile, sellPrice } from '../js/game/profile.js';
 import { Raid } from '../js/raid/raid.js';
-import { deathStock, matchStock, noteSupplies, remains } from '../js/raid/remains.js';
+import { deathStock, matchStock, noteSupplies, remains, wasWorn } from '../js/raid/remains.js';
 import { fittingRounds } from '../js/ui/lootview.js';
 
 const top = (g) => g.items.map(e => e.it);
@@ -38,6 +38,14 @@ test('one layer of real possessions including finds, wear and gear, without empt
   assert.deepEqual(top(g).filter(it => it.issued).map(it => [it.id, it.n]), [['a556_fmj', 31], ['a9_fmj', 12]]);
   assert.equal(value(top(g)), before);
   assert.equal(allItems([g]).length, top(g).length);
+});
+
+test('the body knows what was worn: not the spare vest in the bag, nor what somebody put there later', () => {
+  const armor = newItem('vest_plate'), backpack = newItem('bp_day'), spare = newItem('vest_soft'), mine = newItem('helm_cap');
+  const g = remains({ armor, backpack, carry: [spare] });
+  autoPlace(g, mine);
+  assert.deepEqual([armor, backpack, spare, mine].map(it => wasWorn(g, it)), [true, true, false, false]);
+  assert.equal(wasWorn(makeGrid(4, 4), armor), null);       // no body
 });
 
 test('a lone pistol gets two reloads, matching calibers share the limit, heavy weapons get at most eight extra', () => {

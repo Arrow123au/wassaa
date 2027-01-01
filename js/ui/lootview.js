@@ -10,8 +10,9 @@ import { def, issuedName, itemSize, itemValue, magOf } from '../game/itemutil.js
 import { isGear, wornLike } from './invcard.js';
 import { GridView, SCALE_X, cellBar, fmtN, gridSig, gunMarks, h, setIcon, svg } from './invgrid.js';
 import { better, cellsOf, isValuable, perCell, rarOf, sortItems } from './invlist.js';
-import { piercing } from '../game/gunscore.js';
-import { factLine, gunsFor, usesOf } from './itemfacts.js';
+import { gunScore, piercing } from '../game/gunscore.js';
+import { wasWorn } from '../raid/remains.js';
+import { factLine, gradeBadge, gunsFor, usesOf } from './itemfacts.js';
 
 const GAP = 6, HEAD = 20;
 const SETTLE = 900;      // ms a place stays empty after something was taken: the next tap hits what it was meant for
@@ -87,12 +88,12 @@ const room = d => (d.grid ? d.grid[0] * d.grid[1] : 0);
 function strength(s, it, d) {
   const inv = s.inv, worn = isGear(d) ? wornLike(inv, it) : null, w = worn && def(worn), mark = better(it, worn);
   const mine = (now, none = 'いまは無し') => (worn ? 'いま ' + now(w) : none);
-  const free = isGear(d) && !worn && !!s.emptySlotFor(it);
+  const free = isGear(d) && !worn && !!s.emptySlotFor(it), rated = { mark: free ? 1 : mark, free };      // nothing there yet: an arrow, too
   switch (d.type) {
-    case 'weapon': return { main: CALIBER_NAMES[d.caliber], fit: [inv.primary, inv.secondary].some(g => g && g !== it && def(g).caliber === d.caliber), sub: (it.ld?.n || 0) + '/' + magOf(it) + '発', mark: free ? 1 : mark };
-    case 'armor': case 'helmet': return { main: 'クラス' + d.tier, sub: mine(x => 'クラス' + x.tier), mark: free ? 1 : mark };
-    case 'rig': case 'backpack': return { main: room(d) + 'マス', sub: mine(x => room(x) + 'マス'), more: d.tier ? 'クラス' + d.tier : '', mark: free ? 1 : mark };
-    case 'aux': return { main: facts(d)[0] || '補助装備', sub: worn ? 'いま ' + w.short : 'いまは無し', mark: free ? 1 : mark };
+    case 'weapon': return { main: CALIBER_NAMES[d.caliber], fit: [inv.primary, inv.secondary].some(g => g && g !== it && def(g).caliber === d.caliber), sub: (it.ld?.n || 0) + '/' + magOf(it) + '発', ...rated };
+    case 'armor': case 'helmet': return { main: 'クラス' + d.tier, sub: mine(x => 'クラス' + x.tier), ...rated };
+    case 'rig': case 'backpack': return { main: room(d) + 'マス', sub: mine(x => room(x) + 'マス'), more: d.tier ? 'クラス' + d.tier : '', ...rated };
+    case 'aux': return { main: facts(d)[0], sub: worn ? 'いま ' + w.short : 'いまは無し', ...rated };
   }
   if (d.type === 'ammo') return { main: '貫通 ' + d.pen, long: piercing(d) ? '防具' + piercing(d) + 'まで抜く' : '防具に弱い', sub: it.issued ? '支給品' : '威力 ' + (d.pellets > 1 ? d.dmg + '×' + d.pellets : d.dmg), mark: 0 };
   const f = facts(d), left = d.uses > 1 ? '残り' + (it.q ?? d.uses) + '回' : '';
@@ -101,7 +102,7 @@ function strength(s, it, d) {
 /** The figures of factLine without the kind of thing and the number of uses. */
 function facts(d) {
   const l = factLine(d).split(' · ').filter(t => !/^\d+回$/.test(t));
-  return ['med', 'food', 'valuable', 'junk', 'throw', 'tool'].includes(d.type) ? l : l.slice(1);
+  return ['med', 'food', 'valuable', 'junk', 'throw', 'tool'].includes(d.type) || l.length < 2 || d.chart ? l : l.slice(1);   // of a chart the map comes first
 }
 
 export class LootView extends GridView {
@@ -155,6 +156,9 @@ export class LootView extends GridView {
     this.sig = this.sourceSig;
   }
 
+  /** Worn by the dead man himself. What was only in his bags, or what somebody has put there since, does not count. */
+  worn(it) { return this.corpse && (wasWorn(this.real, it) ?? isGear(def(it))); }
+
   // ---------------------------------------------------------------- which place is whose
   /**
    * While a box is searched, a thing takes the next closed tile. What is taken leaves its place empty for a moment. Only when something
@@ -174,9 +178,9 @@ export class LootView extends GridView {
         return;
       }
     }
-    const worn = this.corpse ? byBody(known.filter(it => isGear(def(it)))) : [];
+    const worn = byBody(known.filter(it => this.worn(it)));
     // a box goes on in the order in which it is searched: nothing may move away under the finger
-    const rest = this.corpse ? byUse(this.s, known.filter(it => !isGear(def(it)))) : closed ? known : byUse(this.s, known);
+    const rest = this.corpse ? byUse(this.s, known.filter(it => !this.worn(it))) : closed ? known : byUse(this.s, known);
     this.seq = [...worn, ...rest].map(it => ({ it }));
     for (let i = 0; i < closed; i++) this.seq.push({ it: null });
   }
@@ -201,9 +205,9 @@ export class LootView extends GridView {
     const cols = Math.max(1, Math.floor((W + GAP) / (least + GAP))), w = Math.floor((W + GAP) / cols) - GAP;
     const ch = wide ? 92 : s.low ? 71 : 76, th = wide ? 62 : s.low ? 54 : 56;
     const seq = this.seq, left = s.lootRoom();
-    let big = this.corpse ? seq.findIndex(e => !e.it || !isGear(def(e.it))) : 0;
+    let big = this.corpse ? seq.findIndex(e => !e.it || !this.worn(e.it)) : 0;
     if (big < 0) big = seq.length;
-    if (big > cols && big % cols === 1 && seq.length > big) big--;       // whole rows of cards: one that would stand alone goes on as a tile
+    const lone = big > cols && big % cols === 1 ? seq[big - 1] : null;    // one that would stand alone below rows of cards: a low tile over the whole row
     const parts = this.corpse ? [['身につけていた物', seq.slice(0, big), ch], ['持っていた物', seq.slice(big), th]]
       : [['', seq, Math.ceil(seq.length / cols) * (ch + GAP) - GAP <= left ? ch : th]];
     let y = 0;
@@ -212,8 +216,12 @@ export class LootView extends GridView {
       if (!list.length) continue;
       if (y) y += 4;
       if (title) { this.grid.sections.push({ title, y, n: list.filter(e => !e.gone).length }); y += HEAD; }
-      list.forEach((e, i) => { e.x = (i % cols) * (w + GAP); e.y = y + Math.floor(i / cols) * (hh + GAP); e.w = w; e.h = hh; e.big = hh === ch; if (e.it) e.pic = this.pictureOf(def(e.it), e, wide); });
-      y += Math.ceil(list.length / cols) * (hh + GAP);
+      list.forEach((e, i) => {
+        e.x = (i % cols) * (w + GAP); e.y = y + Math.floor(i / cols) * (hh + GAP);
+        e.w = e === lone ? cols * (w + GAP) - GAP : w; e.h = e === lone ? th : hh; e.big = e.h === ch;
+        if (e.it) e.pic = this.pictureOf(def(e.it), e, wide);
+      });
+      y += Math.ceil(list.length / cols) * (hh + GAP) - (list.includes(lone) ? hh - th : 0);
     }
     this.grid.items = seq.filter(e => e.it && !e.gone);
     this.wide = wide;
@@ -323,15 +331,15 @@ export class LootView extends GridView {
     if (el._sig === html) return;
     el._sig = html; el._tx.innerHTML = html;
     el.setAttribute('aria-label', d.name);
-    el.setAttribute('aria-description', [amount(it, d), [f.main, f.fit ? '装備中の銃と同じ弾を使う' : '', f.sub, f.more].filter(Boolean).join('、'), f.mark > 0 ? '装備中の物より良い' : f.mark < 0 ? '装備中の物に劣る' : '', ...tags.map(t => t[2]), it.issued ? '' : fmtN(itemValue(it)) + ' CR'].filter(Boolean).join('、'));
+    el.setAttribute('aria-description', [amount(it, d), d.type === 'weapon' ? '強さ ' + gunScore(it).g : '', [f.main, f.fit ? '装備中の銃と同じ弾を使う' : '', f.sub, f.more].filter(Boolean).join('、'), f.free ? '空いている所に着けられる' : f.mark > 0 ? '装備中の物より良い' : f.mark < 0 ? '装備中の物に劣る' : '', ...tags.map(t => t[2]), it.issued ? '' : fmtN(itemValue(it)) + ' CR'].filter(Boolean).join('、'));
   }
 
   /** A large card: the name over the whole width, the picture, and what it can do beside it. */
   card(e, it, d, f, tags) {
     const px = letters(d.name, e.w - 38, this.wide ? [15, 14, 13, 12] : [13.5, 13, 12, 11.5]), n = amount(it, d);
     const [shown, room] = this.choose(tags, e.w - e.pic - 25, this.worthWide(it));
-    return '<b class="il-n" style="font-size:' + (px || 12) + 'px">' + esc(px ? d.name : d.short || d.name) + '</b><span class="il-d"><span class="il-l">' +
-      (n ? '<b class="il-q">' + n + '</b>' : head(f) + arrow(f)) + '</span><span class="il-l il-s">' + esc(n ? f.main : [f.sub, f.more].filter(Boolean).join('・')) + marksOf(it, d) +
+    return '<b class="il-n" style="font-size:' + (px || 12) + 'px">' + esc(px ? d.name : d.short || d.name) + '</b>' + verdict(it, d, f) + '<span class="il-d"><span class="il-l">' +
+      (n ? '<b class="il-q">' + n + '</b>' : head(f) + (d.type === 'weapon' ? '' : arrow(f))) + '</span><span class="il-l il-s">' + esc(n ? f.main : [f.sub, f.more].filter(Boolean).join('・')) + marksOf(it, d) +
       '</span><span class="il-l">' + shown.map(tag).join('') + price(it, room) + '</span></span>';
   }
 
@@ -340,16 +348,16 @@ export class LootView extends GridView {
     const n = amount(it, d), gear = isGear(d), worth = this.worthWide(it), sizes = this.wide ? [14, 13] : [12.5, 12];
     let px = letters(d.name, e.w - 84, sizes), name = esc(d.name);
     if (!px) { const rows = [...sizes, 11.5]; px = rows.find(q => (name = halves(d.name, e.w - 84, q))) || rows.find(q => (name = halves(d.name, e.w - 84, q, true))) || sizes[1]; name = name || esc(d.short || d.name); }
-    let left = e.w - 64 - (n ? widthOf(n, 13) + 5 : 0) - (f.mark ? 15 : 0);
+    let left = e.w - 64 - (n ? widthOf(n, 13) + 5 : 0) - (f.mark && d.type !== 'weapon' ? 15 : 0);
     // what it can do goes before what is only nice to know; of the rest, what there is room for
     let first = gear && f.main ? (f.fit ? head(f) : '<span class="il-s">' + esc(f.main) + '</span>') : '';
     const need = widthOf(f.main, 11.5) + (f.fit ? 22 : 4);
     if (first && need + worth > left) first = f.fit ? tag(['fit', '']) : '';
     if (first) left -= first.includes(esc(f.main)) ? need : 20;
     const [shown, px2] = this.choose(tags, left, worth);
-    let say = gear ? '' : d.uses > 1 && f.sub ? f.sub : f.main;
+    let say = gear ? f.sub : d.uses > 1 && f.sub ? f.sub : f.main;
     if (f.long && widthOf(f.long, 11.5) + worth + 6 <= px2) say = f.long;      // what a round does to plates says more than its figure
-    return '<b class="il-n" style="font-size:' + px + 'px">' + name + '</b><span class="il-l">' + (n ? '<b class="il-q">' + n + '</b>' : '') + first + arrow(f) + shown.map(tag).join('') +
+    return '<b class="il-n" style="font-size:' + px + 'px">' + name + '</b>' + verdict(it, d, f) + '<span class="il-l">' + (n ? '<b class="il-q">' + n + '</b>' : '') + first + (d.type === 'weapon' ? '' : arrow(f)) + shown.map(tag).join('') +
       (say && widthOf(say, 11.5) + worth + 6 <= px2 ? '<span class="il-s">' + esc(say) + '</span>' : '') + price(it, px2, true) + '</span>';
   }
   worthWide(it) { return it.issued ? 13 * issuedName(it).length : widthOf(fmtN(itemValue(it)), this.wide ? 15 : 13) + 4; }
@@ -376,8 +384,10 @@ const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', 
 const tag = ([c, t]) => '<i class="il-g ' + c + '">' + (t || svg('check')) + '</i>';
 /** How many of them: nothing for a single thing. */
 const amount = (it, d) => (d.type === 'ammo' ? it.n + '発' : (it.n || 1) > 1 ? '×' + it.n : '');
-const marksOf = (it, d) => { const m = gunMarks(it, d); return m ? '<i class="il-p">' + m + '</i>' : ''; };
+const marksOf = (it, d) => { const m = gunMarks(it, d, false); return m ? '<i class="il-p">' + m + '</i>' : ''; };
 const arrow = f => (f.mark ? '<i class="il-m ' + (f.mark > 0 ? 'up' : 'dn') + '">' + svg(f.mark > 0 ? 'up' : 'down') + '</i>' : '');
+/** A gun: its letter, where the slots of the own guns have theirs, and right beside it whether that beats the one in hand. */
+const verdict = (it, d, f) => (d.type === 'weapon' ? '<span class="il-gr">' + gradeBadge(it) + arrow(f) + '</span>' : '');
 const head = f => (f.fit ? '<i class="il-g fit">' + esc(f.main) + svg('check') + '</i>' : '<b>' + esc(f.main) + '</b>');
 /** What it is worth, if `px` are enough for it; on a card, where there is room, also for each cell it takes. */
 function price(it, px, tile = false) {

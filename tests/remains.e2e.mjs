@@ -70,7 +70,7 @@ async function visit(browser, size) {
       };
       const list = items => items.map(({ it }) => [it.id, it.n, !!it.issued]);
       const { def } = await import('/js/game/itemutil.js');
-      window.lootTest = { inv, g, show, makeGrid, autoPlace, newItem, list, r, def };
+      window.lootTest = { inv, g, show, makeGrid, autoPlace, newItem, list, r, def, remains };
       show(g);
     });
     await page.waitForSelector('.il-list .ii.fits');
@@ -100,6 +100,28 @@ async function visit(browser, size) {
     assert.ok(state.bar && state.inside && state.apart && state.used, size + JSON.stringify(state));
     assert.deepEqual([state.read, state.whole], [[], []], size + ' cut, too small or without its worth');
     await shot('list');
+    // What stands under a heading is what the heading says, and so many: for one worn piece to seven, with a second vest that was only in his bag.
+    for (let n = 1; n <= 7; n++) {
+      const body = await page.evaluate(async n => {
+        const { show, newItem, remains } = window.lootTest, parts = [['primary', 'br_vulture'], ['secondary', 'smg_wasp'], ['armor', 'vest_plate'], ['helmet', 'helm_cap'], ['aux', 'aux_earmuff'], ['rig', 'rig_assault'], ['backpack', 'bp_raid']];
+        const worn = parts.slice(0, n).map(([k, id]) => [k, newItem(id)]), spare = newItem('vest_soft'), last = window.lootTest.last;
+        show(window.lootTest.last = remains({ ...Object.fromEntries(worn), carry: [spare, newItem('v_watch'), newItem('bandage')] }));
+        await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+        const seen = l => [...document.querySelectorAll('.inv-loot ' + l)].filter(e => e.getClientRects().length), top = e => e.getBoundingClientRect().top;
+        const heads = seen('.il-section').map(e => [e.firstChild.textContent, parseInt(e.lastChild.textContent, 10), top(e)]), tiles = seen('.ii');
+        const list = document.querySelector('.il-list').getBoundingClientRect(), rows = tiles.map(e => e.getBoundingClientRect());
+        return { heads: heads.map(([t, k]) => [t, k]), under: heads.map(([, , y], i) => tiles.filter(e => top(e) > y && top(e) < (heads[i + 1]?.[2] ?? Infinity)).map(e => worn.some(([, it]) => it === e._it))),
+          tidy: last !== window.lootTest.last && rows.every((a, i) => a.right <= list.right + 1 && rows.every((b, k) => k <= i || a.right < b.left + 1 || b.right < a.left + 1 || a.bottom < b.top + 1 || b.bottom < a.top + 1)),
+          guns: tiles.filter(e => e.querySelector('.gr')).map(e => [e._it.id, e.querySelector('.il-gr .gr b').textContent, e.querySelector('.il-gr .il-m')?.className ?? '']) };
+      }, n);
+      assert.deepEqual(body.heads.map(h => h[0]), ['身につけていた物', '持っていた物'], size);
+      assert.deepEqual(body.under.map(l => l.length), body.heads.map(h => h[1]), size + ' ' + n + ' worn: the numbers beside the headings');
+      assert.equal(body.heads[0][1], n, size);
+      assert.ok(body.under[0].every(Boolean) && !body.under[1].some(Boolean) && body.tidy, size + ' ' + n + ' worn ' + JSON.stringify(body));
+      assert.deepEqual(body.guns, [['br_vulture', 'A', 'il-m up'], ['smg_wasp', 'B', 'il-m dn']].slice(0, n), size + ': the letter, and beside it the arrow against the own A');
+    }
+    await page.evaluate(() => window.lootTest.show(window.lootTest.g));
+    await page.waitForSelector('.il-list .ii.fits');
     await press('lootview');
     await page.waitForSelector('.inv-loot .ig:not(.il-list) .ii');
     assert.equal(await page.locator('.inv-loot .il-tx:visible').count(), 0);

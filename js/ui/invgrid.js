@@ -228,12 +228,12 @@ export function cellBar(it, d = def(it)) {
   if (max) return d.type === 'weapon' && now >= max ? null : [now / max, top / max];
   return d.uses > 1 ? [(it.q ?? d.uses) / d.uses, 1] : null;
 }
-/** Marks of a gun as HTML: how strong it is, silencer, scope with its power, number of other parts. */
-export function gunMarks(it, d = def(it)) {
+/** Marks of a gun as HTML: how strong it is (unless `grade` is false), silencer, scope with its power, number of other parts. */
+export function gunMarks(it, d = def(it), grade = true) {
   if (d.type !== 'weapon') return '';
   const g = gunDef(it), zoom = g.zoom > 1.2 ? g.zoom : 0;
   const more = partsOf(it).filter(([, p]) => !p.sup && !(p.zoom > 1.2)).length;
-  return gradeBadge(it) + (g.sup ? svg('sup') : '') + (zoom ? svg('scope') + '<b>' + zoom + '</b>' : '') + (more ? '<b>+' + more + '</b>' : '');
+  return (grade ? gradeBadge(it) : '') + (g.sup ? svg('sup') : '') + (zoom ? svg('scope') + '<b>' + zoom + '</b>' : '') + (more ? '<b>+' + more + '</b>' : '');
 }
 
 /** Write a text or HTML into an optional child of an item element, which is made the first time. */

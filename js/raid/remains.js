@@ -80,9 +80,15 @@ export function matchStock(a, word) {
   else record.pending = word;
 }
 
+// What he had on, apart from gear that was only in his bags: grid -> Set of instances.
+const wore = new WeakMap();
+/** Did the dead man wear this? null: nobody knows whose grid it is. */
+export const wasWorn = (grid, it) => wore.get(grid)?.has(it) ?? null;
+
 export function remains(inv) {
   const grid = makeGrid(...GRIDS.corpse, 'loot');
   const goods = [inv.primary, inv.secondary, inv.armor, inv.helmet, inv.aux, inv.backpack, inv.rig].filter(Boolean);
+  wore.set(grid, new Set(goods));
   // Move the pockets and both worn bags out into the open. Keep the actual
   // instances, including wear, uses, attached parts and a rival's finds.
   for (const bag of [inv.pockets, inv.rig?.g, inv.backpack?.g]) {

@@ -273,4 +273,10 @@ test('better or worse than what is worn: protection, condition, room; other kind
   const bags = byType('backpack').sort((a, b) => a.grid[0] * a.grid[1] - b.grid[0] * b.grid[1]);
   assert.equal(better(newItem(bags.at(-1).id), newItem(bags[0].id)), 1);
   assert.equal(better(newItem('bandage'), newItem('bandage')), 0);
+  // a gun: the arrow and the letters beside it never say two things, whatever is compared
+  const guns = byType('weapon').map(d => newItem(d.id)), face = new Map(guns.map(it => [it, gunScore(it)]));
+  for (const a of guns) for (const b of guns) {
+    const m = better(a, b), x = face.get(a), y = face.get(b);
+    assert.ok(m ? m === Math.sign(x.n - y.n) : x.g === y.g, a.id + ' ' + x.n + x.g + ', ' + b.id + ' ' + y.n + y.g + ': ' + m);
+  }
 });

@@ -261,5 +261,6 @@ export function better(it, worn) {
   const d = def(it), f = WORTH[d.type];
   if (!f || !worn || worn === it || def(worn).type !== d.type) return 0;
   const a = f(it, d), b = f(worn, def(worn));
+  if (d.type === 'weapon' && letter(a) !== letter(b)) return a > b ? 1 : -1;      // the letters are on the same screen: they and the arrow say one thing
   return Math.abs(a - b) < Math.max(0.6, 0.05 * Math.max(a, b)) ? 0 : a > b ? 1 : -1;
 }
