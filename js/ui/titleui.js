@@ -238,8 +238,8 @@ function draw(dt) {
   if (Math.abs(o - S.seenLit) > 0.01) { S.seenLit = o; S.lit.style.opacity = o.toFixed(2); }
 }
 
-/** Without motion: one picture, with the lamp where its light can be seen. */
-function still() { if (S.ready && S.el.classList.contains('calm')) safely(() => { S.t = TURN * 0.94; pose(0); draw(0); }); }
+/** Without motion: one picture, with the lamp where its light can be seen. Somebody may be past the title before its art has come (no size, no place for anything); it is drawn when it is seen (ResizeObserver). */
+function still() { if (S.ready && S.W && S.el.classList.contains('calm')) safely(() => { S.t = TURN * 0.94; pose(0); draw(0); }); }
 
 export const Title = {
   build,

@@ -266,7 +266,7 @@ const parts = {
     const f = await open(await person('plain', { prof: PROG })), before = await stored(f), i = 700, other = CODE[i] === 'A' ? 'B' : 'A';
     await tap(f, '.hub-tab[data-tab="settings"]'); await sheet(f, '[data-st="paste"]');
     const bad = [['an empty field', '', NONE], ['something else', 'https://example.com/ 5 個 <img src=x onerror=window.__hurt=1>', NONE], ['a code that was cut off', CODE.slice(0, 900), CUT], ['… just before its end', CODE.slice(0, -1), CUT], ['one letter is another', CODE.slice(0, i) + other + CODE.slice(i + 1), BAD],
-      ['letters are missing in the middle', CODE.slice(0, 500) + CODE.slice(520), BAD], ['a newer version of the game', pack({ v: 'BETA 9.9', at: Date.now(), p: FULL }), NEW], ['a newer kind of code', 'FOGLINE7.' + CODE.slice(9), NEW], ['300 MB in one code', pack(Buffer.alloc(3e8)), BAD],
+      ['letters are missing in the middle', CODE.slice(0, 500) + CODE.slice(520), BAD], ['a newer version of the game', pack({ v: '99.9', at: Date.now(), p: FULL }), NEW], ['a newer kind of code', 'FOGLINE7.' + CODE.slice(9), NEW], ['300 MB in one code', pack(Buffer.alloc(3e8)), BAD],
       ['no save at all', pack({ v: 'BETA 1.4', at: 1, p: ['x'.repeat(200)] }), BAD], ['a save without progress', pack({ v: 'BETA 1.4', at: 1, p: { ...FULL, xp: 0, credits: 25000, stats: {} } }), BAD]];
     for (const [name, code, word] of bad) {
       await paste(f, code); if (!code) await f.evaluate(() => { document.querySelector('.cy-f').value = ''; });
