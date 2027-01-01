@@ -447,7 +447,7 @@ test('errands: districts are noted, somebody has a name, and the result says it'
   clearAll();
   const said = []; on('toast', (e) => said.push(e.msg));
   const r = new Raid({ mapDef: visit.goal.map, inv: p.loadout, profile: p, seed: 9, fog: visit.goal.when?.[0] }), m = r.errands.marks[0];
-  assert.ok(m && m.a.mark === head.id && m.a.name === head.goal.name);
+  assert.ok(m && m.a.wanted === head.id && m.a.name === head.goal.name);
   assert.ok(errandZones(r).has(m.zone.id));
   r.state = 'play';
   for (const id of visit.goal.zones) {
