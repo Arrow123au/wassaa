@@ -214,7 +214,7 @@ test('two levels at once are heard as one, and the pictures of the story only as
   const keep = App.sfx, heard = []; App.sfx = (n) => heard.push(n);
   try { ringLevel(20); ringLevel(5); await new Promise((r) => setTimeout(r, 80)); } finally { App.sfx = keep; }
   assert.deepEqual(heard, ['levelup']);
-  for (const shots of [OPENING, ENDING]) { const s = shots.filter((x) => x.sound); assert.ok(s.length >= 4); for (const x of s) assert.ok(cueOf(cueFor(x.sound, {}, {})), x.sound); }
+  for (const shots of [OPENING, ENDING]) { const s = shots.filter((x) => x.sound); assert.ok(s.length >= 4); for (const x of s) for (const [name] of Array.isArray(x.sound) ? x.sound : [[x.sound]]) assert.ok(cueOf(cueFor(name, {}, {})), name); }
   // title.start is the flare that is struck: nothing else is played on top of it
   const ui = readFileSync(new URL('js/ui/screens.js', root), 'utf8'), go = ui.slice(ui.indexOf('function startFromTitle'), ui.indexOf('Title.go()'));
   assert.deepEqual([...go.matchAll(/sfx\('([^']+)'/g)].map((m) => m[1]), ['title.start']);
