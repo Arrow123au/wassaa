@@ -302,9 +302,6 @@ export const TAG_TABLES = {
 /** Guns of a weapon case, beside the table above. */
 export const GUN_TAGS = [['@pistol', 12, 8, 4], ['@smg', 24, 22, 16], ['@shotgun', 24, 14, 8], ['@rifle', 24, 34, 38], ['@dmr', 4, 9, 13], ['@sniper', 3, 7, 11], ['@lmg', 1, 4, 8]];
 
-/** Chance that a container holds a 幻 item: open and locked ones, by tier. About one in thirty raids meets one. */
-export const RARE_CHANCE = { open: [0.0005, 0.0015, 0.004], locked: [0.003, 0.009, 0.022] };
-
 /** Loose ground loot (≤ 2×2 items only). `none` = chance of rolling nothing, per tier. */
 export const GROUND_TABLE = {
   none: [0.1, 0.07, 0.05],
@@ -401,8 +398,7 @@ function rollContainerRaw(kind, tier, R, o) {
   const tbl = LOOT_TABLES[kind], ct = CT[kind], grid = CONTAINERS[kind].grid;
   const pick = { tier, locked: o.locked, map: o.map, lies: true, fit: grid, batch: o.batch };
   const out = [];
-  const rare = RARE_CHANCE[o.locked ? 'locked' : 'open'][tier - 1];
-  if (R.chance(rare)) { const id = rollRare(R, kind, pick); if (id) out.push(newItem(id)); }
+  R();   // once the draw for a 幻, which now belongs to the box and not to its contents (prizes in js/raid/fieldstock.js): the worlds of older seeds stay as they were
   if (kind === 'weapon') {
     const gid = (R.chance(TAG_SHARE) && fromTags(GUN_TAGS, tier, R, pick)) || R.weighted(ct.guns[tier - 1]);
     const gd = ITEMS[gid];
@@ -593,22 +589,23 @@ function packSupply(R, S) {
  */
 const SMALL_ARMS = [['pistol_hound', 5], ['@pistol:1-2', 5]];
 const JUNK = [['j_bolts', 3], ['j_wires', 3], ['j_tape', 3], ['j_valve', 2], ['v_canned', 4], ['v_lighter', 3], ['v_phone', 2], ['v_watch', 1], ['v_radio', 1], ['@food:1-2', 8], ['@house:1-2', 4], ['@souv:1-3', 3], ['@key:1-2', 2]];
+// A leader is the only one who may wear or carry something 伝説級, and seldom: about one of them in five has a piece of it (the key apart).
 const BOSS = {
-  primary: [['br_vulture', 45], ['dmr_heron', 15], ['@rifle:4-5', 28], ['@dmr:4', 12]],
-  pistol: [1, [['@pistol:3-5', 1]]], ammo: [4, 5],
-  armor: [['vest_heavy', 5], ['@armor:4-5', 5]],
-  helmet: [['helm_heavy', 5], ['@helmet:4-5', 5]],
-  aux: [[null, 1], ['@aux:3-5', 1]],
-  rig: [['rig_assault', 4], ['@rig:3-4', 6]],
-  backpack: [['bp_raid', 5], ['@backpack:4', 5]],
-  cond: [0.82, 1], dur: [0.7, 1], parts: [0.45, 4], spare: [1, 2],
+  primary: [['br_vulture', 45], ['dmr_heron', 16], ['@rifle:4', 25], ['@rifle:5', 2], ['@dmr:4', 12]],
+  pistol: [1, [['@pistol:2-3', 7], ['@pistol:4', 3]]], ammo: [4, 4],
+  armor: [['vest_heavy', 6], ['@armor:4', 3.7], ['@armor:5', 0.3]],
+  helmet: [['helm_heavy', 6], ['@helmet:4', 3.7], ['@helmet:5', 0.3]],
+  aux: [[null, 1], ['@aux:3-4', 1]],
+  rig: [['rig_assault', 5], ['@rig:3', 4], ['@rig:4', 1]],
+  backpack: [['bp_raid', 4], ['@backpack:3', 5], ['@backpack:4', 1]],
+  cond: [0.75, 0.96], dur: [0.7, 1], parts: [0.3, 3], spare: [1, 2],
   throws: [1, 3, [['@throw:frag:2-4', 6], ['@throw:flash:2-4', 2], ['@throw:smoke:2-4', 2]]],
-  meds: [['surgkit', 1], ['medkit', 0.45], ['antidote', 0.35], ['adrenaline', 0.25], ['@med:4-5', 0.4]],
+  meds: [['surgkit', 1], ['medkit', 0.45], ['antidote', 0.35], ['adrenaline', 0.25], ['@med:3-4', 0.35]],
   extra: {
     n: [1, 2],
-    pool: [['v_goldbar', 2], ['v_cat', 1.5], ['v_fogvial', 2], ['v_catalyst', 2], ['v_docs', 2.5], ['v_ampoule', 2.5], ['v_manifest', 1.5], ['v_ring', 2.5], ['v_camera', 2], ['v_drive', 2.5], ['@jewel:3-5', 6], ['@coll:3-5', 5], ['@doc:4-5', 4]],
+    pool: [['v_goldbar', 0.5], ['v_cat', 1], ['v_fogvial', 1.5], ['v_catalyst', 1.5], ['v_docs', 2], ['v_ampoule', 2.5], ['v_manifest', 2], ['v_ring', 2.5], ['v_camera', 2], ['v_drive', 2.5], ['@jewel:3-4', 5], ['@coll:3-4', 5], ['@doc:3-4', 4]],
   },
-  always: ['key_vault'], rare: 0.025,
+  always: ['key_vault'], rare: 0.02,
 };
 export const LOADOUTS = {
   stray: {
@@ -665,16 +662,15 @@ export const LOADOUTS = {
       n: [1, 2],
       pool: [['v_watch', 3], ['v_ring', 2], ['v_drive', 2], ['v_phone', 3], ['v_board', 2], ['v_battery', 2], ['v_tools', 2],
         ['v_gauge', 2], ['v_manifest', 1.4], ['v_flarebox', 1], ['v_catalyst', 0.6],
-        ['v_camera', 1], ['v_binoc', 1.5], ['v_whisky', 1.5], ['v_ampoule', 0.6], ['v_fogvial', 0.3], ['v_docs', 0.5],
-        ['v_goldbar', 0.15], ['j_fuel', 1], ['j_wires', 1.5], ['j_filter', 1],
+        ['v_camera', 1], ['v_binoc', 1.5], ['v_whisky', 1.5], ['v_ampoule', 0.6], ['v_fogvial', 0.3], ['v_docs', 0.5], ['j_fuel', 1], ['j_wires', 1.5], ['j_filter', 1],
         ['@jewel:1-4', 6], ['@coll:1-4', 5], ['@elec:1-4', 6], ['@doc:1-4', 5], ['@key:1-4', 6], ['@tool:2-4', 4], ['@souv:1-4', 4], ['@sea:2-4', 3]],
     },
   },
   boss: BOSS,
   // the fire of the refinery, the heavy gun of the shipyard, and the long bursts out of the fog at the cape
-  boss_refinery: { ...BOSS, primary: [['br_vulture', 25], ['@rifle:4-5', 40], ['@lmg:3', 20], ['@shotgun:4-5', 15]], throws: [1, 4, [['@throw:fire:2-5', 7], ['@throw:gas:2-4', 2], ['@throw:frag:3-4', 2]]] },
-  boss_shipyard: { ...BOSS, primary: [['@lmg:3-5', 60], ['br_vulture', 20], ['@rifle:5', 20]], throws: [1, 3, [['@throw:frag:3-5', 7], ['@throw:flash:3-4', 3]]] },
-  boss_cape: { ...BOSS, primary: [['ar_condor', 28], ['ar_hibarihi', 14], ['lmg_nauman', 18], ['lmg_kesai', 18], ['@dmr:4-5', 22]], throws: [1, 4, [['@throw:smoke:2-4', 6], ['@throw:frag:3-5', 3], ['@throw:flash:3-4', 2]]] },
+  boss_refinery: { ...BOSS, primary: [['br_vulture', 28], ['@rifle:4', 40], ['@lmg:3', 16], ['@shotgun:4', 14], ['@shotgun:5', 2]], throws: [1, 4, [['@throw:fire:2-4', 7], ['@throw:gas:2-4', 2], ['@throw:frag:3-4', 2]]] },
+  boss_shipyard: { ...BOSS, primary: [['@lmg:3-4', 60], ['br_vulture', 24], ['@rifle:4', 14], ['@lmg:5', 2]], throws: [1, 3, [['@throw:frag:3-4', 7], ['@throw:flash:3-4', 3]]] },
+  boss_cape: { ...BOSS, primary: [['ar_condor', 28], ['ar_hibarihi', 14], ['lmg_nauman', 18], ['lmg_kesai', 18], ['@dmr:4', 20], ['@dmr:5', 2]], throws: [1, 4, [['@throw:smoke:2-4', 6], ['@throw:frag:3-4', 3], ['@throw:flash:3-4', 2]]] },
 };
 
 // the last station is still held: the wardens of the cape have better guns, plates and rounds than those of the other maps
@@ -688,7 +684,7 @@ LOADOUTS.warden_cape = {
 
 // A closed perimeter. Every patrol at the atoll answers to the same watch.
 LOADOUTS.warden_atoll = { ...LOADOUTS.warden_cape, armor: [['@armor:3-4', 1]], ammo: [3, 4] };
-LOADOUTS.guard_atoll = { ...LOADOUTS.guard, armor: [['@armor:4-5', 1]], ammo: [3, 5] };
+LOADOUTS.guard_atoll = { ...LOADOUTS.guard, armor: [['@armor:4', 1]], ammo: [3, 4] };
 
 const BODY_GRID = CONTAINERS.body.grid;
 

@@ -1,16 +1,16 @@
-// What is left in the four public districts. A regional roll in loot.js is a
+// What is left in the boxes of every district. A roll in loot.js is a
 // candidate, not a guaranteed valuable in every single box.
 import { TILE } from '../config.js';
 import { dist2, makeRng, rowOf } from '../core/util.js';
 import { RECIPES } from '../data/hideout.js';
 import { ITEMS } from '../data/items.js';
 import { ammoFor, GUN_TAGS, TAG_TABLES } from '../data/loot.js';
-import { pickTag } from '../data/pools.js';
+import { LEGEND, topChance } from '../data/finds.js';
+import { pickTag, rollRare } from '../data/pools.js';
 import { BROKER } from '../data/traders.js';
 import { def, itemValue, magOf, newItem } from '../game/itemutil.js';
 import { autoPlace } from '../game/inventory.js';
 
-export const LEGEND_CHANCE = 1 / 40;
 // keep: chances for a costly candidate (ordinary, guarded, red, lock base).
 // fill: how often to replace a discarded item, step: share of mid-priced local replacements.
 // cargo: attempts for a box inland, attempts behind a lock, base chance per open attempt.
@@ -22,34 +22,33 @@ export const LEGEND_CHANCE = 1 / 40;
 // outfit at stake costs two to three times as much.
 // A separate stream on each coast keeps changes to goods out of the simulation.
 const COAST = {
-  port:     { id: 1, fill: 0.43, step: 0.22, cargo: [2, 2, 0.42], local: ['house', 'house', 'coll', 'souv'], also: ['toy', 'cloth', 'sport'], keep: [0.003, 0.018, 0.12, 0.15], deep: 0.10, fine: [0.08, 0.2, 0.08] },
-  refinery: { id: 2, fill: 0.50, step: 0.32, cargo: [2, 2, 0.52], local: ['chem', 'medsup', 'ind'], also: ['hard', 'build'], keep: [0.005, 0.026, 0.17, 0.18], deep: 0.50, fine: [0.42, 0.84, 0.42] },
-  shipyard: { id: 3, fill: 0.73, step: 0.57, cargo: [3, 3, 0.42], local: ['sea', 'art', 'jewel'], also: ['coll', 'hard'], keep: [0.007, 0.036, 0.23, 0.32], deep: 0.85, fine: [0.44, 0.9, 0.44] },
-  cape:     { id: 4, fill: 0.90, step: 0.75, cargo: [4, 4, 0.42], local: ['elec', 'tool', 'office'], also: ['doc', 'medsup'], keep: [0.009, 0.048, 0.30, 0.59], deep: 1.00, fine: [0.80, 2.6, 1.1] },
+  port: { id: 1, fill: 0.43, step: 0.15, cargo: [2, 2, 0.02], local: ['house', 'house', 'coll', 'souv'], also: ['toy', 'cloth', 'sport'], keep: [0.003, 0.018, 0.08, 0.13], deep: 0.05, fine: [0.03, 0.2, 0.08] },
+  refinery: { id: 2, fill: 0.45, step: 0.18, cargo: [2, 2, 0.06], local: ['chem', 'medsup', 'ind'], also: ['hard', 'build'], keep: [0.005, 0.026, 0.10, 0.15], deep: 0.1, fine: [0.08, 0.45, 0.22] },
+  shipyard: { id: 3, fill: 0.55, step: 0.24, cargo: [2, 3, 0.12], local: ['sea', 'art', 'jewel'], also: ['coll', 'hard'], keep: [0.007, 0.036, 0.13, 0.24], deep: 0.16, fine: [0.1, 0.55, 0.28] },
+  atoll: { id: 5, fill: 0.80, step: 0.45, cargo: [3, 4, 0.3], local: ['ind', 'elec', 'sea'], also: ['chem', 'medsup'], keep: [0.009, 0.048, 0.30, 0.59], deep: 0.6, fine: [0.5, 1.2, 0.6] },
+  cape: { id: 4, fill: 0.65, step: 0.3, cargo: [3, 4, 0.06], local: ['elec', 'tool', 'office'], also: ['doc', 'medsup'], keep: [0.009, 0.048, 0.17, 0.35], deep: 0.22, fine: [0.14, 0.8, 0.4] },
 };
 const OWN = { med: ['med', 'medsup'], weapon: ['part'] };
 const salt = (map, seed) => seed ^ Math.imul(COAST[map.id].id, 0x69f5d3ad);
 const near = (raid, site) => dist2(site.x, site.y, ...raid.start) < (22 * TILE) ** 2;
 
-// One draw per named red zone, regardless of how many boxes it contains.
-// The tile, not a search or a page's own character, determines the roll.
+// One draw for each box: 6, 5 or nothing (js/data/finds.js says how often). The
+// tile, not a search or a page's own character, determines the roll.
 export function prizes(map, boxes, seed) {
-  const winners = new Set(), red = new Map();
-  if (!COAST[map.id]) return winners;
+  const won = new Map();
+  if (!COAST[map.id]) return won;
   for (const c of boxes) {
-    const z = map.zoneAt(c.tx, c.ty);
-    if (z?.tier !== 3) continue;
-    if (!red.has(z)) red.set(z, []);
-    red.get(z).push(c);
+    const p = topChance(map.id, c.tier, !!c.lock), u = rowOf(salt(map, seed) ^ 0x685c1bfd, c.tx + c.ty * map.w)();
+    if (u < p * (1 + LEGEND)) won.set(c, u < p ? 6 : 5);
   }
-  for (const [z, sites] of red) {
-    const rng = rowOf(salt(map, seed) ^ 0x685c1bfd, z.rect[0] + z.rect[1] * map.w);
-    if (rng.chance(LEGEND_CHANCE)) winners.add(rng.pick(sites));
-  }
-  return winners;
+  return won;
 }
 
-function prize(kind, grid, map, rng) {
+function prize(rank, { kind, grid, lock }, map, rng) {
+  if (rank === 6) {
+    const o = { map, locked: !!lock, fit: [grid.w, grid.h] }, id = rollRare(rng, kind, o) || rollRare(rng, null, o);
+    return newItem(id);
+  }
   const table = kind === 'weapon' ? GUN_TAGS : TAG_TABLES[kind];
   const tags = rng.shuffle(table.map(([spec]) => spec.split(':')[0]));
   for (const tag of tags) {
@@ -82,8 +81,7 @@ const materials = new Set(RECIPES.flatMap(r => r.in.map(([id]) => id)));
 function keep(it, odds, rng, inland = false) {
   const d = def(it);
   if (d.story) return true;
-  if (legendary(it)) return false;
-  if (d.rarity === 6) return rng.chance(odds);      // RARE_CHANCE (loot.js) has made it rare already: what is left lies behind locks and in the red
+  if (legendary(it) || d.rarity === 6) return false;      // those come from the draw of the box alone (prizes)
   const worth = itemValue(it);
   if (!odds) return d.rarity <= 2 && worth <= 1400;
   if (it.id === SHELF) return true;
@@ -192,7 +190,7 @@ function yields(raid, c, coast) {
     step: !inland ? 0 : lock ? 1 : Math.min(1, coast.step + 0.36 * (tier - 1)) };
 }
 
-function stockBox(raid, c, winner, reserved, seed, heaps) {
+function stockBox(raid, c, rank, reserved, seed, heaps) {
   const { kind, grid, tier, lock } = c;
   const rng = rowOf(seed, c.tx + c.ty * raid.map.w);
   const coast = COAST[raid.map.id], { odds, inland, far, step } = yields(raid, c, coast);
@@ -201,9 +199,9 @@ function stockBox(raid, c, winner, reserved, seed, heaps) {
   const { core } = raid.map.def;
   const outer = core && (c.tx >= core[2] || c.ty >= core[3]);
   const refill = !inland ? 0.33 : lock ? 1 : Math.min(1, coast.fill + (outer ? (raid.map.def.goods ? 0.25 : 0.10) : 0));
-  const goods = winner ? [prize(kind, grid, raid.map.id, rng)] : [];
+  const goods = rank ? [prize(rank, c, raid.map.id, rng)] : [], armed = rank && def(goods[0]).type === 'weapon';
   for (const { it } of grid.items) {
-    if (kind === 'weapon' && def(it).type === 'weapon' && winner) continue;
+    if (kind === 'weapon' && def(it).type === 'weapon' && armed) continue;
     const next = lock && legendary(it) && rng.chance(far) && precious(it, c, raid.map.id, rng);
     if (next) goods.push(next);
     else if (reserved.get(it.id) === it || keep(it, odds, rng, inland)) goods.push(it);
@@ -213,7 +211,7 @@ function stockBox(raid, c, winner, reserved, seed, heaps) {
     } else if (rng.chance(refill)) goods.push(plain(it, kind, rng, coast, step, room => heaps.mid(g => cells(g) <= room && !goods.some(x => x.id === g.id))));
   }
   grid.items = [];
-  // A 幻 find that stayed comes before all else, as in loot.js: it may be large, and nothing else may take its room.
+  // A 幻 comes before all else: it may be large, and nothing else may take its room.
   goods.sort((a, b) => (def(b).rarity === 6) - (def(a).rarity === 6));
   if (goods.length && def(goods[0]).rarity === 6 && def(goods[0]).type !== 'weapon') autoPlace(grid, goods.shift());
   if (kind === 'weapon') arm(grid, goods);
@@ -257,11 +255,11 @@ export function looseFind(raid, site, it, rng) {
 // or cards are placed. Do not touch simulation RNG or the atoll.
 export function stockDistrict(raid) {
   if (!COAST[raid.map.id]) return;
-  const winners = prizes(raid.map, raid.containers, raid.seed), reserved = samples(raid);
+  const won = prizes(raid.map, raid.containers, raid.seed), reserved = samples(raid);
   const seed = salt(raid.map, raid.seed), rng = makeRng(seed ^ 0x344efc83);
   const turn = makeRng(seed ^ 0x51a7c3d9), heaps = {};
   for (const [k, ids] of Object.entries({ ...goodsOf[raid.map.id], ...ownOf })) heaps[k] = heap(ids, turn);
-  for (const c of raid.containers) stockBox(raid, c, winners.has(c), reserved, seed, heaps);
+  for (const c of raid.containers) stockBox(raid, c, won.get(c), reserved, seed, heaps);
   for (const pile of raid.ground) {
     for (const e of pile.grid.items) e.it = looseFind(raid, pile, e.it, rng);
     pile.it = pile.grid.items[0].it;
