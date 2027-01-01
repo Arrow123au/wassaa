@@ -2,7 +2,7 @@
 // Pictures and words only; what is open and what it has brought stands in js/game/campaign.js.
 import { ENDING, STORY_TASKS, STORY_TITLE } from '../data/campaign.js';
 import { chapters, lensPieces, storyDone, storyPerks, storyWait } from '../game/campaign.js';
-import { pouchSize } from '../game/hideout.js';
+import { POUCHES, pouchSize } from '../game/hideout.js';
 import { TASK_BY_ID } from '../data/tasks.js';
 import { cinema } from './cinema.js';
 import { modal, ph, tx } from './dialog.js';
@@ -61,7 +61,7 @@ const cells = ([w, h], k = '') => '<i class="st-cells' + k + '" style="--w:' + w
 export function perksHTML(p) {
   const list = storyPerks(p), n = list.filter((k) => k.got).length, size = pouchSize(p);
   const row = (k) => '<li class="' + (k.got ? 'got' : '') + '">' + svg(k.got ? 'check' : 'lock') + '<div><b>' + ph(k.name) + '</b><p>' + tx(k.text) + '</p>' + (k.got ? '' : '<small>' + ph('本筋の「' + k.task.name + '」の報酬') + '</small>') + '</div></li>';
-  return '<section class="panel st-pouch">' + cells(size) + '<div><h3>セーフポーチ ' + size.join('×') + '</h3><p>' + ph('隠れ家の金庫を強化するか、|本筋を進めると大きくなる。|最大は 5×4') + '</p></div></section>' +
+  return '<section class="panel st-pouch">' + cells(size) + '<div><h3>セーフポーチ ' + size.join('×') + '</h3><p>' + ph(size.join() === POUCHES.at(-1).join() ? 'これがいちばん大きい。|倒れても|中身は残る' : '隠れ家の金庫を強化するか、|本筋を進めると大きくなる。|最大は 5×4') + '</p></div></section>' +
     '<h3 class="tk-sec">あなたの特典<span class="num">' + n + '/' + list.length + '</span><small>一度もらえばずっと続く</small></h3><ul class="st-perks">' + list.filter((k) => k.got).map(row).join('') + list.filter((k) => !k.got).map(row).join('') + '</ul>';
 }
 

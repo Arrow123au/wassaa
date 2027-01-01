@@ -1610,9 +1610,11 @@ class Session {
     c.pockets.setGrid(inv && gridOk(inv.pockets) ? inv.pockets : null);
     c.pouch.setGrid(inv && gridOk(inv.pouch) ? inv.pouch : null);
     const limited = !!fieldPouch(c.pouch.grid);
+    const lined = limited && !!liningOf(c.pouch.grid);                // 二重底: one find may go in
     this.pouchNote.hidden = !limited;
-    c.pouch.el.title = (!limited ? '' : liningOf(c.pouch.grid) ? '持ち込んだ物と、拾った2マスまでの品を1点。ほかは脱出して持ち帰る。' : '持ち込んだ物だけ。戦利品は脱出して持ち帰る。') + '倒れても残る。秘宝級・メイン武器・アーマーは入らない';
-    c.pouch.gridEl.setAttribute('aria-label', limited ? 'セーフポーチ、持ち込み専用' : SLOT_NAMES.pouch);
+    this.pouchNote.textContent = lined ? '拾い物は1点' : '持込専用';
+    c.pouch.el.title = (!limited ? '' : lined ? '持ち込んだ物と、拾った2マスまでの品を1点。ほかは脱出して持ち帰る。' : '持ち込んだ物だけ。戦利品は脱出して持ち帰る。') + '倒れても残る。秘宝級・メイン武器・アーマーは入らない';
+    c.pouch.gridEl.setAttribute('aria-label', limited ? 'セーフポーチ、' + (lined ? '拾った品は1点だけ' : '持ち込み専用') : SLOT_NAMES.pouch);
     c.rig.setGrid(inv && inv.rig && gridOk(inv.rig.g) ? inv.rig.g : null);
     c.bp.setGrid(inv && inv.backpack && gridOk(inv.backpack.g) ? inv.backpack.g : null);
     this.nameBags();
