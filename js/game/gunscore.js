@@ -47,6 +47,9 @@ function meets(h, s, sd) {
 const through = (pen, tier, left) => Math.max(0.03, Math.min(0.97, 0.5 + (pen - tier * 10) * 0.05 + (1 - left) * 0.25));   // as Actor.pierce
 
 const kern = new Float64Array(BINS + 1), part = new Float64Array(BINS + 1), spare = new Float64Array(BINS + 1), life = new Float64Array(BINS + 1);
+/** Which steps of a kernel are not empty (a handful of 51: nobody multiplies the others). They come to lie in `filled`. → how many */
+const filled = new Int32Array(BINS + 1);
+function gather(k) { let n = 0; for (let i = 0; i <= BINS; i++) if (k[i]) filled[n++] = i; return n; }
 /** Put the chance p of so much damage into a kernel, split between the two steps it lies between. */
 function put(k, dmg, p) {
   const x = Math.min(BINS, dmg / STEP), i = Math.floor(x), f = x - i;
@@ -99,16 +102,18 @@ export function fight(g, a, D, plate, jam = 0) {
     ball(n > 1 ? part : kern, p, dmg, a.pen ?? 10, plate, vest, helm);
     if (n > 1) {
       kern.fill(0); kern[0] = 1;
+      const few = gather(part);
       for (let c = 0; c < n; c++) {
         spare.fill(0);
-        for (let x = 0; x <= BINS; x++) if (kern[x]) for (let y = 0; y <= BINS; y++) if (part[y]) spare[Math.min(BINS, x + y)] += kern[x] * part[y];
+        for (let x = 0; x <= BINS; x++) if (kern[x]) for (let j = 0; j < few; j++) spare[Math.min(BINS, x + filled[j])] += kern[x] * part[filled[j]];
         kern.set(spare);
       }
     }
     alive = 0;
+    const many = gather(kern);
     for (let b = 1; b <= BINS; b++) {  // from the lowest up: what is above has not been touched yet
       let v = 0;
-      for (let d = 0; b + d <= BINS; d++) v += kern[d] * life[b + d];
+      for (let j = 0; j < many && b + filled[j] <= BINS; j++) v += kern[filled[j]] * life[b + filled[j]];
       life[b] = v; alive += v;
     }
     if (plate.tier) {                  // the plates get worse, on average

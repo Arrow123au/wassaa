@@ -152,12 +152,17 @@ test('events of a raid reach the right sounds', async () => {
     assert.equal(log[0][1].heavy, true, 'a heavy round passes');
     const c = { x: 100, y: 100, kind: 'file', searched: false };
     assert.deepEqual(of('open', { c }), ['open:file']);
+    // the chest out of the earth: its lid is heard once, whoever has dug it up
+    assert.deepEqual(of('dig', { a: me, phase: 'tick', dig: { x: 100, y: 100 } }), ['dig']);
+    assert.deepEqual(of('dig', { a: me, phase: 'done', dig: { x: 100, y: 100 } }), []);
+    assert.deepEqual(of('open', { c: { ...c, kind: 'chest' } }), ['chest.open:chest']);
     assert.deepEqual(of('loot_open', { target: { type: 'container', obj: c } }), ['search:file']);
     assert.deepEqual(of('loot_open', { target: { type: 'corpse' } }), ['open.cloth']);
     assert.deepEqual(of('search', { c, done: false, it: { id: 'v_docs', u: 'a1' } }), ['pickup:paper', 'search:file']);
     assert.deepEqual(of('search', { c, done: true, it: { id: 'v_docs', u: 'a2' } }), ['pickup:paper']);
     emit('loot_close', {}); assert.ok(stopped.includes('search'));
     assert.deepEqual(of('rare', { id: 'x_key_master' }), ['ui.rare']);
+    assert.deepEqual(of('errand', { msg: '' }), ['ui_task']);
     assert.deepEqual(of('dry', { a: me }), ['dry']);
     assert.deepEqual(of('dry', { a: me, door: {} }), ['key_turn']);
     const hit = (t, x) => of('hit', { target: t, from: me, zone: 'torso', dmg: 20, x: 300, y: 100, ang: 0, ...x });
@@ -202,6 +207,17 @@ test('events of a raid reach the right sounds', async () => {
     assert.deepEqual(['medkit', 'surgkit', 'med_softsplint', 'food_sardine', 'drink_water', 'adrenaline'].map((id) => healSoundOf(ITEMS[id].use, ITEMS[id])), ['kit', 'surgery', 'splint', 'eat', 'drink', 'inject']);
     emit('raid_end', { state: 'dead' }); assert.ok(stopped.includes('supply:null'));
   } finally { Object.assign(Audio, { play: keep.play, stop: keep.stop, loop: keep.loop }); G.raid = keep.raid; }
+});
+
+test('two levels at once are heard as one, and the pictures of the story only ask for what is there', async () => {
+  const { App } = await import('../js/core/app.js'), { ringLevel } = await import('../js/ui/shopui.js'), { ENDING } = await import('../js/data/campaign.js'), { OPENING } = await import('../js/ui/cinema.js');
+  const keep = App.sfx, heard = []; App.sfx = (n) => heard.push(n);
+  try { ringLevel(20); ringLevel(5); await new Promise((r) => setTimeout(r, 80)); } finally { App.sfx = keep; }
+  assert.deepEqual(heard, ['levelup']);
+  for (const shots of [OPENING, ENDING]) { const s = shots.filter((x) => x.sound); assert.ok(s.length >= 4); for (const x of s) assert.ok(cueOf(cueFor(x.sound, {}, {})), x.sound); }
+  // title.start is the flare that is struck: nothing else is played on top of it
+  const ui = readFileSync(new URL('js/ui/screens.js', root), 'utf8'), go = ui.slice(ui.indexOf('function startFromTitle'), ui.indexOf('Title.go()'));
+  assert.deepEqual([...go.matchAll(/sfx\('([^']+)'/g)].map((m) => m[1]), ['title.start']);
 });
 
 test('a bank that could not be fetched is fetched again when it is asked for again', async () => {

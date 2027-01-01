@@ -345,10 +345,18 @@ export const Trade = {
   },
 };
 
+let rung = -1e9;
+/** The sound of a level, his own or that of the trust: two at once (a sale to two traders, a request) are heard as one. */
+export function ringLevel(wait) {
+  const now = performance.now();
+  if (now - rung < 1000) return;
+  rung = now;
+  setTimeout(() => App.sfx('levelup'), wait);
+}
 /** More trust: he says so, and the shelf changes. */
 export function trustNews(id, lv) {
   if (!lv) return;
-  setTimeout(() => App.sfx('levelup'), 260);
+  ringLevel(260);
   say(id, 'levelup');
   App.toast(TRADERS[id].name + 'の信頼が ' + lv + ' に上がった。次の入荷から良い品が並ぶ', 'good');
 }

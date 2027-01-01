@@ -216,7 +216,7 @@ export function initPresent() {
     lastTideShake = now;
     fx(() => FX.shake(0.12));
   });
-  on('open', ({ c }) => play(c.lock?.id === CHEST.lock ? 'chest.open' : 'open', { x: c.x, y: c.y, kind: c.kind }));
+  on('open', ({ c }) => play(c.lock?.id === CHEST.lock || c.kind === 'chest' ? 'chest.open' : 'open', { x: c.x, y: c.y, kind: c.kind }));
   // looting: the hands rummage, every find is laid open, and on it goes until the box is empty
   on('loot_open', ({ target: l }) => {
     if (!l) return;
@@ -267,6 +267,7 @@ export function initPresent() {
     play('radio', at); play('voice_alert', { ...at, vol: 0.7 });
   });
   on('ui_buy', () => play('ui_buy'));
+  on('errand', () => play('ui_task', { vol: 0.7 }));       // a step of a request is done
 }
 
 /** He stands where one of the chiefs of the atoll is about to strike. Heard and felt once for each mark, whatever lies over the picture: the bag, the chart, the sheet of the room. */

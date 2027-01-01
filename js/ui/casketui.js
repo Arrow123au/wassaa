@@ -9,7 +9,7 @@ import { def } from '../game/itemutil.js';
 import { nm, ph } from './dialog.js';
 import { itemImg, sheet } from './kitui.js';
 
-const STEP = 430, LID = 780;      // ms from one thing to the next, and until the lid is up
+const STEP = 430, LID = 1180;      // ms from one thing to the next, and until the lid is up: with the seal that breaks in casket.open (css/slips.css shakes the box as long)
 const known = (name) => !!(soundInfo(name) || cueInfo(name));
 /** The rows of the odds: for the question before, and for whoever wants to compare afterwards */
 export const oddsHTML = (d, band = -1) => '<dl class="ck-odds">' + oddsRows(d).map((r, i) => '<div class="' + (i === band ? 'on' : '') + '"><dt>' + r.name + '</dt><dd class="num">' + r.p + '%</dd><dd>' + ph(r.text.replace('の', 'の|')) + '</dd></div>').join('') + '</dl>';

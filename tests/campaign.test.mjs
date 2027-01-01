@@ -521,7 +521,7 @@ test('errands: districts are noted, somebody has a name, and the result says it'
   p.tasks[visit.id] = { state: 'active', progress: 0 };
   p.board.special = [{ id: head.id, at: 0, state: 'active', progress: 0 }];
   clearAll();
-  const said = []; on('toast', (e) => said.push(e.msg));
+  const said = [], rung = []; on('toast', (e) => said.push(e.msg)); on('errand', (e) => rung.push(e.msg));
   const r = new Raid({ mapDef: visit.goal.map, inv: p.loadout, profile: p, seed: 9, fog: visit.goal.when?.[0] }), m = r.errands.marks[0];
   assert.ok(m && m.a.mark === head.id && m.a.name === head.goal.name);
   assert.ok(errandZones(r).has(m.zone.id));
@@ -532,7 +532,8 @@ test('errands: districts are noted, somebody has a name, and the result says it'
     for (let s = 0; s < (visit.goal.stay || 1) + 1; s += 0.25) walkErrands(r, 0.25);
   }
   assert.ok(said.length >= 1, 'it is said when he gets there');
-  m.a.dead = true; m.a.slayer = r.player;
+  m.a.dead = true; m.a.slayer = r.player; walkErrands(r, 0.25);
+  assert.ok(rung.length === 1 + (visit.goal.stay ? 1 : visit.goal.zones.length) && rung.every((x) => said.includes(x)), 'every step that is done is heard, the seconds that are left are not');
   const e = errandReport(r);
   assert.deepEqual(e.marks, [head.id]);
   assert.equal(raidProgress(visit.goal, result({ map: visit.goal.map, zones: e.zones, weather: visit.goal.when?.[0] || 'light', shots: 0 }), visit.id), 1);

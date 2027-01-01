@@ -77,13 +77,15 @@ export function createErrands(raid) {
 }
 
 const STEP = 0.25;
+/** A step is done: said, and heard (present.js) */
+const done = (msg) => { emit('toast', { msg, kind: 'good' }); emit('errand', { msg }); };
 /** Which district he is in, a few times a second. */
 export function walkErrands(raid, dt) {
   const e = raid.errands, p = raid.player;
   if (!e || raid.state !== 'play' || p.dead || p.down || (e.at += dt) < STEP) return;
   const s = e.at, z = raid.map.zoneAt(Math.floor(p.x / TILE), Math.floor(p.y / TILE));
   e.at = 0;
-  for (const m of e.marks) if (m.a.dead && !m.told) { m.told = true; emit('toast', { msg: '「' + m.name + '」を倒した', kind: 'good' }); }
+  for (const m of e.marks) if (m.a.dead && !m.told) { m.told = true; done('「' + m.name + '」を倒した'); }
   if (!z) return;
   const t = (e.zones[z.id] = Math.round(((e.zones[z.id] || 0) + s) * 100) / 100);
   for (const v of e.visits) {
@@ -92,12 +94,12 @@ export function walkErrands(raid, dt) {
       const left = Math.ceil(v.stay - t);
       if (left <= v.calls[0]) {
         v.calls.shift();
-        emit('toast', left > 0 ? { msg: z.name + '。あと' + left + '秒、持ちこたえろ' } : { msg: '持ちこたえた。生きて帰れ', kind: 'good' });
+        if (left > 0) emit('toast', { msg: z.name + '。あと' + left + '秒、持ちこたえろ' }); else done('持ちこたえた。生きて帰れ');
       }
     } else if (t >= 0.5 && !v.seen.has(z.id)) {
       v.seen.add(z.id);
       const rest = v.zones.length - v.seen.size;
-      emit('toast', { msg: '依頼の場所に着いた：' + z.name + (rest ? '（残り' + rest + 'か所）' : v.home ? '。生きて帰れ' : ''), kind: 'good' });
+      done('依頼の場所に着いた：' + z.name + (rest ? '（残り' + rest + 'か所）' : v.home ? '。生きて帰れ' : ''));
     }
   }
 }
