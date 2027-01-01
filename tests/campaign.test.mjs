@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { TILE, XP } from '../js/config.js';
 import { clearAll, on } from '../js/core/events.js';
 import { readCopy, writeCopy } from '../js/core/copy.js';
-import { AFTER_TASKS, CAMPAIGN_TASKS, CHAPTERS, ENDING, FINAL_TASK, PERKS, STORY_TASKS } from '../js/data/campaign.js';
+import { AFTER_TASKS, CAMPAIGN_TASKS, CHAPTERS, ENDING, FINAL_TASK, PERKS, SPARE_CARD, STORY_TASKS } from '../js/data/campaign.js';
 import { ITEMS } from '../js/data/items.js';
 import { LETTERS, letterNotice } from '../js/data/letters.js';
 import { DESTINATIONS as MAPS } from '../js/data/maps.js';
@@ -17,10 +17,12 @@ import { chapters, lensPieces, nextStep, storyDone, storyPerk, storyPerks, story
 import { claimInsurance, clinicOffer, firstAid, insurable, insuranceCost, returnsReady } from '../js/game/care.js';
 import { killsFor, raidProgress } from '../js/game/goals.js';
 import { POUCHES, craftFee, growPouch, pouchSize, stashRows } from '../js/game/hideout.js';
-import { autoPlace, canPlace, countItem, makeGrid } from '../js/game/inventory.js';
+import { SPARE_HINT, passCount, passHint, spareCard } from '../js/game/atoll.js';
+import { depart, spendPass } from '../js/game/intel.js';
+import { autoPlace, canPlace, countItem, makeGrid, removeItem } from '../js/game/inventory.js';
 import { def, newItem } from '../js/game/itemutil.js';
 import { guardPouch, liningUsed } from '../js/game/pouch.js';
-import { applyRaidResult, beginRaid, claimTask, handover, migrate, newProfile, refreshTasks, sellPrice, taskDef, taskState } from '../js/game/profile.js';
+import { applyRaidResult, beginRaid, claimTask, handover, migrate, newProfile, recoverInterruptedRaid, refreshTasks, sellPrice, taskDef, taskState } from '../js/game/profile.js';
 import { priceAt } from '../js/game/shop.js';
 import { PARTS } from '../js/raid/body.js';
 import { Raid } from '../js/raid/raid.js';
@@ -128,8 +130,9 @@ test('goals: every place, switch, way out and thing of a request exists, and wha
 
 test('goals: a wanted thing lies in an unlocked box of its district in every raid, until he has one', (t) => {
   t.after(clearAll);
-  const placed = [...CAMPAIGN_TASKS, ...Object.keys(LETTERS).filter((id) => LETTERS[id].bounty.goal.place).slice(0, 12).map(letterNotice)].filter((q) => q.goal.place);
-  assert.ok(placed.length >= 15);
+  const placed = [...ALL_TASKS, ...Object.keys(LETTERS).filter((id) => LETTERS[id].bounty.goal.place).slice(0, 12).map(letterNotice)].filter((q) => q.goal.place);
+  assert.ok(placed.length >= 20);
+  for (const id of ['lost_data', 'fog_sample', 'na_book', 'yu_pilot', 'yu_launch']) assert.ok(placed.some((q) => q.id === id), id + ': in the ordinary boxes it turns up once in a dozen raids or less');
   for (const q of placed) {
     const p = level(newProfile(), 14), g = q.goal;
     if (q.letter) p.board.special.push({ id: q.id, at: 0, state: 'active', progress: 0 }); else p.tasks[q.id] = { state: 'active', progress: 0 };
@@ -137,14 +140,59 @@ test('goals: a wanted thing lies in an unlocked box of its district in every rai
       const r = new Raid({ mapDef: g.map, inv: p.loadout, profile: p, seed, fog: g.when?.[0] }), e = r.errands.things.find((x) => x.id === q.id);
       const z = r.map.zones.find((x) => x.id === g.place).rect;
       assert.ok(e && !e.box.lock && e.box.tx >= z[0] && e.box.ty >= z[1] && e.box.tx < z[0] + z[2] && e.box.ty < z[1] + z[3], q.id + ' ' + seed);
-      assert.equal(e.box.grid.items.filter((x) => x.it.id === g.item).length, 1, q.id);
+      const laid = e.box.grid.items.filter((x) => x.it.id === g.item).map((x) => x.it);
+      assert.equal(laid.length, 1, q.id);
+      assert.equal(sellPrice(laid[0], p) > 0, !!q.letter, q.id + ': what a request entrusts to him is not for sale');
       assert.ok(errandZones(r).has(g.place) && errandNote(r, q.id).includes(e.zone.name));
       clearAll();
     }
-    autoPlace(p.stash, newItem(g.item));
+    for (let n = g.n || 1; n > 0; n--) {
+      const r = new Raid({ mapDef: g.map, inv: p.loadout, profile: p, seed: 5, fog: g.when?.[0] });
+      assert.ok(r.errands.things.some((x) => x.id === q.id), q.id + ': he still needs ' + n);
+      autoPlace(p.stash, newItem(g.item));
+      clearAll();
+    }
     const r = new Raid({ mapDef: g.map, inv: p.loadout, profile: p, seed: 5, fog: g.when?.[0] });
     assert.ok(!r.errands.things.length, 'once he has it, nothing more is laid out');
     clearAll();
+  }
+});
+
+test('goals: no dead end before the atoll. Without a card a spare one lies on the cape, worth nothing, good for one crossing', async (t) => {
+  t.after(clearAll);
+  assert.ok(TASK_BY_ID.dw_glass5.requires.includes('dw_lining'), 'who dies over there keeps the glass in the lining');
+  for (const id of ['dw_moor', 'dw_glass5']) {
+    const p = claimed(level(newProfile(), 14), 'first_run');
+    for (const r of TASK_BY_ID[id].requires) { const all = (x) => { claimed(p, x); TASK_BY_ID[x].requires.forEach(all); }; all(r); }
+    p.tasks[id] = { state: 'active', progress: 0 };
+    p.flags.tutorial = false;
+    assert.equal(spareCard(p).id, id);
+    assert.equal(passHint(p), SPARE_HINT);
+    assert.ok(sourcesOf('key_atoll', p)[0].text.includes('水先人の集落'));
+    const other = new Raid({ mapDef: 'port', inv: p.loadout, profile: p, seed: 5 });
+    assert.ok(!other.errands.things.some((q) => q.item === 'key_atoll'), 'only there');
+    clearAll();
+    const next = depart(p, { map: SPARE_CARD.map }), r = new Raid({ ...next, profile: p, inv: p.loadout }), q = r.errands.things.find((x) => x.item === 'key_atoll');
+    assert.ok(!q.box.lock && errandZones(r).has(SPARE_CARD.place) && errandNote(r, id).includes('水先人の集落'));
+    const it = q.box.grid.items.find((e) => e.it.id === 'key_atoll').it;
+    assert.equal(sellPrice(it, p), 0);
+    removeItem(q.box.grid, it);
+    assert.ok(autoPlace(r.player.inv.pockets, it));
+    r.end('extracted', r.extracts[0]);
+    assert.equal(r.result.lootValue, 0, 'nobody pays for it, so it is no loot');
+    applyRaidResult(p, r.result, { net: false });
+    clearAll();
+    assert.equal(passCount(p), 1);
+    assert.equal(spareCard(p), null, 'one at a time');
+    const home = readCopy(await writeCopy(p)).p;
+    assert.equal(passCount(home), 1, 'the transfer keeps it');
+    assert.ok(depart(home, { map: 'atoll' }));
+    assert.equal(passCount(home), 0);
+    assert.ok(spendPass(home));
+    recoverInterruptedRaid(home);
+    assert.equal(spareCard(home).id, id, 'used up without success: the next one waits');
+    autoPlace(home.stash, newItem('key_atoll'));
+    assert.equal(spareCard(home), null, 'a card of his own goes first');
   }
 });
 

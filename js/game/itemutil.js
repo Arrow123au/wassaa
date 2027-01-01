@@ -28,7 +28,8 @@ export const goodsOf = (d) => (d.parcel || d.casket ? '' : d.cat);
  * Create a new item instance.
  * @param {string} id item def id
  * @param {object} [o] overrides: n (count), d (durability; of a gun its condition), m (durability it can be repaired to), ld ({a,n,i?}),
- *   p (parts of a gun, slot → part id), q (uses), r (rotation), issued (free issue kit: the broker pays 0)
+ *   p (parts of a gun, slot → part id), q (uses), r (rotation), issued (free issue kit: the broker pays 0),
+ *   lent (with issued: a card for the crossing that the story has left for him, game/atoll.js)
  */
 export function newItem(id, o = {}) {
   const d = def(id);
@@ -46,6 +47,7 @@ export function newItem(id, o = {}) {
   if (d.uses > 1) it.q = o.q ?? d.uses;
   if (o.r) it.r = 1;
   if (o.issued) it.issued = true;
+  if (o.lent) it.lent = true;
   return it;
 }
 

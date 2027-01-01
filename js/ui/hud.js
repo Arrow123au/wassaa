@@ -19,6 +19,7 @@ import { guidePin, guidePins } from '../raid/relay.js';
 import { diveTarget } from '../raid/dive.js';
 import { drawDiveOnMap, diveRoute, drawSignalOnMap, exitLeg, signalRoute } from './signalnav.js';
 import { def, WEAR_MAX } from '../game/itemutil.js';
+import { PASS } from '../data/cat/atoll.js';
 import { gunDef } from '../game/gun.js';
 import { CALIBER_NAMES } from '../data/items.js';
 import { BODY, PARTS, FX_NAMES } from '../raid/body.js';
@@ -33,7 +34,7 @@ import { surveyMarks } from '../game/survey.js';
 import { surveyPins, drawPins } from './surveypins.js';
 import { cardBrief, cardRows, crossSpots, digRows, inkCross } from './slipmarks.js';
 import { LOCK_BY_ID } from '../data/locks.js';
-import { allItems } from '../game/inventory.js';
+import { allItems, countItem } from '../game/inventory.js';
 import { handoverHave, killsFor, taskState } from '../game/profile.js';
 import { followed, openWork } from '../game/board.js';
 import { errandNote, errandZones } from '../raid/errand.js';
@@ -2546,6 +2547,8 @@ function learn(raid) {
   if (prof && prof.tasks) {
     const first = followed(prof)?.id;
     for (const t of openWork(prof)) {
+      const card = raid.errands?.things.find((q) => q.id === t.id && q.item === PASS);
+      if (card) { know.jobs.push({ here: true, lead: t.id === first, text: def(PASS).name + 'を持ち帰る', now: countItem(raid.playerGrids(), PASS) ? 1 : 0, of: 1, note: errandNote(raid, t.id), off: false }); continue; }
       const st = taskState(prof, t.id), g = t.goal, any = g.map === 'any' || (g.type === 'handover' && !g.map);   // goods are found on every shore
       if (!RAID_GOALS.includes(g.type) || (!any && (g.map || 'port') !== id)) continue;
       if (raid.stations && g.type === 'unlock') continue;   // no locked boxes here

@@ -7,7 +7,7 @@ import { applyScale, watchScale } from './core/scale.js';
 import { loadLocal, save, keepHere, flush, initCloud, resetLocal, attach, resolvePending, hasPending, pendingState, keepLocal, isCloudReady, isParted, goOnFrom, leftOpen, standing, storedRaid, takeLocal } from './core/save.js';
 import { holdRaid, freeRaid, raidRuns, takeTurn, hasTurn } from './core/oneraid.js';
 import { newProfile, migrate, recoverInterruptedRaid, joinOuts, applyRaidResult, deployWarning, giveItems, refreshTasks, hasProgress, saveLine } from './game/profile.js';
-import { ATOLL, PASS_HINT, passage } from './game/atoll.js';
+import { ATOLL, passHint, passage } from './game/atoll.js';
 import { depart, nextRaid, spendPass } from './game/intel.js';
 import { SKILLS } from './game/skills.js';
 import { autoPlace } from './game/inventory.js';
@@ -204,7 +204,7 @@ async function mayGo(go, map, lead) {
 }
 /** The crossing takes a card, his own or that of the one who leads him out, and nobody leaves the atoll before its four chiefs are dead: he has to say that he wants that. */
 function mayCross(p, lead) {
-  if (lead !== false && !passage(p)) { toast(PASS_HINT, 'warn', 5600); return false; }
+  if (lead !== false && !passage(p)) { toast(passHint(p), 'warn', 5600); return false; }
   const card = lead === false ? 'まとめ役がカードキーを1枚使います。自分のカードキーは使いません。' : 'カードキーを1枚使います。' + (lead ? '仲間の分もこれで足ります。' : '') + '\n渡ったあとに中断しても戻りません。';
   return confirmDialog('遠凪環礁へ渡りますか？\n' + card + '\n4人の頭目を倒すまで脱出できません。', lead === false ? '準備よし' : '1枚使って出撃', 'やめる', true);
 }

@@ -9,6 +9,9 @@
 //   goal.type     visit (districts, all in one raid), wanted (a person with a name), notices (from the board)
 //   goal.when / hush / peace / whole / under / home / stay: conditions, see goalText() in js/data/tasks.js
 
+/** Where a card for the crossing waits while the story leads to the atoll and he has none: every try costs one (spareCard() in js/game/atoll.js). */
+export const SPARE_CARD = { map: 'cape', place: 'pilots' };
+
 /** What stays for good. kind: what it does (one place each), v: how much. */
 export const PERKS = {
   aid:    { kind: 'aid', v: 70, name: '出発前の手当て', text: '出撃のたびに、傷んだ部位を7割まで治し、水分と空腹も7割まで満たす' },
@@ -335,7 +338,7 @@ export const STORY_TASKS = [
     id: 'dw_glass5', ch: 6, name: '最後の一片', giver: 'yura', part: 5,
     desc: '祖父は、最後の一片を環礁の分光室に預けたの。海を渡って、もう一度だけ。二重底のポーチがあれば、きっと持って帰れる。',
     goal: { map: 'atoll', type: 'handover', item: GLASS, place: 'prism', n: 1 },
-    reward: { cr: 50000, xp: 5000, items: [['antidote', 2]] }, requires: ['dw_moor'], minLevel: 11,
+    reward: { cr: 50000, xp: 5000, items: [['antidote', 2]] }, requires: ['dw_moor', 'dw_lining'], minLevel: 11,
     tale: '布の中に、祖父の手紙があった。「灯がともったら、帰る」。',
   },
   {

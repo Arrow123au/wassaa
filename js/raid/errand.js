@@ -4,6 +4,9 @@
 import { TILE } from '../config.js';
 import { emit } from '../core/events.js';
 import { makeRng } from '../core/util.js';
+import { PASS } from '../data/cat/atoll.js';
+import { SPARE_CARD } from '../data/campaign.js';
+import { spareCard } from '../game/atoll.js';
 import { openWork } from '../game/board.js';
 import { autoPlace, countItem } from '../game/inventory.js';
 import { def, newItem } from '../game/itemutil.js';
@@ -17,14 +20,13 @@ function owns(p, id, n) {
   return countItem([p.stash, lo.pockets, lo.rig?.g, lo.backpack?.g, lo.pouch].filter(Boolean), id) >= n;
 }
 
-/** Put the thing into a box of its district that is not locked. Returns that box. */
-function layOut(raid, id, zone, rng) {
+/** Put the thing into a box of its district that is not locked. how: what stands on it ({ issued }: entrusted to him, nobody pays for it). Returns that box. */
+function layOut(raid, id, zone, rng, how = null) {
   const busy = new Set([raid.dive?.box, raid.relay?.box, raid.relay?.end?.box]);
   const boxes = raid.containers.filter((c) => !c.lock && !busy.has(c) && inRect(zone.rect, c.tx, c.ty));
   const c = boxes.length ? rng.pick(boxes) : raid.containers.find((b) => !b.lock);
   if (!c) return null;
-  const it = newItem(id), g = c.grid;
-  if (def(id).story) it.issued = true;                     // entrusted to him: nobody pays for it
+  const it = Object.assign(newItem(id), how), g = c.grid;
   const tall = Math.max(it.r ? def(id).w : def(id).h, 1);
   g.w = Math.max(g.w, Math.min(def(id).w, def(id).h));
   for (let i = 0; i <= tall + 1; i++) {
@@ -50,13 +52,18 @@ export function createErrands(raid) {
   const p = raid.profile;
   if (!p || raid.trial) return null;
   const e = { zones: {}, things: [], marks: [], away: [], visits: [], at: 0 };
+  const spare = raid.map.id === SPARE_CARD.map && spareCard(p), rngOf = (id) => makeRng((raid.seed ^ hash(id)) >>> 0);
+  if (spare) {                                             // no card for the crossing the story asks for: one lies on the cape
+    const zone = raid.map.zones.find((z) => z.id === SPARE_CARD.place), box = zone && layOut(raid, PASS, zone, rngOf(PASS), { issued: true, lent: true });
+    if (box) e.things.push({ id: spare.id, item: PASS, zone, box });
+  }
   for (const t of openWork(p)) {
     const g = t.goal;
     if ((g.map ?? 'port') !== raid.map.id) continue;
-    const off = g.when && !g.when.includes(raid.cond.fog), rng = makeRng((raid.seed ^ hash(t.id)) >>> 0);
+    const off = g.when && !g.when.includes(raid.cond.fog), rng = rngOf(t.id);
     if (off) { e.away.push(t.id); continue; }
-    if (g.type === 'handover' && g.place && !owns(p, g.item, 1) && !e.things.some((q) => q.item === g.item)) {
-      const zone = raid.map.zones.find((z) => z.id === g.place), box = zone && layOut(raid, g.item, zone, rng);
+    if (g.type === 'handover' && g.place && !owns(p, g.item, (g.n || 1) - (p.tasks?.[t.id]?.progress || 0)) && !e.things.some((q) => q.item === g.item)) {
+      const zone = raid.map.zones.find((z) => z.id === g.place), box = zone && layOut(raid, g.item, zone, rng, t.kind ? null : { issued: true });   // a letter leaves him what he finds
       if (box) e.things.push({ id: t.id, item: g.item, zone, box });
     }
     if (g.type === 'wanted') {

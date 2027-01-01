@@ -11,7 +11,8 @@ import { allItems, countItem } from '../game/inventory.js';
 import { handover, handoverGrids, handoverHave, handoverList, handoverWarning, claimTask, taskDef, taskState } from '../game/profile.js';
 import { followed, notices, readLetter, renewBoard, tearOff, untilLetter } from '../game/board.js';
 import { chapters, lensPieces, storySteps } from '../game/campaign.js';
-import { PERKS } from '../data/campaign.js';
+import { SPARE_HINT, spareCard } from '../game/atoll.js';
+import { PERKS, SPARE_CARD } from '../data/campaign.js';
 import { LETTERS } from '../data/letters.js';
 import { ALL_TASKS as TASKS, goalPlace, goalText } from '../data/tasks.js';
 import { CAT_NAMES } from '../data/items.js';
@@ -62,6 +63,7 @@ function lackOf(p, t, prog) {
 /** What he cannot know from the goal alone: that the chart shows the place, and that the weather has to be right. */
 function hintOf(p, t) {
   const g = t.goal;
+  if (t.ch && g.map === 'atoll' && spareCard(p)) return '<p class="tk-lack">' + svg('key') + '<span>' + tx(SPARE_HINT) + '</span></p>';
   if (!(g.place || g.type === 'wanted' || g.type === 'visit')) return '';
   const where = g.type === 'visit' ? 'レイドの地図に|場所の印が付く' : g.type === 'wanted' ? '名のある相手。|レイドの地図に|居場所の印が付く' : '箱のどれかに入っている。|レイドの地図に|印が付く';
   return '<p class="tk-lack">' + svg('pin') + '<span>' + ph(where + (g.when ? '。|天気が合わない日は現れない' : '')) + '</span></p>';
@@ -75,7 +77,8 @@ function wayOf(p, t) {
   if (g.type === 'trust') return ['go', 'trust', '取引へ'];
   if (g.type === 'notices') return ['view', 'board', '張り紙を見る'];
   if ((g.type === 'handover' && !g.place) || !DESTINATIONS[g.map]) return null;
-  return (DESTINATIONS[g.map].minLevel || 1) <= (p.level || 1) && p.flags.map !== g.map ? ['go', 'map:' + g.map, '出撃先に選ぶ'] : null;
+  const to = g.map === 'atoll' && t.ch && spareCard(p) ? SPARE_CARD.map : g.map;              // without a card the way leads over the cape
+  return (DESTINATIONS[to].minLevel || 1) <= (p.level || 1) && p.flags.map !== to ? ['go', 'map:' + to, '出撃先に選ぶ'] : null;
 }
 
 function rewardHTML(t) {

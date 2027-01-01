@@ -55,9 +55,9 @@ export const TRADER_TASKS = [
   },
   {
     id: 'na_book', name: '観測員の走り書き', giver: 'nagi',
-    desc: '白潮の前に倒れた観測員がいた。手帳に、何か書き残してあるはず。',
-    goal: { type: 'handover', item: 'g_dc_notebook', n: 1 },
-    reward: { cr: 27000, xp: 1900, items: [['med_doctorbag', 1]] }, requires: ['na_return'], minLevel: 6,
+    desc: '白潮の前に倒れた観測員がいた。鴎崎の測候棟に、手帳が残ってるはず。何か書き残してあると思うの。',
+    goal: { type: 'handover', map: 'cape', place: 'weather', item: 'g_dc_notebook', n: 1 },
+    reward: { cr: 27000, xp: 1900, items: [['med_doctorbag', 1]] }, requires: ['na_return'], minLevel: 7,
   },
   {
     id: 'na_white', name: '白い水の中身', giver: 'nagi',
@@ -192,8 +192,8 @@ export const TRADER_TASKS = [
   },
   {
     id: 'yu_pilot', name: '毎晩の一行', giver: 'yura',
-    desc: '最後に返事があった日を知りたいの。水先人の手帳が、霧浜のどこかの書類棚に残ってないかしら。',
-    goal: { type: 'handover', map: 'port', item: 'g_dc_pilot', n: 1 },
+    desc: '最後に返事があった日を知りたいの。水先人の手帳が、霧浜の港湾管理事務所に残ってないかしら。',
+    goal: { type: 'handover', map: 'port', place: 'office', item: 'g_dc_pilot', n: 1 },
     reward: { cr: 18000, xp: 1350, items: [['key_port_20', 1], ['th_smoke_green', 2]] }, requires: ['yu_ferry'], minLevel: 5,
   },
   // ---- 潮見製油所
@@ -242,8 +242,8 @@ export const TRADER_TASKS = [
   },
   {
     id: 'yu_launch', name: '写真の裏側', giver: 'yura',
-    desc: '十三番船の進水式の写真にも、あの杭が写ってるはず。黒崎の書類棚を当たってみて。裏の字も読みたいの。',
-    goal: { type: 'handover', map: 'shipyard', item: 'g_dc_launch', n: 1 },
+    desc: '十三番船の進水式の写真にも、あの杭が写ってるはず。黒崎の現図場を当たってみて。裏の字も読みたいの。',
+    goal: { type: 'handover', map: 'shipyard', place: 'mould', item: 'g_dc_launch', n: 1 },
     reward: { cr: 31000, xp: 2200, items: [['key_shipyard_24', 1]] }, requires: ['yo_mooring'], minLevel: 8,
   },
   // ---- 鴎崎検疫岬
