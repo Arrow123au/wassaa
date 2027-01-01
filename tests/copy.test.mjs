@@ -268,6 +268,13 @@ test('hostile codes do nothing, or leave a save that can be played', () => {
     assert.ok(r.ok, what + ': ' + r.why);
     usable(r.p, what);
   }
+  // the safe pouch is as large as the 金庫 and the story have made it, whatever the code says; what was in the rest of it is not lost
+  for (const [safe, done, size] of [[0, [], [2, 2]], [1, [], [3, 2]], [3, [], [4, 3]], [0, ['dw_pouch'], [3, 2]], [3, ['dw_pouch', 'dw_dawn'], [5, 4]]]) {
+    const p = hit((q) => { q.hideout.safe = safe; for (const id of done) q.tasks[id] = { state: 'claimed', progress: 1 }; Object.assign(q.loadout.pouch, { w: 5, h: 4, items: Array.from({ length: 20 }, (_, i) => ({ it: { u: 'pouch' + i, id: 'bandage' }, x: i % 5, y: Math.floor(i / 5) })) }); });
+    const r = readCopy(code(p)), g = r.p.loadout.pouch;
+    assert.deepEqual([g.w, g.h], size); assert.ok(g.items.length <= size[0] * size[1]);
+    assert.equal(allItems([r.p.stash, r.p.loadout.pockets, g]).filter((it) => /^pouch\d/.test(it.u)).length, 20);
+  }
   // __proto__ as JSON.parse makes it: a field of its own
   const text = JSON.stringify({ v: VERSION, at: 1, p: base }).replace('"flags":{', '"__proto__":{"evil":1},"constructor":{"prototype":{"evil":1}},"flags":{"__proto__":{"evil":1},');
   const r = readCopy(seal(text));
