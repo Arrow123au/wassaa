@@ -14,6 +14,7 @@ import { factRows, fitsText, goodsName, gunBars, gunsFor, hands, usesOf } from '
 import { rarOf } from './invlist.js';
 import { button, fmtKg, fmtN, h, iconSrc, setIcon, svg } from './invgrid.js';
 import { nm, tx } from './dialog.js';
+import { charmSay, crewHTML } from './wornui.js';
 
 export const GEAR_TYPES = ['weapon', 'armor', 'helmet', 'aux', 'rig', 'backpack'];
 export const isGear = (d) => GEAR_TYPES.includes(d.type);
@@ -166,6 +167,8 @@ export function buildCard(s, it, loc, big = 0) {
   if (!it.issued && isHotItem(G.profile, it.id)) sub.appendChild(h('span', 'icard-tag', '特需'));
   if (raid && s.raid.player.jams && s.raid.player.jams.has(it)) sub.appendChild(h('span', 'icard-tag bad', '弾詰まり'));
   if (raid && s.raid.player.aidChoice === it) sub.appendChild(h('span', 'icard-tag', '手当てで優先'));
+  const luck = charmSay(it, s.inv);
+  if (luck && luck.t) sub.appendChild(h('span', 'icard-tag' + (luck.on ? ' luck' : ' rest'), luck.t));
   const [w, hh] = itemSize(it), val = itemValue(it), worth = h('div', 'icard-val');
   for (const [k, v] of w * hh > 1 ? [['価値', val], ['1マス', val / (w * hh)]] : [['価値', val]]) {
     const e = h('span', '', k + ' ');
@@ -198,6 +201,7 @@ export function buildCard(s, it, loc, big = 0) {
     if (old !== undefined && old !== r.v) { dd.appendChild(h('small', '', '（今 ' + old + '）')); e.classList.add('wide'); }
     e.append(h('dt', '', r.k), dd);
     if (r.p !== undefined) { const b = h('i', 'icard-bar'); b.style.setProperty('--p', Math.max(0, Math.min(1, r.p)).toFixed(3)); b.style.setProperty('--m', (r.m ?? 1).toFixed(3)); e.appendChild(b); }
+    if (r.hint) { const q = h('small', 'icard-hint'); q.innerHTML = tx(r.hint); e.appendChild(q); }
     dl.appendChild(e);
   };
   for (const r of facts.filter((q) => q.wide && q !== own)) row(r);   // first the wide ones, so that the two columns keep no gap
@@ -214,7 +218,9 @@ export function buildCard(s, it, loc, big = 0) {
     const q = h('p', 'icard-in'); q.innerHTML = tx('中身　' + names.slice(0, 8).join('、') + (names.length > 8 ? ' ほか' + (names.length - 8) + '点' : ''));
     right.appendChild(q);
   }
+  if (luck && luck.why) { const q = h('p', 'icard-luck'); q.innerHTML = tx(luck.why); left.appendChild(q); }
   if (d.desc) { const q = h('p', 'icard-d'); q.innerHTML = tx(d.desc); left.appendChild(q); }
+  if (d.crew) { const q = h('div', 'icard-crew'); q.innerHTML = crewHTML(d, s.inv); (s.low ? left : right).appendChild(q); }
   body.append(left, right);
   card.append(x, top, body);
   // ---- actions

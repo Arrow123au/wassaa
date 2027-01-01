@@ -1,6 +1,6 @@
 // Actor: shared body/weapon/health logic for the player and AI (core). No DOM access.
 import { COOP, PLAYER, COMBAT, NOISE, FACTION } from '../config.js';
-import { def, gearEffects, itemWeight, WEAR_MAX } from '../game/itemutil.js';
+import { charmOf, def, gearEffects, itemWeight, WEAR_MAX } from '../game/itemutil.js';
 import { gunDef, jamChance, shotReach, shotWear } from '../game/gun.js';
 import { allItems, findItem, removeItem, countItem, autoPlaceAny, loadRounds, unloadRounds } from '../game/inventory.js';
 import { clamp, DEG, turnToward } from '../core/util.js';
@@ -151,6 +151,7 @@ export class Actor {
   /** … worked out anew when the kit has changed, and never in between. */
   dressBody() {
     const w = this.worn = this.body.gear = this.gearFx();
+    this.luck = charmOf(this.inv);                            // the お守り at work, for the sign on the screen
     for (const k of WORN_ONLY) if (w[k]) w[k] = capped(k, w[k]);
     this.mist = w.mist || 0; this.clank = w.metal || 0;
     this.fit = condition(this.body);

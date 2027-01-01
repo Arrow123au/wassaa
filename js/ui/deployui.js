@@ -30,6 +30,7 @@ import { modalOpen, nm, nms, ph, tx } from './dialog.js';
 import { signed } from './padglyph.js';
 import { Keys } from '../core/keys.js';
 import { svg, itemImg, miniGrid, setHTML, safe, isTouch, sheet, post } from './kitui.js';
+import { kitSigns } from './wornui.js';
 import { bodyFigure, partsOfReport } from './bodyview.js';
 import { itemCard } from './itemui.js';
 import { trustNews } from './shopui.js';
@@ -381,7 +382,7 @@ export const Deploy = {
             '<button class="btn small ghost dp-edit" type="button" data-act="gostash" aria-label="装備を変更"><span><span class="opt">装備を</span>変更</span>' + svg('chevron') + '</button></div></header>' +
           '<div class="lo-list">' + SLOTS.filter((k) => lo[k]).map((k) => slotRow(lo, k)).join('') + emptyRow(lo) + '</div>' + insHTML(p) +
           '<div class="lo-grids"><div class="lo-g"><span class="lo-slot">ポケット</span>' + miniGrid(lo.pockets) + '</div>' +
-          '<div class="lo-g"><span class="lo-slot">セーフポーチ<em>' + ph(kitOnly(map.id) ? '持ち込み専用' : '倒れても残る') + '</em></span>' + miniGrid(lo.pouch, 'pouch') + '</div></div>' +
+          '<div class="lo-g"><span class="lo-slot">セーフポーチ<em>' + ph(kitOnly(map.id) ? '持ち込み専用' : '倒れても残る') + '</em></span>' + miniGrid(lo.pouch, 'pouch') + '</div></div>' + kitSigns(lo, (d) => itemImg(d, false, '', 34)) +
           '<footer class="lo-sum"><span>持ち込み総額 <b class="num">' + fmt(tot.v) + '</b> CR</span><span class="' + (tot.w > hard ? 'over' : tot.w > soft ? 'much' : '') + '">重量 <b class="num">' + tot.w.toFixed(1) + '</b> kg' +
             (tot.w > hard ? '・走れない' : tot.w > soft ? '・足が重い' : '') + '</span></footer>' +
           '</section>' + (hurt ? radio : '') + (file ? '' : banner) + '</div>' +

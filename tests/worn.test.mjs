@@ -15,6 +15,7 @@ import { PURSES, RISE, findPurse } from '../js/raid/charm.js';
 import { counts } from '../js/raid/party.js';
 import { Raid } from '../js/raid/raid.js';
 import { UNIT, factRows } from '../js/ui/itemfacts.js';
+import { charmSay, crewHTML, fxWords, kitSigns } from '../js/ui/wornui.js';
 import { empty, hands, pages, somebody } from './copages.mjs';
 
 const T = TILE, DT = 1 / 30;
@@ -242,4 +243,67 @@ test('an enemy wears such clothes as well, and nothing of their effects or of a 
   const { r, p } = one(), foe = r.spawnAI('warden', p.x + 3 * T, p.y, { role: 'patrol' });
   wear(foe.inv, 't_armor', 't_rig', 't_backpack', 't_helmet', 't_aux'); foe.helmet = foe.inv.helmet; foe.aux = foe.inv.aux; foe.syncFromInv();
   assert.deepEqual([foe.worn, foe.mist, foe.clank, foe.body], [{}, 0, 0, null]); assert.ok(counts(foe)); assert.equal(THREE + FIVE, 8);
+});
+
+/* ---- the items themselves ---- */
+const GEAR = Object.values(ITEMS).filter((d) => d.id.startsWith('dg_')), CHARMS = Object.values(ITEMS).filter((d) => d.id.startsWith('dc_')), TYPES = ['armor', 'helmet', 'rig', 'backpack', 'aux'];
+const byRank = (list) => [1, 2, 3, 4, 5, 6].map((r) => list.filter((d) => d.rarity === r).length);
+
+test('24 crews of 25 pieces: five of each kind in several ranks, each with a picture of its own', () => {
+  assert.equal(GEAR.length, 600); byRank(GEAR).forEach((n, i) => assert.ok(Math.abs(n - [120, 150, 150, 120, 54, 6][i]) <= 2, 'rank ' + (i + 1) + ': ' + n));
+  for (const c of CREWS) for (const t of TYPES) {
+    const l = GEAR.filter((d) => d.crew === c.id && d.type === t);
+    assert.equal(l.length, 5, c.id + ' ' + t); assert.ok(new Set(l.map((d) => d.rarity)).size >= 3, c.id + ' ' + t + ': in several ranks');
+  }
+  const look = (d) => [d.icon, d.iv || 0, d.tint, d.tint2, d.mark].join();
+  assert.equal(new Set(GEAR.map((d) => d.type + look(d))).size, GEAR.length, 'no two pieces of a kind look the same');
+});
+
+test('every crew can be worn as five at once, for little money too, and then both bonuses work', () => {
+  for (const c of CREWS) for (const dear of [false, true]) {
+    const inv = { pockets: makeGrid(4, 1), pouch: makeGrid(2, 2) };
+    for (const t of TYPES) { const l = GEAR.filter((d) => d.crew === c.id && d.type === t && !d.noaux).sort((a, b) => a.value - b.value); assert.ok(l.length, c.id + ' ' + t); inv[t] = newItem(l[dear ? l.length - 1 : 0].id); }
+    assert.equal(crewsOn(inv)[c.id], FIVE);
+    const own = {}; for (const t of TYPES) for (const [k, v] of Object.entries(def(inv[t]).fx || {})) own[k] = (own[k] || 0) + v;
+    for (const k of new Set([...Object.keys(c.three), ...Object.keys(c.five)])) assert.ok(Math.abs(gearEffects(inv)[k] - ((own[k] || 0) + (c.three[k] || 0) + (c.five[k] || 0))) < 1e-9, c.id + ' ' + k);
+  }
+});
+
+test('nothing of the crews is better than the best there was of its kind', () => {
+  const old = Object.values(ITEMS).filter((d) => !GEAR.includes(d));
+  for (const t of ['armor', 'helmet']) for (const k of ['tier', 'dur']) for (const tier of [1, 2, 3, 4, 5, 6]) {
+    const top = (l) => Math.max(0, ...l.filter((d) => d.type === t && (k === 'tier' || d.tier === tier)).map((d) => d[k] || 0));
+    assert.ok(top(GEAR) <= top(old), t + ' ' + k + ' ' + tier + ': ' + top(GEAR) + ' > ' + top(old));
+  }
+  const cells = (d) => (d.grid ? d.grid[0] * d.grid[1] : 0);
+  for (const t of ['rig', 'backpack']) for (let r = 1; r <= 6; r++) assert.ok(Math.max(0, ...GEAR.filter((d) => d.type === t && d.rarity === r).map(cells)) <= Math.max(0, ...old.filter((d) => d.type === t && d.rarity === r).map(cells)), t + ' r' + r);
+});
+
+test('240 お守り: two or three effects each, tiny in the low ranks, strong and with a price in the fifth, and dearer the more they do', () => {
+  assert.equal(CHARMS.length, 240); assert.deepEqual(byRank(CHARMS), [48, 60, 60, 48, 22, 2]);
+  const steps = (d, f) => Object.entries(d.fx).filter(([, v]) => f(v)).reduce((n, [k, v]) => n + Math.abs(v) / FX_STEP[k], 0);
+  for (const d of CHARMS) {
+    const n = Object.keys(d.fx).length; assert.ok(n === 2 || n === 3, d.id + ': ' + n);
+    for (const k of Object.keys(d.fx)) assert.ok(FX_NAMES[k] && FX_STEP[k], d.id + ' ' + k);
+    if (d.rarity <= 2) assert.ok(steps(d, (v) => v > 0) < 3, d.name + ' is too strong for its rank: ' + steps(d, (v) => v > 0));
+    if (d.rarity === 5) assert.ok(steps(d, (v) => v < 0) >= 0.5, d.name + ' costs nothing');
+  }
+  const mean = (r) => { const l = CHARMS.filter((d) => d.rarity === r); return l.reduce((s, d) => s + steps(d, (v) => v > 0), 0) / l.length; };
+  for (let r = 2; r <= 5; r++) assert.ok(mean(r) > mean(r - 1), 'rank ' + r);
+  for (let r = 2; r <= 6; r++) assert.ok(Math.min(...CHARMS.filter((d) => d.rarity === r).map((d) => d.value)) > Math.min(...CHARMS.filter((d) => d.rarity === r - 1).map((d) => d.value)), 'price of rank ' + r);
+  assert.ok(CHARMS.filter((d) => Object.values(d.fx).some((v) => v < 0)).length > CHARMS.length / 2, 'most of them cost something');
+});
+
+/* ---- what the screens say ---- */
+test('the card of a crew piece counts the pieces and lights the bonuses that work; the お守り says whether it works', () => {
+  const c = CREWS[0], of = (t) => GEAR.find((d) => d.crew === c.id && d.type === t && !d.noaux), inv = { pockets: makeGrid(4, 1), pouch: makeGrid(2, 2) };
+  const lit = () => (crewHTML(of('aux'), inv).match(/<li class="on">/g) || []).length;
+  assert.equal(crewHTML(def('aux_neckband'), inv), ''); assert.equal(lit(), 0);
+  TYPES.forEach((t, i) => { inv[t] = newItem(of(t).id); assert.match(crewHTML(of('aux'), inv), new RegExp((i + 1) + '/' + FIVE)); assert.equal(lit(), i + 1 >= FIVE ? 2 : i + 1 >= THREE ? 1 : 0); });
+  const a = newItem(CHARMS.find((d) => d.rarity === 2).id), b = newItem(CHARMS.find((d) => d.rarity === 4).id);
+  autoPlace(inv.pockets, a); assert.equal(charmSay(a, inv).t, '効いている');
+  autoPlace(inv.pouch, b); assert.equal(charmSay(b, inv).on, true); assert.equal(charmSay(a, inv).t, '休んでいる'); assert.match(charmSay(a, inv).why, new RegExp(def(b).name));
+  assert.equal(charmSay({ id: b.id }, inv).on, true, 'a card of the kind alone'); assert.equal(charmSay(newItem(b.id), inv).on, false, 'a second one in the stash'); assert.equal(charmSay(inv.armor, inv), null);
+  const signs = kitSigns(inv, () => ''); assert.match(signs, /効いているお守り/); assert.match(signs, /kit-sign"/); assert.equal(kitSigns({ pockets: makeGrid(4, 1), pouch: makeGrid(2, 2) }, () => ''), '');
+  for (const e of CREWS) for (const s of fxWords({ ...e.three, ...e.five })) assert.doesNotMatch(s, /undefined|NaN/);
 });

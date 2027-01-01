@@ -14,7 +14,7 @@ import { DEED, skillOf, skillSet, train } from '../game/skills.js';
 import { App } from '../core/app.js';
 import { UI, lay, rectOf } from '../core/scale.js';
 import { healSoundOf, itemSoundOf } from '../core/samples.js';
-import { def, gearEffects, newItem, itemSize, itemValue, itemWeight, magOf, wear } from '../game/itemutil.js';
+import { charmOf, def, gearEffects, newItem, itemSize, itemValue, itemWeight, magOf, wear } from '../game/itemutil.js';
 import { fieldPouch } from '../game/pouch.js';
 import { canPlace, place, rotateItem, findSpace, stacksWith, mergeStack, splitStack, sortGrid, allowedIn, cellOwner, usedCells, pouchRefuses, addRounds, countItem, loadRounds, removeItem, unloadRounds } from '../game/inventory.js';
 import { SLOTS, SLOT_NAMES, slotAccepts, fixBagKind, sell, sellEach, sellPrice, hasIssued, handoverWarning, packedLoot, stowLoot } from '../game/profile.js';
@@ -166,6 +166,7 @@ class Session {
       if (it === this.best) cls += ' best';
     }
     if (p && p.jams && p.jams.has(it)) flags += '<b>詰</b>';
+    if (d.type === 'charm' && !loot && it === charmOf(this.inv)) flags += '<b class="luck">効</b>';   // the one お守り that works
     if (!view && this.idleWhy(it, null)) cls += ' idle';
     if (this.ins && this.ins.chosen(it)) cls += ' sel';
     return { cls, flags, slot: !view };
@@ -1664,6 +1665,9 @@ class Session {
   /** Weight and value of what is carried. */
   renderTotals() {
     this.renderStow();
+    const luck = charmOf(this.inv);
+    if (luck !== this.luck && this.carried) { this.luck = luck; for (const k of ['pockets', 'pouch']) if (this.carried[k].grid) this.carried[k].render(); }   // another お守り took over: its sign moves
+
     if (!this.wEl) return;
     const { kg, cr } = this.totals(), eff = loadEffect(kg, this.moreLoad(), this.skills().carry);
     const w = fmtKg(kg), v = fmtN(cr);

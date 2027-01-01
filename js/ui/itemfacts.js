@@ -71,7 +71,8 @@ const buffRows = (u) => [...(u.b || []).map((f) => row(FX_NAMES[f.id] || f.id, s
   ...(u.a || []).map((f) => row('反動：' + (FX_NAMES[f.id] || f.id), sign(f.v) + (UNIT[f.id] || '%') + '（' + clock(f.s) + '）', tone(f.v)))];
 const wearRow = (it, k = '状態') => { const [now, top, max] = wear(it); return max ? [row(k, Math.ceil(now) + '/' + Math.ceil(top), { p: now / max, m: top / max, ...(now / max < 0.35 ? { tone: 'bad' } : null) })] : []; };
 /** What worn gear does besides protecting and carrying (fx= in its row). */
-const wornRows = (d) => Object.keys(d.fx || {}).map((k) => row(FX_NAMES[k] || k, sign(d.fx[k]) + (UNIT[k] || '%'), { ...tone(d.fx[k]), ...(FX_SAY[k] ? { hint: FX_SAY[k] } : null) }));
+/** What a worn thing does. An effect that needs a sentence takes a whole row and stands first, so that the two columns keep no gap. */
+const wornRows = (d) => Object.keys(d.fx || {}).sort((a, b) => !FX_SAY[a] - !FX_SAY[b]).map((k) => row(FX_NAMES[k] || k, sign(d.fx[k]) + (UNIT[k] || '%'), { ...tone(d.fx[k]), ...(FX_SAY[k] ? { hint: FX_SAY[k], wide: true } : null) }));
 const speedRow = (d) => (d.speedMul && d.speedMul !== 1 ? [pctRow('移動速度', Math.round((d.speedMul - 1) * 100))] : []);
 const LAMPS = ['', '弱い', '中くらい', '強い'];   // lamp=1, 2, 3
 const heatRow = (d) => (d.heat ? [row('熱を見る', d.heat + ' m', { tone: 'good' })] : []);

@@ -54,7 +54,7 @@ export default [
     dg_watashi_a1 | 乗客用の四角胴衣 | 乗客胴 | dga_cork | 3100 | 1 | どの座席の下にもあった胴衣。一着だけ残っていた。 | tier=1 dur=39 mat=poly cov=legs,belly,arms spd=-2 fx=hunger:10,run:-2 2x3 kg=2.9
     dg_watashi_a2 | 渡船係の金ボタン服 | 渡船服 | dga_uni | 10400 | 2 | 切符を切る手が速い人の服。 | tier=3 dur=45 mat=aramid cov=belly spd=-3 fx=swap:10,thirst:-7 2x3 kg=4.6
     dg_watashi_a3 | 護衛船の小札着 | 護衛小札 | dga_scale | 27500 | 3 | 船べりから撃たれるのに慣れた者の小札。 | tier=4 dur=90 mat=steel spd=-8 fx=first:27,run:-1 3x3 kg=13.2
-    dg_watashi_a4 | 舳先番の三段胴 | 舳先胴 | dga_rivet.1 | 46500 | 4 | 最初の一発はいつも舳先が受ける。 | tier=4 dur=140 mat=steel spd=-7 fx=first:34,blast:18,stam:-6 2x3 kg=16.4
+    dg_watashi_a4 | 舳先番の三段胴 | 舳先胴 | dga_rivet.1 | 43500 | 4 | 最初の一発はいつも舳先が受ける。 | tier=4 dur=125 mat=steel spd=-7 fx=first:34,blast:18,stam:-6 2x3 kg=16.4
     dg_watashi_a5 | 船長席の守り胴 | 船長胴 | dga_cross | 73000 | 5 | 船長を最後まで立たせておくための胴。 | tier=5 dur=93 mat=titan cov=belly,arms,legs spd=-10 fx=first:25,aim:4,hunger:-8 3x3 kg=10
     @ crew=bidoro
     dg_bidoro_a1 | 硝子吹きの火前掛け | 火前掛 | dga_bib | 2950 | 1 | 溶けた硝子が落ちても焦げるだけ。 | tier=1 dur=36 mat=poly cov=belly,legs spd=-1 fx=clot:15,blast:-6 2x3 kg=1.7
@@ -99,7 +99,7 @@ export default [
     dg_amimoto_a4 | 親綱巻きの太胴 | 親綱胴 | dga_rope | 34000 | 4 | 網の親綱を巻いた。引かれても倒れない。 | tier=4 dur=85 mat=comp cov=belly,arms,neck spd=-6 fx=carry:6,search:11,run:-3 3x3 kg=9.2
     dg_amimoto_a5 | 網元の紋付き胸板 | 紋付胸 | dga_uni.1 | 110000 | 5 | 紋は三つの網。浜でこの紋に逆らう者はいない。 | tier=5 dur=114 mat=titan cov=arms,neck spd=-5 fx=search:12,purse:4,quiet:-10 2x3 kg=8.2
     @ crew=hikibune
-    dg_hikibune_a1 | 曳船の当て物胴 | 当て物胴 | dga_cork.1 | 2950 | 1 | 船べりの当て物を着たようなもの。ぶつかっても痛くない。 | tier=1 dur=51 mat=aramid cov=belly,legs spd=-2 fx=blast:13,run:-2 2x3 kg=2.8
+    dg_hikibune_a1 | 曳船の当て物胴 | 当て物胴 | dga_cork.1 | 2900 | 1 | 船べりの当て物を着たようなもの。ぶつかっても痛くない。 | tier=1 dur=49 mat=aramid cov=belly,legs spd=-2 fx=blast:13,run:-2 2x3 kg=2.8
     dg_hikibune_a2 | もやい引きの綱胴 | もやい胴 | dga_rope | 9200 | 2 | 太い綱を引く腹を守る。 | tier=3 dur=46 mat=poly spd=-3 fx=carry:3,stam:-7 2x3 kg=4.9
     dg_hikibune_a3 | 機関室の鋲打ち胸 | 機関胸 | dga_rivet | 22500 | 3 | ボイラーの鋲と同じ鋲。熱にも弾にも強い。 | tier=4 dur=68 mat=steel cov=belly,legs spd=-10 fx=metal:18,carry:3,run:-2 3x3 kg=12.6
     dg_hikibune_a4 | 錨受けの厚板胴 | 錨受け胴 | dga_slate.1 | 33500 | 4 | 錨がかすった跡が自慢だ。 | tier=4 dur=112 mat=ceramic cov=arms,belly,legs spd=-7 fx=plate:13,run:-2,metal:16 3x3 kg=11.5
@@ -117,10 +117,10 @@ export default [
     dg_shiosai_a4 | 月役の銀胴 | 月役胴 | dga_cross.1 | 39000 | 4 | 満月の役者が着た胴。光る面は裏返した。 | tier=4 dur=119 mat=alu cov=belly,neck spd=-5 fx=mist:18,swap:10,run:-2 2x3 kg=7.2
     dg_shiosai_a5 | 千秋楽の緞帳着 | 緞帳着 | dga_quilt.1 | 97500 | 5 | 厚い緞帳を仕立て直した。拍手の音がしみている。 | tier=5 dur=113 mat=aramid cov=arms,neck,legs spd=-4 fx=quiet:15,mist:13,stam:-9 2x3 kg=7.8
     @ crew=kazami
-    dg_kazami_a1 | 雨読みの羽根合羽 | 羽根合羽 | dga_cape | 3200 | 1 | 雨粒の音を聞くための薄い布。自分の音は消える。 | tier=1 dur=55 mat=aramid cov=belly,legs spd=-3 fx=rain:19,blast:-7 2x3 kg=3.2
+    dg_kazami_a1 | 雨読みの羽根合羽 | 羽根合羽 | dga_cape | 3000 | 1 | 雨粒の音を聞くための薄い布。自分の音は消える。 | tier=1 dur=50 mat=aramid cov=belly,legs spd=-3 fx=rain:19,blast:-7 2x3 kg=3.2
     dg_kazami_a2 | 塾生の空色上着 | 空色着 | dga_quilt | 9600 | 2 | 雲の形が裏地に十種描いてある。 | tier=3 dur=56 mat=aramid cov=belly spd=-3 fx=hear:6,quiet:-6 2x3 kg=4.9
     dg_kazami_a3 | 風車羽根の板胴 | 風車胴 | dga_stave.1 | 18100 | 3 | 折れた羽根を削って並べた。風は通し、弾は通さない。 | tier=3 dur=67 mat=comp cov=arms spd=-1 fx=run:3,plate:-10 2x3 kg=3.4
-    dg_kazami_a4 | 気球係の革留め服 | 気球服 | dga_uni | 47000 | 4 | 高い所は寒い。だから内側は毛だ。 | tier=4 dur=126 mat=comp cov=neck spd=-3 fx=hunger:14,sight:5,quiet:-10 3x3 kg=8.5
+    dg_kazami_a4 | 気球係の革留め服 | 気球服 | dga_uni | 46500 | 4 | 高い所は寒い。だから内側は毛だ。 | tier=4 dur=124 mat=comp cov=neck spd=-3 fx=hunger:14,sight:5,quiet:-10 3x3 kg=8.5
     dg_kazami_a5 | 風見鶏の丸胴 | 鶏丸胴 | dga_cross.1 | 73500 | 5 | 鶏は北を向いたまま。弾はその下で止まる。 | tier=5 dur=93 mat=titan cov=belly,arms,legs spd=-10 fx=rain:28,hear:9,carry:-4 3x3 kg=9.7
     @ crew=tatara
     dg_tatara_a1 | 火の粉止めの革前掛け | 火の粉革 | dga_bib | 1700 | 1 | 穴が多いほど腕がいいと言われた。 | tier=1 dur=26 mat=aramid cov=neck fx=blast:13,quiet:-4 2x2 kg=0.45
@@ -165,7 +165,7 @@ export default [
     dg_takaento_h1 | 見習いのすす帽 | すす帽 | dgh_cap | 1200 | 1 | 色はもう誰にも分からない。つばだけは新しい。 | tier=1 dur=21 mat=poly fx=stam:8 2x2 kg=0.4
     dg_takaento_h2 | 口布つきのすす頭巾 | 口布頭巾 | dgh_hood.1 | 5800 | 2 | 口まで覆うので、灰の中でも咳をしない。 | tier=3 dur=43 mat=aramid spd=-1 hear=-6 fx=fog:10 2x2 kg=1.9
     dg_takaento_h3 | 炉さらいの灯り兜 | 炉さらい | dgh_mine | 9100 | 3 | 炉の底に潜る兜。灯りは弱いが手が空く。 | tier=4 dur=39 mat=comp spd=-1 lamp=1 fx=thirst:-10 2x2 kg=1.5
-    dg_takaento_h4 | 高所組の鶏冠兜 | 鶏冠兜 | dgh_crest | 22500 | 4 | 落ちてくる工具は鶏冠が受ける。首は疲れる。 | tier=4 dur=67 mat=steel spd=-5 fx=blast:22,stam:-10 2x2 kg=3
+    dg_takaento_h4 | 高所組の鶏冠兜 | 鶏冠兜 | dgh_crest | 21300 | 4 | 落ちてくる工具は鶏冠が受ける。首は疲れる。 | tier=4 dur=61 mat=steel spd=-5 fx=blast:22,stam:-10 2x2 kg=3
     dg_takaento_h5 | 煙突頭の釣鐘兜 | 釣鐘兜 | dgh_bell.1 | 60000 | 5 | 頭だけがかぶる鋼の鐘。中はひどく静かだ。 | tier=5 dur=66 mat=titan hear=-7 sight=-4 face=1 noaux=1 fx=res:4,plate:10 2x2 kg=2.2
     @ crew=isaribi
     dg_isaribi_h1 | 漁り火よけの三角笠 | 三角笠 | dgh_kasa | 1250 | 1 | 自分の灯に目をやられないための笠。 | tier=1 dur=21 mat=poly sight=+5 2x2 kg=0.35
@@ -181,7 +181,7 @@ export default [
     dg_tebata_h5 | 灯号室の縦窓兜 | 灯号兜 | dgh_bell | 340000 | 6 | 一寸の窓で百の灯号を読んだ人の兜。 | tier=6 dur=78 mat=steel spd=-2 hear=-4 sight=+8 face=1 fx=way:40,quiet:-5 2x2 kg=2.7
     @ crew=kujira
     dg_kujira_h1 | 見張り台の風防帽 | 風防帽 | dgh_flap | 1400 | 1 | 風の音を消し、潮吹きの音だけ残す。 | tier=1 dur=22 mat=poly hear=+9 2x2 kg=0.35
-    dg_kujira_h2 | 鯨見の高笠 | 鯨見笠 | dgh_kasa | 3800 | 2 | 反射を切ると、遠い背中がよく見える。 | tier=2 dur=39 mat=poly sight=+5 fx=run:-2 2x2 kg=1.1
+    dg_kujira_h2 | 鯨見の高笠 | 鯨見笠 | dgh_kasa | 3550 | 2 | 反射を切ると、遠い背中がよく見える。 | tier=2 dur=35 mat=poly sight=+8 fx=run:-3 2x2 kg=1.1
     dg_kujira_h3 | 銛打ちの鉄面格子 | 鉄面格 | dgh_cage | 15500 | 3 | 跳ねた綱から顔を守る格子。 | tier=4 dur=53 mat=steel spd=-3 hear=-14 sight=-15 face=1 fx=toss:10 2x2 kg=2
     dg_kujira_h4 | 大銛組の鼻当て兜 | 鼻当て | dgh_bowl.1 | 26500 | 4 | 鼻筋の鋼が弾を割る。視界も二つに割れる。 | tier=4 dur=58 mat=steel spd=-2 hear=-9 sight=-6 fx=toss:11,res:4 2x2 kg=2.2
     dg_kujira_h5 | 甲板番の縞なし帽 | 甲板帽 | dgh_cap | 3000 | 2 | 鉢に薄鋼を一枚。弾の音だけで向きが分かる。 | tier=2 dur=29 mat=poly hear=+10 fx=thirst:-6 2x2 kg=0.65
@@ -201,7 +201,7 @@ export default [
     dg_watashi_h1 | 改札口の庇帽 | 改札帽 | dgh_cap | 2100 | 1 | 庇の下の目は、乗る人の手を見ている。 | tier=2 dur=22 mat=aramid spd=-1 fx=first:17 2x2 kg=0.7
     dg_watashi_h2 | もやい番の帯兜 | もやい兜 | dgh_bowl | 2950 | 2 | 綱がはじけても頭は残る。 | tier=2 dur=32 mat=alu fx=blast:15,search:-7 2x2 kg=1.3
     dg_watashi_h3 | 船首像の兜 | 船首兜 | dgh_crest | 15500 | 3 | 女神は削れて、とさかだけが残った。 | tier=4 dur=62 mat=alu spd=-2 hear=-8 noaux=1 fx=aim:7 2x2 kg=2
-    dg_watashi_h4 | 渡し守の五本格子 | 五本格子 | dgh_cage | 20500 | 4 | 格子の影で、どこを見ているか悟られない。 | tier=4 dur=71 mat=steel spd=-3 hear=-10 sight=-15 face=1 fx=first:34,aim:-5 2x2 kg=2.4
+    dg_watashi_h4 | 渡し守の五本格子 | 五本格子 | dgh_cage | 19300 | 4 | 格子の影で、どこを見ているか悟られない。 | tier=4 dur=64 mat=steel spd=-3 hear=-10 sight=-15 face=1 fx=first:34,aim:-5 2x2 kg=2.4
     dg_watashi_h5 | 護衛頭の波角兜 | 波角兜 | dgh_crest.1 | 86500 | 5 | 岸に着くまで脱がない決まりの兜。 | tier=6 dur=78 mat=titan spd=-3 noaux=1 fx=first:33,stam:11,quiet:-6 2x2 kg=3.6
     @ crew=bidoro
     dg_bidoro_h1 | 炉前の口布頭巾 | 炉前頭巾 | dgh_hood.1 | 2950 | 1 | 熱い風を吸わずに済む。 | tier=2 dur=29 mat=aramid fx=clot:16 2x2 kg=0.75
@@ -216,10 +216,10 @@ export default [
     dg_todai_h4 | 灯室の丸窓兜 | 丸窓兜 | dgh_dive | 26500 | 4 | 灯室の窓を前に付けた。霧が薄く見える。 | tier=5 dur=57 mat=alu spd=-4 hear=-8 sight=+6 face=1 noaux=1 2x2 kg=2.8
     dg_todai_h5 | 霧払いの紗笠 | 紗笠 | dgh_veil | 5800 | 2 | 紗の目が霧の粒を止める。息が楽になる。 | tier=3 dur=39 mat=aramid spd=-1 sight=-3 fx=fog:12 2x2 kg=1.1
     @ crew=yubin
-    dg_yubin_h1 | 配達員の徽章帽 | 徽章帽 | dgh_cap | 1800 | 1 | 脱いであいさつするので、つばが擦れている。 | tier=1 dur=27 mat=poly spd=-1 fx=stam:11 2x2 kg=0.55
+    dg_yubin_h1 | 配達員の徽章帽 | 徽章帽 | dgh_cap | 1700 | 1 | 脱いであいさつするので、つばが擦れている。 | tier=1 dur=24 mat=poly spd=-1 fx=stam:14 2x2 kg=0.55
     dg_yubin_h2 | 砂浜回りの日笠 | 砂浜笠 | dgh_kasa | 5300 | 2 | 照り返しの強い浜を一日歩ける。 | tier=3 dur=41 mat=aramid spd=-1 fx=thirst:10,quiet:-5 2x2 kg=1.2
     dg_yubin_h3 | 雪便の毛折り帽 | 雪便帽 | dgh_flap.1 | 12500 | 3 | 耳を折れば音が戻る。歩きながら選べる。 | tier=4 dur=45 mat=aramid spd=-2 hear=+9 fx=stam:11 2x2 kg=1.9
-    dg_yubin_h4 | 崖道便の帯鉢兜 | 崖道兜 | dgh_bowl | 30000 | 4 | 小石の降る道を通う者に局が支給した。 | tier=4 dur=70 mat=steel spd=-5 fx=blast:25,stam:13,aim:-5 2x2 kg=3.2
+    dg_yubin_h4 | 崖道便の帯鉢兜 | 崖道兜 | dgh_bowl | 28200 | 4 | 小石の降る道を通う者に局が支給した。 | tier=4 dur=63 mat=steel spd=-5 fx=blast:25,stam:13,aim:-5 2x2 kg=3.2
     dg_yubin_h5 | 無人局の格子兜 | 無人局兜 | dgh_cage.1 | 12300 | 3 | 窓口の鉄格子を曲げて作った。切手は買えない。 | tier=3 dur=48 mat=titan spd=-3 hear=-12 face=1 fx=res:4,search:-6,plate:12 2x2 kg=2.1
     @ crew=hachi
     dg_hachi_h1 | 蜂よけの紗かぶり | 紗かぶり | dgh_veil | 1000 | 1 | 網の内側だけ静かな庭になる。 | tier=1 dur=15 mat=aramid fx=quiet:8 2x2 kg=0.5
@@ -231,19 +231,19 @@ export default [
     dg_himuro_h1 | 室番の息よけ頭巾 | 室番頭巾 | dgh_hood.1 | 2000 | 1 | 吐く息が凍らないよう口を覆う。 | tier=2 dur=20 mat=aramid fx=thirst:9 2x2 kg=0.75
     dg_himuro_h2 | 氷原の毛耳帽 | 毛耳帽 | dgh_flap.1 | 4700 | 2 | 耳だけは誰にも貸すな、という帽子。 | tier=2 dur=34 mat=poly hear=-7 fx=res:4 2x2 kg=1.2
     dg_himuro_h3 | 氷下潜りの窓兜 | 氷下兜 | dgh_dive | 7800 | 3 | 氷の穴から潜った人の兜。窓が曇らない。 | tier=3 dur=31 mat=steel spd=-2 hear=-9 sight=-7 face=1 fx=fog:17,thirst:11 2x2 kg=1.7
-    dg_himuro_h4 | つらら割りの鼻筋兜 | つらら兜 | dgh_bowl.1 | 29000 | 4 | 落ちるつららを鼻筋で割った。 | tier=4 dur=68 mat=steel spd=-4 fx=plate:15,blast:19,stam:-9 2x2 kg=2.5
+    dg_himuro_h4 | つらら割りの鼻筋兜 | つらら兜 | dgh_bowl.1 | 27400 | 4 | 落ちるつららを鼻筋で割った。 | tier=4 dur=62 mat=steel spd=-4 fx=plate:22,blast:12,stam:-9 2x2 kg=2.5
     dg_himuro_h5 | 吹雪番の丸窓面 | 吹雪面 | dgh_mask.1 | 12300 | 3 | 真っ白な中で、二つの窓だけが黒い。 | tier=3 dur=49 mat=comp spd=-1 sight=-3 face=1 fx=fog:18,plate:8 2x2 kg=1.5
     @ crew=shioya
-    dg_shioya_h1 | 塩田の伏せ笠 | 塩田笠 | dgh_kasa.1 | 2050 | 1 | 日も塩も上から来る。 | tier=1 dur=29 mat=poly fx=thirst:11 2x2 kg=0.6
+    dg_shioya_h1 | 塩田の伏せ笠 | 塩田笠 | dgh_kasa.1 | 1900 | 1 | 日も塩も上から来る。 | tier=1 dur=26 mat=poly fx=thirst:15,hear:-3 2x2 kg=0.6
     dg_shioya_h2 | 塩煙よけの紗笠 | 塩煙笠 | dgh_veil | 5600 | 2 | 煮つめる煙は目にしみる。網で散らす。 | tier=3 dur=36 mat=poly spd=-1 sight=-3 fx=clot:17 2x2 kg=1.4
     dg_shioya_h3 | 釜場の後ろ垂れ帽 | 釜場帽 | dgh_cap.1 | 10800 | 3 | 首の後ろの汗が塩になる前に拭いてくれる。 | tier=4 dur=51 mat=aramid spd=-2 hear=-6 fx=hunger:12 2x2 kg=2.4
     dg_shioya_h4 | 塩壺形の鉄兜 | 塩壺兜 | dgh_bell.1 | 28000 | 4 | 壺の口から外を見る。中は乾いている。 | tier=4 dur=52 mat=steel spd=-3 hear=-9 face=1 fx=clot:25,plate:14 2x2 kg=2.9
-    dg_shioya_h5 | にがり番の麻頭巾 | にがり頭巾 | dgh_hood | 8300 | 3 | にがい湯気を吸っても平気になる布。 | tier=3 dur=53 mat=aramid spd=-1 fx=clot:14,fog:11,run:-2 2x2 kg=1.3
+    dg_shioya_h5 | にがり番の麻頭巾 | にがり頭巾 | dgh_hood | 8000 | 3 | にがい湯気を吸っても平気になる布。 | tier=3 dur=50 mat=aramid spd=-1 fx=clot:14,fog:11,run:-2 2x2 kg=1.3
     @ crew=amimoto
     dg_amimoto_h1 | 網つくろいの日笠 | 網日笠 | dgh_kasa | 1650 | 1 | 一日座って針を動かす人の笠。 | tier=2 dur=20 mat=aramid fx=search:8 2x2 kg=0.7
     dg_amimoto_h2 | 引き綱番の耳帽 | 引き綱帽 | dgh_flap | 2900 | 2 | 綱の鳴る音で魚の重さが分かる。 | tier=2 dur=29 mat=poly hear=+7 fx=run:-1 2x2 kg=1.1
     dg_amimoto_h3 | 網目の鉄覆い兜 | 網目兜 | dgh_cage | 13500 | 3 | 網と同じ目の鉄。魚も弾も抜けない。 | tier=3 dur=37 mat=steel sight=-3 face=1 fx=res:4,search:9 2x2 kg=1.6
-    dg_amimoto_h4 | 網元の鉤角兜 | 鉤角兜 | dgh_crest.1 | 20500 | 4 | 二本の鉤は網を引き寄せる形。 | tier=4 dur=67 mat=steel spd=-3 fx=search:12,stam:-8 2x2 kg=3
+    dg_amimoto_h4 | 網元の鉤角兜 | 鉤角兜 | dgh_crest.1 | 19200 | 4 | 二本の鉤は網を引き寄せる形。 | tier=4 dur=60 mat=steel spd=-3 fx=search:12,stam:-8 2x2 kg=3
     dg_amimoto_h5 | 大漁頭の塗り笠 | 塗り笠 | dgh_kasa.1 | 60000 | 5 | 漆を七度塗った。雨も刃も玉になって落ちる。 | tier=6 dur=78 mat=comp spd=-3 hear=-11 fx=purse:3,search:13 2x2 kg=3.2
     @ crew=hikibune
     dg_hikibune_h1 | 機関番の鉢灯兜 | 機関灯兜 | dgh_mine | 1000 | 1 | 油の海でも消えない。灯りは弱い。 | tier=1 dur=19 mat=poly spd=-1 hear=-12 lamp=1 fx=metal:15 2x2 kg=0.4
@@ -260,7 +260,7 @@ export default [
     @ crew=shiosai
     dg_shiosai_h1 | 旅役者の深編み笠 | 深編み笠 | dgh_kasa.1 | 2000 | 1 | 顔を見せるのは幕が上がってから。 | tier=2 dur=21 mat=aramid fx=mist:12 2x2 kg=0.65
     dg_shiosai_h2 | 二枚目の木面 | 二枚目面 | dgh_mask | 2950 | 2 | いつも笑っている面。中の顔は知らない。 | tier=2 dur=28 mat=poly spd=-1 hear=-7 face=1 fx=swap:9 2x2 kg=1.2
-    dg_shiosai_h3 | 黒子の前垂れ頭巾 | 前垂れ | dgh_hood.1 | 8400 | 3 | 前だけ見える薄布。誰とも目が合わない。 | tier=3 dur=52 mat=aramid sight=-4 fx=mist:16 2x2 kg=1.5
+    dg_shiosai_h3 | 黒子の前垂れ頭巾 | 前垂れ | dgh_hood.1 | 8100 | 3 | 前だけ見える薄布。誰とも目が合わない。 | tier=3 dur=49 mat=aramid sight=-4 fx=mist:16 2x2 kg=1.5
     dg_shiosai_h4 | 悪役の大角兜 | 悪役兜 | dgh_crest.1 | 31500 | 4 | 最後に必ず負ける役の兜。よくできている。 | tier=5 dur=58 mat=alu spd=-4 noaux=1 fx=res:4,swap:10,quiet:-10 2x2 kg=3.1
     dg_shiosai_h5 | 幽霊役の垂れ衣 | 垂れ衣 | dgh_veil.1 | 55000 | 5 | 輪郭が消える。足もないように歩く。 | tier=6 dur=76 mat=comp spd=-4 sight=-6 fx=mist:22,quiet:8 2x2 kg=4.1
     @ crew=kazami
@@ -282,7 +282,7 @@ export default [
     dg_ohashi_h4 | 橋塔の尖り兜 | 橋塔兜 | dgh_crest | 31500 | 4 | 塔の先と同じ形。風を二つに割る。 | tier=5 dur=59 mat=steel spd=-5 hear=-18 noaux=1 fx=plate:17,metal:18,hunger:-8 2x2 kg=3.1
     dg_ohashi_h5 | 架橋係の眼鏡帽 | 架橋帽 | dgh_flap | 8700 | 3 | 向こう岸の合図を読むための眼鏡。 | tier=3 dur=50 mat=poly spd=-1 sight=+5 fx=metal:16,thirst:-7 2x2 kg=1.7
     @ crew=yomawari
-    dg_yomawari_h1 | 夜回り看護の丸帽 | 看護丸帽 | dgh_cap | 1950 | 1 | 髪をすっかりしまう帽子。手元が暗くならない。 | tier=1 dur=29 mat=poly fx=med:10 2x2 kg=0.65
+    dg_yomawari_h1 | 夜回り看護の丸帽 | 看護丸帽 | dgh_cap | 1800 | 1 | 髪をすっかりしまう帽子。手元が暗くならない。 | tier=1 dur=25 mat=poly fx=med:13,run:-1 2x2 kg=0.65
     dg_yomawari_h2 | 消毒係の口布頭巾 | 消毒頭巾 | dgh_hood.1 | 3800 | 2 | 息も咳も布の中に置いていく。 | tier=2 dur=31 mat=aramid fx=fog:12,med:9,hunger:-9 2x2 kg=0.9
     dg_yomawari_h3 | 夜往診の灯り鉢 | 夜往診鉢 | dgh_mine | 11100 | 3 | 喉の奥を見るための灯。灯りは弱い。 | tier=4 dur=58 mat=alu spd=-4 hear=-14 sight=-6 lamp=1 fx=med:11 2x2 kg=2.8
     dg_yomawari_h4 | 隔離棟の紗かぶり兜 | 隔離紗兜 | dgh_veil | 20500 | 4 | 中と外を分ける紗。息苦しいが安全だ。 | tier=4 dur=49 mat=comp spd=-3 face=1 fx=fog:17,med:8,run:-2 2x2 kg=1.9
@@ -290,7 +290,7 @@ export default [
     @ crew=hatogoya
     dg_hatogoya_h1 | 鳩番の羽飾り帽 | 羽飾り帽 | dgh_cap | 2000 | 1 | 羽は一番速かった一羽のもの。 | tier=2 dur=18 mat=aramid hear=+9 2x2 kg=0.8
     dg_hatogoya_h2 | 卵温めの毛頭巾 | 毛頭巾 | dgh_hood | 3800 | 2 | 冬は卵を中に入れて温めた。 | tier=3 dur=35 mat=aramid spd=-2 sight=-4 fx=stam:11 2x2 kg=1.1
-    dg_hatogoya_h3 | 屋根上の平笠 | 屋根平笠 | dgh_kasa | 8500 | 3 | まぶしい空から帰る点を探す。 | tier=3 dur=52 mat=comp spd=-1 hear=+7 sight=+7 fx=run:-3 2x2 kg=1.3
+    dg_hatogoya_h3 | 屋根上の平笠 | 屋根平笠 | dgh_kasa | 8100 | 3 | まぶしい空から帰る点を探す。 | tier=3 dur=48 mat=comp spd=-1 hear=+7 sight=+7 fx=run:-3 2x2 kg=1.3
     dg_hatogoya_h4 | 遠飛び調べの眼鏡帽 | 遠飛び帽 | dgh_flap | 21500 | 4 | どこまで飛んだか、目で追い切る。 | tier=5 dur=58 mat=poly spd=-4 sight=+7 fx=learn:2,toss:-8 2x2 kg=3.5
     dg_hatogoya_h5 | 鷹役の双窓面 | 鷹役面 | dgh_mask.1 | 87500 | 5 | 鳩に鷹を教えるための面。一番の先生だ。 | tier=6 dur=72 mat=titan spd=-3 hear=+11 sight=-5 face=1 fx=learn:6,quiet:-6 2x2 kg=2.9
     @ crew=kurotan
