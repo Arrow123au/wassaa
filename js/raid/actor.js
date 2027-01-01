@@ -29,6 +29,8 @@ const NO_PERKS = Object.freeze({}), NO_WORN = Object.freeze({});
 const LONG_HAUL = 5;                     // kg beyond the limit a master of 荷運び still runs with
 const HALF_LOADED = 10;                  // s a master of 弾込め remembers how far he was
 let _nextId = 1, _shot = 0;
+/** What a round of one of the others does on its way here as well. pin: whom it only passes nobody tells, that is seen where the enemies think; bore, dawn: it flies over low cover. What it does to whom it hits his own page says. */
+const ALONG = new Set(['pin', 'bore', 'dawn']);
 
 /**
  * What kg on the back do, with `more` kg of extra strength and what the runner knows about carrying (skillSet().carry): { speed ×,
@@ -420,7 +422,7 @@ export class Actor {
     if (bl) for (let i = n0; i < bl.length; i++) bl[i].shot = _shot;                                // the pellets of one shot stay together
     const skill = gunSkill(this, d);
     if (bl && this.me) for (let i = n0; i < bl.length; i++) { arm(bl[i], d.tr, ammo, d.wclass === 'shotgun' && skill.top); bl[i].dmg *= tr.dmg; bl[i].strong = tr.dmg > 1; }
-    else if (bl && this.remote && raid.co && d.tr === 'pin') for (let i = n0; i < bl.length; i++) bl[i].tr = 'pin';      // whom it only passes nobody tells: that is seen where the enemies think
+    else if (bl && this.remote && raid.co && ALONG.has(d.tr)) for (let i = n0; i < bl.length; i++) bl[i].tr = d.tr;
     if (ammo.falloff && bl) for (let i = n0; i < bl.length; i++) bl[i].falloff = ammo.falloff;   // applied in combat.js
     else if (bl && bl[n0] && d.wclass === 'shotgun' && pellets === 1) bl[n0].slug = true;       // one heavy ball is worth as much at the end of its way
     const recoil = (1 + (ammo.rec || 0) / 100) * (1 + skill.kick);
