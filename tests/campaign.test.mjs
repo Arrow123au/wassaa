@@ -8,6 +8,7 @@ import { readCopy, writeCopy } from '../js/core/copy.js';
 import { AFTER_TASKS, CAMPAIGN_TASKS, CHAPTERS, ENDING, FINAL_TASK, PERKS, SPARE_CARD, STORY_TASKS } from '../js/data/campaign.js';
 import { ITEMS } from '../js/data/items.js';
 import { LETTERS, letterNotice } from '../js/data/letters.js';
+import { PAGES } from '../js/data/pages.js';
 import { DESTINATIONS as MAPS } from '../js/data/maps.js';
 import { NOTICES } from '../js/data/notices.js';
 import { ALL_TASKS, TASK_BY_ID, goalText } from '../js/data/tasks.js';
@@ -542,4 +543,14 @@ test('the ending has five to seven pictures with words, and every step of the st
   assert.ok(ENDING.length >= 5 && ENDING.length <= 7 && ENDING.every((s) => /^assets\/title\//.test(s.img) && s.text.length));
   for (const t of STORY_TASKS) assert.ok(t.desc.length >= 20 && t.desc.length <= 110 && t.tale.length >= 12, t.id);
   assert.ok(def('dawn_lamp').rarity === 8);
+});
+
+test('the story and the diary of the keeper tell of the same night: where the five pieces went, how fast the light turns', () => {
+  const diary = PAGES.map((q) => q.text).join(''), tales = STORY_TASKS.map((t) => t.desc + t.tale).join('');
+  const word = { brick: '煉瓦倉庫街', foam: '消防の隊長', chainworks: '製鎖工場', pavilion: '旧病棟の棚' };
+  const places = STORY_TASKS.filter((t) => t.part).map((t) => word[t.goal.place] || MAPS[t.goal.map].zones.find((z) => z.id === t.goal.place).name);
+  assert.equal(places.length, 5);
+  for (const w of places) assert.ok(diary.includes(w), w + ' is not in the diary');
+  assert.ok(diary.includes('八秒に一度') && tales.includes('八秒に一度') && !tales.includes('十二秒'));
+  assert.ok(!diary.includes('十二隻'), 'twelve are the ships of the refuge, not those of the smugglers');
 });
