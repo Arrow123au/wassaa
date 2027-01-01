@@ -1,5 +1,10 @@
 # FOGLINE — spec (shared contract for all contributors)
 
+> BETA 1.8 海図の余白 adds 15 guns and 25 pieces of equipment (7,940 items in all).
+> Players can preview and undo a stash arrangement, collect matching rounds and select ammunition and first aid.
+> Each named danger zone gets a single draw for a legendary find across its ordinary boxes. Safe pouch rules remain in effect.
+> Wire format 5 carries supplies left on defeated enemies and expands both gun identifiers to 14 bits.
+>
 > BETA 1.7 沿岸市と図書船: 3,558 goods of ten new uses in a market of their own (sealed boxes, close-combat tools, launchers, inserts, special packs, survey tools),
 > courier runs from box to box with letters as the reward, twelve floating vaults, thirty treasures of the coast, the investigations of the cape, sixteen more jobs, and
 > 「回転」, marks and moving many items at once in the stash. Maps, enemies and the atoll are those of 1.6. Wire format 4.
@@ -180,9 +185,17 @@ The 30 coastal discoveries (`SHORE`) have `type: 'valuable'`, `rarity: 7` and `s
 
 Each ordinary coast has three extra 5×5 floating vaults in water. The old map data, entry points, locks and original door stay in place. `VAULTS[map]` fixes the order of new doors and the position of each shelf. The same overlay applies to both maps and raids. A `key` with a `vault` id grants access only to its own door. No substitute card or lockpick works. The existing door message opens the shared room, whose shelf cannot be searched through the wall. `GRADES[].each` says how many of each of its three kinds of goods lie there (2, 3 or 5). Its `own` flag says that a key has lost a use on it: if several people open one door before they hear of each other, only the lowest seat pays that use (`wornInVain`).
 
+#### 海図の余白
+
+The `soundings` catalogue adds 15 guns and 25 pieces of protective equipment. It uses the existing weapon families,
+traits, sockets, damage, weight, armour and shop rules. Nothing is automatically granted. The new 40-item chapter
+has a separate discovery page `!022` and two filters in 記録 → 図鑑. Its art is registered in `js/render/plates.js`.
+`node tools/stockcheck.mjs soundings --rows` reports the comparisons. The older chapter still has 1,000 items.
+No profile fields change. Existing discovery codes, item IDs, saves and prices stay valid.
+
 #### 沿岸市の10用途、3,558点
 
-`COAST` is the 3,558-item catalogue for the dock market. Definitions reuse existing item types and carry `coast` and `story`. They extend the ordinary gear and loot interfaces with mount, band, cast, plate, blade, cradle, parcel, points or survey fields. Item instances still use the existing q, p, n and g fields. Unsealing in the hub is atomic. Close strikes use the existing interact action, check the target again and defer to reviving a teammate. A player's own rig protects worn armour one charge per impact, and the pellets of one shell (`h.shot`) are one impact. Protocol 4 carries an 8-bit throwable number, strike in ME.act and bit 8 of hit.flags. Item numbers still use 13 bits. The winter delivery appends 279 definitions on page `!021`. Its `return` and `sealed` gauges pool two kinds of landmarks each before applying their range and three-pin cap. A locked safe counts once. No item behind a vault door is disclosed.
+`COAST` is the 3,558-item catalogue for the dock market. Definitions reuse existing item types and carry `coast` and `story`. They extend the ordinary gear and loot interfaces with mount, band, cast, plate, blade, cradle, parcel, points or survey fields. Item instances still use the existing q, p, n and g fields. Unsealing in the hub is atomic. Close strikes use the existing interact action, check the target again and defer to reviving a teammate. A player's own rig protects worn armour one charge per impact, and the pellets of one shell (`h.shot`) are one impact. Protocol 4 introduced an 8-bit throwable number, strike in ME.act and bit 8 of hit.flags. In protocol 5, `look.gun0` and `look.gun1` use 14 bits each (1–16,383, with zero for none). The winter delivery appends 279 definitions on page `!021`. Its `return` and `sealed` gauges pool two kinds of landmarks each before applying their range and three-pin cap. A locked safe counts once. No item behind a vault door is disclosed.
 
 #### 集めたい品の印
 
@@ -213,6 +226,16 @@ Each of the 22 runs in `js/data/relay.js` has three distinct parcels, all addres
 `js/raid/relay.js` never rolls, consumes loot, sends a network message or changes the map. No-trip, mismatched map, training and missing-site cases have no prompt. A death, timeout or abandoned run leaves the selection intact and resets this trip. `js/game/relay.js` rejects incomplete receipts, IDs outside the parcel list and duplicate credit. Profile migration and transfer codes allow a maximum of 66 distinct returned receipts.
 
 The original 42 parcel IDs keep their order, destinations and letters. Each of the four ordinary districts has two new runs. The night service is a second collection of letters independent of local time and raid light. The night button jumps to the first unfinished run of the chosen service in the current district. Previous and next still traverse the complete ledger. The last three parcels go into the disposal box. Only the prompt and guide label change. Their receipt still depends on extraction.
+
+#### Stash arrangement
+
+`planTidy(stash, mode, keep, rank)` in `js/game/tidy.js` is only for the outer stash. No item is transferred to or from another grid. The top `keep` rows, including their empty cells and any entry crossing the last protected row, stay intact. Remaining plain stacks are filled to their caps in reading order. Issued goods keep their own stacks. Entries with extra item data are never merged. Surviving entries keep their original traversal order, item identity and contents. Only their coordinates, rotation and stack counts can change.
+
+- `space` compares a bounded set of placements with the merged original. Prefer more empty bottom rows, then the largest empty rectangle, then cells near the top left. This is a heuristic.
+- `kind` uses the same catalogue rank as the existing inventory list. If no complete arrangement is found, do not offer to apply it.
+- `stack` combines eligible goods in place without moving or turning anything.
+
+The preview in `js/ui/tidyui.js` shows the current and proposed positions at the same scale. Both drawings omit the same unused tail. The free cell count covers the entire stash. Choosing this action from a list or a filter applies to the whole stash and opens the actual grid. The previous view and placement can be restored once. Applying or undoing requires the same grid, item identities and contents. Another inventory change or leaving the stash ends that opportunity. Both changes use the usual save path. There is no saved plan, undo history or new profile field. The existing sort tool retains its own view-only behaviour outside the plain grid.
 
 ### 3.3 Grids (`js/game/inventory.js`, core)
 `Grid = { w, h, items: [ { it, x, y } ] }` (x,y = top-left cell). API:
@@ -420,10 +443,24 @@ A 900-second raid has 75–99 loose items, up to 45 strays, 3–5 per wave and f
 水先船 calls southwest of 焼却場 with probability 0.45. The signal at 旧砲台 calls 信号船 to the rocks just east of 座礁した検疫船 in 55 seconds. `drawCapeBoat` (js/render/cape.js) draws 水先船 and 海食洞の舟 only in the raids in
 which they call, and lets 信号船 come down the coast once its lamp is lit.
 
-The later maps are harder, so they pay better: `MAP_GOODS` (`js/data/loot.js`) gives a container one more
-find the place is known for (port 30 %; refinery 95 %: catalyst, ampoules, industrial and electronic goods; shipyard always: gold bars, sea,
-jewel and art goods; cape always: fog samples, gold bars, electronics, tools, office and medical goods, auxiliary gear and parts, log books in its filing cabinets; at the last three also gun cases, medicine shelves and bodies). Locked containers roll it three times. The numbers and why:
-`docs/SYSTEMS.md` §14.
+The four public maps use regional candidates (`MAP_GOODS` in `js/data/loot.js`). A regular site rolls for
+one extra candidate on the port (30%), refinery (95%), shipyard and cape (100%), subject to its kind and
+the expanded area's override. A locked site rolls three times. `stockDistrict(raid)` in `js/raid/fieldstock.js`
+decides what stays once the shared entry is known. It uses separate streams by map, site and district.
+One named red district has one chance in 40 of a single legendary find among its fixed sites, locks included.
+Neither loose ground nor the extra search skill rerolls this prize. Other high-value finds are less frequent
+outside danger. Ordinary unlocked sites within 22 tiles of the entry at tier 1 or 2 favour modest supplies.
+Weapon cases still give a working gun and compatible ammunition. A locked site, a red zone or a distance of at least
+38 tiles from entry allows mid-priced regional replacements (rarity up to 3, 2,800–7,400 CR). Under these same
+conditions, crates, file cabinets, toolboxes, safes and lockers can receive additional single-cell local goods in
+free space. Never duplicate a present item or displace original contents. Behind locks, try twice at the port
+and refinery, three times at the shipyard, four at the cape (see SYSTEMS §6). These draws cannot award a legendary.
+Workshop materials remain available inland. `node tools/landings.mjs 150 cape --wood` measures actual early sales from wooden crates.
+The atoll pass, enemy equipment, scripted rewards, vault shelves, prices and the safe pouch retain their own rules.
+Dock market deliveries and vault keys avoid the first 22 tiles. A legendary delivery or a gold vault card may
+replace an eligible legendary find in a winning red district. They cannot create an extra winning site.
+A full raid passes its shared winners to `stockQuay`. The standalone key table only lists candidates.
+See `docs/SYSTEMS.md` §6 and §14.
 
 `js/data/tasks.js` exports `ALL_TASKS` for the hub and progression, combining `TASKS` (port),
 `REFINERY_TASKS`, `SHIPYARD_TASKS`, `CAPE_TASKS`, `SIGNAL_TASKS` and the `TRADER_TASKS` of `js/data/jobs.js`. Raid goals use `goal.map`, with old goals and old results defaulting to
@@ -657,6 +694,17 @@ Integration facts (core, already implemented):
   are hidden until revealed: show only the first `raid.revealedCount(container)` entries of `grid.items` (order is
   reveal order); the rest are drawn as unknown placeholders with a progress shimmer. Searching continues while the
   overlay is open; moving away (> 1.7× interact range) auto-closes the loot pane.
+- The gun card opens `reservePane` in `js/ui/reserve.js`. It groups compatible loose rounds by ID and keeps loaded
+  rounds separate. In port, choose a specific load, move up to one magazine from storage or highlight standard
+  ammunition on a trader's shelf. The link never buys anything or draws rotating stock. Only the existing trader
+  UI accepts payment. Transfers fill the rig, pockets and backpack, preserving the issued flag and partial stacks.
+- In a raid, `roundChoice` is local to the actor and keyed by the equipped gun instance. It applies when empty and
+  available. The usual selection handles a shortage. `aidChoice` names one carried medicine instance. Both
+  `healPick` and the body view prefer it only when it serves the most urgent need. Neither choice is persisted.
+- For corpses, `LootView` groups the same item instances by use. The list and packed view switch in place.
+  `fittingRounds` selects loose stacks for the two equipped guns, main before secondary and ordinary before issued.
+  `takeRounds` fills the worn rig, pockets and backpack, leaving excess on the body. It never uses the pouch or
+  unloads a gun. Both the matching count and the best find track partial stacks. Standard boxes still reveal one by one.
 - After any UI change to the player's carried items during a raid call `raid.onInventoryChanged()`; in the hub call
   `App.save()`.
 - Events the UI may listen to (`on(name, fn)` from `js/core/events.js`): the comment at the end of events.js lists them all.
@@ -879,6 +927,15 @@ completed jobs; bag contents count too. After delivery, there is no task warning
   extended by `setDoorOpen`). `randomFloor` / `nearestFree` only return reachable tiles (nothing spawns in the vault).
 - AI spawn order is shuffled per raid (strays start in every zone). Keys (`type:'key'`) stay in `inv.carry`, so the
   boss's `key_vault` is on the corpse's top level.
+- On the first AI death `remains(inv)` moves loose goods out of both worn bags, pockets and carry into one grid.
+  The weapon keeps its magazine, wear and parts. Original loose rounds count towards a reserve of two reloads of the
+  main gun (a lone sidearm counts as the main gun) and one of a second gun, pooled per caliber. The target is at most
+  one common stack, or eight rounds for 86 / 127. Only a shortfall becomes free issue (`issued`), never reducing
+  original quantities or their value. A repeated death after a world handover reuses `info.remains`.
+- In a shared raid, `died.stock` (24 bits, protocol 5) records charges left at death in the original medicines
+  and throwables. A host change or a missed throw can make these differ locally. The original gear determines
+  the allowed range. Reports can precede or follow the world state and only correct items still on that body.
+  Local pickups do not change what a new host reports, and a repeated report never refills a looted slot.
 - Container reveal: `raid.revealedCount(c)` is authoritative and keeps `c.grid.items` ordered visible-first. An entry
   is visible if it was revealed by searching (`c.seen` uid set) or put there by the player (uid not in `c.orig`).
   The UI may take, move or add items mid-search; just call `revealedCount(c)` again (it reorders as needed).
@@ -1257,7 +1314,7 @@ Tests: `tests/hub.test.mjs`, `tests/hub.e2e.mjs` (thirteen window sizes from 320
 - A rumour prefers an unknown find from an unlocked map. A locked box expands to fit the promised item when needed.
   Bringing it home clears the rumour even before the two-minute threshold for a shop turn.
 - Discovery page `!009` holds 1,500 flags in 84 four-character chunks, in addition to `!008`; `!010` holds the 39 goods of the cape, `!011` to `!015` those of 渡りの支度 (24 handbooks, then 216, 275, 230 and 255). The atoll adds five on `!016`.
-  The cape’s 16 investigation finds are on `!017`, so a complete index of the 4,300 items up to that page uses 1,016 characters. With `!018` (海岸の秘宝), `!019` (the keys of the vaults), `!020` and `!021` (沿岸市) all 7,900 items take 1,840.
+  The cape’s 16 investigation finds are on `!017`, bringing the index to 4,300 items in 1,016 characters. Pages `!018`, `!019` and `!020` append coastal keepsakes, vault keys and market stock in that order. This brings the first 7,621 items to 1,772 characters. Page `!021` adds 279 winter items, bringing the first 7,900 items to 1,840 characters. Page `!022` adds 40 items, bringing the full 7,940-item discovery index to 1,856 characters.
   The save transport is unchanged. Upgrade all clients before syncing compressed pages.
 - Actor rendering reads the weapon family, built-in suppressor and headgear traits from the definition. A drink is identified
   by its data, independently of its icon or id. Ranges for the supply crate and the warning window are in SYSTEMS §14.

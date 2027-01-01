@@ -39,7 +39,11 @@ test('every item has its place: the original cape page stands beside the 1,740 a
   const full = writeIndex(new Set([...present.keys()].reverse()));
   assert.equal(full.length, 392 + 340 + 16 + Object.values(PAGES).slice(3).reduce((n, l) => n + 4 + 4 * Math.ceil(l.length / 18), 0));   // the pages of 渡りの支度: tests/trek.test.mjs
   assert.equal(readIndex(full).size, present.size);
-  assert.equal(full.length, 1840);   // 1,008 of BETA 1.6, then 8 for the cape, 12 for the shore, 8 for the vaults, 736 and 68 for 沿岸市
+  assert.equal(PAGES['!021'].length, 279);
+  assert.equal(writeIndex(new Set(Object.values(PAGES).slice(0, 13).flat())).length, 1772);
+  assert.equal(writeIndex(new Set(Object.values(PAGES).slice(0, 14).flat())).length, 1840);
+  assert.equal(PAGES['!022'].length, 40);
+  assert.equal(full.length, 1856);
   const beta16 = writeIndex(new Set(Object.values(PAGES).slice(0, 9).flat()));
   assert.equal(beta16.length, 1008);
   const p = newProfile();
@@ -50,6 +54,14 @@ test('every item has its place: the original cape page stands beside the 1,740 a
   dexAdd(q, finds.map((c) => present.get(c)));
   assert.equal(q.dex.length, 1016);
   assert.deepEqual(readIndex(q.dex), new Set(Object.values(PAGES).slice(0, 10).flat()));
+  for (const [page, length] of [['!018', 1028], ['!019', 1036], ['!020', 1772], ['!021', 1840], ['!022', 1856]]) {
+    const ids = PAGES[page].map((code) => present.get(code));
+    for (const id of ids) assert.ok(!inDex(q, id), id);
+    dexAdd(q, ids);
+    assert.equal(q.dex.length, length);
+    for (const id of ids) assert.ok(inDex(q, id), id);
+  }
+  assert.deepEqual(readIndex(q.dex), new Set(present.keys()));
   // someone who has everything but the cape keeps a short index, and one who finds its first things writes them out singly
   const before = [...PAGES['!008'], ...PAGES['!009']];
   assert.equal(writeIndex(new Set(before)).length, 732);

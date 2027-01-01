@@ -2,8 +2,8 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<title>FOGLINE　沿岸市と図書船</title>
-<meta name="claude:search" content="FOGLINE（フォグライン）は、霧に沈んだ港・製油所・造船所・検疫岬で物資を集めて生きて持ち帰る、見下ろし型の脱出シューター（ベータ版）です。箱の奥で「遠凪のカードキー」を見つけた人は、頭目たちが守る「遠凪環礁」へ渡れます。図書船の荷を箱から箱へ運んで手紙を集めたり、水上保管庫を専用の鍵で開けたりもできます。スマホ・iPad・パソコンで遊べ、指でも、キーボードとマウスでも、コントローラーでも動かせます。友達を誘って2〜4人で一緒に出撃でき、倒れた仲間は助け起こせます。進行は「引き継ぎコード」で別の端末へ移せます。箱や遺体を漁り、7つの部位の傷を手当てしながら、時間切れの前に脱出地点へ向かいます。使った技は「腕前」として育ちます。拠点では、7,900点のアイテム、「持ち味」のちがう380挺の銃とその改造、商人6人との取引と物々交換、沿岸市での買い物、隠れ家の強化、依頼、図鑑と収集、64件の調査に取り組みます。画面は暗い青緑の霧と赤い発炎筒の光で、ジャンルはエクストラクションシューター、サバイバルアクションです。">
+<title>FOGLINE　海図の余白</title>
+<meta name="claude:search" content="FOGLINE（フォグライン）は、霧に沈んだ港・製油所・造船所・検疫岬で物資を集めて生きて持ち帰る、見下ろし型の脱出シューター（ベータ版）です。箱の奥で「遠凪のカードキー」を見つけた人は、頭目たちが守る「遠凪環礁」へ渡れます。図書船の荷を箱から箱へ運んで手紙を集めたり、水上保管庫を専用の鍵で開けたりもできます。スマホ・iPad・パソコンで遊べ、指でも、キーボードとマウスでも、コントローラーでも動かせます。友達を誘って2〜4人で一緒に出撃でき、倒れた仲間は助け起こせます。進行は「引き継ぎコード」で別の端末へ移せます。箱や遺体を漁り、7つの部位の傷を手当てしながら、時間切れの前に脱出地点へ向かいます。倒した敵から銃に合う弾を集めたり、倉庫の品を種類別に整頓したりできます。使った技は「腕前」として育ちます。拠点では、7,940点のアイテム、「持ち味」のちがう395挺の銃とその改造、商人6人との取引と物々交換、沿岸市での買い物、隠れ家の強化、依頼、図鑑と収集、64件の調査に取り組みます。画面は暗い青緑の霧と赤い発炎筒の光で、ジャンルはエクストラクションシューター、サバイバルアクションです。">
 <meta name="description" content="霧の港から、生きて持ち帰れ。スマホ・iPad・パソコンのブラウザですぐ遊べる、見下ろし型の脱出シューター。">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="FOGLINE">
@@ -101,7 +101,9 @@
 <link rel="modulepreload" href="js/raid/combat.js">
 <link rel="modulepreload" href="js/raid/player.js">
 <link rel="modulepreload" href="js/raid/ai.js">
+<link rel="modulepreload" href="js/raid/remains.js">
 <link rel="modulepreload" href="js/raid/container.js">
+<link rel="modulepreload" href="js/raid/fieldstock.js">
 <link rel="modulepreload" href="js/raid/melee.js">
 <link rel="modulepreload" href="js/raid/coast.js">
 <link rel="modulepreload" href="js/raid/lock.js">
@@ -153,16 +155,19 @@
 <link rel="modulepreload" href="js/ui/callui.js">
 <link rel="modulepreload" href="js/game/unseal.js">
 <link rel="modulepreload" href="js/game/repack.js">
+<link rel="modulepreload" href="js/ui/reserve.js">
 <link rel="modulepreload" href="js/ui/itemfacts.js">
 <link rel="modulepreload" href="js/ui/invgrid.js">
 <link rel="modulepreload" href="js/ui/invlist.js">
 <link rel="modulepreload" href="js/ui/invcard.js">
 <link rel="modulepreload" href="js/ui/invpane.js">
+<link rel="modulepreload" href="js/ui/tidyui.js">
 <link rel="modulepreload" href="js/ui/bodyui.js">
 <link rel="modulepreload" href="js/ui/invkeys.js">
 <link rel="modulepreload" href="js/ui/hover.js">
 <link rel="modulepreload" href="js/ui/modui.js">
 <link rel="modulepreload" href="js/ui/invins.js">
+<link rel="modulepreload" href="js/ui/lootview.js">
 <link rel="modulepreload" href="js/ui/hubparts.js">
 <link rel="modulepreload" href="js/ui/kitui.js">
 <link rel="modulepreload" href="js/ui/settingsui.js">
@@ -200,6 +205,7 @@
 <link rel="modulepreload" href="js/data/cat/rare.js">
 <link rel="modulepreload" href="js/data/tide.js">
 <link rel="modulepreload" href="js/data/trek.js">
+<link rel="modulepreload" href="js/data/cat/soundings.js">
 <link rel="modulepreload" href="js/data/cat/capedive.js">
 <link rel="modulepreload" href="js/data/cat/shore.js">
 <link rel="modulepreload" href="js/data/cat/quay.js">
@@ -233,8 +239,10 @@
 <link rel="modulepreload" href="js/render/ico_coastcases.js">
 <link rel="modulepreload" href="js/render/ico_coastmarks.js">
 <link rel="modulepreload" href="js/render/ico_coastwinter.js">
+<link rel="modulepreload" href="js/render/ico_soundings.js">
 <link rel="modulepreload" href="js/game/coastshop.js">
 <link rel="modulepreload" href="js/ui/carryui.js">
+<link rel="modulepreload" href="js/game/tidy.js">
 <link rel="modulepreload" href="js/ui/itemui.js">
 <link rel="modulepreload" href="js/ui/deployui.js">
 <link rel="modulepreload" href="js/ui/shopui.js">

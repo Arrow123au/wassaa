@@ -84,7 +84,7 @@ export function sourcesOf(id, p = null) {
   if (d.entry) return [{ kind: 'find', text: PASS_HINT }];
   if (d.vault) {
     const v = VAULT_BY_ID[d.vault];
-    return [{ kind: 'find', text: DESTINATIONS[v.map].name + 'の鍵のかかっていない箱' },
+    return [{ kind: 'find', text: DESTINATIONS[v.map].name + (v.card ? 'の赤い地区で、鍵のかかっていない箱' : 'の鍵のかかっていない箱') },
       { kind: 'map', text: v.zone + 'の水際。' + v.name + 'だけを開けられる' }];
   }
   if (d.shore) out.push({ kind: 'find', text: '霧浜・潮見・黒崎・鴎崎の箱で、ごくまれに見つかる' });

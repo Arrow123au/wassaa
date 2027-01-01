@@ -46,6 +46,7 @@ export function actionsOf(s, it, loc) {
   if (d.use && (raid || s.helps(it))) add('use', useWord(d));
   if (d.parcel && !raid && !it.issued) add('unseal', '開封して倉庫へ');
   if (d.teach && !raid && lesson(G.profile, d.teach)) add('read', '読む');
+  if (raid && !loot && d.type === 'med' && d.use) add('aidfirst', p.aidChoice === it ? '優先を解除' : '手当てで優先');
   if (d.type === 'weapon' && slot) add('mod', '改造');
   if (isGear(d)) { if (slot) add('equip', '外す'); else if (s.equipSlotFor(it)) add('equip', '装備'); }
   if (d.type === 'weapon' && !slot && !loot) add('mod', '改造');
@@ -59,6 +60,7 @@ export function actionsOf(s, it, loc) {
   if (!raid && owner === 'stash') add('bags', 'バッグへ');
   if (!raid && owner === 'self' && !slot && !goods) add('quick', '倉庫へ');
   if (d.type === 'weapon' && it.ld && it.ld.n > 0 && it.ld.a) add('unload', '弾を抜く');
+  if (d.type === 'weapon' && (!raid || slot)) add('reserve', '対応弾を見る');
   if (d.stack && (it.n || 1) > 1) add('split', '分割');
   if (!slot && d.w !== d.h) add('rotate', '回転');
   if (raid && !loot) add('drop', '捨てる');
@@ -163,6 +165,7 @@ export function buildCard(s, it, loc, big = 0) {
   if (hasIssued(it)) sub.appendChild(h('span', 'icard-tag', it.issued ? '支給品' : '支給品入り'));
   if (!it.issued && isHotItem(G.profile, it.id)) sub.appendChild(h('span', 'icard-tag', '特需'));
   if (raid && s.raid.player.jams && s.raid.player.jams.has(it)) sub.appendChild(h('span', 'icard-tag bad', '弾詰まり'));
+  if (raid && s.raid.player.aidChoice === it) sub.appendChild(h('span', 'icard-tag', '手当てで優先'));
   const [w, hh] = itemSize(it), val = itemValue(it), worth = h('div', 'icard-val');
   for (const [k, v] of w * hh > 1 ? [['価値', val], ['1マス', val / (w * hh)]] : [['価値', val]]) {
     const e = h('span', '', k + ' ');

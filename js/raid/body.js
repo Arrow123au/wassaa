@@ -289,6 +289,11 @@ export function useScore(a, item, need, cost = 0) {
   return Math.max(0.1, s - use.time * 1.6 - Math.min(14, cost / 1500));
 }
 
+/** A shortcut is valid only when the selected dose treats the most urgent need. */
+export function firstAid(a, it, d, want) {
+  return a.aidChoice === it && d.type === 'med' && want.length > 0 && useScore(a, d.use, [want[0]]) > 0;
+}
+
 /** Say on the HUD that something happened to the body. */
 export function tell(a, k, got) {
   if (!got || a.kind !== 'player') return;

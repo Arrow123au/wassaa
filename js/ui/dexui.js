@@ -13,6 +13,7 @@ import { LOCK_BY_ID } from '../data/locks.js';
 import { DESTINATIONS } from '../data/maps.js';
 import { DIVE_BY_ID } from '../data/dives.js';
 import { TIDE } from '../data/tide.js';
+import SOUNDINGS from '../data/cat/soundings.js';
 import { TREK } from '../data/trek.js';
 import { COAST as MARKET } from '../data/coast.js';
 import { MARKET_GROUPS, marketGroup } from '../game/coastshop.js';
@@ -47,6 +48,7 @@ const GROUP = {
 };
 /** { name, ids, subs: { family or district: name } }, the newest first */
 const CHAPTERS = {
+  soundings: { name: '海図の余白', ids: new Set(SOUNDINGS.map(d => d.id)), subs: { weapon: '銃', gear: '防具・装備' } },
   market: { name: '沿岸市', ids: new Set(MARKET.map(d => d.id)), subs: MARKET_GROUPS },
   trek: { name: '渡りの支度', ids: new Set(TREK.map((d) => d.id)), subs: GROUP },
   tide: { name: '潮の記憶', ids: new Set(TIDE.map((d) => d.id)), subs: { ...COAST, ...GROUP } },
@@ -62,7 +64,7 @@ export function resetDex() { Object.assign(look, { type: 'all', sub: '', rar: 0,
 
 /** All counters in one pass: { have, of, type: { id: [have, of] }, sub: { 'type:sub': … }, rar: { n: … } } */
 export function dexTally(p, scope = look) {
-  const l = everything(), t = { have: 0, of: l.length, marked: [0, 0], type: {}, sub: {}, rar: {}, tide: {}, trek: {}, market: {}, localRar: {} };
+  const l = everything(), t = { have: 0, of: l.length, marked: [0, 0], type: {}, sub: {}, rar: {}, tide: {}, trek: {}, soundings: {}, market: {}, localRar: {} };
   const add = (o, k, n) => { const c = o[k] || (o[k] = [0, 0]); c[0] += n; c[1]++; };
   for (const { d, sub } of l) {
     const n = inDex(p, d.id) ? 1 : 0;

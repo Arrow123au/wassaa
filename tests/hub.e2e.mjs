@@ -838,7 +838,7 @@ async function run(width, height, how) {
   check(D + '倉庫: at least five rows of the stash in sight', room[0] >= 5 && room[1], room);
   // Keep all the original actions as well as the new ones. Check each by name, even in the wide inspector.
   for (const [n, count, expected] of [
-    ['ケストレル AR', 7, 'equip mod bags unload rotate pin sell'],
+    ['ケストレル AR', 8, 'equip mod bags unload reserve rotate pin sell'],
     ['デイパック', 5, 'equip bags rotate pin sell'],
     ['12ga バックショット', 4, 'bags split pin sell', 'bags split sell'],
   ]) {
@@ -902,6 +902,7 @@ async function run(width, height, how) {
   await (phone ? spare.tap() : spare.click());
   await page.waitForSelector('.icard-act [data-a="c-mend"]');
   await settle();
+  if (shots) await page.screenshot({ path: path.join(dir, width + 'x' + height + (notch ? '-notch' : '') + '-倉庫_銃と対応弾.png') });
   const fullCard = await look(() => {
     const c = document.querySelector('.icard'), actions = [...c.querySelectorAll('.icard-act button')];
     const bad = actions.filter((e) => {
@@ -912,7 +913,7 @@ async function run(width, height, how) {
       worth: window.__T.shown('.icard-val'), breaks: window.__T.breaks(c) };
   });
   check(D + '倉庫: a worn, loaded spare rifle keeps its value and every action in sight',
-    fullCard.names === 'equip mod load mend bags unload rotate pin sell sellkind' && fullCard.worth && !fullCard.bad.length && !fullCard.breaks.length, fullCard);
+    fullCard.names === 'equip mod load mend bags unload reserve rotate pin sell sellkind' && fullCard.worth && !fullCard.bad.length && !fullCard.breaks.length, fullCard);
   if (await look(() => !document.querySelector('.has-ins'))) await press('.icard [data-a="c-close"]');
 
   // ------------------------------------------------------------------ what a raid brought home
@@ -1148,7 +1149,7 @@ async function run(width, height, how) {
   await past('dex');
   await rules('記録 図鑑');
   const dex = await look(() => { const M = window.__T.M, p = window.__fog.G.profile; const n = M.dexCount(p); return { sum: document.querySelector('.dx-sum').textContent.replace(/[^\d/]/g, ''), want: n.have + '/' + n.of, cells: document.querySelectorAll('.dx-c').length, leak: [...document.querySelectorAll('.dx-c.dark')].filter((e) => !/？/.test(e.textContent) || e.textContent.trim().length > 1).length, shown: window.__T.shown('.dx-c') }; });
-  check(D + '図鑑: counts all 7,900 items, builds only what is near, keeps the unknown dark', dex.sum === dex.want && dex.want.endsWith('/7900') && dex.cells > 5 && dex.cells < 140 && !dex.leak && dex.shown, dex);
+  check(D + '図鑑: counts all 7,940 items, builds only what is near, keeps the unknown dark', dex.sum === dex.want && dex.want.endsWith('/7940') && dex.cells > 5 && dex.cells < 140 && !dex.leak && dex.shown, dex);
   await look(() => { document.querySelector('.dx-wall').scrollTop = 6000; });
   await settle();
   // points that miss the gaps whatever the number of columns: ten of them have a gap at .2, .5 and .8

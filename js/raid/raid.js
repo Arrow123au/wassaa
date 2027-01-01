@@ -17,7 +17,9 @@ import { HOSTILE } from '../config.js';
 import { raidPerks, moduleLevel } from '../game/hideout.js';
 import { perksOf } from '../game/dex.js';
 import { GUN_SKILL, skillSet, withSkills } from '../game/skills.js';
+import { noteSupplies, remains } from './remains.js';
 import { searchable } from './container.js';
+import { looseFind, stockDistrict } from './fieldstock.js';
 import { strikeTarget, strike } from './melee.js';
 import { leaveShipment } from './coast.js';
 import { isLocked, keyFor, lockAt, lockLabel, startUnlock, stopUnlock, updateUnlock, wearOut } from './lock.js';
@@ -60,7 +62,8 @@ export class Raid {
     this.overheard = null;     // (kind, r) => …: told of every noise I make, for the others have to hear it as well (js/net/coraid.js)
     this.pace = 1;             // a guest's clock runs a little faster or slower than time does, until it goes with the host's (js/net/coraid.js)
     this.trial = !!o.trial;    // 試し歩き: nothing is at stake. Nobody attacks the people, they hurt nobody, nothing hurts them, and the end of the time is the end
-    this.co = !this.trial && o.party > 1;      // several people, and it is for real. Whatever hangs on it does not exist in the raid of one
+    this.shared = o.party > 1;                 // same equipment on each page, even in a practice raid
+    this.co = !this.trial && this.shared;      // several people, and it is for real. Whatever hangs on it does not exist in the raid of one
     this.more = Object.fromEntries(['strays', 'rivals', 'wave', 'boss', 'chief', 'guard', 'watch', 'posts'].map((k) => [k, COOP[k][this.co ? o.party : 1]]));
     this.timeLimit = o.timeLimit || this.map.def.timeLimit || RAID.timeLimit;
     this.timeLeft = this.timeLimit;
@@ -111,24 +114,34 @@ export class Raid {
       if (c.vault) continue;   // separate draw after the rest of the map
       const kind = CHAR_TO_KIND[c.ch] || 'crate';
       const cd = CONTAINERS[kind] || { name: '箱', grid: [4, 3] };
-      const grid = makeGrid(cd.grid[0], cd.grid[1], 'loot');
       const tier = this.map.tierAt(c.tx, c.ty);
       const lock = lockAt(this.map.id, c.tx, c.ty);
-      let items = [];
-      try { items = rollContainer(kind, tier, rng, { map: this.map.id, locked: !!lock }) || []; } catch (e) { console.error(e); }
-      for (const it of items) autoPlace(grid, it);
-      // What is locked up is worth the trouble. On the ground a map has grown by nothing is locked: there every box holds def.goods finds
-      // on the average (1.4: one, and in four of ten boxes another), or the way out there would not pay.
-      const fresh = md.goods && md.core && (c.tx >= md.core[2] || c.ty >= md.core[3]);
-      if (fresh) for (let g = md.goods; g > 0; g--) autoPlace(grid, rollGoods(this.map.id, kind, rng, g));
-      else for (let i = lock ? 3 : 1; i > 0; i--) autoPlace(grid, rollGoods(this.map.id, kind, rng));
-      rng.shuffle(grid.items); // reveal order (search) is array order; packing put the big items first
+      const fill = (batch) => {
+        const grid = makeGrid(cd.grid[0], cd.grid[1], 'loot');
+        let items = [];
+        try { items = rollContainer(kind, tier, rng, { map: this.map.id, locked: !!lock, batch }) || []; } catch (e) { console.error(e); }
+        for (const it of items) autoPlace(grid, it);
+        // What is locked up is worth the trouble. On the ground a map has grown by nothing is locked: there every box holds def.goods finds
+        // on the average (1.4: one, and in four of ten boxes another), or the way out there would not pay.
+        const fresh = md.goods && md.core && (c.tx >= md.core[2] || c.ty >= md.core[3]);
+        if (fresh) for (let g = md.goods; g > 0; g--) autoPlace(grid, rollGoods(this.map.id, kind, rng, g));
+        else for (let i = lock ? 3 : 1; i > 0; i--) autoPlace(grid, rollGoods(this.map.id, kind, rng));
+        rng.shuffle(grid.items); // reveal order (search) is array order; packing put the big items first
+        return grid;
+      };
+      // A new article can change the number of rolls for fittings, cartridges
+      // and the final shuffle. Keep its actual crate, but let the next crate,
+      // patrols and landing use exactly the stream from before the shipment.
+      const restore = rng.checkpoint(), batch = {}, grid = fill(batch);
+      if (batch.changed) {
+        restore();
+        fill({ original: true });
+      }
       const box = searchable('c' + this.containers.length, kind, cd.name, c.tx, c.ty, grid, tier);
       if (lock) box.lock = { id: lock, open: false, share: 0 };
       this.containers.push(box);
     }
     this.locks = this.containers.filter((c) => c.lock);   // like doors, switches and exits in the same order on every page: js/net/coworld.js
-    placeFind(this, this.profile?.rumor);
 
     // --- loose ground loot
     const zones = this.map.zones.length ? this.map.zones : [{ rect: [0, 0, this.map.w, this.map.h], tier: 1 }];
@@ -171,6 +184,8 @@ export class Raid {
     // One entry for everybody. What is placed by it (the enemies below, the receiver) is measured from the entry itself and never
     // from somebody's own place: every page has to build the same world.
     this.start = this.map.nearestFree(best[0], best[1], 4) || best;
+    const districtPrizes = stockDistrict(this);
+    placeFind(this, this.profile?.rumor);
     const sk = skillSet(this.profile);                        // 腕前 and finished collections hang on the runner, not on the raid
     this.seat = o.seat || 0;
     this.party = entryPlaces(this.map, this.start, o.party || 1).map(([x, y], seat) => new Actor({ kind: 'player', faction: 'runner', x, y, seat,
@@ -221,7 +236,7 @@ export class Raid {
     scheduleSupply(this, !this.stations && o.supply !== false);
     leaveCards(this, o.cardSeed ?? this.seed);
     leaveTreasure(this, o.cardSeed ?? this.seed);
-    stockQuay(this, this.seed);
+    stockQuay(this, this.seed, districtPrizes);
     leaveShipment(this);
   }
 
@@ -359,6 +374,7 @@ export class Raid {
     const boss = faction === 'boss' && (info.post || this.map.def.boss);
     const a = new Actor({ kind: 'ai', faction, name: boss?.boss || boss?.name, hp: info.hp, x: p[0], y: p[1], inv, face: own() * Math.PI * 2 });
     a.n = n; a.info = info; a.cameAt = this.t;
+    if (this.shared && !info.remains) noteSupplies(inv);
     this.enemies[n - 1] = a;
     if (boss) a.bossMap = this.map.id;
     a.infiniteAmmo = true;
@@ -728,7 +744,9 @@ export class Raid {
     if (!this.luck.chance(p)) return;
     let more = [];
     try { more = this.luck.shuffle(rollContainer(c.kind, c.tier, this.luck, { map: this.map.id, locked: !!c.lock }) || []); } catch (e) { console.error(e); }
-    const it = more.find((x) => autoPlace(c.grid, x));
+    const rng = rowOf(this.seed ^ 0x60875c11, c.tx + c.ty * this.map.w);
+    const items = more.map(it => looseFind(this, c, it, rng));
+    const it = items.find((x) => autoPlace(c.grid, x));
     if (!it) return;
     c.seen.add(it.u); c.orig.add(it.u);
     c.total = c.revealed = c.grid.items.length;
@@ -1033,12 +1051,7 @@ export class Raid {
   }
 
   buildCorpseLoot(a) {
-    const inv = a.inv;
-    const grid = makeGrid(GRIDS.corpse[0], GRIDS.corpse[1], 'loot');
-    const items = [inv.primary, inv.secondary, inv.armor, inv.helmet, inv.aux, inv.backpack, inv.rig, ...(inv.pockets ? inv.pockets.items.map((e) => e.it) : []), ...(inv.carry || [])].filter(Boolean);
-    for (const it of items) {
-      if (!autoPlace(grid, it)) { grid.h += 2; if (!autoPlace(grid, it)) { grid.h += 4; autoPlace(grid, it); } }
-    }
+    const grid = remains(a.inv);
     if (this.stations) spoils(this, a, grid);
     return grid;
   }
