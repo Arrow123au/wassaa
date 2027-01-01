@@ -64,7 +64,10 @@ async function visit(browser, size) {
         secondary: newItem('pistol_hound'), rig, backpack: newItem('bp_day'),
         carry: [newItem('a9_fmj', { n: 16 }), newItem('a762_fmj', { n: 11 }), newItem('bandage'), newItem('v_watch')],
       });
+      const { bodyOf } = await import('/js/raid/frisk.js');
+      G.profile.settings.lootList = true;          // the list; the figure with the bags: fallen.e2e.mjs
       const show = (grid, type = 'corpse') => {
+        if (bodyOf(grid)) bodyOf(grid).searched = true;
         r.onInventoryChanged();
         r.openLoot({ type, grid, obj: { x: p.x, y: p.y, grid }, name: type === 'corpse' ? '見張りの遺体' : '地面' });
       };
@@ -124,7 +127,7 @@ async function visit(browser, size) {
     await page.waitForSelector('.il-list .ii.fits');
     await press('lootview');
     await page.waitForSelector('.inv-loot .ig:not(.il-list) .ii');
-    assert.equal(await page.locator('.inv-loot .il-tx:visible').count(), 0);
+    assert.equal(await page.locator('.inv-loot .il-n:visible').count(), 0);
     await shot('grid');
     await press('lootview');
     assert.deepEqual((await checkTiles()).match, state.match);

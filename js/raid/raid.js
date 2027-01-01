@@ -21,6 +21,7 @@ import { raidPerks, moduleLevel } from '../game/hideout.js';
 import { perksOf } from '../game/dex.js';
 import { GUN_SKILL, skillSet, withSkills } from '../game/skills.js';
 import { noteSupplies, remains } from './remains.js';
+import { bestFirst as bestOnHim, bodyOf, frisk, hide, knownOf } from './frisk.js';
 import { searchable } from './container.js';
 import { strikeTarget, strike } from './melee.js';
 import { leaveShipment } from './coast.js';
@@ -766,7 +767,7 @@ export class Raid {
   openLoot(l) {
     if (l.type === 'container' && l.obj.door && !l.obj.door.open) return false;
     stopUnlock(this); stopDig(this);
-    if (l.type === 'container' && this.player.sk.search.top) this.bestFirst(l.obj);
+    if (this.player.sk.search.top) { if (l.type === 'container') this.bestFirst(l.obj); else if (bodyOf(l.grid)) bestOnHim(bodyOf(l.grid)); }
     this.looting = l;
     emit('loot_open', { target: l });
   }
@@ -839,6 +840,7 @@ export class Raid {
    */
   revealedCount(c) {
     if (c.searched) return c.grid.items.length;
+    if (c.kind === 'fallen') return knownOf(c);
     const items = c.grid.items;
     if (!c.seen) return c.revealed;
     const isVis = (e) => c.seen.has(e.it.u) || !c.orig.has(e.it.u);
@@ -883,7 +885,7 @@ export class Raid {
         emit('search', { c, done: c.searched, it: next.it });
         if (c.searched) { this.findMore(c); findPurse(this, c); }
       }
-    }
+    } else if (l.type === 'corpse') { const b = bodyOf(l.grid); if (b) frisk(this, b, l.obj, dt); }
   }
 
   updateExtract(dt) {
@@ -1100,7 +1102,7 @@ export class Raid {
 
   buildCorpseLoot(a) {
     const grid = remains(a.inv);
-    if (this.stations) spoils(this, a, grid);
+    if (this.stations) { const his = new Set(grid.items.map((e) => e.it)); spoils(this, a, grid); for (const { it } of [...grid.items]) if (!his.has(it)) hide(grid, it); }
     return grid;
   }
 

@@ -83,7 +83,8 @@ export const NOISE = {
   force: 720,                // breaking a lock open, per blow (a tool is quieter)
 };
 
-export const SEARCH = { open: 0.5, base: 0.35, perCell: 0.12 };
+export const SEARCH = { open: 0.5, base: 0.35, perCell: 0.12,
+  bag: { pockets: 0.35, rig: 0.5, backpack: 0.7 }, cloth: 0.6 };   // a fallen enemy (js/raid/frisk.js): seconds to open each of his bags; cloth is quieter than a lid
 
 export const SIGNAL = { duration: 12, radius: 3 * TILE, pulse: 4, noise: 18 * TILE };
 

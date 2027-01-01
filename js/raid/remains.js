@@ -2,8 +2,9 @@
 // the shared world can refill the grid (Raid.kill reuses info.remains).
 import { GRIDS } from '../config.js';
 import { ammoFor } from '../data/loot.js';
-import { def, magOf, newItem } from '../game/itemutil.js';
-import { allItems, autoPlace, makeGrid, removeItem } from '../game/inventory.js';
+import { def, itemSize, magOf, newItem } from '../game/itemutil.js';
+import { allItems, canPlace, makeGrid, place, removeItem } from '../game/inventory.js';
+import { hide, lay, measure, settleAll } from './frisk.js';
 
 // Two reloads for the main weapon (including a lone sidearm), one for the
 // backup. Limit the floor to one common stack per caliber, and to eight
@@ -25,12 +26,13 @@ function reserve(inv, goods) {
   for (const [cal, n] of needs) if (n > 0) goods.push(newItem(ammoFor(cal), { n, issued: true }));
 }
 
+/** Into the flat grid, lying as it does in his bag (frisk.js shows it there), and never on top of another stack. */
 function put(grid, it) {
-  if (autoPlace(grid, it)) return;
-  const d = def(it);
-  grid.w = Math.max(grid.w, Math.min(d.w, d.h));
-  grid.h += grid.w >= d.w ? d.h : d.w;
-  autoPlace(grid, it);
+  const [w, h] = itemSize(it), r = it.r ? 1 : 0;
+  grid.w = Math.max(grid.w, w);
+  for (let y = 0; y + h <= grid.h; y++) for (let x = 0; x + w <= grid.w; x++) if (canPlace(grid, it, x, y, null, r)) { place(grid, it, x, y, r); return; }
+  grid.h += h;
+  place(grid, it, 0, grid.h - h, r);
 }
 
 // A toss may have been missed and a treatment interrupted during a change
@@ -68,7 +70,7 @@ function settle(grid, record, word) {
     slot.left = next;
     if (!next) { removeItem(grid, it); continue; }
     if (it.q != null) it.q = next;
-    if (!left) put(grid, it);
+    if (!left) { put(grid, it); hide(grid, it); }
   }
 }
 
@@ -87,6 +89,7 @@ export const wasWorn = (grid, it) => wore.get(grid)?.has(it) ?? null;
 
 export function remains(inv) {
   const grid = makeGrid(...GRIDS.corpse, 'loot');
+  const body = measure(inv);
   const goods = [inv.primary, inv.secondary, inv.armor, inv.helmet, inv.aux, inv.backpack, inv.rig].filter(Boolean);
   wore.set(grid, new Set(goods));
   // Move the pockets and both worn bags out into the open. Keep the actual
@@ -96,7 +99,9 @@ export function remains(inv) {
   }
   if (inv.carry) goods.push(...inv.carry.splice(0));
   reserve(inv, goods);
+  settleAll(body, goods);
   for (const it of goods) put(grid, it);
+  lay(body, grid);
   const record = stocks.get(inv);
   if (record) {
     stocks.delete(inv);

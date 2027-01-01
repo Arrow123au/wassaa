@@ -1,6 +1,7 @@
-// What lies in a box, on the ground or on a fallen enemy, as tiles that can be read at a glance: what was worn stands first on large
-// cards, the rest below in a tight grid. Only the picture is arranged anew. The grid of the raid stays as it is, and the same
-// elements serve a tap, a drag and the ring of the controller. 「マス」 shows the real cells instead (the GridView underneath).
+// What lies in a box, on the ground or on a fallen enemy, as a list of tiles that can be read at a glance: what was worn stands first
+// on large cards, the rest below in a tight grid. Only the picture is arranged anew. The grid of the raid stays as it is, and the same
+// elements serve a tap, a drag and the ring of the controller. The list is the second way to look; at first the real cells are shown
+// (the GridView underneath), and of a fallen enemy what he wears and his bags (fallenview.js).
 import { SEARCH } from '../config.js';
 import { CALIBER_NAMES } from '../data/items.js';
 import { inDex, isMarked } from '../game/dex.js';
@@ -12,6 +13,7 @@ import { GridView, SCALE_X, cellBar, fmtN, gridSig, gunMarks, h, setIcon, svg } 
 import { cellsOf, isValuable, perCell, rarOf, sortItems } from './invlist.js';
 import { gunScore, piercing } from '../game/gunscore.js';
 import { wasWorn } from '../raid/remains.js';
+import { stepTime } from '../raid/frisk.js';
 import { factLine, gradeBadge, gunsFor, usesOf } from './itemfacts.js';
 
 const GAP = 6, HEAD = 20;
@@ -19,7 +21,7 @@ const SETTLE = 900;      // ms a place stays empty after something was taken: th
 const WORN = ['weapon', 'armor', 'helmet', 'rig', 'backpack', 'aux'];
 const weapon = (inv, d) => inv.primary && def(inv.primary).caliber === d.caliber ? 1
   : inv.secondary && def(inv.secondary).caliber === d.caliber ? 2 : 0;
-const match = (inv, d) => d.type === 'ammo' && weapon(inv, d);
+export const match = (inv, d) => d.type === 'ammo' && weapon(inv, d);
 
 /** Spare stacks only. Leave magazines in the guns, even with an empty bag. */
 export function fittingRounds(inv, grid, seen = Infinity) {
@@ -62,9 +64,9 @@ const byBody = its => sortItems(its).sort((a, b) => WORN.indexOf(def(a).type) - 
   (def(b).w * def(b).h) * (def(a).type === 'weapon') - (def(a).w * def(a).h) * (def(a).type === 'weapon'));
 
 /** Px a text needs in letters of `px`: kana and kanji are square, the rest about half as wide. */
-const widthOf = (t, px) => [...String(t)].reduce((n, c) => n + (c.charCodeAt(0) > 255 ? 1 : 0.56), 0) * px;
+export const widthOf = (t, px) => [...String(t)].reduce((n, c) => n + (c.charCodeAt(0) > 255 ? 1 : 0.56), 0) * px;
 /** The largest letters in which a name keeps to one line of `wide` px; 0: none of them. */
-const letters = (name, wide, sizes) => sizes.find(px => widthOf(name, px) <= wide) || 0;
+export const letters = (name, wide, sizes) => sizes.find(px => widthOf(name, px) <= wide) || 0;
 const script = c => (/[ァ-ヺー]/.test(c) ? 'k' : /[\u3041-\u3096]/.test(c) ? 'h' : /[\u3400-\u9fff々]/.test(c) ? 'j' : 'a');
 /** A name in two lines of about the same length, cut where a word ends (`any`: if need be also inside one); '' when that does not fit into `wide` px. */
 function halves(name, wide, px, any = false) {
@@ -85,7 +87,7 @@ function halves(name, wide, px, any = false) {
 
 const room = d => (d.grid ? d.grid[0] * d.grid[1] : 0);
 /** One line that says how good it is, one that compares it: { main, sub, mark: 1 better than what is worn, -1 worse, fit: a gun that takes the same rounds }. */
-function strength(s, it, d) {
+export function strength(s, it, d) {
   const inv = s.inv, worn = isGear(d) ? wornLike(inv, it) : null, w = worn && def(worn);
   const mine = (now, none = 'いまは無し') => (worn ? 'いま ' + now(w) : none);
   const free = isGear(d) && !worn && !!s.emptySlotFor(it), rated = { mark: standing(inv, it, free), free };
@@ -116,7 +118,7 @@ export class LootView extends GridView {
   /** The pane was opened anew: sort everything again. */
   fresh() { clearTimeout(this.timer); this.timer = 0; this.seq = null; this.asks.clear(); this.isNew.clear(); }
 
-  /** Two kinds of elements, so a change of the view starts from nothing. */
+  /** Every view has elements of its own, so a change starts from nothing. list: true, false (the real cells) or 'fallen' (fallenview.js). */
   turnTo(list) {
     if (this.listing === list) return;
     this.listing = list;
@@ -124,7 +126,8 @@ export class LootView extends GridView {
     this.map.clear(); this.spare = []; this.pool = []; this.gaps = []; this.heads = [];
     this.gridEl.replaceChildren(this.hl);
     this.gridEl.removeAttribute('style');
-    this.gridEl.classList.toggle('il-list', list);
+    this.gridEl.classList.toggle('il-list', list === true);
+    this.gridEl.classList.toggle('fa', list === 'fallen');
     this.grid = null; this.cell = 0; this.sig = NaN;
   }
 
@@ -282,7 +285,7 @@ export class LootView extends GridView {
       if (i) { q._sw.style.transform = SCALE_X[0]; return; }
       const g = this.real, c = s.containerOf(g), sz = itemSize(g.items[this.vis].it), first = c && c.seen ? c.seen.size === 0 : this.vis === 0;
       this.searchEl = q; this.sweepQ = -1;
-      this.need = ((first ? SEARCH.open : 0) + SEARCH.base + SEARCH.perCell * sz[0] * sz[1]) / s.searchSpeed();
+      this.need = (c && c.kind === 'fallen' ? stepTime(c) : (first ? SEARCH.open : 0) + SEARCH.base + SEARCH.perCell * sz[0] * sz[1]) / s.searchSpeed();
     });
   }
 
@@ -380,12 +383,12 @@ export class LootView extends GridView {
 }
 
 const INFO = '<svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.6"/><path d="M12 11v5.4M12 7.4v.6"/></svg>';
-const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+export const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 const tag = ([c, t]) => '<i class="il-g ' + c + '">' + (t || svg('check')) + '</i>';
 /** How many of them: nothing for a single thing. */
 const amount = (it, d) => (d.type === 'ammo' ? it.n + '発' : (it.n || 1) > 1 ? '×' + it.n : '');
 const marksOf = (it, d) => { const m = gunMarks(it, d, false); return m ? '<i class="il-p">' + m + '</i>' : ''; };
-const arrow = f => (f.mark ? '<i class="il-m ' + (f.mark > 0 ? 'up' : 'dn') + '">' + svg(f.mark > 0 ? 'up' : 'down') + '</i>' : '');
+export const arrow = f => (f.mark ? '<i class="il-m ' + (f.mark > 0 ? 'up' : 'dn') + '">' + svg(f.mark > 0 ? 'up' : 'down') + '</i>' : '');
 /** A gun: its letter, where the slots of the own guns have theirs, and right beside it whether that beats the one in hand. */
 const verdict = (it, d, f) => (d.type === 'weapon' ? '<span class="il-gr">' + gradeBadge(it) + arrow(f) + '</span>' : '');
 const head = f => (f.fit ? '<i class="il-g fit">' + esc(f.main) + svg('check') + '</i>' : '<b>' + esc(f.main) + '</b>');
@@ -395,13 +398,13 @@ function price(it, px, tile = false) {
   const all = fmtN(itemValue(it)), one = !tile && cellsOf(it) > 1 ? '1マス ' + fmtN(perCell(it)) : '', w = widthOf(all, 13);
   return w > px ? '' : '<span class="il-v">' + (one && w + widthOf(one, 12) + 10 <= px ? '<small>' + one + '</small>' : '') + all + '</span>';
 }
-function at4(el, e) {
+export function at4(el, e) {
   const k = e.x + ',' + e.y + ',' + e.w + ',' + e.h;
   if (el._at4 === k) return;
   el._at4 = k;
   el.style.transform = 'translate(' + e.x + 'px,' + e.y + 'px)'; el.style.width = e.w + 'px'; el.style.height = e.h + 'px';
 }
-function setPic(el, d, px) {
+export function setPic(el, d, px) {
   const k = d.id + ':' + px;
   if (el._ik === k) return;
   el._ik = k; setIcon(el._img, d, 0, px);

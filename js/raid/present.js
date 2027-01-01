@@ -16,6 +16,7 @@ import { COOP, SUPPLY } from '../config.js';
 import { inside } from './atoll.js';
 import { CHEST } from './dawn.js';
 import { LAST } from './down.js';
+import { bodyOf } from './frisk.js';
 import { initSoundscape, resetSoundscape, soundscape } from './soundscape.js';
 
 /** The one on this screen: a mate's shots are heard like everybody's, they shake nothing here. */
@@ -219,7 +220,7 @@ export function initPresent() {
   // looting: the hands rummage, every find is laid open, and on it goes until the box is empty
   on('loot_open', ({ target: l }) => {
     if (!l) return;
-    if (l.type === 'corpse') play('open.cloth', { vol: 0.8 });
+    if (l.type === 'corpse') { play('open.cloth', { vol: 0.8 }); if (bodyOf(l.grid)?.searched === false) play('search', { kind: 'cloth', vol: 0.7, delay: 0.4 }); }
     else if (l.type === 'container' && l.obj && !l.obj.searched) play('search', { kind: l.obj.kind, vol: 0.8, delay: 0.4 });
   });
   on('loot_close', () => Audio.stop('search'));
@@ -228,6 +229,10 @@ export function initPresent() {
     if (e.it) play('pickup', { kind: itemSoundOf(def(e.it)), vol: 0.45 });
     if (!e.done) play('search', { kind: e.c.kind, vol: 0.8, delay: 0.1 });
     else if (!e.it) play('zip', { vol: 0.7 });
+  });
+  on('frisk', ({ it, bag, done }) => {
+    if (it) play('pickup', { kind: itemSoundOf(def(it)), vol: 0.45 }); else if (bag) play(bag.key === 'pockets' ? 'open.cloth' : 'zip', { vol: 0.6 });
+    if (!done) play('search', { kind: 'cloth', vol: 0.7, delay: it ? 0.1 : 0.3 }); else Audio.stop('search');
   });
   on('raid_end', (e) => { if (e && e.state === 'extracted') Pad.rumble('extract'); Audio.loop('supply', null); for (const g of ['heal', 'search', 'reload', 'breath']) Audio.stop(g); });
   on('pickup', ({ it }) => {

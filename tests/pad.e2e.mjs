@@ -287,6 +287,7 @@ async function play(P) {
     const { makeGrid, autoPlace } = await import('/js/game/inventory.js');
     const { ammoFor } = await import('/js/data/loot.js');
     const g = makeGrid(8, 8), id = ammoFor(def(p.inv.primary || p.inv.secondary).caliber);
+    window.__fog.G.profile.settings.lootList = true;
     autoPlace(g, newItem('bandage'));
     autoPlace(g, newItem(id, { n: 2 }));
     r.openLoot({ type: 'corpse', obj: { x: p.x, y: p.y }, grid: g, name: '遺体' });
@@ -302,6 +303,7 @@ async function play(P) {
     return document.querySelector('.il-ammo')?.disabled && g?.items.length === 1 && g.items[0].it.id === 'bandage';
   });
   check('raid: d-pad can change the enemy view and take just the compatible rounds', list && squares && rows && rounds, { list, squares, rows, rounds });
+  await ev(() => { window.__fog.G.profile.settings.lootList = false; });
   await hit('options', 300);
 
   // ---- wounds, a throw

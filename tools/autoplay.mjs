@@ -20,6 +20,7 @@ import { MAX, SKILL_IDS, pointsAt } from '../js/game/skills.js';
 import * as body from '../js/raid/body.js';
 import * as lock from '../js/raid/lock.js';
 import { busy, counts } from '../js/raid/party.js';
+import { bodyOf } from '../js/raid/frisk.js';
 import { healPick } from '../js/raid/player.js';
 import { Raid } from '../js/raid/raid.js';
 import { inSignalRange, signalTarget } from '../js/raid/signal.js';
@@ -444,9 +445,9 @@ export function* steps(p, map, seed, o = {}) {
     if (raid.unlocking) { st.move.x = st.move.y = 0; yield step; continue; }
     if (raid.looting) {
       const l = raid.looting, c = l.obj; st.move.x = st.move.y = 0;
-      if (l.type !== 'container' || c.searched) {
+      if (l.type === 'corpse' ? bodyOf(l.grid)?.searched !== false : l.type !== 'container' || c.searched) {
         uiT += dt;
-        if (uiT > (l.type === 'container' ? 1.2 : 2) + 0.65 * Math.min(8, l.grid.items.length)) {      // reading and dragging takes a while
+        if (uiT > (l.type === 'ground' ? 2 : 1.2) + 0.65 * Math.min(8, l.grid.items.length)) {      // reading and dragging takes a while
           const k = takeFrom(l.grid, l.type === 'corpse'); S.picked += k; idle = k ? 0 : idle + 1; raid.closeLoot(); visited.add(c);
           if (l.type === 'corpse') S.corpses++;
           else if (l.type === 'container') {

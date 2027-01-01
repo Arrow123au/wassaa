@@ -41,6 +41,7 @@ export function defaultSettings() {
     controlScale: 1, controlOpacity: 1, silentAudio: false, shake: true, fullscreen: true, uiScale: 1,
     padSwap: false, padRumble: true, padAwake: true, padDead: 0.15, padSticks: false, padSigns: 'auto', padMap: null,   // the controller (core/pad.js)
     keyMap: null, keySigns: true,   // the keyboard (core/keys.js)
+    lootList: false,          // boxes and the fallen as a list instead of their cells (the button above them)
     opening: false };   // the opening has been shown (ui/cinema.js); here and not in the flags, where it would make two saves out of one that nobody has played
 }
 

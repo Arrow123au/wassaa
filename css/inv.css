@@ -1536,6 +1536,53 @@ img:not([src]) { visibility: hidden; }   /* a picture still being drawn: browser
 .inv-raid.port:not(.tall) .inv-loot { max-height: 60%; }
 .inv-raid.port.looting .inv-msg { bottom: calc(var(--safe-b) + 8px); }
 
+/* ---- a fallen enemy as he was (fallenview.js): the slots of a figure, and his bags with their cells */
+.ig.fa { width: 100%; border: 0; border-radius: 0; background: none; }
+.fa-back { position: absolute; inset: 0; }
+.fa-slot, .fa-g, .fa-h, .fa-p, .fa-lid { position: absolute; box-sizing: border-box; }
+.fa-slot { border: 1px solid rgba(159, 179, 171, .26); border-radius: 5px; background: linear-gradient(180deg, rgba(20, 29, 27, .9), rgba(6, 11, 10, .72)); overflow: hidden; }
+.fa-slot img { position: absolute; left: 8%; top: 12%; width: 84%; height: 76%; object-fit: contain; opacity: .13; pointer-events: none; }
+.fa-slot span { position: absolute; left: 6px; top: 4px; color: var(--mist); font: 500 11px/1.2 var(--f-jp); white-space: nowrap; }
+.fa-g {
+  box-sizing: content-box; border: 1px solid rgba(159, 179, 171, .24); border-radius: 4px; background-color: rgba(4, 8, 7, .62); background-position: -1px -1px;
+  background-image: linear-gradient(to right, rgba(159, 179, 171, .1) 1px, transparent 1px), linear-gradient(to bottom, rgba(159, 179, 171, .1) 1px, transparent 1px);
+}
+.fa-h { display: flex; align-items: baseline; gap: 8px; height: 19px; color: var(--bone-2); font: 700 12.5px/18px var(--f-jp); white-space: nowrap; }
+.fa-h b { min-width: 0; overflow: hidden; }
+.fa-h span { margin-left: auto; color: var(--mist); font: 500 12px/18px var(--f-jp); }
+.fa-h.none { border-top: 1px solid var(--line); padding-top: 2px; }
+.fa-h.none b { color: var(--mist); font-weight: 500; }
+.fa-p { display: flex; flex-direction: column; justify-content: center; gap: 3px; color: var(--bone-2); font: 700 11.5px/1.2 var(--f-jp); white-space: nowrap; }
+.fa-p span { color: var(--mist); font-weight: 500; }
+.fa-lid {
+  display: flex; align-items: center; justify-content: center; overflow: hidden; padding: 0; border: 1px dashed rgba(159, 179, 171, .4); border-radius: 4px; cursor: pointer;
+  background: repeating-linear-gradient(135deg, rgba(159, 179, 171, .07) 0 6px, rgba(0, 0, 0, 0) 6px 13px), rgba(9, 15, 14, .9); color: var(--bone-2); font: 500 12.5px/1 var(--f-jp);
+}
+.fa-lid span { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 5px; padding: 5px 8px; border-radius: 4px; background: rgba(9, 15, 14, .78); }
+.fa-lid .ic { width: 15px; height: 15px; }
+.fa-lid.cur { border-style: solid; border-color: rgba(232, 228, 216, .46); color: var(--bone); cursor: default; }
+.fa-lid:active:not(.cur) { background-color: #1c2a26; }
+@media (hover: hover) { .fa-lid:not(.cur):hover { border-color: var(--bone-2); color: var(--bone); } }
+.fa .iq { border-radius: 3px; background: repeating-linear-gradient(135deg, rgba(159, 179, 171, .09) 0 5px, rgba(0, 0, 0, 0) 5px 10px), #0d1513; }
+.fa .ii { cursor: pointer; }
+.fa .ii.came { animation: fa-in .22s var(--ease); }
+@keyframes fa-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .fa .ii.came { animation: none; } }
+.fa-w { border-radius: 5px; background: linear-gradient(150deg, var(--rt), rgba(0, 0, 0, 0) 70%), #16211e; }
+.fa-w .ii-i { left: 8%; top: 5px; width: 84%; height: calc(100% - 19px); }
+.fa-w.wide .ii-i { left: 5px; top: 5px; width: 40px; height: calc(100% - 10px); }
+.fa-w.gun .ii-i { left: 5%; top: 17px; width: 90%; height: calc(100% - 25px); }
+.fa-w .il-i { opacity: 0; }
+.fa-w:is(.gun, .wide) .il-i { opacity: 1; }
+.inv-raid.low .fa-w.gun .il-i { opacity: 0; }
+.fa-w .il-tx { inset: 0; }
+.fa-n { position: absolute; left: 7px; top: 4px; font-weight: 700; line-height: 1.2; white-space: nowrap; text-shadow: 0 0 2px #0b1110, 0 0 3px #0b1110; }
+.fa-w.wide .fa-n { left: 48px; top: 6px; }
+.fa-d { position: absolute; left: 6px; bottom: 5px; display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+.fa-w.wide .fa-d { left: 48px; bottom: 7px; }
+.fa-c { font: 600 11.5px/1 var(--f-jp); color: var(--bone-2); text-shadow: 0 0 2px #0b1110, 0 0 3px #0b1110; }
+.fa-r { position: absolute; right: 7px; bottom: 6px; font: 700 13px/1 var(--f-num); text-shadow: 0 0 2px #0b1110, 0 0 3px #0b1110; }
+
 .il-list { width: 100%; border: 0; border-radius: 0; background: none; }
 .il-section {
   position: absolute; left: 0; right: 0; top: 0; display: flex; align-items: center; gap: 8px; height: 19px;

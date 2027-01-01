@@ -28,6 +28,7 @@ import { askCasket, showCasket } from './casketui.js';
 import { openChart, openPage } from './slipui.js';
 import { hasMarked, isMarked, setMarked, setPerk } from '../game/dex.js';
 import { makeRoom } from '../game/repack.js';
+import { bodyOf, cargo, carriedOff, current, friskFirst, leaves, progress } from '../raid/frisk.js';
 import { loadEffect } from '../raid/actor.js';
 import { applyUse } from '../raid/body.js';
 import { reservePane } from './reserve.js';
@@ -52,7 +53,8 @@ import { codeOf, converting } from '../core/keys.js';
 import { ModPane } from './modui.js';
 import { factLine, gradeBadge } from './itemfacts.js';
 import { Inspector } from './invins.js';
-import { LootView, dearOnes, fittingRounds, hasRoom } from './lootview.js';
+import { dearOnes, fittingRounds, hasRoom } from './lootview.js';
+import { FallenView, bagName } from './fallenview.js';
 
 // ------------------------------------------------------------------ constants
 const LONG_MS = 300;          // long-press to lift an item (touch / pen)
@@ -127,17 +129,20 @@ class Session {
     return G.profile && G.profile.loadout ? G.profile.loadout : null;
   }
   get stash() { return this.mode === 'hub' && G.profile && gridOk(G.profile.stash) ? G.profile.stash : null; }
+  /** The list instead of the cells: kept with the settings of the player. */
+  get listLoot() { return !!(G.profile && G.profile.settings && G.profile.settings.lootList); }
+  set listLoot(v) { if (G.profile && G.profile.settings) { G.profile.settings.lootList = !!v; try { App.save(); } catch (e) { /* the next save takes it along */ } } }
   get lootGrid() {
     if (this.mode !== 'raid' || !this.raid) return null;
     const l = this.raid.looting;
     return l && gridOk(l.grid) ? l.grid : null;
   }
 
-  /** The container being searched when `grid` is its grid (else null). */
+  /** What is being searched when `grid` is its grid: a box, or a fallen enemy (frisk.js); else null. */
   containerOf(grid) {
     if (this.mode !== 'raid' || !this.raid || !grid) return null;
     const l = this.raid.looting;
-    return l && l.type === 'container' && l.grid === grid && l.obj ? l.obj : null;
+    return !l || l.grid !== grid ? null : l.type === 'container' ? l.obj || null : l.type === 'corpse' ? bodyOf(grid) : null;
   }
 
   /** How many leading entries of grid.items the player may see (containers reveal one by one). */
@@ -349,6 +354,7 @@ class Session {
     g.items.splice(i, 1);
     this.touched.add(g);
     const c = this.containerOf(g);
+    if (c && c.kind === 'fallen') leaves(c, it);
     if (c && !c.seen && !c.searched) { // legacy containers without reveal sets: keep the visible prefix in step
       if (i < (c.revealed | 0)) c.revealed--;
       if ((c.revealed | 0) >= g.items.length) c.searched = true;
@@ -505,9 +511,9 @@ class Session {
     if (loc.kind === 'slot' && loc.slot === slot) return true;
     if (this.slotShut(slot)) return false;
     if (loc.kind === 'grid' && it.g && loc.grid === it.g) return false;
-    const old = inv[slot] || null;
+    const old = inv[slot] || null, load = !old && loc.grid && loc.grid === this.lootGrid ? cargo(loc.grid, it) : null;
     this.detach(loc, it);
-    if (!old) { this.attachSlot(slot, it); this.putOn(it); return true; }
+    if (!old) { this.attachSlot(slot, it); if (load && load.length) this.bringAlong(it, loc.grid, load); this.putOn(it); return true; }
     inv[slot] = null;
     this.slotsTouched = true;
     // bag for bag: the new one goes on first and takes over the old one's contents (as much as fits), so a
@@ -535,6 +541,22 @@ class Session {
     else if (left) this.msg('入りきらない物は ' + def(old).name + ' に残した', 'warn');
     this.putOn(it);
     return true;
+  }
+
+  /** A bag taken off a fallen enemy onto the free back comes with all that is in it, also with what nobody has looked at yet. */
+  bringAlong(bag, from, load) {
+    if (!gridOk(bag.g)) return;
+    const went = [];
+    for (const { it, x, y } of load) {
+      const i = from.items.findIndex((e) => e.it === it), at = canPlace(bag.g, it, x, y) ? { x, y, r: it.r ? 1 : 0 } : findSpace(bag.g, it);
+      if (i < 0 || !at) continue;
+      from.items.splice(i, 1);
+      place(bag.g, it, at.x, at.y, at.r);
+      went.push(it);
+    }
+    carriedOff(this.raid, from, went);
+    this.touched.add(from); this.touched.add(bag.g);
+    if (went.length) this.msg(def(bag).name + 'を中身ごと身につけた（' + went.length + '点）', 'good', 3);
   }
 
   /** A piece that was just put on says when it switches another one off. */
@@ -1310,7 +1332,7 @@ class Session {
     btns.append(this.btnAmmo, this.btnVal, this.btnAll, this.btnSort, this.btnView);
     lh.append(row, btns, this.lootProg);
     this.lootScroll = h('div', 'il-scroll');
-    this.lootView = new LootView(this);
+    this.lootView = new FallenView(this, SLOT_SIL);
     this.lootView.head.hidden = true;
     this.lootView.gridEl.setAttribute('aria-label', '箱や遺体の中身');
     this.lootScroll.appendChild(this.lootView.el);
@@ -1657,7 +1679,9 @@ class Session {
     const g = this.lootGrid, v = this.lootView;
     this.best = null;
     if (g) {
-      if (!this.squareLoot) v.setList(g, this.loot?.type === 'corpse');
+      const fallen = this.loot?.type === 'corpse' && bodyOf(g);
+      if (this.listLoot) v.setList(g, this.loot?.type === 'corpse');
+      else if (fallen) v.setBody(g, fallen);
       else if (g.w > LOOT_COLS) {
         const its = g.items.map((e) => e.it), seen = new Set(this.pile ? this.pile.items.map((e) => e.it) : []);
         if (!this.pile || its.some((it) => !seen.has(it))) this.pile = layOut(sortItems(its, 'cell'), LOOT_COLS, 4);
@@ -1688,13 +1712,14 @@ class Session {
     if (!l || !g) return;
     const c = this.containerOf(l.grid), vis = this.visibleCount(l.grid), n = l.grid.items.length;
     let st, word = '', prog = -1;
-    if (c && vis < n) { st = vis + ' / ' + n; word = '調査中… '; prog = n ? vis / n : 1; }
+    if (c && c.kind === 'fallen' && !c.searched) { st = bagName(current(c)); word = '調査中… '; prog = progress(c); }
+    else if (c && vis < n) { st = vis + ' / ' + n; word = '調査中… '; prog = n ? vis / n : 1; }
     else if (!n) st = '空';
     else st = n + '点';
     const corpse = l.type === 'corpse', known = l.grid.items.slice(0, vis).map((e) => e.it);
     const ammo = fittingRounds(this.inv, l.grid, vis).reduce((n, it) => n + it.n, 0), dear = dearOnes(known, corpse).length;
     const sum = known.reduce((n, it) => n + (it.issued ? 0 : itemValue(it)), 0);
-    const key = [l.name, l.type, st, ammo, dear, sum, this.squareLoot].join('|');
+    const key = [l.name, l.type, st, prog, ammo, dear, sum, this.listLoot].join('|');
     if (key === this.lootHeadKey) return;
     this.lootHeadKey = key;
     this.lootName.textContent = l.name || (l.type === 'ground' ? '地面' : '');
@@ -1704,8 +1729,8 @@ class Session {
     this.lootProg.hidden = prog < 0;
     if (prog >= 0) this.lootBar.style.transform = 'scaleX(' + prog.toFixed(3) + ')';
     this.lootCol.classList.toggle('fallen', corpse);
-    this.btnView.innerHTML = svg(this.squareLoot ? 'list' : 'grid');
-    this.btnView.setAttribute('aria-label', this.squareLoot ? '一覧で見る' : 'マスで見る');
+    this.btnView.innerHTML = svg(this.listLoot ? 'grid' : 'list');
+    this.btnView.setAttribute('aria-label', !this.listLoot ? '一覧で見る' : corpse ? '装備欄で見る' : 'マスで見る');
     this.btnAmmo.disabled = !ammo;
     this.btnAmmo._n.textContent = ammo ? ammo + '発' : 'なし';
     this.btnAmmo.setAttribute('aria-label', ammo ? '装備中の銃に合う予備弾を' + ammo + '発取る' : '装備中の銃に合う予備弾はない');
@@ -1713,7 +1738,7 @@ class Session {
     this.btnVal._n.textContent = dear ? dear + '点' : 'なし';
     this.btnVal.setAttribute('aria-label', dear ? '貴重品を' + dear + '点取る' : '貴重品はない');
     this.btnAll.disabled = !known.length;
-    this.btnSort.hidden = corpse || !this.squareLoot || !!v0.real;
+    this.btnSort.hidden = corpse || this.listLoot || !!v0.real;
     this.btnSort.disabled = !n || (!!c && vis < n);
   }
 
@@ -1915,17 +1940,17 @@ class Session {
     if (!p || p.dead || p.down || raid.state !== 'play') { if (this === raidS) InvUI.close(); else this.open = false; return; }
     if (raid.looting !== this.loot) this.setLoot(raid.looting);
     const v = this.lootView;
-    if (this.loot && this.loot.type === 'container' && v.grid) {
-      const c = this.loot.obj, g = v.real || v.grid;
-      if (c && !c.searched) {
-        if (this.visibleCount(g) !== v.vis) this.renderLoot();
+    if (this.loot && v.grid && this.containerOf(this.loot.grid)) {
+      const g = v.real || v.grid, c = this.containerOf(this.loot.grid);
+      if (!c.searched) {
+        if (this.visibleCount(g) !== v.vis || v.stale(c)) this.renderLoot();
         const el = v.searchEl;
         if (el) {
           let q = Math.round(((c.searchT || 0) / (v.need || 1)) * 50);
           q = q < 0 ? 0 : q > 50 ? 50 : q;
           if (q !== v.sweepQ) { v.sweepQ = q; el._sw.style.transform = SCALE_X[q]; }
         }
-      } else if (v.searchEl || v.vis !== Infinity && v.vis < g.items.length) this.renderLoot();
+      } else if (v.searchEl || v.stale(c) || v.vis !== Infinity && v.vis < g.items.length) this.renderLoot();
     }
     const ht = p.hurtT;
     if (ht < this.lastHurt) { this.flash(); this.hitBanner(p); }
@@ -2043,10 +2068,15 @@ class Session {
       return;
     }
     if (a === 'lootview' && this.loot) {
-      this.squareLoot = !this.squareLoot;
+      this.listLoot = !this.listLoot;
       this.pile = null;
       this.lootScroll.scrollTop = 0;
       this.renderLoot();
+      return;
+    }
+    if (a === 'frisk') {      // look into this bag of the fallen first
+      const c = this.lootGrid && this.containerOf(this.lootGrid);
+      if (c && c.kind === 'fallen' && friskFirst(c, b.dataset.k)) { App.sfx('ui_click'); this.renderLoot(); }
       return;
     }
     if (a === 'takeammo') { this.takeRounds(); return; }

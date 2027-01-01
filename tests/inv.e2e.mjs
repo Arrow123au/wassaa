@@ -258,7 +258,7 @@ async function run(browser, W, H) {
   await look(() => window.__fog.App.startRaid({ skipChecks: true }));
   await page.waitForFunction(() => window.__fog.G.screen === 'raid' && window.__fog.G.raid, null, { timeout: 15000 });
   await look(() => {
-    const T = window.__inv, R = window.__fog.G.raid, pl = R.player, g = T.I.makeGrid(8, 8, 'loot'); window.__fog.god(true);
+    const T = window.__inv, R = window.__fog.G.raid, pl = R.player, g = T.I.makeGrid(8, 8, 'loot'); window.__fog.god(true); window.__fog.G.profile.settings.lootList = true;
     pl.inv.backpack = T.U.newItem('bp_day'); T.P.fixBagKind('backpack', pl.inv.backpack);
     for (const id of ['bandage', 'v_watch', 'v_ring', T.mz.id, T.ammo.id]) T.I.autoPlace(g, T.U.newItem(id, T.ITEMS[id].stack ? { n: 3 } : {}));
     R.onInventoryChanged(); T.grid = g; R.openLoot({ type: 'corpse', obj: { grid: g, x: pl.x, y: pl.y }, grid: g, name: '遺体' });

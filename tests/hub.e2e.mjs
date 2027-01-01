@@ -1364,7 +1364,7 @@ async function run(width, height, how) {
     Object.assign(l, { primary: T.M.newItem('br_vulture', { ld: { a: 'a762_fmj', n: 20 } }), secondary: T.M.newItem('pistol_hound'), rig: T.M.newItem('rig_assault'), backpack: T.M.newItem('bp_raid'), armor: T.M.newItem('vest_heavy'), helmet: T.M.newItem('helm_heavy') });
     F.App.toast('倉庫から弾薬・医薬品を補充した', 'good');
     await F.App.startRaid({ skipChecks: true });
-    const r = F.G.raid, grid = T.M.makeGrid(8, 10, 'loot');
+    const r = F.G.raid, grid = T.M.makeGrid(8, 10, 'loot'); p.settings.lootList = true;      // the list; the figure with the bags has a test of its own (fallen.e2e.mjs)
     for (let i = 0; i < 6; i++) for (const id of ['ar_kestrel', 'vest_soft', 'medkit', 'v_watch']) T.put(id, grid);
     r.openLoot({ type: 'corpse', obj: { loot: grid, x: r.player.x, y: r.player.y, id: 'x' }, grid, name: 'ウォーデンの遺体' });
     window.__things = grid.items.length;
