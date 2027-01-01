@@ -26,6 +26,9 @@ const LOCKED = 1.8;
 /** Kinds of caskets that lie in such a box, when not any kind does */
 const OWN = { med: ['med', 'supply'], weapon: ['arms'], tool: ['work', 'curio'] };
 
+/** Names of the boxes such a thing lies in most (the card of the item says so) */
+export const slipPlaces = (d) => { const s = SUITS[d.casket ? 'casket' : d.slip]; return s ? Object.keys(s).filter((k) => !(d.casket && OWN[k] && !OWN[k].includes(d.casket.in))).sort((a, b) => s[b] - s[a]).slice(0, 3).map((k) => CONTAINERS[k].name) : []; };
+
 const lists = {};
 /** Definitions of a kind by rank 1–5 */
 function ranked(kind) {
@@ -41,7 +44,8 @@ function draw(raid, kind, c, R) {
     const here = R.chance(.6), id = raid.map.id, some = l.filter((d) => (here || id === 'atoll' ? d.chart.map === id : d.chart.map !== id && d.chart.map !== 'atoll'));
     if (some.length) l = some;
   }
-  if (kind === 'page' && !raid.shared && raid.profile?.slips && R.chance(.75)) {
+  // the draw is made with others, too: who has read nothing yet finds alone what he would find with them
+  if (kind === 'page' && R.chance(.75) && !raid.shared && raid.profile?.slips) {
     const fresh = l.filter((d) => !raid.profile.slips.read.includes(d.page));
     if (fresh.length) l = fresh;
   }
@@ -49,7 +53,6 @@ function draw(raid, kind, c, R) {
 }
 
 export function leaveSlips(raid, seed) {
-  if (raid.trial) return;
   const R = makeRng(seed ^ SALT), boxes = raid.containers.filter((c) => CONTAINERS[c.kind]);
   const odds = (kind, c) => SLIP_RATE[kind] * (SUITS[kind][c.kind] || 0) * (GROUND[c.tier] || 1) * (c.lock ? LOCKED : 1);
   // what the tables of the boxes have packed already counts: there are never twice as many because both do it

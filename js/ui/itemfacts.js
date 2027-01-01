@@ -27,6 +27,10 @@ import { MODULES, RECIPES, moduleLevel, levelData, raidPerks } from '../game/hid
 import { FX_NAMES, capped } from '../raid/body.js';
 import { decoyReach } from '../raid/throw.js';
 import { traitOf } from '../data/traits.js';
+import { cardOf, sides } from '../data/fogcards.js';
+import { PAGES } from '../data/pages.js';
+import { ODDS_NAME, oddsRows } from '../game/casket.js';
+import { pageRead } from '../game/pages.js';
 
 const sign = (v) => (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(Math.round(v * 10) / 10);
 const COVER = { belly: '腹', arms: '腕', legs: '脚', neck: '首' };
@@ -154,6 +158,14 @@ const ROWS = {
     row('残り', (it.q ?? d.uses) + '/' + d.uses + '回'),
   ] : d.entry ? [row('行き先', MAPS[d.entry].name), row('出撃時', '1枚消費')] : [row('開く場所', lockPlace(d.lock || ''), { wide: true }), ...(d.uses > 1 ? [row('残り', (it.q ?? d.uses) + '/' + d.uses + '回')] : [])],
 };
+/** 霧札, 宝の地図 and the sheets of the 日誌 (type 'slip'); a slip of another kind says nothing here */
+ROWS.slip = (it, d) => {
+  if (d.slip === 'card') { const { c, lv } = cardOf(d), s = sides(c, lv); return [row('よい面', s.up, { wide: true, tone: 'good', side: 1 }), row('悪い面', s.down, { wide: true, tone: 'bad', side: 1 })]; }
+  if (d.slip === 'chart') return [row('地区', MAPS[d.chart.map].name), row('宝の格', d.chart.rank + '/6')];
+  if (d.slip === 'page') return [row('日誌', pageRead(G.profile, d.page) ? 'もう綴じてある' : 'まだ綴じていない', { tone: pageRead(G.profile, d.page) ? '' : 'good' }), row('頁', d.page + '/' + PAGES.length)];
+  return goodsRows(it, d);
+};
+const casketRows = (d) => [row('配分', ODDS_NAME[d.casket.odds] + '（平均は箱の値段とほぼ同じ）', { wide: true }), ...oddsRows(d).map((r) => row(r.name + ' ' + r.p + '%', r.text, { wide: true }))];
 /** What reading a handbook brings this player: 「手当て Lv 6 → 9」, 「手当て +30」 where that is less than a level. */
 export function teachText(p, t) {
   const from = (p && p.skills && p.skills[t.id]) || 0, gain = lesson(p, t), a = levelOf(from), b = levelOf(from + gain);
@@ -172,6 +184,7 @@ function siteRows(ids) {
 /** The word for a kind of goods; what is still sealed goes by its shelf in the dock market: 「弾薬箱」, 「封入品」. */
 export const goodsName = (d) => (d.parcel ? MARKET_GROUPS[marketGroup(d)] : CAT_NAMES[d.cat]) || TYPE_NAMES[d.type] || '';
 const goodsRows = (it, d) => [
+  ...(d.casket ? casketRows(d) : []),
   ...contentsOf(d).map((name, i) => row('中身 ' + (i + 1), name, { wide: true })),
   ...(d.points ? siteRows(d.points) : []),
   ...(d.teach ? teachRows(d.teach) : []), ...(CAT_NAMES[d.cat] ? [row('種類', goodsName(d))] : []), ...(d.map ? [row('出る場所', MAPS[d.map].name)] : [])];
@@ -236,7 +249,13 @@ export function factLine(x) {
     case 'throw': return join(d.cast ? '発射装置' : '', THROW[d.kind], d.kind === 'decoy' ? metres(decoyReach(d)) + ' m 先まで聞こえる' : d.rad ? '半径 ' + d.rad + ' m' : '');
     case 'tool': return join(d.fix ? (d.fix === 'gun' ? '銃の手入れ' : '防具の手入れ') : d.pick ? '解錠 ' + d.t + '秒' : TYPE_NAMES.tool, d.uses > 1 ? d.uses + '回' : '');
     case 'key': return join(TYPE_NAMES.key, d.vault ? VAULT_BY_ID[d.vault].name : d.entry ? MAPS[d.entry].name + 'への渡航' : lockPlace(d.lock || ''));
-    default: return d.parcel ? join('未開封', ...contentsOf(d)) : join(CAT_NAMES[d.cat] || TYPE_NAMES[d.type] || '', d.teach ? SKILLS[d.teach.id].n : '');
+    case 'slip': {
+      if (d.slip === 'chart') return join(MAPS[d.chart.map].name, '宝の格 ' + d.chart.rank);
+      if (d.slip === 'page') return join('日誌 ' + d.page + '頁', pageRead(G.profile, d.page) ? '綴じてある' : '');
+      if (d.slip === 'card') { const { c, lv } = cardOf(d); return sides(c, lv).up; }
+      return TYPE_NAMES.slip;
+    }
+    default: return d.casket ? join('封じ箱', ODDS_NAME[d.casket.odds]) : d.parcel ? join('未開封', ...contentsOf(d)) : join(CAT_NAMES[d.cat] || TYPE_NAMES[d.type] || '', d.teach ? SKILLS[d.teach.id].n : '');
   }
 }
 
@@ -261,6 +280,10 @@ export function usesOf(p, id) {
     if (g.item === id || (g.cat && g.cat === goodsOf(d))) out.push({ kind: 'task', id: t.id, text: '依頼「' + t.name + '」の品', n: Math.max(1, (g.n || 1) - (st.progress || 0)) });
   }
   if (d.parcel) out.push({ kind: 'find', text: '倉庫で開封すると中身をすべて取り出せる' });
+  if (d.casket) out.push({ kind: 'find', text: '拠点で開けるまで中身は分からない' });
+  if (d.slip === 'card') out.push({ kind: 'find', text: '1人の出撃の前に1枚だけ置く。出撃で使い切る。' });
+  if (d.slip === 'chart') out.push({ kind: 'map', text: '持つか倉庫に置いて1人で出撃し、×の場所で掘る。' });
+  if (d.slip === 'page' && !pageRead(p, d.page)) out.push({ kind: 'read', text: '拠点で読むと日誌に綴じられる' });
   if (d.points || d.survey) out.push({ kind: 'map', text: '持ち歩くと地図に水色の目印が付く' });
   if (d.blade) out.push({ kind: 'find', text: '近くの敵に向き、調べるボタンで攻撃' });
   if (d.plate) out.push({ kind: 'find', text: 'リグに入れて使うか、拠点で防具の補修に使う' });

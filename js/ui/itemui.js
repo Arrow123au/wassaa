@@ -19,6 +19,8 @@ import { LOCK_BY_ID } from '../data/locks.js';
 import { DESTINATIONS } from '../data/maps.js';
 import { PASS_HINT } from '../game/atoll.js';
 import { parseTag, tagged } from '../data/pools.js';
+import { slipPlaces } from '../raid/slipfind.js';
+import { GIFTS } from '../game/pages.js';
 import { BROKER, TRADERS, TRADER_IDS, TRUST } from '../data/traders.js';
 import { BARTER } from '../data/barter.js';
 import { ALL_TASKS } from '../data/tasks.js';
@@ -94,7 +96,7 @@ export function sourcesOf(id, p = null) {
     out.push({ kind: 'find', text: s.name + 'の頭目「' + s.boss + '」がまれに持っている' });
   } else if (d.rarity === 6) out.push({ kind: 'find', text: '施錠された箱の奥に、ごくまれに' }, { kind: 'shop', id: 'yura', view: 'service', text: 'ありかの噂はユラが聞いてくる' });
   else if (!d.issue && !d.story) {
-    const l = placesOf(d);
+    const l = d.slip || d.casket ? slipPlaces(d) : placesOf(d);
     if (WORN.has(d.type) || (d.type === 'ammo' && d.rarity < 5)) l.push('倒した敵');
     if (l.length) out.push({ kind: 'find', text: l.join('・') });
   }
@@ -116,6 +118,7 @@ export function sourcesOf(id, p = null) {
   for (const r of RECIPES) if (r.out[0] === id) out.push({ kind: 'craft', id: r.id, text: '作業台で作る（Lv ' + r.bench + ' から）' });
   if (Object.values(NET_TABLES).some((l) => l.some((r) => r[0] === id))) out.push({ kind: 'net', text: '漂着網にかかる' });
   for (const t of ALL_TASKS) if ((t.reward.items || []).some((r) => r[0] === id)) out.push({ kind: 'task', id: t.id, text: '依頼「' + t.name + '」の報酬' });
+  for (const g of GIFTS) if (g.ids.includes(id)) out.push({ kind: 'pages', text: '灯台守の日誌を' + g.at + '頁読むと手に入る' });
   for (const s of SETS) if ((s.reward.items || []).some((r) => r[0] === id)) out.push({ kind: 'set', id: s.id, text: '収集「' + s.name + '」の報酬' });
   return out;
 }
@@ -124,6 +127,7 @@ export function sourcesOf(id, p = null) {
 export function follow(ctx, kind, id, more = {}) {
   if (kind === 'salvage') openSalvage(ctx, id);
   else if (kind === 'task') ctx.goTab('tasks', { task: id });
+  else if (kind === 'pages') ctx.goTab('records', { view: 'pages' });
   else if (kind === 'dive') ctx.goTab('records', { view: 'dive', file: id });
   else if (kind === 'set') ctx.goTab('records', { view: 'sets', set: id });
   else if (kind === 'read') ctx.goTab('records', { view: 'skills' });
@@ -134,7 +138,7 @@ export function follow(ctx, kind, id, more = {}) {
 }
 
 // ------------------------------------------------------------------ the card
-const USE_ICON = { salvage: 'net', dive: 'book', task: 'tasks', set: 'shelf', upgrade: 'hideout', craft: 'bench', barter: 'swap', read: 'book', find: 'box', map: 'pin', shop: 'trade', net: 'net' };
+const USE_ICON = { salvage: 'net', dive: 'book', pages: 'book', task: 'tasks', set: 'shelf', upgrade: 'hideout', craft: 'bench', barter: 'swap', read: 'book', find: 'box', map: 'pin', shop: 'trade', net: 'net' };
 const linked = (u) => (u.kind === 'find' || u.kind === 'map' ? '' : ' data-act="to" data-id="' + esc(u.id || '') + '" data-k="' + u.kind + '"' + (u.view ? ' data-v="' + u.view + '"' : ''));
 export const said = (s) => (s.endsWith('。') ? tx(s) : ph(s));      // a whole sentence, or a label
 function useRow(u) {

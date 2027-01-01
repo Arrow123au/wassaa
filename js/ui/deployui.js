@@ -38,6 +38,7 @@ import { exitsHTML, freeCorner, minimapURL, zonesHTML } from './mapui.js';
 import { coopRow, holdCoop, inRoom, showCoop } from './coopui.js';
 import { copyRow, showCopy, showPaste } from './copyui.js';
 import { homeRow, showHome } from './homeui.js';
+import { laidLine, openCharts, openSlips, slipPanel } from './slipui.js';
 
 const SLOT_GHOST = { primary: 'ar_kestrel', secondary: 'pistol_hound', helmet: 'helm_combat', armor: 'vest_plate', rig: 'rig_chest', backpack: 'bp_day' };
 
@@ -384,7 +385,7 @@ export const Deploy = {
           '<div class="lo-g"><span class="lo-slot">セーフポーチ<em>' + ph(kitOnly(map.id) ? '持ち込み専用' : '倒れても残る') + '</em></span>' + miniGrid(lo.pouch, 'pouch') + '</div></div>' +
           '<footer class="lo-sum"><span>持ち込み総額 <b class="num">' + fmt(tot.v) + '</b> CR</span><span class="' + (tot.w > hard ? 'over' : tot.w > soft ? 'much' : '') + '">重量 <b class="num">' + tot.w.toFixed(1) + '</b> kg' +
             (tot.w > hard ? '・走れない' : tot.w > soft ? '・足が重い' : '') + '</span></footer>' +
-          '</section>' + (hurt ? radio : '') + (file ? '' : banner) + '</div>' +
+          '</section>' + slipPanel(p, map, inRoom()) + (hurt ? radio : '') + (file ? '' : banner) + '</div>' +
         '<div class="dp-right scroll" data-sk="dp-r">' + (raids === 0 && p.level === 1 ? tips + card : card + newsHTML(p) + tips) + '</div>' +
         '<div class="dp-side scroll" data-sk="dp-s"></div>' +
       '</div>' +
@@ -399,6 +400,7 @@ export const Deploy = {
         '<button class="btn primary dp-go' + (locked ? ' sealed' : '') + '" type="button" data-act="deploy"' + (deploying ? ' disabled' : '') +
           (locked ? ' aria-label="遠凪環礁のカードキーの入手方法"' : '') + '><span class="dp-go-jp">' + (locked ? '鍵の入手先' : '出撃する') +
           (map.id !== ATOLL && kitOnly(map.id) ? '<span class="dp-go-pouch">ポーチは持込専用</span>' : '') +
+          laidLine(p, map, inRoom()) +
           '</span><span class="dp-dest"><span class="dp-map-name">' + esc(map.name) + '</span><small>' + esc(safe(() => commsIntel(p, map.id).forecast, '')) + '</small></span>' + svg('chevron') + '</button></div>' +
       '</div>' +
     '</div>';
@@ -428,6 +430,7 @@ export const Deploy = {
     if (act === 'home') { if (deploying) return; App.sfx('ui_click'); showHome().then((no) => { if (no) ctx.rerender(); }); return; }
     if (act === 'down') { const box = column(btn.closest('.dp')); box.scrollBy({ top: box.clientHeight * 0.8, behavior: 'smooth' }); return; }
     if (act === 'bigmap') { if (!deploying) openMap(mapById(p.flags.map, p.level)); return; }
+    if (act === 'slips' || act === 'charts') { if (deploying) return; App.sfx('ui_click'); const m = mapById(p.flags.map, p.level); if (act === 'slips') openSlips(ctx, m, inRoom()); else openCharts(m, inRoom()); return; }
     if (act === 'clinic') { ctx.goTab('trade', { trader: 'nagi', view: 'service' }); return; }
     if (act === 'insure') { ctx.goTab('trade', { trader: 'minato', view: 'service' }); return; }
     if (act === 'hot') { ctx.goTab('trade', { mode: 'sell' }); return; }

@@ -1,7 +1,10 @@
 // What the raid screen shows of the 霧札 (its two sides, in the intro and beside the map) and of the 宝の地図 (crosses of ink on the map).
+import { cardOf, sides as both } from '../data/fogcards.js';
 import { nm, ph, tx } from './dialog.js';
 
 const sides = (c) => '<span class="sl-up">' + tx(c.up) + '</span><span class="sl-dn">' + tx(c.down) + '</span>';
+/** What a card (its definition) does, for good and for bad */
+export const sidesHTML = (d) => { const { c, lv } = cardOf(d); return sides(both(c, lv)); };
 /** Under the weather in the intro: what was laid, for good and for bad. '' without a card */
 export const cardBrief = (c) => (c ? '<div class="hi-card"><b>' + nm('霧札「' + c.name + '」') + '</b>' + sides(c) + '</div>' : '');
 /** The same beside the map */

@@ -7,6 +7,8 @@ import { isMarked } from '../game/dex.js';
 import { hasIssued, isHotItem, sellPrice } from '../game/profile.js';
 import { repairOffer } from '../game/care.js';
 import { lesson } from '../game/skills.js';
+import { laidCard } from '../game/slips.js';
+import { pageRead } from '../game/pages.js';
 import { RARITY_NAMES } from '../data/items.js';
 import { TRADERS } from '../data/traders.js';
 import { traitOf } from '../data/traits.js';
@@ -14,6 +16,7 @@ import { factRows, fitsText, goodsName, gunBars, gunsFor, hands, usesOf } from '
 import { rarOf } from './invlist.js';
 import { button, fmtKg, fmtN, h, iconSrc, setIcon, svg } from './invgrid.js';
 import { nm, tx } from './dialog.js';
+import { sidesHTML } from './slipmarks.js';
 
 export const GEAR_TYPES = ['weapon', 'armor', 'helmet', 'aux', 'rig', 'backpack'];
 export const isGear = (d) => GEAR_TYPES.includes(d.type);
@@ -45,6 +48,10 @@ export function actionsOf(s, it, loc) {
   if (!raid && owner === 'self' && goods) add('quick', '倉庫へ');
   if (d.use && (raid || s.helps(it))) add('use', useWord(d));
   if (d.parcel && !raid && !it.issued) add('unseal', '開封して倉庫へ');
+  if (d.casket && !raid) add('casket', '開ける');
+  if (d.slip === 'page' && !raid) add('page', pageRead(G.profile, d.page) ? '読み返す' : '読む');
+  if (d.slip === 'chart' && !raid) add('chart', '地図を見る');
+  if (d.slip === 'card' && !raid) { const on = laidCard(G.profile)?.it.id === d.id; add(on ? 'unlay' : 'lay', on ? '取りやめる' : '霧札を置く'); }
   if (d.teach && !raid && lesson(G.profile, d.teach)) add('read', '読む');
   if (raid && !loot && d.type === 'med' && d.use) add('aidfirst', p.aidChoice === it ? '優先を解除' : '手当てで優先');
   if (d.type === 'weapon' && slot) add('mod', '改造');
@@ -178,10 +185,11 @@ export function buildCard(s, it, loc, big = 0) {
   const body = h('div', 'icard-bd'), left = h('div', 'icard-l'), right = h('div', 'icard-r');
   const why = s.lockedWhy(it) || s.idleWhy(it, loc);
   if (why) { const q = h('p', 'icard-why'); q.innerHTML = svg('lock') + '<span>' + tx(why) + '</span>'; left.appendChild(q); }
+  if (d.slip === 'card') left.appendChild(h('p', 'icard-sl')).innerHTML = sidesHTML(d);      // what it does stands first
   const want = wantLines(it.id, 3);
   if (want) left.appendChild(want);
   const inv = s.inv, worn = wornLike(inv, it);
-  const facts = factRows(it, hands()), own = facts.find((r) => r.say);
+  const facts = factRows(it, hands()).filter((r) => !r.side), own = facts.find((r) => r.say);
   if (d.type === 'weapon') {
     if (own) {   // what makes it another gun than the rest stands first: on a phone the card is cut below the bars
       const e = h('p', 'icard-own'), q = h('span'); q.innerHTML = tx(own.say);

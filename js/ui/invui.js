@@ -21,6 +21,11 @@ import { SLOTS, SLOT_NAMES, slotAccepts, fixBagKind, sell, sellEach, sellPrice, 
 import { FIELD_SLOTS, fitPart, partFits, pouchFitIssue, stripPart } from '../game/gun.js';
 import { mendWith, readBook, toolFits, useAtHome } from '../game/care.js';
 import { contentsOf, unseal } from '../game/unseal.js';
+import { openCasket } from '../game/casket.js';
+import { layCard } from '../game/slips.js';
+import { pageRead, readPage } from '../game/pages.js';
+import { askCasket, showCasket } from './casketui.js';
+import { openChart, openPage } from './slipui.js';
 import { hasMarked, isMarked, setMarked, setPerk } from '../game/dex.js';
 import { makeRoom } from '../game/repack.js';
 import { loadEffect } from '../raid/actor.js';
@@ -927,6 +932,44 @@ class Session {
     this.touched.add(loc.grid); this.touched.add(p.stash);
     App.sfx('pickup', { kind: 'cloth' });
     this.msg(r.msg, 'good'); this.closeCard(); this.changed();
+  }
+
+  /** 「開ける」: a sealed casket. Everything is in the stash and saved before the first picture of the reveal. */
+  async openCasket(it) {
+    const p = G.profile, d = def(it);
+    if (this.mode !== 'hub' || !d.casket || !this.locate(it)) return;
+    App.sfx('ui_click');
+    if (!await askCasket(d)) return;
+    const loc = this.locate(it);
+    if (G.profile !== p || this.mode !== 'hub' || loc?.kind !== 'grid') return;
+    const r = openCasket(p, it, loc.grid);
+    if (!r.ok) { App.sfx('ui_error'); this.msg(r.msg, 'info'); return; }
+    this.touched.add(loc.grid); this.touched.add(p.stash);
+    this.closeCard(); this.changed(); App.save();
+    await showCasket(r);
+  }
+
+  /** A sheet of the 日誌: bound and shown, or only shown when it is in the book already. */
+  page(it) {
+    const p = G.profile, n = def(it).page, loc = this.locate(it);
+    if (this.mode !== 'hub' || !n || !loc || loc.kind !== 'grid') return;
+    let gift = false;
+    if (!pageRead(p, n)) {
+      const r = readPage(p, it, loc.grid);
+      if (!r.ok) { App.sfx('ui_error'); this.msg(r.msg, 'info'); return; }
+      gift = r.gift;
+      this.touched.add(loc.grid); this.closeCard(); this.changed(); App.save();
+    }
+    App.sfx('search', { kind: 'paper' });
+    openPage(n, gift);
+  }
+
+  /** 「次の出撃に置く」 (slips.js) */
+  lay(it, on) {
+    layCard(G.profile, on ? it : null);
+    App.sfx('search', { kind: 'paper' }); App.save();
+    this.msg(on ? def(it).name + 'を次の出撃に置いた。1人で出るときだけ効く' : '霧札を戻した', 'good');
+    this.closeCard();
   }
 
   /** 「読む」 in the hub: a handbook teaches its skill and is gone. A dear one, and one that a job asks for, only after a question. */
@@ -2160,6 +2203,10 @@ class Session {
       case 'use': this.use(it); break;
       case 'unseal': this.openParcel(it); break;
       case 'read': this.read(it); break;
+      case 'casket': this.openCasket(it); break;
+      case 'page': this.page(it); break;
+      case 'chart': App.sfx('ui_click'); openChart(def(it)); break;
+      case 'lay': case 'unlay': this.lay(it, a === 'lay'); break;
       case 'pin': case 'unpin': this.markKind(it, a === 'pin'); break;
       case 'equip': this.equipAction(it); break;
       case 'bags': {
