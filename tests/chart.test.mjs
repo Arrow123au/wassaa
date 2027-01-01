@@ -45,14 +45,14 @@ test('200 charts on five maps, six ranks; every place can be walked to from a la
 test('the place can be found by reading: from the landmark so many steps, in words', () => {
   const AT = { 北西: [0, 0], 北東: [1, 0], 南西: [0, 1], 南東: [1, 1] }, TO = { 北: [0, -1], 南: [0, 1], 西: [-1, 0], 東: [1, 0] };
   for (const d of CHARTS) {
-    const map = mapOf(d.chart.map), m = /^(.+?)から((?:[北南東西]へ\d+歩、?)+|)/.exec(d.desc);
+    const map = mapOf(d.chart.map), m = /^(.+?)(?:から((?:[北南東西]へ\d+歩、?)+)|、)/.exec(d.desc);   // no step at all: 「…の角、廃車の陰」, never 「…の角から、」
     assert.ok(m, d.id + ' ' + d.desc);
     const corner = /^(.+)の(北西|北東|南西|南東)の角$/.exec(m[1]), spots = [];
     if (corner) for (const z of map.zones.filter((q) => q.name === corner[1])) { const [x, y, w, h] = z.rect, [a, b] = AT[corner[2]]; spots.push([x + a * (w - 1), y + b * (h - 1)]); }
     for (const e of [...(map.def.extracts || []), ...(map.def.switches || [])]) if (e.name === m[1]) { const [x, y, w = 1, h = 1] = e.rect || [e.x, e.y]; spots.push([Math.floor(x + w / 2), Math.floor(y + h / 2)]); }
     assert.ok(spots.length, d.id + ': no landmark ' + m[1]);
     let dx = 0, dy = 0;
-    for (const [, k, n] of m[2].matchAll(/([北南東西])へ(\d+)歩/g)) { dx += TO[k][0] * n; dy += TO[k][1] * n; }
+    for (const [, k, n] of (m[2] || '').matchAll(/([北南東西])へ(\d+)歩/g)) { dx += TO[k][0] * n; dy += TO[k][1] * n; }
     assert.ok(spots.some(([x, y]) => x + dx === d.chart.x && y + dy === d.chart.y), d.id + ' ' + m[0]);
   }
 });

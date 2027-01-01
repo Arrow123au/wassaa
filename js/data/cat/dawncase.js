@@ -31,7 +31,7 @@ ck_puz2  | 振ると鳴る四角     | 鳴四角 | ck_puzzle.1 #7c8b6a #33423a *
 ck_puz3  | 左回しの独楽箱     | 独楽箱 | ck_puzzle.2 #a65a3c #e2cfa2 *quarter | 1900   | 1 | 右に回すと固くなる。職人は左利きだったらしい。 | odds=plain
 ck_puz4  | 迷路錠の木箱       | 迷路箱 | ck_puzzle.0 #6c7f8f #ded3b6 *tri     | 3900   | 2 | 玉を出口まで転がすと錠が外れる。玉は中で三つに割れた。 |
 ck_puz5  | 猫の足あと箱       | 猫足箱 | ck_puzzle.1 #c6a77c #3e3430 *paw     | 5800   | 2 | 足あとの順に押すと開く。猫は五回寄り道をしている。 | odds=plain
-ck_puz6  | 十二枚の重ね箱     | 重ね箱 | ck_puzzle.2 #59443f #cf9d4a *eye     | 12500  | 3 | 箱の中に箱がある。最後の一枚まで見た者は、笑うか泣くかだ。 |
+ck_puz6  | 十二重ねの箱       | 重ね箱 | ck_puzzle.2 #59443f #cf9d4a *eye     | 12500  | 3 | 箱の中に箱がある。最後の一つまで見た者は、笑うか泣くかだ。 |
 ck_puz7  | 時計仕掛けの封箱   | 時計箱 | ck_puzzle.0 #3c4a4f #d7b75d *gear    | 27000  | 4 | 正しい時刻にだけ錠がゆるむ。針は八時で止めてある。 | odds=plain
 ck_puz8  | 夢を入れる箱       | 夢箱   | ck_puzzle.1 #4c3f6b #e6dfc9 *moon    | 64000  | 5 | 開け方を書いた紙が中に入っている。作った者の、最後の冗談だ。 |
 // cash boxes

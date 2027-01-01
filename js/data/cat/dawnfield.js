@@ -246,7 +246,7 @@ export default [
     food_d_k_hayashi | 船客食堂の黒い煮込み飯 | 黒煮込飯 | df_curry #4f2f26 #a8603a | 1350 | 3 | 三日煮た汁が米に合う。白い上着では注文しないこと。 | 2x1 e=52 w=6 t=4.4 kg=0.5 b=carry:3:300
     food_d_k_shumai | 中華街の蟹しゅうまい | 蟹焼売 | df_mochi #e6d3b0 #c9562f *crab | 1400 | 3 | 折り箱に六つ並ぶ。電車で開けると隣の人が見る。3回に分けて食べる。 | e=24 w=1 t=1.8 n=3 kg=0.26 b=search:7:120
     food_d_k_don | 競り人の三色どんぶり | 三色丼 | df_noodle.4 #2f4a5a #c9503a *star | 3500 | 4 | 競り落とせなかった切れ端だけを盛った一番うまい飯。 | 2x1 e=64 w=12 t=4.2 kg=0.55 b=stam:12:300
-    food_d_k_bouillabaisse | 霧笛楼の魚介鍋 | 魚介鍋 | df_nabe #b5562f #d9a34a *ship | 5000 | 4 | 海老の頭まで煮出した赤い汁。四人分だが4回に分けてもよい。 | 2x1 e=34 w=22 t=5 n=4 kg=1.4 b=reg:4:240
+    food_d_k_bouillabaisse | 汽笛亭の魚介鍋 | 魚介鍋 | df_nabe #b5562f #d9a34a *ship | 5000 | 4 | 海老の頭まで煮出した赤い汁。四人分だが4回に分けてもよい。 | 2x1 e=34 w=22 t=5 n=4 kg=1.4 b=reg:4:240
     food_d_k_gala | 進水式の鯛の塩釜 | 塩釜鯛 | df_fish.4 #c05a4a #e9e2d0 *crown | 9800 | 5 | 木槌で塩を割ると湯気が立つ。祝いの席の魚は皆で4回食べられる。 | 2x1 e=50 w=6 t=4.5 n=4 kg=1.5 b=carry:4:300,stam:10:300
     // Shiomi: the refinery, heat, salt, night shifts
     food_d_s_ramune | 炉前の塩むすび | 炉前塩飯 | df_rice #e9e3d2 #8a9aa0 | 460 | 1 | 汗で出たぶんを米で返す。塩の粒がじゃりっと鳴る。 | e=27 w=-5 t=2.2 kg=0.11 b=stam:6:150
@@ -263,7 +263,7 @@ export default [
     food_d_s_kimchi | 非番の辛味噌鍋 | 辛味噌鍋 | df_nabe.2 #4a3a36 #b53a2a *flame | 2450 | 3 | 非番の夜は、全員が赤い顔で黙って食べる。3回に分けられる。 | 2x1 e=30 w=8 t=4.6 n=3 kg=1.1 b=stam:14:240 a=thirst:-10:240
     food_d_s_liver | 溶鉄色のレバー串 | 肝串 | df_stick.3 #7a3a30 #a86a4a | 1450 | 3 | 血が足りない顔の者には黙って二本出てくる。2回食べられる。 | 2x1 e=24 w=-2 t=2.2 n=2 kg=0.2 b=reg:5:180
     food_d_s_kyuri | 夜勤明けの冷やし胡瓜 | 冷やし瓜 | df_stick.4 #5a8a4a #c9b04a | 260 | 1 | 割り箸に刺した一本。噛むたびに頭の熱が引く。 | 2x1 e=5 w=19 t=1.7 kg=0.16
-    food_d_s_milk | 精製場の練乳珈琲 | 練乳珈琲 | df_mug.2 #c9bfa8 #5a3a28 *moon | 2450 | 3 | 甘さで角が立つほど濃い。三十分は誰より耳がさえる。 | drink=1 w=16 e=20 t=2.4 kg=0.25 b=hear:10:300,search:8:300
+    food_d_s_milk | 精製場の練乳珈琲 | 練乳珈琲 | df_mug.2 #c9bfa8 #5a3a28 *moon | 2450 | 3 | 甘さで角が立つほど濃い。しばらくは誰より耳がさえる。 | drink=1 w=16 e=20 t=2.4 kg=0.25 b=hear:10:300,search:8:300
     food_d_s_lunch | 煙突登りの吊るし弁当 | 吊し弁当 | df_bento.3 #7a8288 #c98d4a *tower | 1400 | 3 | 綱で上げ下げするので汁気は一切ない。2回に分けて食べる。 | 2x1 e=32 w=-5 t=3.4 n=2 kg=0.6 b=carry:4:360
     food_d_s_gyu | 操業記念の牛すじ煮 | 牛すじ煮 | df_nabe.1 #3d4a54 #d8893a *star | 5000 | 4 | 無事故千日の日にだけ鍋が出た。箸で切れる。3回食べられる。 | 2x1 e=53 w=9 t=4.4 n=3 kg=1.36 b=res:4:330
     food_d_s_flame | 火の番の焼き酒粕 | 焼き酒粕 | df_cake #d9cba8 #8a5a34 | 970 | 3 | あぶると甘く香る。体は温まるが指は少し笑う。 | e=40 w=8 t=3 kg=0.15 b=res:4:300 a=aim:-5:120
@@ -311,7 +311,7 @@ export default [
     food_d_g_cure | 快気祝いの鯛茶 | 快気鯛茶 | df_noodle #c9b98a #e0a894 *crown | 9800 | 5 | 岬を出ていく者にだけ出された。もう戻るなという味がする。 | e=66 w=38 t=3.6 kg=0.5 b=reg:5:300,med:14:300
     // Toonagi: the atoll, fruit, coconut, raw fish, sun
     food_d_t_coco | 割りたての椰子の実 | 椰子の実 | kf_bowl #6a4a2e #e9e2d0 *leaf | 360 | 1 | 石で叩けば飲めて、匙を作れば食べられる。 | drink=1 w=30 e=6 t=4.6 kg=0.9
-    food_d_t_bananaleaf | 芭蕉の葉の蒸しバナナ | 蒸しバナ | df_mochi.3 #d9b04a #5f8a3c | 430 | 1 | 葉の香りが移って、熱いうちが一番甘い。 | e=28 w=2 t=1.7 kg=0.12
+    food_d_t_bananaleaf | 芭蕉の葉の蒸しバナナ | 葉蒸し | df_mochi.3 #d9b04a #5f8a3c | 430 | 1 | 葉の香りが移って、熱いうちが一番甘い。 | e=28 w=2 t=1.7 kg=0.12
     food_d_t_tobiuo | 飛び魚の日干し | 飛び魚干 | fd_fish #5f8a9a #c9b98a | 400 | 1 | 甲板に自分から飛び込んだのを干しただけ。2回食べられる。 | 2x1 e=15 w=-7 t=2.2 n=2 kg=0.12
     food_d_t_papaya | 青い瓜木の塩もみ | 塩もみ瓜 | df_noodle.2 #7a5a3a #8fae5f *sun | 340 | 1 | 熟す前の実を千切りにする。しゃきしゃきと水気が多い。 | e=12 w=17 t=2.2 kg=0.35
     food_d_t_sugarcane | 甘い茎の輪切り | 甘い茎 | tf_rings #a8ae5a #7a6a3a | 640 | 1 | 噛んで汁だけ吸い、筋は捨てる。4回かじれる。 | e=7 w=6 t=1.7 n=4 kg=0.22

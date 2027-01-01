@@ -100,8 +100,8 @@ export function orderPane(s, look) {
 const KEEPS = [
   ['rare', '希少な物', (it) => rarOf(def(it)) >= 3],
   ['gear', '銃と装備', (it) => isGear(def(it))],
-  ['fits', '手持ちの銃に合う弾と部品', null],
-  ['care', '医薬品・食料・道具・鍵', (it) => ['med', 'food', 'tool', 'throw', 'key', 'charm', 'slip'].includes(def(it).type)],
+  ['fits', '手持ちの銃に|合う弾と部品', null],
+  ['care', '薬・食料・道具・鍵・お守り', (it) => ['med', 'food', 'tool', 'throw', 'key', 'charm', 'slip'].includes(def(it).type)],
 ];
 /** items: what the stash shows now; name: what that is. What jobs, collections and upgrades ask for never appears (bulkSale). */
 export function salePane(s, items, name) {
@@ -124,7 +124,7 @@ export function salePane(s, items, name) {
   const box = h('div', 'sp-s'), none = h('p', 'sp-none', '売る物は残っていない');
   box.append(list.el, none);
   const stay = h('p', 'fp-n'), kept = all.keep.reduce((n, it) => n + (it.n || 1), 0);
-  stay.innerHTML = tx('印を付けた品、依頼・収集・強化に使う物、支給品、中身入りのバッグ、幻級以上、暁のかけらは残る' + (kept ? '（いま' + kept + '点）' : ''));
+  stay.innerHTML = tx('印を付けた品、依頼・収集・強化に使う物、支給品、中身入りのバッグ、霧札と地図、封じ箱、幻級以上、暁のかけらは残る' + (kept ? '（いま' + kept + '点）' : ''));
   el.append(intro, opts, box);
   const foot = h('div', 'sp-f'), go = button('btn primary', '', 'p-go');
   foot.append(stay, go);

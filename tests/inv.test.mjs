@@ -201,6 +201,14 @@ test('a search over the whole catalogue takes no time a player would notice', ()
   assert.ok(ms < 60, 'ms per letter: ' + ms.toFixed(1));
 });
 
+test('a slip, a casket and an お守り are found by what they are, written or read, and a list says it too', async () => {
+  const { factLine } = await import('../js/ui/itemfacts.js');
+  const all = Object.values(ITEMS), is = { card: ['霧札', 'きりふだ'], chart: ['宝の地図', 'たからのちず'], page: ['日誌', 'にっし'], bounty: ['懸賞状', 'けんしょうじょう'] };
+  const rows = [...Object.entries(is).map(([k, q]) => [all.filter((d) => d.slip === k), q]), [all.filter((d) => d.casket), ['封じ箱', 'ふうじばこ']], [all.filter((d) => d.type === 'charm'), ['お守り', 'おまもり']]];
+  for (const [l, q] of rows) for (const w of q) { const f = finder(w, reads); assert.ok(l.length > 50 && l.every((d) => f(d)), w + ' ' + l.find((d) => !f(d))?.name); }
+  assert.ok(all.filter((d) => d.slip).every((d) => factLine(d) !== '札と地図'), 'not only 「札と地図」');
+});
+
 test('an opened search field reads ahead in bites, and finds the same as without', async () => {
   const L = await import('../js/ui/invlist.js?ahead'), K = await import('../js/ui/kana.js?ahead'), all = Object.values(ITEMS);
   let n = 0, old = 0, turns = 0;
