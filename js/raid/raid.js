@@ -33,6 +33,9 @@ import { Deeds } from './deeds.js';
 import { goDown, helpTarget, startHelp, updateDown } from './down.js';
 import { busy, counts, entryPlaces, partOf, stillIn } from './party.js';
 import { leaveTreasure } from './shore.js';
+import { cardFor, layBoxes, layRest, laySky, updateCard, withCard } from './fogcard.js';
+import { createDigs, digTarget, startDig, stopDig, updateDig } from './chart.js';
+import { leaveSlips } from './slipfind.js';
 import { stockQuay } from './vault.js';
 import { vaultLabel } from '../data/vaults.js';
 import { armChief, leaveCards, moreWatch, remaining, spoils, standWatch, updateStations } from './atoll.js';
@@ -50,6 +53,7 @@ const wait = (ex) => (ex.stands ? 'が動くまで ' : 'の到着まで ');
 
 export class Raid {
   /**
+   * card?: the 霧札 on the table, { id, lv } (fogcard.js)
    * @param {object} o { mapDef (saved id or explicit map object), inv (mutated in place), seed, profile, fog?, dev?, quiet? (s, see updateQuiet), supply? (false: no supply crate), near? (true: he may come in beside an exit), party? (how many people, 1 to 4), seat? (which of them I am, from 0), trial? }
    */
   constructor(o) {
@@ -73,6 +77,9 @@ export class Raid {
     const fog = (o.fog && WEATHER[o.fog]) ? o.fog : rollW();
     const wcfg = WEATHER[fog] || WEATHER.light;
     this.cond = { fog: wcfg.id, label: wcfg.label, visRange: wcfg.visRange, noiseMul: wcfg.noiseMul, lampMul: wcfg.lampMul, heatMul: wcfg.heatMul };
+    this.card = cardFor(this, o.card);       // everything it changes hangs on these five numbers and on raid.card itself
+    this.loud = null; this.damp = this.waves = 1; this.extractTime = RAID.extractTime;
+    if (this.card) laySky(this);
     this.world = 'own';        // 'shown': another page thinks for the enemies, their state here is set from outside (update)
     this.actors = [];
     this.px = new Float64Array(96); this.py = new Float64Array(96);   // where they stand, see readPlaces
@@ -144,6 +151,8 @@ export class Raid {
     }
     this.locks = this.containers.filter((c) => c.lock);   // like doors, switches and exits in the same order on every page: js/net/coworld.js
 
+    if (this.card) layBoxes(this);
+
     // --- loose ground loot
     const zones = this.map.zones.length ? this.map.zones : [{ rect: [0, 0, this.map.w, this.map.h], tier: 1 }];
     const nGround = rng.int(...(md.groundLoot || RAID.groundLoot));
@@ -190,7 +199,7 @@ export class Raid {
     const sk = skillSet(this.profile);                        // 腕前 and finished collections hang on the runner, not on the raid
     this.seat = o.seat || 0;
     this.party = entryPlaces(this.map, this.start, o.party || 1).map(([x, y], seat) => new Actor({ kind: 'player', faction: 'runner', x, y, seat,
-      ...(seat === this.seat ? { inv: o.inv, name: 'あなた', sk, perks: withSkills(this.profile ? perksOf(this.profile) : null, sk) } : { remote: true }) }));
+      ...(seat === this.seat ? { inv: o.inv, name: 'あなた', sk, perks: withCard(withSkills(this.profile ? perksOf(this.profile) : null, sk), this.card) } : { remote: true }) }));
     this.player = this.party[this.seat];
     this.luck = makeRng(this.seed ^ 0x5b17c3);                // the chances of 腕前: a stream of its own, so that they shift nothing else
     this.player.infiniteAmmo = false;
@@ -251,6 +260,9 @@ export class Raid {
     leaveTreasure(this, o.cardSeed ?? this.seed);
     stockQuay(this, this.seed);
     leaveShipment(this);
+    leaveSlips(this, this.seed);
+    createDigs(this);
+    if (this.card) layRest(this);
   }
 
   /**
@@ -285,6 +297,7 @@ export class Raid {
   /** Can (x1, y1) be seen from (x0, y0)? Walls and smoke are in the way. */
   los(x0, y0, x1, y1) { return this.map.raySight(x0, y0, x1, y1) && !(this.clouds.length && smoked(this, x0, y0, x1, y1)); }
   emitNoise(x, y, r, kind, src) {
+    if (this.loud && src === this.player) r *= this.loud[kind] || 1;
     const atten = (kind === 'step' || kind === 'shot' || kind === 'impact' || kind === 'loot') ? (this.cond?.noiseMul ?? 1) : 1;
     this.noises.push({ x, y, r: r * atten, t: 0, kind, src: src || null });
     if (this.overheard && src === this.player && kind !== 'signal') this.overheard(kind, r);   // (the receiver calls on every page by itself: signal.js)
@@ -454,6 +467,8 @@ export class Raid {
     if (this.stations) { updateStations(this, dt); if (p.dead) return; }
     this.updateInteract();
     if (this.unlocking) updateUnlock(this, dt);
+    if (this.digging) updateDig(this, dt);
+    if (this.card) updateCard(this);
     this.updateLooting(dt);
     this.updateExtract(dt);
     this.updateSwitchExtracts();
@@ -608,6 +623,8 @@ export class Raid {
       if (ex.kind !== 'paid' || ex.paid) continue;
       if (p.x >= ex.x && p.x <= ex.x + ex.w && p.y >= ex.y && p.y <= ex.y + ex.h) consider('pay', ex, 0, fmt(ex.cost) + ' CR 払って通過');
     }
+    const spot = this.digs.length ? digTarget(this) : null;               // a box within reach goes first: he can take a step
+    if (spot && !best) best = spot;
     const signal = signalInteraction(this);
     if (signal && (signal.d < bestD || (signal.d <= 0 && !signal.obj.opened))) best = signal;
     // A loose item can land at the exact end of the route. Only while following it,
@@ -646,6 +663,8 @@ export class Raid {
         this.openContainer(it.obj);
         return true;
       }
+      case 'dig':
+        return startDig(this, it.obj);
       case 'corpse':
         this.openLoot({ type: 'corpse', obj: it.obj, grid: it.obj.loot, name: it.label.replace('を漁る', '') });
         return true;
@@ -738,7 +757,7 @@ export class Raid {
 
   openLoot(l) {
     if (l.type === 'container' && l.obj.door && !l.obj.door.open) return false;
-    stopUnlock(this);
+    stopUnlock(this); stopDig(this);
     if (l.type === 'container' && this.player.sk.search.top) this.bestFirst(l.obj);
     this.looting = l;
     emit('loot_open', { target: l });
@@ -872,9 +891,9 @@ export class Raid {
       if (dist2(p.x, p.y, cx, cy) < 200 * 200) { ex.known = true; ex.knownAt = this.t; emit('toast', { msg: ex.name + (ex.open ? '：脱出可能だ' : '：今回は使えない'), kind: ex.open ? 'good' : 'warn' }); }
     }
     if (inEx && this.usable(inEx)) {
-      if (!this.extracting || this.extracting.ex !== inEx) { this.extracting = { ex: inEx, t: 0, last: RAID.extractTime }; emit('extract_open', { ex: inEx }); }
+      if (!this.extracting || this.extracting.ex !== inEx) { this.extracting = { ex: inEx, t: 0, last: this.extractTime }; emit('extract_open', { ex: inEx }); }
       if (!this.helping) this.extracting.t += dt;                // whoever helps somebody up does not go home in the middle of it
-      const left = RAID.extractTime - this.extracting.t;
+      const left = this.extractTime - this.extracting.t;
       if (Math.ceil(left) < Math.ceil(this.extracting.last)) emit('extract_tick', { ex: inEx, left: Math.ceil(left) });
       this.extracting.last = left;
       if (left <= 0) this.end('extracted', inEx);
@@ -942,11 +961,11 @@ export class Raid {
     if (this.t < this.nextReinforce || !this.strayPoints.length) return;
     // How many come goes by how many are still here: whoever is left does not have to fight for those who are gone.
     const people = stillIn(this), n = this.co ? Math.max(1, people.length) : 1, cap = this.strayCap - this.more.strays + COOP.strays[n];
-    this.nextReinforce = this.t + this.rng.range(RAID.reinforceEvery[0], RAID.reinforceEvery[1]) * COOP.wave[n];
+    this.nextReinforce = this.t + this.rng.range(RAID.reinforceEvery[0], RAID.reinforceEvery[1]) * COOP.wave[n] * this.waves;
     if (this.world !== 'own' || this.timeLeft < 90) return;
     const md = this.map.def, away = (sp) => people.every((p) => dist2(sp.x * T, sp.y * T, p.x, p.y) > 900 * 900);
     // The rivals of the first minutes rarely live long. Another one comes in at an entry of his own. A wide map says how many it keeps up.
-    const entries = this.countAlive('rival') >= (md.rivals || 1) + COOP.rivals[n] ? [] : this.map.spawnTiles.map(([x, y]) => ({ x, y })).filter(away);
+    const entries = this.card?.n.alone || this.countAlive('rival') >= (md.rivals || 1) + COOP.rivals[n] ? [] : this.map.spawnTiles.map(([x, y]) => ({ x, y })).filter(away);
     if (entries.length) {
       const at = this.rng.pick(entries);
       this.spawnAI('rival', at.x * T + T / 2, at.y * T + T / 2, { role: 'rival' });
@@ -1017,7 +1036,7 @@ export class Raid {
       const c = a.diedOf;
       this.stats.how = c === 'starve' ? (a.body.water <= 0 ? 'thirst' : 'hunger') : ['bleed', 'gas', 'fire'].includes(c) ? c : vital;
       this.deathState = this.tideKilled ? 'mia' : 'dead';
-      this.closeLoot(); stopUnlock(this);
+      this.closeLoot(); stopUnlock(this); stopDig(this);
       this.state = 'dying';
       this.endAt = this.t + DYING;
     }
@@ -1100,6 +1119,8 @@ export class Raid {
       cond: this.cond.label, shots: this.stats.shots, hits: this.stats.hits, dmgDealt: Math.round(this.stats.dmgDealt), dmgTaken: Math.round(this.stats.dmgTaken),
       switches: this.stats.switches.slice(), killer: this.stats.killer, how: this.stats.how || null, seed: this.seed,
       dive: diveReport(this),
+      ...(this.card && { card: { id: this.card.id, lv: this.card.lv }, ...(this.card.n.pay && { payUp: this.card.n.pay }) }),
+      ...(this.stats.dug && { dug: this.stats.dug }),
       ...(this.relay && { relay: { id: this.relay.item.id, step: this.relay.step } }),
       ...(this.stations && { chiefs: this.stations.filter(s => s.chief.dead).map(s => s.boss) }),
       recordingId: this.signal?.phase === 'secured' ? this.signal.recording?.id ?? null : null,

@@ -380,7 +380,7 @@ function startParty(go, over) {
     if (modalOpen()) makeWay();                             // a question of the hub: under it no other copy would be noticed
     safe(() => resolvePending(), 'sync');
     if (barred() || !hasTurn() || G.profile !== p) return false;
-    if (!depart(p, { map: go.map, pays: go.payer === go.me })) return false;
+    if (!depart(p, { map: go.map, pays: go.payer === go.me, alone: false })) return false;
     holdRaid(p.inRaid.at);     // before other tabs hear of it
     save(p);
   }

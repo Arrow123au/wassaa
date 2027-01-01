@@ -10,6 +10,7 @@
 // into the tables below, or it is lost on the way (tests/copy.test.mjs finds one that newProfile() has).
 import { GRIDS, VERSION } from '../config.js';
 import { ITEMS } from '../data/items.js';
+import { PAGES } from '../data/pages.js';
 import { PARCELS } from '../data/relay.js';
 import { DIVE_BY_ID } from '../data/dives.js';
 import { MODULES } from '../data/hideout.js';
@@ -99,6 +100,7 @@ const PLAIN = {
   sets: dict((k) => has(setItems, k), (v, k) => (v === true ? true : each(setItems[k], 99)(v))),
   rumor: orNull(rec({ id: one(...Object.keys(ITEMS)), map: one(...Object.keys(MAPS)), lock: one(...Object.keys(LOCK_BY_ID)), until: N })),
   skills: dict((k) => has(SKILLS, k), num(0, 9999)), skillRound: some(num(0, 1e6), 3),
+  slips: rec({ laid: text(/^[\w-]{0,40}$/), read: each(PAGES.map((q) => q.n), PAGES.length), gifts: int(0, 4), ...all(N, 'used', 'dug', 'opened') }),
 };
 
 /** The cells of a grid: (it, x, y) → can it have its place there? Then it has it. */

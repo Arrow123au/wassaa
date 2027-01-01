@@ -2,7 +2,7 @@
 // broken bones, and ears that ring after a blast. present.js calls it; the recordings are described in docs/SOUNDS.md.
 import { on } from '../core/events.js';
 import { G } from '../core/state.js';
-import { Audio } from '../core/audio.js';
+import { Audio, cueInfo } from '../core/audio.js';
 
 const T = 32;
 const isPlayer = (a) => !!a && !!G.raid && a === G.raid.player;
@@ -60,6 +60,12 @@ export function initSoundscape() {
       if (lock && mine) { loop(lock, null); lock = ''; }
       if (phase === 'done') { if (way === 'force') play('lock_break', o); else play(way === 'key' ? 'switch' : 'key_turn', { ...o, vol: 0.6 }); }
     }
+  });
+  // the spade in the earth, and the lid it strikes at last
+  on('dig', ({ dig, phase }) => {
+    const o = at(dig.x, dig.y, { occluded: false });
+    if (phase === 'tick') { if (cueInfo('dig')) play('dig', o); else play('step', { ...o, surface: 'gravel', mode: 'sprint', vol: 1 }); }
+    else if (phase === 'done') play('lock_break', { ...o, vol: 0.5 });
   });
   on('rare', () => play('ui.rare', { delay: 0.15 }));
   on('raid_end', quiet);

@@ -419,7 +419,7 @@ export class Actor {
       if (!this.god) {
         const sure = d.tr === 'sure';
         w.d = Math.max(0, (w.d ?? WEAR_MAX) - shotWear(w) * (sure ? TRAITS.sure.wear : 1));
-        if (w.ld.n > 0 && !sure && raid.rng() < jamChance(w, ammo) * (1 + this.sk.load.jam)) {
+        if (w.ld.n > 0 && !sure && raid.rng() < jamChance(w, ammo) * (1 + this.sk.load.jam) * (this === raid.player ? raid.damp : 1)) {
           this.jams.add(w);
           emit('jam', { a: this, w });
         }

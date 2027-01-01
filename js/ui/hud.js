@@ -31,6 +31,7 @@ import { VAULT_BY_ID, vaultLabel } from '../data/vaults.js';
 import { vaultMark } from './mapui.js';
 import { surveyMarks } from '../game/survey.js';
 import { surveyPins, drawPins } from './surveypins.js';
+import { cardBrief, cardRows, crossSpots, digRows, inkCross } from './slipmarks.js';
 import { LOCK_BY_ID } from '../data/locks.js';
 import { allItems } from '../game/inventory.js';
 import { handoverHave, killsFor } from '../game/profile.js';
@@ -74,7 +75,7 @@ const PAD_TILES = 169, PAD_ROW = 83;             // px: width of the three tiles
 const FEED_ROWS = 92, RING_WORDS = 162;         // px: height of the kill feed in its band; from the middle of a countdown ring to the end of its words
 const CALLS_W = 207;                             // px: from the edge of the picture to the far side of the field of 合図 (js/ui/callui.js), and a little more
 const TOAST_MAX = 3, TOAST_LIFE = 2.8, FEED_MAX = 3, FEED_LIFE = 4.6;
-const VERB = { strike: '近接', collect: '集荷', deliver: '届ける', container: '調べる', corpse: '漁る', ground: '拾う', switch: '起動', door: '開ける', pay: '支払う', receive: '受信', cache: '開ける', help: '助ける' };
+const VERB = { strike: '近接', collect: '集荷', deliver: '届ける', container: '調べる', corpse: '漁る', ground: '拾う', switch: '起動', dig: '掘る', door: '開ける', pay: '支払う', receive: '受信', cache: '開ける', help: '助ける' };
 const STATUS_RANK = { open: 0, pending: 1, paid: 2, locked: 3, unknown: 4, closed: 5 };
 const GUIDE_ONE = 244;                           // px of the guide at the top in which every way out fits on one line, with its state
 
@@ -1482,7 +1483,7 @@ const LOCK_VERB = { key: '開錠', pick: '外す', force: 'こじ開け' };
 
 function updateButtons(raid, p) {
   const playing = raid.state === 'play' && !p.dead && !p.down;
-  const t = playing ? raid.interactTarget : null, work = playing ? raid.unlocking || raid.helping : null, help = !!t && t.type === 'help';
+  const t = playing ? raid.interactTarget : null, work = playing ? raid.unlocking || raid.digging || raid.helping : null, help = !!t && t.type === 'help';
   if ((t ? t.obj : null) !== iObj) lookAtTarget();
   napper = downs && playing && !t && !work ? asleepHere(raid) : null;
   if (downs) roomFor(help ? t.obj : napper, p);
@@ -1559,19 +1560,20 @@ function updateButtons(raid, p) {
 /* ------------------------------------------------------------------------------------------------
  * Work on a lock: ring, seconds, and with what (raid.unlocking); and on somebody who lies on the ground (raid.helping)
  * ---------------------------------------------------------------------------------------------- */
-const LOCK_SAY = { key: ['鍵で|開けている', ''], pick: ['工具で|錠を|外している', '物音がする'], force: ['こじ開けて|いる', '大きな音。敵が寄る'] };
+const LOCK_SAY = { key: ['鍵で|開けている', ''], pick: ['工具で|錠を|外している', '物音がする'], force: ['こじ開けて|いる', '大きな音。敵が寄る'], dig: ['土を|掘っている', '大きな音。敵が寄る'] };
 /** Whom I help up, or have just helped: it takes a moment until he stands, and the ring stays full until then. */
 const helping = (raid) => raid.helping || raid.party.find((a) => a.down && a.raised > 0);
 function updateLock(raid) {
-  const h = downs && raid.state === 'play' && !exOn ? helping(raid) : null, u = raid.state === 'play' && !exOn && !h ? raid.unlocking : null;
+  const h = downs && raid.state === 'play' && !exOn ? helping(raid) : null, u = raid.state === 'play' && !exOn && !h ? raid.unlocking || raid.digging : null;
   if (!(u || h) !== !lkOn) { lkOn = !!(u || h); show(E.lock, lkOn); root.classList.toggle('lk-on', lkOn); lkProg = lkSec = -1; if (h) msgT = 0; applyColTop(); }
   if (h) { helpRing(h); return; }
   if (!u) return;
-  if (u.way !== lkWay) {
-    lkWay = u.way;
-    const s = LOCK_SAY[u.way] || LOCK_SAY.pick;
+  const way = u.way || 'dig';
+  if (way !== lkWay) {
+    lkWay = way;
+    const s = LOCK_SAY[way] || LOCK_SAY.pick;
     E.lkWay.innerHTML = phrase(s[0]); E.lkSay.innerHTML = s[1] && phrase(s[1]);
-    E.lock.className = 'hud-lock ' + u.way;
+    E.lock.className = 'hud-lock ' + way;
   }
   // the ring shows the whole lock: work done on an earlier try is in it already
   const pr = Math.round(clamp(u.way === 'key' ? u.t / u.need : u.from + (1 - u.from) * u.t / u.need, 0, 1) * 100);
@@ -1610,7 +1612,7 @@ function updateCenter(raid, dt) {
       applyColTop();
     }
     if (x.ex !== exName) { exName = x.ex; E.exName.innerHTML = nameHTML(x.ex.name || ''); }
-    const total = RAID.extractTime || 7;
+    const total = raid.extractTime;
     const left = Math.max(0, total - x.t);
     const n = Math.ceil(left);
     if (n !== exN) { exN = n; setText(E.exN, num(n)); }
@@ -1766,6 +1768,7 @@ function showIntro(raid) {
     '<div class="hi-meta"><span>制限時間 <b class="num">' + esc(fmtTime(raid.timeLimit)) + '</b></span>' +
     '<span>天候 <b>' + esc(raid.cond.label || '') + '</b></span>' +
     '<span>視界 <b class="num">' + Math.round(((raid.view && raid.view.R) || raid.cond.visRange || 0) / TILE) + '</b>m</span></div>' +
+    cardBrief(raid.card) +
     (posts ? '<div class="hi-sec goal">頭目を4人倒し、中央潜水艇へ' : '<div class="hi-sec">脱出地点') + '</div><ul class="hi-list">' + rows + '</ul><div class="hi-more" hidden></div>' +
     '<div class="hi-foot">' + introFoot() + '</div><i class="hi-bar"></i>';
   E.intro.className = 'hud-intro';
@@ -2712,6 +2715,8 @@ function composeMap(raid) {
   }
   const keyAt = know.keys.map((q) => [q, clamp(q.x * k, 10, cw - 10), clamp(q.y * k, 10, ch - 10)]);
   for (const [, x, y] of keyAt) keepClear(x, y, 9, 9);
+  const crosses = crossSpots(raid, k, cw, ch);
+  for (const { x, y } of crosses) keepClear(x, y, 10, 10);
   // Marks first, then the names around them: switches, extracts, the radio or its box, the crate, and the scale bar at the lower edge where it is free of them
   const sb = 30 * s;
   const list = exInfo || [], sd = raid.supplyDrop, radio = signalTarget(raid.signal);
@@ -2761,6 +2766,7 @@ function composeMap(raid) {
   for (const pin of pins) drawDiveOnMap(c, raid, pin, k, cw, ch, know.keys.some((q) => q.x === pin.box.x && q.y === pin.box.y));
   drawPins(c, surveyed);
   for (const [q, x, y] of keyAt) keyMark(c, q, x, y);
+  for (const q of crosses) inkCross(c, q);
   drawSignalOnMap(c, raid, k, cw, ch);
   mapCompose = false;
   E.mIn.disabled = mapView.most; E.mOut.disabled = mapView.whole;
@@ -2797,6 +2803,7 @@ function mapSignature(raid) {
   for (const e of exInfo || []) sig += e.status + e.label + '|';
   for (const sw of raid.switches || []) sig += sw.on ? '1' : '0';
   if (raid.supplyDrop) sig += '|' + supplyState(raid.supplyDrop);
+  for (const d of raid.digs) sig += d.box ? 'D' : 'd';
   if (mates) sig += Calls.sig;
   if (chart && chart.lost.length) sig += chart.lost.indexOf(raid.map.zoneAt(Math.floor(raid.player.x / TILE), Math.floor(raid.player.y / TILE))?.name);   // he walks into an area that has no name
   return sig + (gEx ? gEx.id : '') + know.sig + '/' + raid.map.version;
@@ -2840,6 +2847,7 @@ function updateMapList(raid) {
   if (h !== E.mList._h) { E.mList._h = h; E.mList.innerHTML = h; }
   const metres = (d) => '<span class="ml-d num">' + Math.max(1, Math.round(d / TILE)) + 'm</span>';
   h = '';
+  h += digRows(raid, metres) + cardRows(raid.card);
   if (raid.relay) {
     const { step, item } = raid.relay;
     const line = step === 2 ? '受取票を持って脱出' : step ? item.to + (item.disposal ? 'の|処分箱に入れる' : 'に|荷を届ける') : item.from + 'で|荷を受け取る';

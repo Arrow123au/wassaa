@@ -513,6 +513,12 @@ function pry(x, y, phase, way) {
   if (way === 'force') puffs(ground, P_GPUFF, 1, T_STEP, x, y + 8, 4, PI * 0.5, 0.8, 10, 26, 2, 3, 10, 14, 0.3, 0.5, 0.14, 0.2, 4);
 }
 
+/** The spade: earth flies to one side, and when the chest is up a good cloud of it. */
+function dig(x, y, done) {
+  if (!fin(x) || !fin(y)) return;
+  puffs(ground, P_GPUFF, cnt(done ? 9 : 4, 1), T_DIRT, x, y, done ? 12 : 6, -PI * 0.5, done ? PI : 1.1, 26, done ? 90 : 70, 2.4, 4, 14, 26, 0.4, 0.8, 0.3, 0.5, 4);
+}
+
 // Drops of the bleeding: who bled where last, by actor id.
 const TR_X = new Float32Array(256), TR_Y = new Float32Array(256), TR_D = new Float32Array(256);
 const TR_GAP = [0, 34, 21, 11];
@@ -1852,6 +1858,7 @@ export const FX = {
   burn,
   /** Work at a lock: (x, y, phase, way) of the event 'unlock'. */
   pry,
+  dig,
   /** Once per frame with the raid: sparks and smoke of what burns, blood trails of the wounded. */
   world,
   /** Fading bright streak, tail (x0,y0) → head (x1,y1). Call once per bullet per frame with its previous and

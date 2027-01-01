@@ -1,0 +1,67 @@
+// Where 霧札, 宝の地図, 封じ箱 and the sheets of the 日誌 lie: once the boxes of the map are packed, each has a small chance of one thing more. One
+// generator of its own (rows by tile), so that nothing else of the raid moves; with others everybody packs the same. Who is alone finds sheets he has not
+// read yet three times out of four.
+import { makeRng, rowOf } from '../core/util.js';
+import { ITEMS } from '../data/items.js';
+import { CONTAINERS } from '../data/loot.js';
+import { autoPlace } from '../game/inventory.js';
+import { newItem } from '../game/itemutil.js';
+
+const SALT = 0x19d6b0a5;
+/** Chance that a box of yellow ground that suits it holds one */
+export const SLIP_RATE = { page: .05, card: .024, chart: .017, casket: .017 };
+/** How well a kind of box suits it. None: never */
+const SUITS = {
+  page: { file: 1.6, safe: 1.2, locker: 1, body: .8, crate: .5, tool: .3, med: .3 },
+  card: { body: 1.4, locker: 1.3, safe: 1.3, file: .8, crate: .6 },
+  chart: { file: 1.4, safe: 1.4, body: 1.3, locker: 1, crate: .5 },
+  casket: { safe: 1.8, crate: 1, locker: 1, tool: .8, med: .8, weapon: .7 },
+};
+const KINDS = Object.keys(SUITS);
+/** Weight of the ranks 1–5: green, yellow, red ground, behind a lock. A sheet does not care where it lies. */
+const RANKS = [[46, 32, 16, 5.4, .6], [34, 34, 21, 9.4, 1.6], [20, 31, 29, 16.5, 3.5], [10, 26, 33, 24, 7]];
+const SHEETS = [36, 30, 17, 12, 5];
+const GROUND = [0, .6, 1, 1.5];        // by tier
+const LOCKED = 1.8;
+/** Kinds of caskets that lie in such a box, when not any kind does */
+const OWN = { med: ['med', 'supply'], weapon: ['arms'], tool: ['work', 'curio'] };
+
+const lists = {};
+/** Definitions of a kind by rank 1–5 */
+function ranked(kind) {
+  if (!lists[kind]) { const l = lists[kind] = [[], [], [], [], []]; for (const d of Object.values(ITEMS)) if ((kind === 'casket' ? d.casket : d.slip === kind) && d.rarity < 6) l[d.rarity - 1].push(d); }
+  return lists[kind];
+}
+
+function draw(raid, kind, c, R) {
+  const w = kind === 'page' ? SHEETS : RANKS[c.lock ? 3 : Math.min(3, Math.max(1, c.tier)) - 1];
+  let l = ranked(kind)[R.weighted(w.map((v, i) => [i, v]))];
+  if (kind === 'casket' && OWN[c.kind]) { const own = l.filter((d) => OWN[c.kind].includes(d.casket.in)); if (own.length) l = own; }
+  if (kind === 'chart') {      // mostly of this coast, else of another; the atoll keeps its own to itself
+    const here = R.chance(.6), id = raid.map.id, some = l.filter((d) => (here || id === 'atoll' ? d.chart.map === id : d.chart.map !== id && d.chart.map !== 'atoll'));
+    if (some.length) l = some;
+  }
+  if (kind === 'page' && !raid.shared && raid.profile?.slips && R.chance(.75)) {
+    const fresh = l.filter((d) => !raid.profile.slips.read.includes(d.page));
+    if (fresh.length) l = fresh;
+  }
+  return l.length ? R.pick(l).id : null;
+}
+
+export function leaveSlips(raid, seed) {
+  if (raid.trial) return;
+  const R = makeRng(seed ^ SALT), boxes = raid.containers.filter((c) => CONTAINERS[c.kind]);
+  const odds = (kind, c) => SLIP_RATE[kind] * (SUITS[kind][c.kind] || 0) * (GROUND[c.tier] || 1) * (c.lock ? LOCKED : 1);
+  // what the tables of the boxes have packed already counts: there are never twice as many because both do it
+  const was = Object.fromEntries(KINDS.map((k) => [k, 0]));
+  for (const c of boxes) for (const { it } of c.grid.items) { const d = ITEMS[it.id], k = d?.casket ? 'casket' : d?.slip; if (k in was) was[k]++; }
+  const left = Object.fromEntries(KINDS.map((k) => [k, Math.max(0, 1 - was[k] / boxes.reduce((s, c) => s + odds(k, c), 1e-9))]));
+  for (const c of boxes) for (const kind of KINDS) {
+    if (R() >= odds(kind, c) * left[kind]) continue;
+    const own = rowOf(seed ^ SALT ^ KINDS.indexOf(kind), c.tx + c.ty * raid.map.w), id = draw(raid, kind, c, own), it = id && newItem(id);
+    if (!it || !autoPlace(c.grid, it)) continue;
+    const l = c.grid.items;
+    l.splice(own.int(0, l.length - 1), 0, l.pop());      // the order of the list is the order in which things come to light
+    c.orig.add(it.u); c.total = l.length; c.searched = false;
+  }
+}

@@ -6,6 +6,7 @@ import { mapById } from '../data/maps.js';
 import { beginRaid, emptyLoadout } from './profile.js';
 import { moduleLevel } from './hideout.js';
 import { ATOLL, passage, takePass } from './atoll.js';
+import { cardsGo, laidCard, layCard, takeOut } from './slips.js';
 import { Raid } from '../raid/raid.js';
 
 const WEATHER_KEYS = ['light', 'heavy', 'rain', 'night'];
@@ -32,21 +33,26 @@ export function nextRaidSeed(p, mapId) {
 /**
  * The raid that comes next on `mapId`, in the words of `new Raid`: { mapDef, seed, near, fog? }. near: the first two may begin
  * beside an exit; fog: the very first is in thin fog, the weather one sees most in (night on a phone is nothing to start with).
+ * card: the 霧札 he has laid, { id, lv }. It counts for whoever goes alone (partyRaid in js/net/coraid.js knows of none).
  */
 export function nextRaid(p, mapId) {
   const mapDef = mapById(mapId || p?.flags?.map || 'port', p?.level ?? 1).id;
-  return { mapDef, seed: nextRaidSeed(p, mapDef), near: (p?.stats?.raids | 0) < 2, ...(p?.flags?.tutorial && { fog: 'light' }) };
+  const card = cardsGo(p, mapDef) ? laidCard(p) : null;
+  return { mapDef, seed: nextRaidSeed(p, mapDef), near: (p?.stats?.raids | 0) < 2, ...(p?.flags?.tutorial && { fog: 'light' }), ...(card && { card: { id: card.c.id, lv: card.lv } }) };
 }
 
 /**
  * Leave for that raid: to `map`, else where the deploy screen goes. It is looked up first: beginRaid() counts the departure, and after that the next
- * one is another. pays: it is his card that opens the atoll. null: he has none, or is out there already
+ * one is another. pays: it is his card that opens the atoll. alone: nobody comes along, and the 霧札 on the table goes with him. null: he has none, or is out there already
  */
-export function depart(p, { map, pays = true } = {}) {
+export function depart(p, { map, pays = true, alone = true } = {}) {
   const next = nextRaid(p, map), crossing = next.mapDef === ATOLL;
   if (crossing && (p.inRaid || (pays && !passage(p)))) return null;
   const card = crossing && pays ? takePass(p) : null;   // out of his bags before the copy of the kit is made: no reload doubles it
+  const slip = alone && next.card ? takeOut(p, p.slips.laid) : null;      // like the pass: out of his bags before the kit is copied
+  if (!alone) delete next.card;
   beginRaid(p);
+  if (slip) { p.inRaid.slip = slip; layCard(p, null); }
   if (crossing) p.inRaid.map = ATOLL;                   // it is live for longer on his other device (save.js)
   if (card) p.inRaid.card = card;                       // his until the crossing stands: whatever ends this raid before gives it back (profile.js)
   return next;
@@ -79,7 +85,7 @@ function placeName(map, tx, ty) {
 export function commsIntel(p, mapId) {
   const next = nextRaid(p, mapId), m = mapById(next.mapDef, p?.level ?? 1), { seed } = next;
   const commsLv = moduleLevel(p, 'comms');
-  const key = [seed, m.id, p?.level ?? 1, next.near ? 1 : 0, next.fog || ''].join(':');
+  const key = [seed, m.id, p?.level ?? 1, next.near ? 1 : 0, next.fog || '', next.card ? next.card.id + next.card.lv : ''].join(':');
   let raw = seen.get(key);
   if (!raw) {
     const simProf = { level: p?.level ?? 1, flags: { tutorial: !!p?.flags?.tutorial, recordings: [] }, hideout: { bench: 0, store: 0, net: 0, med: 0, safe: 0, comms: 0, tray: [] } };

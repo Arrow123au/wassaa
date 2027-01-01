@@ -27,6 +27,7 @@ import { TAU } from '../core/util.js';
 import { ITEMS } from '../data/items.js';
 import { RARE, drawGun, FALLEN, fallen, medPack } from './folk.js';
 import { drawThrowable } from './thrown.js';
+import { paintChest } from './dig.js';
 import { alphaSprite, calm, fillCirc, hashInt, mix, mul, rgba, rr, strHash } from './soft.js';
 import { paintRefinery } from './refinery.js';
 import { paintAtoll, paintAtollGround, ownedTiles as ownedAtollTiles } from './atoll.js';
@@ -1482,7 +1483,7 @@ const KIND_MAP = {
   K: 'crate', crate: 'crate', box: 'crate', W: 'weapon', weapon: 'weapon', weaponcase: 'weapon', weapon_case: 'weapon', gun: 'weapon',
   M: 'med', med: 'med', medical: 'med', medcab: 'med', F: 'file', file: 'file', files: 'file', filing: 'file', cabinet: 'file',
   X: 'tool', tool: 'tool', tools: 'tool', toolbox: 'tool', S: 'safe', safe: 'safe', L: 'locker', locker: 'locker',
-  B: 'body', body: 'body', corpse: 'body', supply: 'supply',
+  B: 'body', body: 'body', corpse: 'body', supply: 'supply', chest: 'chest',
 };
 const _kindCache = new Map();
 function kindOf(k) {
@@ -1501,7 +1502,7 @@ function kindOf(k) {
 const KB = {
   crate: [-13, -13, 26, 26], weapon: [-16, -8, 32, 16], med: [-13, -10, 26, 20], file: [-10, -11, 20, 22],
   tool: [-11, -7, 22, 14], safe: [-12, -12, 24, 24], locker: [-15, -8, 30, 16], body: [-19, -13, 38, 26],
-  supply: [-16, -13, 32, 26], supplyOpen: [-16, -23, 32, 36],
+  supply: [-16, -13, 32, 26], supplyOpen: [-16, -23, 32, 36], chest: [-16, -12, 32, 24],
 };
 
 function boxShadow(g, b) { g.fillStyle = 'rgba(0,0,0,0.36)'; g.fillRect(b[0] + 2.5, b[1] + 3.5, b[2], b[3]); }
@@ -1832,6 +1833,7 @@ export function drawContainer(ctx, c, t, hi) {
       case 'safe': cSafe(ctx, st, loot, sd); break;
       case 'locker': cLocker(ctx, st, loot, sd); break;
       case 'body': cBody(ctx, st, loot, sd); break;
+      case 'chest': paintChest(ctx, st, loot); break;
       case 'supply': cSupply(ctx, st, loot, !!c.burning, t); break;
       default: cCrate(ctx, st, loot, sd);
     }

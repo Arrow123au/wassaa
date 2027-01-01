@@ -79,6 +79,7 @@ for (const name of Object.keys(SAVES)) test(name + ': nothing is lost or reset, 
     trust: {}, shop: { round: 0, sold: {}, lv: {} }, body: null, returns: [], sets: {}, rumor: null,
     'flags.relay': { id: null, done: [] },   // No route is booked or completed on an old save.
     skills: seedSkills(p), skillRound: [0, 0, 0],   // 腕前: what the career so far has taught
+    slips: { laid: '', read: [], gifts: 0, used: 0, dug: 0, opened: 0 },   // FOGLINE 2.0: no 霧札 on the table, no sheet of the 日誌 read
   });
   assert.ok(p.skills.search > 0 && p.skills.search <= 330);
   // the fixtures are worth something as a test only while the player's settings differ from the defaults
