@@ -4,7 +4,7 @@ import { G } from '../core/state.js';
 import { fmt } from '../core/util.js';
 import { MAPS } from '../data/maps.js';
 import { DIVES, DIVE_BY_ID } from '../data/dives.js';
-import { activeDive, diveState, pinDive, recoveredAt } from '../game/dive.js';
+import { DIVE_EVERY, activeDive, diveState, pinDive, recoveredAt } from '../game/dive.js';
 import { inDex } from '../game/dex.js';
 import { def } from '../game/itemutil.js';
 import { itemCard, kindName, rarityTag } from './itemui.js';
@@ -79,8 +79,8 @@ function afterword(p, map, n) {
 
 function card(p, f) {
   const s = diveState(p, f.id), d = def(f.id);
-  const status = s.done ? '回収済み' : s.pinned ? '調査中' : s.need ? 'あと' + s.need + '件' : s.final ? '場所判明' : s.n ? s.n + '/3' : '';
-  return '<button type="button" data-act="file" data-id="' + f.id + '" class="dv-case' + (s.done ? ' done' : s.pinned ? ' on' : s.need ? ' locked' : '') + (f.need === 4 ? ' prime' : '') + '">' +
+  const status = s.done ? '回収済み' : s.pinned ? '調査中' : s.need ? 'あと' + s.need + '件' : s.wait ? '潮待ち' : s.final ? '場所判明' : s.n ? s.n + '/3' : '';
+  return '<button type="button" data-act="file" data-id="' + f.id + '" class="dv-case' + (s.done ? ' done' : s.pinned ? ' on' : s.need || s.wait ? ' locked' : '') + (f.need === 4 ? ' prime' : '') + '">' +
     '<span class="dv-index num">' + serial(f.number) + '</span>' + (status ? '<span class="dv-badge">' + ph(status) + '</span>' : '') +
     pic(f.id, s.done, 100) + '<b>' + ph(f.title) + '</b><small>' + ph(shortKind(d)) + '</small></button>';
 }
@@ -119,9 +119,10 @@ function dossier(p, s) {
   const gated = (MAPS[f.map].minLevel || 1) > p.level;
   const next = done ? '<div class="dv-target done"><span>' + svg('check') + ph('調査完了・' + f.title) + '</span><p>' + tx(d.desc) + '</p>' +
       '<button type="button" data-act="inspect" class="btn">' + ph('品の詳細') + svg('chevron') + '</button></div>'
-    : !can ? '<div class="dv-target"><span>' + svg('lock') + ph('手がかりが必要') + '</span>' +
-      '<h4>' + ph(gated ? 'Lv ' + MAPS[f.map].minLevel + ' で解放' : COAST[f.map] + 'であと' + s.need + '件') + '</h4>' +
+    : !can ? '<div class="dv-target"><span>' + svg('lock') + ph(s.wait ? '潮待ち' : '手がかりが必要') + '</span>' +
+      '<h4>' + ph(s.wait ? 'あと' + s.wait + '回の|出撃で分かる' : gated ? 'Lv ' + MAPS[f.map].minLevel + ' で解放' : COAST[f.map] + 'であと' + s.need + '件') + '</h4>' +
       '<p>' + tx(gated ? 'この地区に出撃できるようになると、調査を進められる。'
+        : s.wait ? '記録は三つそろった。品のある箱が分かるのは、出撃' + DIVE_EVERY + '回に一度だけ。待つあいだは、ほかの調査の記録を集められる。'
         : 'この地区の調査を' + f.need + '件終えると、後日談とともに最初の箱の場所が分かる。調査の外で見つけた品も数に入る。') + '</p>' +
       '<button type="button" class="btn" data-act="files" data-id="' + f.id + '">' + ph('ほかの調査を見る') + svg('chevron') + '</button></div>'
     : '<div class="dv-target"><span>' + svg('pin') + ph((s.shortcut ? '噂・' : '次の目標・') + part(s)) + '</span>' +
@@ -135,7 +136,7 @@ function dossier(p, s) {
     '<span>' + ph(MAPS[f.map].name) + ' <b class="num">' + serial(f.number) + '</b></span></header>' +
     '<div class="dv-pair">' + cover + next + '</div>' +
     '<section class="dv-notes"><h4>' + svg('book') + ph('集めた記録') + count(n, 3) + '</h4><ol>' + pages + '</ol></section>' +
-    (done ? afterword(p, f.map, recoveredAt(p, f.map)) : '<p class="dv-help">' + tx('三つの記録をそろえると、幻の品の場所が分かる。記録に荷物の空きは要らない。調査を休んでも、持ち帰った記録は残る。') + '</p>') + '</div>';
+    (done ? afterword(p, f.map, recoveredAt(p, f.map)) : '<p class="dv-help">' + tx('三つの記録をそろえると、幻の品の場所が分かる。箱が分かるのは、出撃' + DIVE_EVERY + '回に一度だけ。記録に荷物の空きは要らない。調査を休んでも、持ち帰った記録は残る。') + '</p>') + '</div>';
 }
 
 export function diveHTML(p) {

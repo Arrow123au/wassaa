@@ -44,8 +44,8 @@ async function play(width, height) {
         import('./js/game/dive.js'), import('./js/ui/news.js'),
       ]);
       const f = window.__fog, p = f.G.profile;
-      p.xp = xp; p.level = 3; p.stats.raids = 5; p.flags.news = NEWS.id;
-      p.flags.tutorial = p.settings.fullscreen = p.settings.tips = false;
+      p.xp = xp; p.level = 3; p.stats.raids = 25; p.flags.news = NEWS.id;
+      p.flags.tutorial = p.settings.fullscreen = p.settings.tips = false; p.settings.lootList = true;
       p.flags.map = 'refinery'; p.flags.trackSignal = false;
       if (!pinDive(p, 'x_t_scale')) throw Error('cannot pin');
       p.flags.dive.pages.x_t_scale = 3;
@@ -123,7 +123,7 @@ async function play(width, height) {
     const kept = await page.evaluate(async () => {
       const [{ ownedItems }, { inDex }] = await Promise.all([import('./js/game/profile.js'), import('./js/game/dex.js')]);
       const p = window.__fog.G.profile;
-      return [inDex(p, 'x_t_scale'), !!p.flags.dive, ...['x_t_hush', 'x_t_fork', 'x_t_scale'].map((id) => ownedItems(p).filter((it) => it.id === id).length)];
+      return [inDex(p, 'x_t_scale'), !!p.flags.dive?.id, ...['x_t_hush', 'x_t_fork', 'x_t_scale'].map((id) => ownedItems(p).filter((it) => it.id === id).length)];
     });
     assert.deepEqual(kept, [true, false, 1, 1, 1]); assert.deepEqual(errors, []);
     console.log('PASS ' + tag + ' • offer, pickup, retained armor, investigation, reload');

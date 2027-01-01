@@ -77,8 +77,8 @@ async function play(width, height, id) {
         import('./js/game/itemutil.js'), import('./js/game/inventory.js'), import('./js/ui/news.js'),
       ]);
       const f = window.__fog, p = f.G.profile;
-      p.level = level; p.xp = xp; p.stats.raids = 5; p.flags.tutorial = false;
-      p.settings.fullscreen = false; p.settings.tips = false;
+      p.level = level; p.xp = xp; p.stats.raids = 25; p.flags.tutorial = false;
+      p.settings.fullscreen = false; p.settings.tips = false; p.settings.lootList = true;
       p.flags.news = NEWS.id; p.flags.trackSignal = true;
       p.loadout.backpack = newItem('bp_t_round');
       if (!autoPlace(p.loadout.backpack.g, newItem('kit_t_reedkey'))) throw new Error('tool did not fit');
@@ -246,7 +246,7 @@ async function play(width, height, id) {
     const saved = await page.evaluate(async (id) => {
       const [{ ownedItems }, { inDex }] = await Promise.all([import('./js/game/profile.js'), import('./js/game/dex.js')]);
       const p = window.__fog.G.profile;
-      return [inDex(p, id), !!p.flags.dive, ownedItems(p).filter((it) => it.id === id).length, p.stats.unlocked];
+      return [inDex(p, id), !!p.flags.dive?.id, ownedItems(p).filter((it) => it.id === id).length, p.stats.unlocked];
     }, id);
     assert.deepEqual(saved, [true, false, 1, 4]);
     assert.deepEqual(errors, []);

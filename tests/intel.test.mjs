@@ -218,7 +218,7 @@ test('出撃 and 隠れ家 say what the level of the 通信室 gives, and nothin
 
 test('a cape investigation keeps the forecast, receiver, supply drop and exits promised before pinning', () => {
   for (const trackSignal of [true, false]) for (const n of [0, 1, 2, 3]) {
-    const p = player(8501 + n, { map: 'cape', level: MAPS.cape.minLevel, raids: 8, comms: 3 });
+    const p = player(8501 + n, { map: 'cape', level: MAPS.cape.minLevel, raids: 28, comms: 3 });
     const f = commsIntel(p);
     assert.ok(pinDive(p, 'x_t_puffin'));
     p.flags.dive.pages.x_t_puffin = n;

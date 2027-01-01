@@ -36,7 +36,7 @@ async function visit(map, seed, width, height, kana) {
     await page.evaluate(async ({ map, xp }) => {
       const { G, App } = window.__fog, p = G.profile;
       p.flags.tutorial = false; p.flags.news = (await import('./js/ui/news.js')).NEWS.id;
-      p.settings.fullscreen = p.settings.tips = false; p.stats.raids = 9; p.level = 10; p.xp = xp;
+      p.settings.fullscreen = p.settings.tips = false; p.settings.lootList = true; p.stats.raids = 9; p.level = 10; p.xp = xp;
       p.loadout.backpack = (await import('./js/game/itemutil.js')).newItem('bp_t_round');
       App.applySettings(); App.show('hub', 'deploy');
     }, { map, xp: XP.levels[9] });

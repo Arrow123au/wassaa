@@ -1040,11 +1040,11 @@ Module fields: net `rolls, cap, table`; med `hpBonus, healMul, bleedMul`; store 
 Level 1 of every module costs 10–40k CR (2–3 ordinary raids); the full set is 1,708,000 CR plus the items (通信室 included, §15.1).
 
 The original 11 recipes (bench level, inputs + fee → output; the broker pays ×0.4 of the value, the trader of the trade ×0.5): 1 `r_a9` ボルト+銅線+200 → 9mm FMJ×30;
-1 `r_bandage` テープ+300 → 包帯×2; 2 `r_a556` ボルト×2+銅線+300 → 5.56 FMJ×30; 2 `r_buck` ボルト+テープ+100 →
-バックショット×20; 2 `r_hemostat` 包帯+テープ+300 → 圧迫止血帯; 2 `r_medkit` 包帯×2+テープ+1,000 → 救急キット;
+1 `r_bandage` テープ+370 → 包帯×2; 2 `r_a556` ボルト×2+銅線+300 → 5.56 FMJ×30; 2 `r_buck` ボルト+テープ+100 →
+バックショット×20; 2 `r_hemostat` 包帯+テープ+370 → 圧迫止血帯; 2 `r_medkit` 包帯×2+テープ+1,050 → 救急キット;
 3 `r_a762` ボルト×2+燃料缶+200 → 7.62 FMJ×30; 3 `r_a556ap` 銅線×2+ボルト+600 → 5.56 AP×20;
-3 `r_a762ap` バルブ×2+銅線×2+850 → 7.62 AP×15; 3 `r_surgkit` 救急キット+テープ×2+2,900 → 外科キット;
-3 `r_antidote` 救急キット+防毒フィルター×2+1,400 → 対霧吸入器.
+3 `r_a762ap` バルブ×2+銅線×2+850 → 7.62 AP×15; 3 `r_surgkit` 救急キット+テープ×2+4,000 → 外科キット;
+3 `r_antidote` 救急キット+防毒フィルター×2+1,450 → 対霧吸入器.
 
 **Functions** (`js/game/hideout.js`; all results `{ ok, code, msg }` with a Japanese `msg`):
 - `defaultHideout()`, `ensureHideout(p)`, `moduleLevel(p, id)`, `levelData(id, lv)`.

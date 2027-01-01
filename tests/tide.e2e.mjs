@@ -59,9 +59,9 @@ async function exercise(width, height, id, lock, kana) {
         import('./js/game/itemutil.js'), import('./js/game/inventory.js'), import('./js/ui/news.js'),
       ]);
       const f = window.__fog, p = f.G.profile;
-      p.level = level; p.xp = xp; p.stats.raids = 5;
+      p.level = level; p.xp = xp; p.stats.raids = 25;
       p.flags.tutorial = false; p.flags.news = NEWS.id;
-      p.settings.fullscreen = false; p.settings.tips = false;
+      p.settings.fullscreen = false; p.settings.tips = false; p.settings.lootList = true;
       p.loadout.backpack = newItem('bp_t_round');
       if (!autoPlace(p.loadout.backpack.g, newItem('kit_t_reedkey'))) throw new Error('tool did not fit');
       p.rumor = { id, map, lock, until: 99 };

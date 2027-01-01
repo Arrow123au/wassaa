@@ -80,7 +80,7 @@ async function play(width, height) {
       p.hideout.tray = ['v_battery', 'j_tape', 'v_lighter', 'j_wires'].map((d) => newItem(d));
       for (const d of ['g_t_hard_spring', cup]) if (giveItems(p.stash, d)) throw new Error('did not fit');
       dexNote(p, [p.stash]);
-      p.settings.fullscreen = p.settings.tips = false;
+      p.settings.fullscreen = p.settings.tips = false; p.settings.lootList = true;
       f.G.dev = false; f.App.applySettings(); f.App.show('hub', 'deploy');
       await document.fonts.ready;
       return p.hideout.tray.map((it) => it.u);
@@ -135,7 +135,7 @@ async function play(width, height) {
     await press(choice(spare));
     await press('.sv [data-act="swap"]');
     await page.waitForSelector(set + '.found .cs-p.have[data-id="' + basket + '"]');
-    const end = [15000 - cost - more - 800, ['v_battery'], 0, true, 1, 1];
+    const end = [15000 - cost - more - 880, ['v_battery'], 0, true, 1, 1];
     assert.deepEqual(await account(), end);
     await page.reload(); await hub();
     assert.deepEqual(await account(), end);

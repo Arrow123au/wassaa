@@ -6,6 +6,14 @@ import { MAPS } from '../data/maps.js';
 import { inDex } from './dex.js';
 import { shopRound } from './shop.js';
 
+/**
+ * The last box of a file holds a 幻 for certain. So its place becomes known once in so many raids, counted from the last one that was fetched this
+ * way (from the first raid at the beginning): as often as the boxes of red ground give one (js/data/finds.js). Notes can be copied all the time.
+ */
+export const DIVE_EVERY = 20;
+const raids = (p) => p.stats?.raids | 0;
+const lastOf = (p) => { const n = p.flags?.dive?.last; return Number.isInteger(n) && n > 0 && n <= raids(p) ? n : 0; };
+
 const file = (id) => typeof id === 'string' && Object.hasOwn(DIVE_BY_ID, id) ? DIVE_BY_ID[id] : null;
 const ready = (p, f) => (p.level || 1) >= (MAPS[f.map].minLevel || 1);
 const count = (p, f) => {
@@ -24,9 +32,10 @@ export function diveState(p, id) {
   const available = !done && ready(p, f), r = p.rumor;
   const shortcut = !!(available && r?.id === id && r.map === f.map && r.until > shopRound(p) && LOCK_BY_ID[r.lock]?.map === f.map);
   const need = done || shortcut || !f.need ? 0 : Math.max(0, f.need - recoveredAt(p, f.map));
-  const can = available && !need;
+  const wait = available && !need && !shortcut && n === f.notes.length ? Math.max(0, lastOf(p) + DIVE_EVERY - raids(p)) : 0;
+  const can = available && !need && !wait;
   const site = can ? LOCK_BY_ID[shortcut ? r.lock : f.locks[n]] : null;
-  return { f, id, map: f.map, n, done, can, shortcut, need, site, final: !done && (shortcut || n === f.notes.length), pinned: can && id === p.flags?.dive?.id };
+  return { f, id, map: f.map, n, done, can, shortcut, need, wait, site, final: !done && (shortcut || n === f.notes.length), pinned: can && id === p.flags?.dive?.id };
 }
 
 export function activeDive(p) {
@@ -37,13 +46,14 @@ export function activeDive(p) {
 /** Old saves stay sparse. Only known ids, bounded progress, and a usable pin can survive a load. */
 export function mendDive(p) {
   if (!p?.flags || !Object.hasOwn(p.flags, 'dive')) return;
-  const active = activeDive(p);
+  const active = activeDive(p), last = lastOf(p);
   const pages = {};
   for (const f of DIVES) {
     const n = count(p, f);
     if (n && !inDex(p, f.id)) pages[f.id] = n;
   }
-  if (active || Object.keys(pages).length) p.flags.dive = { id: active?.id || null, pages };
+  const late = last + DIVE_EVERY > raids(p) && last > 0;
+  if (active || Object.keys(pages).length || late) p.flags.dive = { id: active?.id || null, pages, ...(late ? { last } : {}) };
   else delete p.flags.dive;
 }
 
@@ -67,8 +77,11 @@ export function settleDive(p, result, before) {
   const { dive: report, state } = result;
   let outcome = null;
   if (before && before.map === result.map) {
-    const { id, n, final, site } = before;
-    if (inDex(p, id)) outcome = { id, phase: 'found' };
+    const { id, n, final, site, shortcut } = before;
+    if (inDex(p, id)) {
+      outcome = { id, phase: 'found' };
+      if (final && !shortcut) p.flags.dive.last = raids(p);
+    }
     else if (report?.id === id && report.lock === site.id && report.n === n && !final && report.copied === true) {
       if (state === 'extracted') {
         p.flags.dive.pages[id] = n + 1;

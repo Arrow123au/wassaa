@@ -87,7 +87,7 @@ const FLAGS = {
   relay: rec({ id: orNull(one(...parcelIds)), done: each(parcelIds, parcelIds.length) }),
   ...all(yes, 'tutorial', 'trackSignal', 'ins', 'insTold'), ...all(N, 'demand', 'outs'), freeKitAt: int(-1, 1e9), shop: int(0, 0x7fffffff), map: one(...Object.keys(DESTINATIONS)),
   recordings: each(RECORDINGS.map((r) => r.id), 100), track: jobId, callsign: (v) => (typeof v === 'string' ? cleanName(v) : undefined), news: text(/^[\w.-]{1,16}$/),
-  tips: dict((k) => /^\w{1,16}$/.test(k), (v) => (v ? 1 : undefined), 200), dive: rec({ id: orNull(one(...Object.keys(DIVE_BY_ID))), pages: dict((k) => has(DIVE_BY_ID, k), int(0, 99)) }),
+  tips: dict((k) => /^\w{1,16}$/.test(k), (v) => (v ? 1 : undefined), 200), dive: rec({ id: orNull(one(...Object.keys(DIVE_BY_ID))), pages: dict((k) => has(DIVE_BY_ID, k), int(0, 99)), last: int(0, 1e7) }),
 };
 const STATS = {
   ...all(N, 'raids', 'survived', 'kia', 'mia', 'streak', 'bestStreak', 'unlocked', 'heads'), ...all(num(0, 1e9), 'far', 'time'), ...all(int(0, 1e12), 'bestHaul', 'totalEarned'),
