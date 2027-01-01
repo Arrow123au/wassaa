@@ -16,7 +16,6 @@ import { DENT, POWER, REACH } from '../raid/melee.js';
 import { emit, on } from '../core/events.js';
 import { angleDiff, clamp, dist2, fmt } from '../core/util.js';
 import { ITEMS } from '../data/items.js';
-import { TRAITS } from '../data/traits.js';
 import { gunDef } from '../game/gun.js';
 import { def } from '../game/itemutil.js';
 import { canMark, mark } from '../raid/atoll.js';
@@ -27,7 +26,7 @@ import { deathStock, matchStock } from '../raid/remains.js';
 import { showSignal, tuneIn } from '../raid/signal.js';
 import { callOn, land, lift } from '../raid/supply.js';
 import { carriedThrows, nearing, overdue, showThrow, throwRange } from '../raid/throw.js';
-import { leave } from '../raid/traits.js';
+import { leave, topMul } from '../raid/traits.js';
 import { throwNumber, throwOf } from './catalog.js';
 import { EXITS, FOES, SEATS } from './codec.js';
 import { TOP } from './link.js';
@@ -135,7 +134,7 @@ export function hardest(d) {
   let n = MOST.get(d.id);
   if (n === undefined) {
     const round = Math.max(0, ...ROUNDS.filter((a) => a.caliber === d.caliber).map((a) => (a.dmg || 0) * (a.pellets || 1)));
-    MOST.set(d.id, n = round * (def(d.id).dmgMul || 1) * LIFT * COMBAT.mul.head * Math.max(1, (['ambush', 'near', 'far', 'last'].includes(d.tr) && TRAITS[d.tr].k) || 1) + 0.5);
+    MOST.set(d.id, n = round * (def(d.id).dmgMul || 1) * LIFT * COMBAT.mul.head * topMul(d.tr) + 0.5);
   }
   return n;
 }

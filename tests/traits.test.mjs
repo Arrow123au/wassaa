@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Raid } from '../js/raid/raid.js';
+import { topMul } from '../js/raid/traits.js';
 import { updatePlayer } from '../js/raid/player.js';
 import { updateBullets } from '../js/raid/combat.js';
 import { clearAll, on } from '../js/core/events.js';
@@ -68,6 +69,7 @@ test('every trait has a name and a line that fit the card, and the line says the
   const say = (id, v) => assert.ok(TRAITS[id].say.includes(String(v)), id + ' says ' + v);
   say('first', TRAITS.first.wait); say('ambush', TRAITS.ambush.k); say('groove', TRAITS.groove.from + 1); say('last', TRAITS.last.k); say('last', TRAITS.last.part * 10 + '割');
   say('thrift', TRAITS.thrift.every); say('slow', TRAITS.slow.s); say('shred', TRAITS.shred.k); say('trace', TRAITS.trace.s); say('near', TRAITS.near.m); say('near', TRAITS.near.k);
+  say('whole', TRAITS.whole.k); say('finish', TRAITS.finish.k); say('beat', TRAITS.beat.k); say('beat', TRAITS.beat.every); say('grudge', TRAITS.grudge.k); say('grudge', TRAITS.grudge.s); say('gloom', TRAITS.gloom.k * 10 + '割'); say('spoil', TRAITS.spoil.part * 10 + '割'); assert.equal(TRAITS.crouch.k, 0.5); assert.equal(TRAITS.finish.part, 0.3);
   say('far', TRAITS.far.m); say('far', TRAITS.far.k); assert.equal(TRAITS.rest.k, 0.5); assert.ok(Math.abs(TRAITS.snap.k - 0.5) < 0.1);
   for (const id in FX_NAMES) assert.ok(UNIT[id], 'unit of ' + id);
 });
@@ -207,6 +209,37 @@ test('防具崩し and 深い傷', () => {
   assert.ok(Math.abs(wear('shred') / wear(undefined) - TRAITS.shred.k) < 0.02);
   const bleeds = (tr) => { let n = 0; for (let i = 0; i < 60; i++) { const { raid, a } = mk('dmr_shear', { tr }), e = foe(raid, 6); raid.rng = Object.assign(((s) => () => (s = (s * 16807) % 2147483647) / 2147483647)(1000 + i * 77), { range: (x) => x, int: (x) => x, chance: () => false }); shoot(raid, a, 1.2); step(raid, 0.3); n += e.bleed > 0 ? 1 : 0; } return n; };
   assert.ok(bleeds('gash') > bleeds(undefined) + 8);
+});
+
+test('出ばな, とどめ and 重ね当て: what the one who is hit has gone through already; the pellets of one shell are one shot', () => {
+  const base = hitFor({}, 6).got.dmg, hurt = (share, o = {}) => ({ ...o, set: (e) => { e.hp = e.maxHp * share; } });
+  assert.ok(Math.abs(hitFor({ tr: 'whole' }, 6).got.dmg / base - TRAITS.whole.k) < 0.01 && hitFor({ tr: 'whole' }, 6).got.own);
+  assert.ok(Math.abs(hitFor({ tr: 'whole' }, 6, null, hurt(0.9)).got.dmg / base - 1) < 0.01);
+  assert.ok(Math.abs(hitFor({ tr: 'finish' }, 6, null, hurt(0.2)).got.dmg / base - TRAITS.finish.k) < 0.01);
+  assert.ok(Math.abs(hitFor({ tr: 'finish' }, 6, null, hurt(0.5)).got.dmg / base - 1) < 0.01);
+  const boss = hitFor({ tr: 'finish' }, 6, null, hurt(0.2, { faction: 'boss' })).got.dmg; assert.ok(boss > base * 1.2 && boss < base * 1.4, 'a boss is only half as easy to finish off: ' + boss / base);
+  const still = (raid) => { raid.rng = Object.assign(() => 0.5, { range: (x, y) => (x + y) / 2, int: (x) => x, chance: () => false }); };
+  const { raid, a } = mk('dmr_shear', { tr: 'chain' }), e = foe(raid, 6), got = []; on('hit', (h) => got.push(h.dmg)); still(raid);
+  for (let i = 0; i < 9; i++) { a.jams.clear(); a.weapons[a.wi].ld.n = 10; shoot(raid, a, 1.2); step(raid, 0.3); }
+  const q = TRAITS.chain; assert.deepEqual(got.map((v) => +(v / got[0]).toFixed(2)), got.map((_, i) => +(1 + Math.min(q.max, q.step * i)).toFixed(2)));
+  e.x = at(40); const f = foe(raid, 6); got.length = 0; still(raid); shoot(raid, a, 1.2); step(raid, 0.3); assert.ok(f.hurtT < 9 && Math.abs(got[0] / base - 1) < 0.01, 'somebody else: from the beginning');
+  const shells = (tr, set) => { const g = mk('sg_mule', { tr }), t = foe(g.raid, 3); let n = 0, sum = 0; on('hit', (h) => { n++; sum += h.dmg; }); still(g.raid); if (set) set(t); shoot(g.raid, g.a, 1); step(g.raid, 0.4); return [n, sum / n]; };
+  const [n0, plain] = shells(), [n1, whole] = shells('whole'), [, chain] = shells('chain');
+  assert.ok(n0 > 3 && n1 === n0 && Math.abs(whole / plain - TRAITS.whole.k) < 0.02, 'every pellet of the first shell'); assert.ok(Math.abs(chain / plain - 1) < 0.01);
+});
+
+test('拍子打ち, 仕返し, 霧慣れ, 低い構え: the shot itself; 分捕り: rounds come back with every enemy, never more than fit', () => {
+  let g = mk('dmr_shear', { tr: 'beat' }); const dmg = []; for (let i = 0; i < 8; i++) { g.a.jams.clear(); g.w.ld.n = 9; dmg.push(shoot(g.raid, g.a, 1)[0].dmg); }
+  assert.deepEqual(dmg.map((v) => +(v / dmg[0]).toFixed(2)), [1, 1, 1, TRAITS.beat.k, 1, 1, 1, TRAITS.beat.k]);
+  g = mk('dmr_shear', { tr: 'grudge' }); const calm = shoot(g.raid, g.a, 1)[0].dmg; g.a.hurtT = 0; const sore = shoot(g.raid, g.a, 1)[0].dmg; g.a.jams.clear(); const later = shoot(g.raid, g.a, TRAITS.grudge.s)[0].dmg;
+  assert.ok(Math.abs(sore / calm - TRAITS.grudge.k) < 0.01 && Math.abs(later / calm - 1) < 0.01);
+  const under = (tr, fog) => { const q = mk('ar_kestrel', { tr }); q.raid.cond.fog = fog; return spreadOf(q.raid, q.a, 0.4); };
+  assert.ok(under('gloom', 'heavy') < under(undefined, 'heavy') * 0.75 && under('gloom', 'night') < under(undefined, 'night') * 0.75 && under('gloom', 'light') > under('gloom', 'heavy') * 1.3);
+  const low = (tr, sneaking) => { const q = mk('ar_kestrel', { tr }); return spreadOf(q.raid, q.a, 0.3, () => { q.a.sneaking = sneaking; q.a.moving = true; q.a.speed = 50; }); };
+  assert.ok(low('crouch', true) < low(undefined, true) * 0.65 && low('crouch', false) > low(undefined, false) * 0.9);
+  const felled = (tr, left) => { const q = mk('ar_kestrel', { tr, mag: 30 }), e = foe(q.raid, 6); e.hp = 1; e.maxHp = 100; q.w.ld.n = left; let over = 0; on('kill', () => over++); q.raid.rng = Object.assign(() => 0.5, { range: (x, y) => (x + y) / 2, int: (x) => x, chance: () => false, pick: (l) => l[0], weighted: (l) => l[0][0] }); shoot(q.raid, q.a, 1); step(q.raid, 0.4); assert.ok(e.dead); return q.w.ld.n; };
+  assert.deepEqual([felled(undefined, 10), felled('spoil', 10), felled('spoil', 28)], [9, 9 + 9, 30]);
+  assert.ok(topMul('beat') === TRAITS.beat.k && topMul('chain') === 1 + TRAITS.chain.max && topMul('spoil') === 1 && topMul('') === 1 && topMul('far') === TRAITS.far.k, 'what a mate believes');
 });
 
 test('an enemy with the same gun has none of it', () => {

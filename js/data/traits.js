@@ -32,6 +32,15 @@ export const TRAITS = {
   steady: { name: '傷に強い', say: '腕の傷や息切れで、狙いが乱れない' },
   dawn:   { name: '夜明け',   say: '当てた敵が霧ごしに見え、弾も詰まらない', s: 6 },   // the gun of the lighthouse, and only that one
   pin:    { name: '頭押さえ', say: '弾が近くをかすめた敵は、撃ち返せない', m: 1.5, s: 0.8, every: 1, auto: 1 },
+  // the guns of 霧が晴れる日 (js/data/cat/dawnguns.js)
+  chain:  { name: '重ね当て', say: '同じ敵に当て続けるほど、威力が上がる', step: 0.07, max: 0.42 },
+  whole:  { name: '出ばな',   say: '無傷の敵への最初の1発は、威力が1.5倍', k: 1.5 },
+  finish: { name: 'とどめ',   say: 'HPが3割を切った敵には、威力が1.6倍', part: 0.3, k: 1.6 },
+  beat:   { name: '拍子打ち', say: '4発に1発は、威力が1.7倍', every: 4, k: 1.7 },
+  grudge: { name: '仕返し',   say: '撃たれてから4秒間、威力が1.35倍', s: 4, k: 1.35 },
+  gloom:  { name: '霧慣れ',   say: '濃い霧と雨と夜は、散りも反動も6割', k: 0.6 },
+  crouch: { name: '低い構え', say: '忍び足で撃つと、散りも反動も半分', k: 0.5 },
+  spoil:  { name: '分捕り',   say: '敵を倒すと、弾倉の3割の弾が戻る', part: 0.3 },
 };
 /** The trait of a weapon definition, or null. */
 export const traitOf = (d) => (d && d.tr && TRAITS[d.tr]) || null;
