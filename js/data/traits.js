@@ -35,7 +35,7 @@ export const TRAITS = {
   // the guns of 霧が晴れる日 (js/data/cat/dawnguns.js)
   chain:  { name: '重ね当て', say: '同じ敵に当て続けるほど、威力が上がる', step: 0.07, max: 0.42 },
   whole:  { name: '出ばな',   say: '無傷の敵への最初の1発は、威力が1.5倍', k: 1.5 },
-  finish: { name: 'とどめ',   say: 'HPが3割を切った敵には、威力が1.6倍（頭目は1.3倍）', part: 0.3, k: 1.6 },
+  finish: { name: 'とどめ',   say: '残りHP3割未満の敵に、威力1.6倍（頭目は1.3倍）', part: 0.3, k: 1.6 },
   beat:   { name: '拍子打ち', say: '4発に1発は、威力が1.7倍', every: 4, k: 1.7 },
   grudge: { name: '仕返し',   say: '撃たれてから4秒間、威力が1.35倍', s: 4, k: 1.35 },
   gloom:  { name: '霧慣れ',   say: '濃い霧と雨と夜は、散りも反動も6割', k: 0.6 },
