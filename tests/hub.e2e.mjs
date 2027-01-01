@@ -1122,8 +1122,13 @@ async function run(width, height, how) {
   await storyAt('dw_dawn', "p.level = 14; p.xp = T.M.XP.levels[13]; p.tasks.dw_dawn = { state: 'done', progress: 1 };");
   await press('[data-act="claim"][data-id="dw_dawn"]');
   const film = await look(async () => {
-    const lines = [], wait = (ms) => new Promise((r) => setTimeout(r, ms)), quiet = !document.querySelector('.toast');
-    for (let i = 0; i < 12 && document.querySelector('.cinema'); i++) { lines.push(document.querySelector('.cinema p').textContent); document.querySelector('.cinema').click(); await wait(80); }
+    const lines = [], wait = (ms) => new Promise((r) => setTimeout(r, ms)), quiet = !document.querySelector('.toast'), up = () => document.querySelector('.cinema:not(.out)');
+    for (let i = 0; i < 12 && up(); i++) {          // the words come when the picture is there; a tap within 420 ms of them does nothing
+      let t = null; for (let n = 0; n < 400 && up() && !t; n++) { t = up().querySelector('.ci-t:not(.gone)'); if (!t) await wait(25); }
+      if (!t) break;
+      lines.push(t.textContent); await wait(480); if (t.isConnected && !t.matches('.gone')) up()?.click();
+    }
+    for (let n = 0; n < 100 && document.querySelector('.cinema'); n++) await wait(25);
     return { n: lines.length, told: new Set(lines).size, quiet, lamp: window.__fog.G.profile.stash.items.filter((e) => e.it.id === 'dawn_lamp').length };
   });
   await page.waitForTimeout(420);
@@ -1235,6 +1240,8 @@ async function run(width, height, how) {
   await rules('記録 図鑑');
   const dex = await look(() => { const M = window.__T.M, p = window.__fog.G.profile; const n = M.dexCount(p); return { sum: document.querySelector('.dx-sum').textContent.replace(/[^\d/]/g, ''), want: n.have + '/' + n.of, all: Object.keys(M.ITEMS).length, cells: document.querySelectorAll('.dx-c').length, leak: [...document.querySelectorAll('.dx-c.dark')].filter((e) => !/？/.test(e.textContent) || e.textContent.trim().length > 1).length, shown: window.__T.shown('.dx-c') }; });
   check(D + '図鑑: counts every item there is, builds only what is near, keeps the unknown dark', dex.sum === dex.want && dex.all >= 7940 && dex.want.endsWith('/' + dex.all) && dex.cells > 5 && dex.cells < 140 && !dex.leak && dex.shown, dex);
+  const chips = await look(() => { const box = document.querySelector('.dx-rar'), r = [...box.children].map((e) => e.getBoundingClientRect()); return { w: box.clientWidth, n: r.length, low: Math.min(...r.map((q) => Math.min(q.width, q.height))), rows: Object.values(Object.groupBy(r, (q) => Math.round(q.top))).map((l) => l.length).join() }; });
+  check(D + '図鑑: the eight rarities stand in one row, or four above four, never one alone', chips.n === 8 && chips.low >= 43.9 && chips.rows === (chips.w >= 366 ? '8' : '4,4'), chips);
   await look(() => { document.querySelector('.dx-wall').scrollTop = 6000; });
   await settle();
   // points that miss the gaps whatever the number of columns: ten of them have a gap at .2, .5 and .8
@@ -1259,6 +1266,16 @@ async function run(width, height, how) {
     await rules('図鑑 分類', '#modal');
     await press('#modal .dx-k[data-k="weapon"]'); await press('#modal .dx-k[data-k="weapon"][data-v="smg"]');
   } else { await press('.dx-k[data-k="weapon"]'); await press('.dx-k[data-k="weapon"][data-v="smg"]'); }
+  // a chapter has the rarities it has: with 暁級 chosen, one without any shows its things and not 0/0
+  const kinds = async (ch) => {
+    if (await look(() => !!document.querySelector('.dx-open')?.checkVisibility())) { await press('.dx-open'); await page.waitForTimeout(320); await press('#modal .dx-k[data-k="' + ch + '"] >> nth=0'); await press('#modal .dx-k[data-k="' + ch + '"] >> nth=0'); } else await press('.dx-k[data-k="' + ch + '"] >> nth=0');
+    await settle();
+    return look(() => [document.querySelector('.dx-rar .r8')?.textContent ?? '-', document.querySelectorAll('.dx-c').length > 5, document.querySelector('.dx-say').textContent.replace(/^.*?([\d,]+ \/ [\d,]+)$/, '$1')]);
+  };
+  await press('.dx-r.r8');
+  const near = [await kinds('dawn'), await press('.dx-r.r8'), await kinds('dawn')].filter(Boolean), far = [await press('.dx-r.r8'), await kinds('market')].filter(Boolean);
+  check(D + '図鑑: 霧が晴れる日 counts its 3,060 things and its three of the 暁級; 沿岸市 has none and drops the filter', near[0][2].endsWith(' / 3') && near[1][2].endsWith(' / 3,060') && near[1][0].endsWith('/3') && far[0][0] === '-' && far[0][1], { near, far });
+  if (await look(() => !!document.querySelector('.dx-open')?.checkVisibility())) { await press('.dx-open'); await page.waitForTimeout(320); await press('#modal .dx-k[data-k="weapon"] >> nth=0'); await press('#modal .dx-k[data-k="weapon"][data-v="smg"]'); } else { await press('.dx-k[data-k="weapon"] >> nth=0'); await press('.dx-k[data-k="weapon"][data-v="smg"]'); }
   await settle();
   check(D + '図鑑: a class of guns', await look(() => { const M = window.__T.M; return /短機関銃/.test(document.querySelector('.dx-say').textContent) && [...document.querySelectorAll('.dx-c')].every((e) => M.ITEMS[e.dataset.id].wclass === 'smg'); }));
   await rules('図鑑 武器');
@@ -1514,7 +1531,7 @@ async function newsAndBack() {
   await page.locator('.news-dlg [data-close]').tap();
   await page.evaluate(() => window.__fog.App.show('hub', 'settings'));
   await page.waitForTimeout(900);
-  check('news: once for a returning player, its button in sight', first && whole && await page.evaluate(() => !document.querySelector('.news-dlg') && window.__fog.G.profile.flags.news === window.__T.M.NEWS.id && window.__T.M.NEWS.title.startsWith('BETA ' + window.__T.M.NEWS.id + '　')));
+  check('news: once for a returning player, its button in sight', first && whole && await page.evaluate(() => !document.querySelector('.news-dlg') && window.__fog.G.profile.flags.news === window.__T.M.NEWS.id && window.__T.M.NEWS.title.startsWith('製品版 ' + window.__T.M.NEWS.id + '　')));
   await page.locator('[data-st="news"]').tap();
   check('news: again from 設定', await page.evaluate(() => !!document.querySelector('.news-dlg')));
   await page.waitForTimeout(400);

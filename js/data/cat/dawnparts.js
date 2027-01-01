@@ -466,7 +466,7 @@ export default table('part', `
     grp_dw_h4 | 組み紐屋の巻き柄 | 組紐巻 | dp_grp.3 #8a8470 #bf9343 *drop | 2750 | 2 | 刀の柄と同じ巻き方。力も揺れも吸うぶん太くて、抜くときに引っかかる。 | slot=grp fits=hand rec=-10 stl=9 han=-7 kg=.14
     grp_dw_h5 | 判子屋の彫り込み | 彫込み | dp_grp.4 #b08a4a #d8d0ba *check | 2250 | 2 | 自分の名を逆さに彫った溝が指に合う。歩くときは指が痛い。 | slot=grp fits=hand stl=22 mov=-8 kg=.14
     grp_dw_h6 | 櫛職人のすき歯 | すき歯 | dp_grp.5 #6e6a52 #9fb7b2 *arrow | 1800 | 2 | 櫛の歯が弾倉を口へ導く。歯のしなりで、握りも少ししなう。 | slot=grp fits=hand rld=21 stl=-9 kg=.14
-    grp_dw_h7 | 漁村の貝ボタン握り | 貝ボタ | dp_grp.1 #a07a4c #b8693f *flower | 2800 | 2 | 貝のボタンを並べて張った。歩いても手が泳がないが、潮でよくはがれる。 | slot=grp fits=hand mov=19 rel=-7 kg=.11
+    grp_dw_h7 | 漁村の貝ボタン握り | 貝釦 | dp_grp.1 #a07a4c #b8693f *flower | 2800 | 2 | 貝のボタンを並べて張った。歩いても手が泳がないが、潮でよくはがれる。 | slot=grp fits=hand mov=19 rel=-7 kg=.11
     grp_dw_h8 | 竹とんぼの薄握り | 薄握り | dp_grp.0 #b79a55 #c7a76a *tower | 4400 | 3 | 羽のように薄い板が二枚。飛ぶように軽く、降りる所は選べない。 | slot=grp fits=hand han=12 mov=12 stl=-8 kg=.11
     grp_dw_h9 | 鉄瓶のつる握り | 鉄瓶 | dp_grp.2 #7a5233 #30373a *cat | 6100 | 3 | 鋳物の厚い握り。熱にも錆にも強く、懐の中では重たい客だ。 | slot=grp fits=hand rec=-12 rel=13 han=-8 kg=.14
     grp_dw_h10 | 茶杓師の指溝 | 指溝 | dp_grp.3 #3c4643 #8e3f2f *band | 4750 | 3 | 耳かきほどの浅い溝が一本。その一本に指を置くまで、次へは進まない。 | slot=grp fits=hand acc=11 stl=12 rld=-8 kg=.13
@@ -528,8 +528,8 @@ export default table('part', `
     st_dw_l8 | 万華鏡の枠照準 | 万華枠 | dp_st.3 #4a5a4e #d8d0ba *drop | 6000 | 3 | 三枚の鏡が赤い印をまっすぐ返す。揺れると、模様が散ってしまう。 | slot=st fits=long acc=14 han=10 stl=-8 kg=.11
     st_dw_l9 | 街道の一里鏡 | 一里鏡 | dp_st.7 #70513f #9fb7b2 *check | 4700 | 3 | 次の宿場が見える長い筒。弾倉を替えるときは、筒の下へもぐる。 | slot=st fits=long acc=9 rng=6 rld=-8 zoom=1.6 2x1 kg=.5
     st_dw_l10 | 渡し場の短い鏡 | 短い鏡 | dp_st.4 #7d6b3f #b8693f *arrow | 4100 | 3 | 向こう岸の人の顔まで見えればよい。その先は、船が着いてから考える。 | slot=st fits=long han=13 stl=7 rng=-8 zoom=1.3 2x1 kg=.36
-    st_dw_l11 | 夜叉ヶ池の暗視鏡 | 夜叉鏡 | dp_st.5 #a9a08c #c7a76a *flower | 11500 | 4 | 池の底のような緑の中に人が立つ。水を入れたように重い。 | slot=st fits=long acc=15 rel=12 han=-7 mov=-6 zoom=1.3 nv=18 2x1 kg=.46
-    st_dw_l12 | 鶴見台の遠見鏡 | 遠見鏡 | dp_st.7 #54606a #8b9493 *tower | 11500 | 4 | 冬の田に降りた鶴の数を数える鏡。数え終わるまで、足は動かさない。 | slot=st fits=long rec=-8 rng=12 mov=-9 zoom=1.8 2x1 kg=.55
+    st_dw_l11 | 底なし池の暗視鏡 | 底なし鏡 | dp_st.5 #a9a08c #c7a76a *flower | 11500 | 4 | 池の底のような緑の中に人が立つ。水を入れたように重い。 | slot=st fits=long acc=15 rel=12 han=-7 mov=-6 zoom=1.3 nv=18 2x1 kg=.46
+    st_dw_l12 | 鶴待ち台の遠見鏡 | 遠見鏡 | dp_st.7 #54606a #8b9493 *tower | 11500 | 4 | 冬の田に降りた鶴の数を数える鏡。数え終わるまで、足は動かさない。 | slot=st fits=long rec=-8 rng=12 mov=-9 zoom=1.8 2x1 kg=.55
     st_dw_l13 | 獅子舞の目の照準 | 獅子目 | dp_st.3 #3f5f6d #30373a *dot | 15300 | 4 | 両の目が動く相手を追いかける。噛める所まで来ないと、力は出ない。 | slot=st fits=long mov=15 han=17 rng=-8 kg=.1
     st_dw_l14 | 雪下の春待ち鏡 | 春待鏡 | dp_st.6 #b9c6c8 #bf9343 *band | 26000 | 4 | 雪の下の芽を探す体温の鏡。厚い手袋でも回せる大きなつまみ。 | slot=st fits=long rng=10 rel=12 han=-9 heat=12 2x1 kg=.48
     st_dw_l15 | 大灯台の回り鏡 | 回り鏡 | dp_st.7 #39464f #d8d0ba *flame | 29600 | 5 | 灯台のレンズを小さく組み直した。二十里先の帆の色まで分かる。 | slot=st fits=long acc=8 rng=8 rec=-7 han=-9 zoom=2 2x1 kg=.45

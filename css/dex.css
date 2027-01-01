@@ -87,8 +87,9 @@
 .dlg.card .hd-top .card-id h3 { line-height: 1.5; }
 
 .dx-main { display: flex; flex-direction: column; gap: 6px; min-width: 0; min-height: 0; }
-.dx-rar { flex: none; display: flex; gap: 4px; flex-wrap: wrap; }
-.dx-rar .dx-r { flex: 1 1 clamp(44px, (332px - 100%) * 999, 22%); }     /* seven in a row; four and three where that is too narrow */
+.dx-rar { --row: 320px; flex: none; display: flex; gap: 4px clamp(2px, (100% - 352px) / 7, 4px); flex-wrap: wrap; }
+.dx-rar:has(.dx-r:nth-child(8)) { --row: 366px; }
+.dx-rar .dx-r { flex: 1 1 clamp(44px, (var(--row) - 100%) * 999, 22%); }     /* all in one row; four and the rest where that is too narrow, never one alone */
 .dx-rar .dx-r:is(.r7, .r8) i { background: var(--prism); }
 .dx-rar .dx-r:is(.r7, .r8).on { background: #355663; }
 .dx-rar .dx-r.r8.on { background: #6b3f4a; }

@@ -1,5 +1,5 @@
 // 図鑑 and 収集 (inside 記録). 図鑑: all items as a windowed wall, dark shapes for what the player has never had in hand, a counter
-// for every kind, class and rarity, a search. 収集: the 38 collections, what the stash could give, what they bring for good.
+// for every kind, class and rarity, a search. 収集: the 58 collections, what the stash could give, what they bring for good.
 import { App } from '../core/app.js';
 import { G } from '../core/state.js';
 import { converting } from '../core/keys.js';
@@ -60,6 +60,8 @@ const family = (d) => d.coast ? marketGroup(d) : d.cat === 'book' ? 'book' : d.t
 const inGroup = (ch, d, sub) => ch.ids.has(d.id) && (!sub || d.map === sub || family(d) === sub);
 
 const look = { type: 'all', sub: '', rar: 0, own: '', q: '' };   // what the wall shows, for this session
+/** 秘宝級 and 暁級 are not in every chapter: the filter goes where there is nothing of it, and with it its button. */
+const rarGone = () => { const ch = CHAPTERS[look.type]; if (ch && look.rar > 6 && !everything().some(({ d }) => d.rarity === look.rar && inGroup(ch, d, look.sub))) look.rar = 0; };
 let reads = null;                                                // the reading matcher of the search (kana.js)
 let set = null;                                                  // the collection another screen led to
 const folds = Object.create(null);
@@ -190,7 +192,7 @@ async function kindSheet(p, ctx) {
       const k = b.dataset.k, sub = b.dataset.v;
       App.sfx('ui.tab');
       look.type = k; look.sub = sub;
-      if (look.rar === 7 && CHAPTERS[k] && !t.localRar[7]) look.rar = 0;
+      rarGone();
       if (!sub && (SUBS[k] || CHAPTERS[k]) && open !== k) {          // its classes come up first; a second tap takes all of it
         open = k;
         const box = sh.root.querySelector('.dx-kinds');
@@ -286,7 +288,7 @@ export function dexClick(act, btn, ctx, e) {
   switch (act) {
     case 'kind':
       look.type = btn.dataset.k; look.sub = v;
-      if (look.rar === 7 && CHAPTERS[look.type]) look.rar = 0;
+      rarGone();
       again(); return true;
     case 'kinds': App.sfx('ui_click'); kindSheet(p, ctx); return true;
     case 'rar': look.rar = look.rar === Number(v) ? 0 : Number(v); again(); return true;

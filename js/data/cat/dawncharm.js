@@ -41,7 +41,7 @@ export default [
     dc_bell4 | 舌を抜いた鈴 | 無舌鈴 | dc_bell #a9b1ae #7fa3b8 | 13500 | 4 | 振っても鳴らない。持つ者の足音も鳴らない。 | fx=quiet:16,hear:-12 kg=0.06
     dc_bell5 | 夜だけ鳴る鈴 | 夜鳴鈴 | dc_bell #434b4d #c69a3f | 19200 | 4 | 人が息をひそめると鳴る。つまり、誰かいる。 | fx=hear:13,search:11,run:-4 kg=0.06
     dc_bell6 | 一度きりの鈴 | 一度鈴 | dc_bell #6fa088 #c69a3f | 23000 | 4 | 鳴ったのは一度だけ。その一度で皆が振り向いて助かった。 | fx=first:40,hear:9,stam:-16 kg=0.06
-    dc_chime1 | 船の時鐘 | 時鐘 | dc_chime #c69a3f #8a6240 | 2200 | 2 | 四時間ごとに二つずつ。交代の時間を体が覚える。 | fx=stam:14,quiet:-8 kg=0.18
+    dc_chime1 | 船の時鐘 | 時鐘 | dc_chime #c69a3f #8a6240 | 2200 | 2 | 半時間ごとに一つ増え、八つで交代。体が時間を覚える。 | fx=stam:14,quiet:-8 kg=0.18
     dc_chime2 | 教室の手鐘 | 手鐘 | dc_chime #a9b1ae #31456b | 1900 | 2 | 鳴ると誰もが席につく。大人でもそうだ。 | fx=learn:4,toss:-8 kg=0.18
     dc_chime3 | ひび割れた半鐘 | 半鐘 | dc_chime.1 #b0683f #434b4d | 6600 | 3 | 低い音しか出ない。火の回りが早い日にだけ鳴った。 | fx=blast:21,run:2,hear:-6 kg=0.18
     dc_chime4 | 出航三分前の鐘 | 三分前 | dc_chime.1 #c69a3f #a8452f | 15300 | 4 | この音を聞いて走らなかった者はいない。 | fx=run:5,stam:11,still:-11 kg=0.18
@@ -67,7 +67,7 @@ export default [
     dc_conch5 | 黒潮の巻貝 | 黒潮貝 | dc_conch #2c3236 #6fa088 | 115000 | 5 | 潮の向きが変わる前に、中の音が先に変わる。 | fx=hear:18,fog:27,med:-24 kg=0.12
     dc_urchin1 | 花の模様のうに殻 | 花うに | dc_urchin #d9cfb4 #8a6240 | 450 | 1 | 棘はみな落ちて、模様だけが残った。 | fx=clot:13,search:-7 kg=0.04
     dc_urchin2 | 紫うにの殻 | 紫うに | dc_urchin.1 #6b5580 #e4d8b8 | 7100 | 3 | 棘の跡が点になっている。数えると眠くなる。 | fx=res:4,jam:27,swap:-9 kg=0.04
-    dc_urchin3 | 海の銀貨 | 海銀貨 | dc_urchin #4f8a96 #c69a3f | 5800 | 3 | 浜ではこれでもなじみの店なら一杯飲めた。 | fx=purse:3,thirst:11,stam:-12 kg=0.04
+    dc_urchin3 | 海の銀貨 | 海銀貨 | dc_urchin #4f8a96 #c69a3f | 5800 | 3 | 浜では、なじみの店ならこれで一杯飲めた。 | fx=purse:3,thirst:11,stam:-12 kg=0.04
     dc_urchin4 | 棘の痕の守り | 棘守り | dc_urchin.1 #a8452f #d9b64c | 17300 | 4 | 刺された痕を丸く縫い取ったような殻。 | fx=plate:20,clot:18,run:-3 kg=0.04
     dc_star1 | 五つ腕のひとで | ひとで | dc_star #c77a35 #e4d8b8 | 370 | 1 | 腕をなくしても生えてくる。見習いたい。 | fx=clot:11,aim:-4 kg=0.04
     dc_star2 | 痩せた海星 | 痩せ星 | dc_star.1 #d9cfb4 #434b4d | 2400 | 2 | 食べられる所がない。だから長生きした。 | fx=hunger:14,carry:-2 kg=0.04
@@ -186,7 +186,7 @@ export default [
     dc_pouch1 | 朱色の守り袋 | 朱守り袋 | dc_pouch #a8452f #c69a3f *star4 | 990 | 1 | 中を見てはいけない。見た者は「米だった」と言う。 | fx=hunger:12,hear:-6 kg=0.04
     dc_pouch2 | 水難よけの袋 | 水難袋 | dc_pouch.1 #31456b #e4d8b8 *drop | 3100 | 2 | 濡れても中だけは乾いている。 | fx=rain:18,thirst:10,quiet:-8 kg=0.04
     dc_pouch3 | 忘れ物の守り袋 | 忘れ袋 | dc_pouch #2c3236 #7fa3b8 *moon | 1700 | 2 | 持ち主の名は縫い取られ、ほどかれている。 | fx=mist:12,learn:-3 kg=0.04
-    dc_pouch4 | 看護婦の縫った袋 | 縫い袋 | dc_pouch #4f7a57 #e4d8b8 *heart | 5900 | 3 | 返し縫いが細かい。傷口の縫い目と同じ手だ。 | fx=med:12,clot:15,aim:-5 kg=0.04
+    dc_pouch4 | 看護師の縫った袋 | 縫い袋 | dc_pouch #4f7a57 #e4d8b8 *heart | 5900 | 3 | 返し縫いが細かい。傷口の縫い目と同じ手だ。 | fx=med:12,clot:15,aim:-5 kg=0.04
     dc_pouch5 | 出征の千人袋 | 千人袋 | dc_pouch.1 #7c2f28 #c69a3f *shield | 14300 | 4 | 千人が一針ずつ。一人だけ、糸の色が違う。 | fx=plate:20,grit:15,swap:-17 kg=0.04
     dc_button1 | 水夫服の金糸ボタン | 水夫釦 | dc_button #31456b #c69a3f | 310 | 1 | 取れかけたまま三つの海を越えた。 | fx=carry:2,blast:-11 kg=0.04
     dc_button2 | 祖父の上着のボタン | 祖父の釦 | dc_button #8a6240 #e4d8b8 | 4200 | 2 | 煙草と海の匂い。まだ少し残っている。 | fx=stam:14,res:3,sight:-3 kg=0.04
