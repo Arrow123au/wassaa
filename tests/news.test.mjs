@@ -76,7 +76,7 @@ test('a web site without claude.ai has a row of its own, which does not send any
 test('the card calls everything as the game does', () => {
   const read = (f) => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8').replace(/\|/g, '');
   const said = { 'セーフポーチ': 'js/ui/deployui.js', '「依頼」': 'js/ui/screens.js', '「張り紙」': 'js/ui/jobsui.js', '本筋': 'js/ui/jobsui.js', '特典': 'js/ui/jobsui.js', '「霧札」': 'js/ui/slipui.js', '「宝の地図」': 'js/ui/slipui.js',
-    '「封じ箱」': 'js/ui/casketui.js', '「お守り」': 'js/ui/wornui.js', '暁級': 'js/data/items.js', '秘宝級': 'js/data/items.js', '幻級': 'js/ui/atollui.js', '総合ランク': 'js/ui/gunface.js', '身につけていた物': 'js/ui/lootview.js' };
+    '「封じ箱」': 'js/ui/casketui.js', '「お守り」': 'js/ui/wornui.js', '暁級': 'js/data/items.js', '秘宝級': 'js/data/items.js', '幻級': 'js/ui/atollui.js', '総合の強さ': 'js/ui/gunface.js', '身につけていた物': 'js/ui/lootview.js' };
   for (const [w, f] of Object.entries(said)) { assert.ok(text.includes(w), w + ' on the card'); assert.ok(read(f).includes(w.replace(/[「」]/g, '')), w + ' in ' + f); }
   // whoever has another version stands before a closed door: the format of the messages is a new one
   assert.ok(PROTOCOL > 4); assert.ok(read('js/ui/coopui.js').includes('版が違う'));
