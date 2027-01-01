@@ -66,7 +66,7 @@
 .ck-open { display: flex; flex-direction: column; align-items: center; cursor: pointer; }
 .ck-open > * { flex: none; }
 .ck-stage { position: relative; display: grid; place-items: center; width: 100%; height: 132px; overflow: hidden; }
-.ck-stage .ck-pic { position: relative; animation: ck-shake .78s var(--ease) both; }
+.ck-stage .ck-pic { position: relative; animation: ck-shake 1.18s var(--ease) both; }
 .ck-ray { position: absolute; inset: 0; background: radial-gradient(ellipse 46% 50%, var(--ck, rgba(200, 214, 206, 0.3)), transparent); opacity: 0; transform: scale(.25); }
 .ck-open.b1 { --ck: rgba(134, 194, 160, 0.4); } .ck-open.b2 { --ck: rgba(216, 192, 122, 0.5); } .ck-open.b3 { --ck: rgba(255, 214, 150, 0.78); }
 .ck-open.up .ck-ray { opacity: 1; transform: none; transition: opacity .3s, transform .7s var(--ease); }
