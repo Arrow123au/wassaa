@@ -449,6 +449,11 @@ async function bar(check) {
   await a.evaluate(() => { window.__began = 0; const { App } = window.__fog; window.__own = App.startRaid; App.startRaid = () => { window.__began++; return new Promise((r) => { window.__done = r; }); }; });
   await a.setViewportSize({ width: 320, height: 568 }); await a.waitForTimeout(150); await twice(a, act('base'), 150); await a.waitForSelector(there); await a.waitForTimeout(200);
   check(await line() === '部屋' + code + '3人' && await a.locator('.coop').count() === 0 && await a.evaluate(() => window.__began === 0 && !document.querySelector('.dlg-msg')), '「拠点に戻る」, tapped twice: the bar says which room and how many are in it, and nothing else has been pressed', await line());
+  // his card and his charts do nothing with others: they stand aside and say so, and the button that starts a raid names no card
+  const slips = () => a.evaluate(() => [[...document.querySelectorAll('.dp-slip .sl-row')].map((e) => e.classList.contains('off') + e.querySelector('small').textContent.replace(/\s+/g, '')).join(), !!document.querySelector('.dp-go-pouch')].join('|'));
+  await a.evaluate(async () => { const P = window.__fog.G.profile, { newItem } = await import('./js/game/itemutil.js'), { autoPlace } = await import('./js/game/inventory.js'), { layCard } = await import('./js/game/slips.js'), card = newItem('fc_wall2'); for (const it of [card, newItem('tc_p03')]) autoPlace(P.stash, it); layCard(P, card); P.flags.map = 'port'; window.__fog.Screens.refresh(); });
+  check(await slips() === 'true1人のときだけ,true1人のときだけ|false', 'a card on the table and a chart: in a room it says that they are for somebody alone', await slips());
+  await a.evaluate(() => { const P = window.__fog.G.profile; P.stash.items = P.stash.items.filter((e) => !/^(fc|tc)_/.test(e.it.id)); P.slips.laid = ''; window.__fog.Screens.refresh(); });
   // every size, every tab
   for (const [w, h, how] of HUB) {
     await a.setViewportSize({ width: w, height: h }); await a.evaluate((n) => { for (const [k, v] of [['l', 47], ['r', 47], ['b', 21]]) document.documentElement.style.setProperty('--safe-' + k, n ? v + 'px' : ''); dispatchEvent(new Event('resize')); }, how === 'notch');
