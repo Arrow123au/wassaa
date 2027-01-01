@@ -9,6 +9,7 @@ import { rollContainer, rollSupplyDrop } from '../data/loot.js';
 import { autoPlace, autoPlaceAny } from '../game/inventory.js';
 import { itemSize, itemValue } from '../game/itemutil.js';
 import { bury } from './chart.js';
+import { looseFind } from './fieldstock.js';
 
 const T = TILE, SALT = 0x2f06ca4d;
 const OFF = 900;                       // px: whom a card brings along does not begin closer to the entry than this
@@ -54,7 +55,7 @@ function another(raid, kind, tier, R, locked = false) {
 }
 /** Into the box; where it is full, in the place of the cheapest thing that makes room for it */
 function slipIn(grid, it) {
-  if (!it || autoPlace(grid, it)) return;
+  if (autoPlace(grid, it)) return;
   for (const e of [...grid.items].sort((a, b) => itemValue(a.it) - itemValue(b.it))) {
     if (itemValue(e.it) >= itemValue(it)) return;
     const was = grid.items.slice();
@@ -65,13 +66,13 @@ function slipIn(grid, it) {
 }
 const give = (a, it) => { if (it && !autoPlaceAny([a.inv.rig?.g, a.inv.backpack?.g, a.inv.pockets].filter(Boolean), it)) a.inv.carry.push(it); };
 
-/** The boxes of the map, before anything is hidden in them for somebody: one more thing here, nothing at all there */
+/** The boxes of the map, stocked for their district but before anything is hidden in them for somebody: one more thing here, nothing at all there */
 export function layBoxes(raid) {
   const { n, rng: R } = raid.card;
   for (const c of raid.containers) {
     const u = R(), own = rowOf(raid.seed ^ SALT, c.tx + c.ty * raid.map.w);
     if (n.poor && c.tier === 1 && !c.lock && c.kind !== 'body' && u * 100 < n.poor) c.grid.items.length = 0;
-    else if (u * 100 < ((c.lock && n.locked) || (c.tier === 3 && n.red) || 0)) slipIn(c.grid, another(raid, c.kind, c.tier, own, !!c.lock));
+    else if (u * 100 < ((c.lock && n.locked) || (c.tier === 3 && n.red) || 0)) { const it = another(raid, c.kind, c.tier, own, !!c.lock); if (it) slipIn(c.grid, looseFind(raid, c, it, own)); }
     else continue;
     c.total = c.grid.items.length; c.orig = new Set(c.grid.items.map((e) => e.it.u)); c.searched = !c.total;
   }
@@ -96,7 +97,7 @@ export function layRest(raid) {
   for (const a of raid.actors) {
     if (a.kind !== 'ai') continue;
     const own = rowOf(raid.seed ^ SALT, -a.n);
-    if (a.faction === 'boss') for (let i = n.spoils || 0; i > 0; i--) give(a, another(raid, 'safe', 3, own, true));
+    if (a.faction === 'boss') for (let i = n.spoils || 0; i > 0; i--) give(a, another(raid, 'safe', 2, own));
     if (a.faction !== 'warden') continue;
     if (n.tough) a.hp = a.maxHp = Math.round(a.maxHp * n.tough);
     if (n.packs && own() * 100 < n.packs) give(a, another(raid, own.pick(['crate', 'locker', 'weapon', 'med']), map.tierAt(Math.floor(a.x / T), Math.floor(a.y / T)), own));

@@ -151,8 +151,6 @@ export class Raid {
     }
     this.locks = this.containers.filter((c) => c.lock);   // like doors, switches and exits in the same order on every page: js/net/coworld.js
 
-    if (this.card) layBoxes(this);
-
     // --- loose ground loot
     const zones = this.map.zones.length ? this.map.zones : [{ rect: [0, 0, this.map.w, this.map.h], tier: 1 }];
     const nGround = rng.int(...(md.groundLoot || RAID.groundLoot));
@@ -195,6 +193,7 @@ export class Raid {
     // from somebody's own place: every page has to build the same world.
     this.start = this.map.nearestFree(best[0], best[1], 4) || best;
     stockDistrict(this);
+    if (this.card) layBoxes(this);
     placeFind(this, this.profile?.rumor);
     const sk = skillSet(this.profile);                        // 腕前 and finished collections hang on the runner, not on the raid
     this.seat = o.seat || 0;

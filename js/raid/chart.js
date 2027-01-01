@@ -20,13 +20,13 @@ export const DIG_LOUD = NOISE.force * .8;
 /** s of work for a chest of rank 1–6: the better ones lie deeper */
 export const digTime = (rank) => 5 + rank * .9;
 
-/** What a chest of this rank is worth on the average, and the chance of one thing far above it */
-export const CHEST = [null, [1500, .03], [4000, .04], [9500, .05], [22000, .06], [50000, .07], [115000, .5]];
+/** What a chest of this rank is worth on the average (never less than half again what the chart would sell for), and the chance of one thing far above it */
+export const CHEST = [null, [1900, .03], [4000, .04], [9500, .05], [22000, .06], [50000, .07], [110000, .2]];
 export const CHEST_GRID = [5, 4];
 
 /** The things in a chest: mostly curios of that coast, often a charm or a card, sometimes the next chart. → [{ id, n }] */
-export function chestOf(seed, rank, mapId) {
-  const R = makeRng(seed), [worth, chance] = CHEST[rank], w = worth * R.range(.65, 1.35);
+export function chestOf(seed, rank, mapId, least = 0) {
+  const R = makeRng(seed), [usual, chance] = CHEST[rank], worth = Math.max(usual, least), w = worth * R.range(.65, 1.35);
   if (R.chance(chance)) {      // one fine thing, a rank above the others, and little beside it
     const r = Math.min(6, rank + 1), l = poolOf('trove', mapId).filter((d) => d.rarity === r && d.value < worth * (rank > 5 ? 4 : 7));
     if (l.length) return [{ id: R.pick(l).id, n: 1 }, ...hoard(R, 'trove', w * .3, { most: 2, map: mapId })];
@@ -65,7 +65,7 @@ export function createDigs(raid) {
   const l = chartsOf(raid.profile, raid.map.id).slice(0, AT_ONCE);
   if (!l.length) return;
   const reserved = reservedTiles(raid, 1);
-  for (const it of l) { const { x, y, rank } = def(it).chart; addDig(raid, reserved, x, y, { it, name: def(it).name, rank, seed: seedOf(it.u, 0xc4e57) }); }
+  for (const it of l) { const { x, y, rank } = def(it).chart; addDig(raid, reserved, x, y, { it, name: def(it).name, rank, least: def(it).value * 1.5, seed: seedOf(it.u, 0xc4e57) }); }
 }
 /** 埋み火: a chest nobody has a chart of, somewhere in the middle of the map */
 export function bury(raid, rank, R) {
@@ -124,7 +124,7 @@ export function updateDig(raid, dt) {
 /** The chest stands in the hole. It blocks nobody's way: the floor under it stays what it was. */
 function raise(raid, g) {
   const grid = makeGrid(...CHEST_GRID, 'loot');
-  for (const it of made(chestOf(g.seed, g.rank, raid.map.id))) autoPlace(grid, it);
+  for (const it of made(chestOf(g.seed, g.rank, raid.map.id, g.least))) autoPlace(grid, it);
   g.share = 1;
   g.box = searchable('dig' + raid.digs.indexOf(g), 'chest', '宝箱', g.tx, g.ty, grid, Math.min(3, Math.ceil(g.rank / 2)));
   raid.containers.push(g.box);

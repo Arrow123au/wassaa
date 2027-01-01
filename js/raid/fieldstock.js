@@ -108,19 +108,19 @@ const BASICS = {
 const cells = d => d.w * d.h, legendary = it => def(it).rarity === 5 || (it.p && Object.values(it.p).some(id => def(id).rarity >= 5));
 const regional = new Map(), goodsOf = {};
 for (const d of Object.values(ITEMS)) {
-  if (!d.cat || d.map || d.story || d.issue || cells(d) !== 1 || d.rarity > 2 || d.value > 1400) continue;
+  if (!d.cat || d.map || d.story || d.issue || d.casket || cells(d) !== 1 || d.rarity > 2 || d.value > 1400) continue;
   if (!regional.has(d.cat)) regional.set(d.cat, []);
   regional.get(d.cat).push(d.id);
 }
 // What a way inland can bring: mid-priced goods (rarity 2-3) and the precious ones (rarity 4), small enough for a pocket or two.
 for (const [id, { local, also }] of Object.entries(COAST)) {
-  const own = Object.values(ITEMS).filter(d => (local.includes(d.cat) || also.includes(d.cat)) && !d.map && !d.story && !d.issue && !d.coast && d.id !== SHELF
+  const own = Object.values(ITEMS).filter(d => (local.includes(d.cat) || also.includes(d.cat)) && !d.map && !d.story && !d.issue && !d.coast && !d.casket && d.id !== SHELF
     && cells(d) <= 2 && (d.type === 'valuable' || d.type === 'junk'));
   const each = d => d.value / cells(d);
   goodsOf[id] = { mid: own.filter(d => d.rarity <= 3 && each(d) >= 2600 && each(d) <= 7400).map(d => d.id), fine: own.filter(d => d.rarity === 4).map(d => d.id) };
 }
 const ownOf = Object.fromEntries(Object.entries(OWN).map(([kind, cats]) => [kind, Object.values(ITEMS).filter(d => d.rarity === 4
-  && cats.some(c => c === d.cat || c === d.type) && !d.map && !d.story && !d.issue && !d.coast && cells(d) <= 2).map(d => d.id)]));
+  && cats.some(c => c === d.cat || c === d.type) && !d.map && !d.story && !d.issue && !d.coast && !d.casket && cells(d) <= 2).map(d => d.id)]));
 // One heap of goods for a whole raid: nothing comes again before everything else has been laid out, so neighbouring boxes differ.
 // ok(d): whether this good will do; it leaves the heap only then.
 function heap(ids, rng) {

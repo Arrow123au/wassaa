@@ -115,7 +115,7 @@ export const CARDS = [
     '投下の時刻を早めるよう、だれかが命令書を書きかえた跡がある。',
     '赤い灯がふたつ並んで刷られている。欲しがる者も、ふた組来る。',
     '封鎖隊の倉庫係が横流しした札。重い箱が、とんでもなく早く落ちてくる。'] },
-  { id: 'ember', n: '埋み火', s: '埋火', up: '名無しの宝箱がひとつ、地図に×で現れる', down: '物あさりの敵が {strays}人増える', m: { buried: [1, 2, 2, 3], strays: [1, 2, 4, 5] }, say: [
+  { id: 'ember', n: '埋み火', s: '埋火', up: '格{buried}の宝箱がひとつ、地図に×で現れる', down: '物あさりの敵が {strays}人増える', m: { buried: [1, 2, 2, 3], strays: [1, 2, 4, 5] }, say: [
     '灰の下に赤い点がひとつ。だれかが埋めた物は、だれかが掘る。',
     '掘り跡を隠した男の札。土のやわらかい所に、墨で×を打っておいた。',
     '消えたと見せて、まだ熱い。噂を聞いた者が、もう何人かうろついている。',
@@ -158,5 +158,5 @@ export function sides(c, lv) {
   const n = numbers(c, lv), say = (t) => t.replace(/\{(\w+)\}/g, (_, k) => word(k, n[k]));
   return { up: say(c.up), down: say(c.down) };
 }
-/** 'wall:3' as an item definition holds it → { c, lv }, or null */
+/** The card of an item definition → { c (its entry here), lv }, or null */
 export const cardOf = (d) => (d && d.card && CARD_BY_ID[d.card.id] ? { c: CARD_BY_ID[d.card.id], lv: d.card.lv } : null);

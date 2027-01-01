@@ -134,7 +134,7 @@ test('the record: a new one, an old save without it, a broken one, and a copy th
   p.slips = { laid: card.u, read: [2, 5, 60], gifts: 1, used: 4, dug: 2, opened: 9 };
   const r = await readCopy(await writeCopy(p));
   assert.ok(r.ok, r.why);
-  assert.deepEqual(r.profile.slips, p.slips);
-  const same = r.profile.stash.items.find((e) => e.it.id === 'ck_sea6').it;
+  assert.deepEqual(r.p.slips, p.slips);
+  const same = r.p.stash.items.find((e) => e.it.id === 'ck_sea6').it;
   assert.deepEqual(contentOf(same), contentOf(shut), 'nor does a copy roll it again');
 });
