@@ -12,14 +12,14 @@ import { foldHTML, svg } from './kitui.js';
 const NO = ['', '一', '二', '三', '四', '五', '六'];
 export const chapterName = (c) => (NO[c.id] ? '第' + NO[c.id] + '章　' : '') + c.name;
 
-/** The lens of the lighthouse: five pieces around the burner. What is home shines; lit: the fire is in it. */
-export function lensSVG(got, lit = false, cls = '') {
+/** The lens of the lighthouse: five pieces around the burner. What is home shines; lit: the fire is in it; was: the pieces before, a new one flashes up. */
+export function lensSVG(got, lit = false, was = null) {
   const P = (r, a) => (32 + r * Math.cos(a)).toFixed(1) + ' ' + (32 + r * Math.sin(a)).toFixed(1), w = Math.PI * 2 / 5, gap = 0.07;
   const piece = (i) => {
     const a = -Math.PI / 2 - w / 2 + i * w + gap, b = a + w - gap * 2, mid = (a + b) / 2;
-    return '<g class="' + (got[i] ? 'on' : '') + '"><path d="M' + P(28, a) + 'A28 28 0 0 1 ' + P(28, b) + 'L' + P(13, b) + 'A13 13 0 0 0 ' + P(13, a) + 'Z"/><path class="cut" d="M' + P(20.5, a) + 'A20.5 20.5 0 0 1 ' + P(20.5, b) + 'M' + P(14, mid) + 'L' + P(27, mid) + '"/></g>';
+    return '<g class="' + (got[i] ? 'on' + (was && !was[i] ? ' just' : '') : '') + '"><path d="M' + P(28, a) + 'A28 28 0 0 1 ' + P(28, b) + 'L' + P(13, b) + 'A13 13 0 0 0 ' + P(13, a) + 'Z"/><path class="cut" d="M' + P(20.5, a) + 'A20.5 20.5 0 0 1 ' + P(20.5, b) + 'M' + P(14, mid) + 'L' + P(27, mid) + '"/></g>';
   };
-  return '<svg class="lens' + (lit ? ' lit' : '') + (cls ? ' ' + cls : '') + '" viewBox="0 0 64 64" focusable="false" aria-hidden="true">' + got.map((g, i) => piece(i)).join('') + '<circle class="fire" cx="32" cy="32" r="8"/></svg>';
+  return '<svg class="lens' + (lit ? ' lit' : '') + (was ? ' new' : '') + '" viewBox="0 0 64 64" focusable="false" aria-hidden="true">' + got.map((g, i) => piece(i)).join('') + '<circle class="fire" cx="32" cy="32" r="8"/></svg>';
 }
 
 /** The head of the story: the lens, how far it is, and in which chapter he stands. */
@@ -43,7 +43,7 @@ export function chaptersHTML(p, folds, card, lock, rank) {
     const title = '<b class="st-ct">' + ph(chapterName(c)) + '</b>';
     if (over) { gone.push(foldHTML(folds, key, '<span class="st-tick">' + svg('check') + '</span>' + title, c.of + '件', '<ul class="st-told">' + past.map(told).join('') + '</ul>', 'tk-fold st-over')); continue; }
     if (!open.length && !past.length) {
-      const w = wait && wait.ch === c.id && wait.minLevel > (p.level || 1) ? 'Lv ' + wait.minLevel + ' で開く' : '前の章を進めると開く';
+      const w = wait && wait.ch === c.id && wait.minLevel > (p.level || 1) ? 'Lv ' + wait.minLevel + ' で開く' : ph('前の章を|進めると開く');
       shut.push('<section class="panel st-shut">' + svg('lock') + title + '<span>' + w + '</span></section>');
       continue;
     }
@@ -73,7 +73,7 @@ export function perksHTML(p) {
 export function tellStep(p, t, before, chapter) {
   const perk = storyPerks(p).find((k) => k.task.id === t.id), after = lensPieces(p), r = t.reward;
   const glass = after.some((g, i) => g && !before[i]);
-  return modal('<div class="st-tell">' + (glass ? lensSVG(after, false, 'new') : '') + '<h3>' + ph(t.name) + '</h3>' +
+  return modal('<div class="st-tell">' + (glass ? lensSVG(after, false, before) : '') + '<h3>' + ph(t.name) + '</h3>' +
     (glass ? '<p class="st-glass">' + ph('レンズの硝子 ' + after.filter(Boolean).length + '/5') + '</p>' : '') + '<p class="st-words">' + tx(t.tale || '') + '</p>' +
     (perk ? '<div class="st-perk">' + svg('star') + '<div><b>' + ph('特典「' + perk.name + '」') + '</b><p>' + tx(perk.text) + '</p></div></div>' : '') +
     (r.items?.some(([id]) => id === 'key_atoll') ? '<p class="st-glass">' + ph('遠凪環礁のカードキーが|倉庫に届いた') + '</p>' : '') +

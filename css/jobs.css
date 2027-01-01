@@ -106,7 +106,7 @@
 .tk-next small { margin-right: 6px; color: var(--mist); font-size: 12px; }
 .tk-next > .num { flex: none; font-size: 18px; }
 #scr-hub .tk-next > .ic { flex: none; width: 16px; height: 16px; color: var(--mist); }
-.tk-tabs button { flex: 1 1 0; white-space: nowrap; }
+.tk-tabs button { flex: 1 1 auto; padding-inline: 4px; white-space: nowrap; }
 .tk-note { margin: 2px 0 0; color: var(--mist); font-size: 12.5px; line-height: 1.6; }
 
 /* ---- a card: whose, and what can be done with it */
@@ -194,7 +194,7 @@
 .st-tell h3 { margin: 0; color: var(--bone); font: 400 20px/1.35 var(--f-head); }
 .st-tell .lens { width: 116px; height: 116px; }
 .st-tell .lens.lit { filter: drop-shadow(0 0 16px rgba(255, 205, 120, .6)); }
-.lens.new .on:last-of-type path { animation: lens-in 1.6s ease-out both; }
+.lens .just path { animation: lens-in 1.8s ease-out; }
 @keyframes lens-in { from { fill: #fff6dc; stroke: #fff6dc; } }
 .st-words { margin: 0; color: var(--bone); font-size: 14.5px; line-height: 1.85; }
 .st-glass { margin: 0; color: #bfe4ee; font-size: 13px; line-height: 1.6; }

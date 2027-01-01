@@ -47,8 +47,9 @@ function lockText(p, t) {
 
 /** 「3 / 5」, money in short: 「60,000」 is told by the goal itself. */
 export const countText = (goal, prog) => (goal.type === 'loot_value' ? '' : prog + '/' + (goal.n || 1));
-const goalHTML = (t) => (goalPlace(t.goal) ? '<small>' + esc(goalPlace(t.goal)) + '</small><wbr>' : '') +
-  ph(goalText(t.goal).replace(/(出撃で|CR分の|分の|から敵を|撃って|銃で|拳銃で|箱を|図鑑に|収集品を|信頼を|記録を|回続けて|以内に|一度に|離れて|撃たずに|倒さずに|にある|を)(?=.)/g, '$1|'));
+/** What a goal asks for, with the places where a narrow line may break. */
+export const goalWords = (g) => ph(goalText(g).replace(/(出撃で|抑えて|回(?=脱出)|CR分の|分の|から敵を|撃って|銃で|拳銃で|箱を|図鑑に|収集品を|信頼を|記録を|回続けて|以内に|一度に|離れて|撃たずに|倒さずに|にある|を)(?=.)/g, '$1|'));
+const goalHTML = (t) => (goalPlace(t.goal) ? '<small>' + esc(goalPlace(t.goal)) + '</small><wbr>' : '') + goalWords(t.goal);
 
 /** What still lacks for a job, in words: [text, enough] or null. */
 function lackOf(p, t, prog) {

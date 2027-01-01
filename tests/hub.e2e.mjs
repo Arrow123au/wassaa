@@ -1117,6 +1117,23 @@ async function run(width, height, how) {
   const perks = await look(() => ({ got: document.querySelectorAll('.st-perks .got').length, all: document.querySelectorAll('.st-perks li').length, pouch: document.querySelector('.st-pouch h3').textContent, size: [window.__fog.G.profile.loadout.pouch.w, window.__fog.G.profile.loadout.pouch.h].join('×') }));
   check(D + '特典: those he has, those to come, and the pouch as it is now', perks.got === 6 && perks.all === 14 && perks.pouch.endsWith(perks.size) && perks.size === '3×2', perks);
   await rules('特典');
+  // the ending: pictures with words (js/ui/cinema.js), then what it leaves behind
+  await storyAt('dw_dawn', "p.tasks.dw_dawn = { state: 'done', progress: 1 };");
+  await press('[data-act="claim"][data-id="dw_dawn"]');
+  const film = await look(async () => {
+    const lines = [], wait = (ms) => new Promise((r) => setTimeout(r, ms)), quiet = !document.querySelector('.toast');
+    for (let i = 0; i < 12 && document.querySelector('.cinema'); i++) { lines.push(document.querySelector('.cinema p').textContent); document.querySelector('.cinema').click(); await wait(80); }
+    return { n: lines.length, told: new Set(lines).size, quiet, lamp: window.__fog.G.profile.stash.items.filter((e) => e.it.id === 'dawn_lamp').length };
+  });
+  await page.waitForTimeout(420);
+  check(D + '結末: five to seven pictures with words, nothing over them, and the 暁の羅針 lies in the stash', film.n >= 5 && film.n <= 7 && film.told === film.n && film.quiet && film.lamp === 1, film);
+  await rules('結末 afterwards', '#modal');
+  await press('#modal .btn');
+  check(D + '結末: the lighthouse burns at the base, and two requests are open', await look(() => !!document.querySelector('.hub.lit .hub-beam') && document.querySelectorAll('.v-story > .st-ch .tk').length === 2));
+  await rules('本筋 after the ending');
+  await look(() => window.__fog.App.show('hub', { tab: 'records', view: 'stats' }));
+  check(D + '戦績: the title', await look(() => /灯をともした人/.test(document.querySelector('.rc-name')?.textContent)));
+  await rules('戦績 with the title');
   await storyAt('dw_silent', "for (const id of ['bw_shiro', 'bt_lp']) T.put(id);");
   await press('[data-act="view"][data-v="board"]');
   const wall = () => look(() => ({ notes: document.querySelectorAll('.tk.paper').length, letters: document.querySelectorAll('.tk-letter').length, special: window.__fog.G.profile.board.special.length, left: window.__fog.G.profile.stash.items.filter((e) => /^b[wtd]_/.test(e.it.id)).length }));

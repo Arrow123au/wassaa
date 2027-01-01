@@ -17,7 +17,7 @@ import { commsIntel } from '../game/intel.js';
 import { inDex, setPerk } from '../game/dex.js';
 import { skillOf, skillSet } from '../game/skills.js';
 import { loadEffect } from '../raid/actor.js';
-import { goalPlace, goalText } from '../data/tasks.js';
+import { goalPlace } from '../data/tasks.js';
 import { followed, openWork } from '../game/board.js';
 import { LOCK_BY_ID } from '../data/locks.js';
 import { CALIBER_NAMES, CAT_NAMES } from '../data/items.js';
@@ -34,7 +34,7 @@ import { Keys } from '../core/keys.js';
 import { svg, itemImg, miniGrid, setHTML, safe, isTouch, sheet, post } from './kitui.js';
 import { bodyFigure, partsOfReport } from './bodyview.js';
 import { itemCard } from './itemui.js';
-import { countText } from './jobsui.js';
+import { countText, goalWords } from './jobsui.js';
 import { trustNews } from './shopui.js';
 import { hours, woundText } from './careui.js';
 import { exitsHTML, freeCorner, minimapURL, zonesHTML } from './mapui.js';
@@ -128,7 +128,7 @@ function nextHTML(p, map) {
   const place = done ? '' : goalPlace(g), sky = !done && !off && g.when && safe(() => commsIntel(p, map.id));
   const note = off ? '行き先がちがう' : sky ? (sky.weathers.some((w) => g.when.includes(w)) ? sky.confirmed ? '予報どおりなら進む' : '予報では、天気が合うかもしれない' : '今回の天気では進まない') : '';
   return '<section class="panel dp-news dp-next">' + newsRow('follow', done ? 'good' : '', svg(done ? 'check' : 'pin'), ph((done ? '報酬あり：' : '次の目標：') + '|' + t.name),
-    (place ? ph(place) + '　' : '') + ph(goalText(g)) + (!done && n > 1 ? '　<b class="num">' + countText(g, Math.min(n, s.progress || 0)) + '</b>' : '') + (note ? '<br>' + ph(note) : '')) + '</section>';
+    (place ? ph(place) + '　' : '') + goalWords(g) + (!done && n > 1 ? '　<b class="num">' + countText(g, Math.min(n, s.progress || 0)) + '</b>' : '') + (note ? '<br>' + ph(note) : '')) + '</section>';
 }
 
 function newsHTML(p) {
