@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { TILE, XP } from '../js/config.js';
 import { clearAll, on } from '../js/core/events.js';
+import { makeRng } from '../js/core/util.js';
 import { readCopy, writeCopy } from '../js/core/copy.js';
 import { AFTER_TASKS, CAMPAIGN_TASKS, CHAPTERS, ENDING, FINAL_TASK, PERKS, SPARE_CARD, STORY_TASKS } from '../js/data/campaign.js';
 import { ITEMS } from '../js/data/items.js';
@@ -15,6 +16,7 @@ import { WCLASS } from '../js/data/gunsys.js';
 import { BOARD, boardSlots, followed, letterWith, noticeDef, notices, openWork, readLetter, renewBoard, tearOff, untilLetter } from '../js/game/board.js';
 import { chapters, lensPieces, nextStep, storyDone, storyPerk, storyPerks, storySteps, storyTitle, storyWait } from '../js/game/campaign.js';
 import { claimInsurance, clinicOffer, firstAid, insurable, insuranceCost, returnsReady } from '../js/game/care.js';
+import { rollRumor } from '../js/game/dex.js';
 import { killsFor, raidProgress } from '../js/game/goals.js';
 import { POUCHES, craftFee, growPouch, pouchSize, stashRows } from '../js/game/hideout.js';
 import { SPARE_HINT, passCount, passHint, spareCard } from '../js/game/atoll.js';
@@ -268,6 +270,13 @@ test('perks: what each of them changes', () => {
     assert.ok(claimInsurance(x, insurable(x).map((e) => e.it.u), structuredClone(x.loadout), null, { chance: () => true, range: () => 1 }).length);
     assert.equal(returnsReady(x).items.length, n, 'the boat with the insured gear');
   }
+});
+
+test('perks: 噂の集まる耳 brings about twice as many rumours, not a 幻 for certain every few raids', () => {
+  const heard = (p) => { let n = 0; const rng = makeRng(5); for (let i = 0; i < 6000; i++) { p.flags.demand = i; const was = p.rumor, now = rollRumor(p, rng); if (now && now !== was) n++; } return n; };
+  const without = heard(level(newProfile(), 14)), having = heard(story(level(newProfile(), 14)));
+  assert.ok(having > without * 1.5 && having < without * 2.3, without + ' → ' + having);
+  assert.ok(6000 / having > 12, 'one in ' + (6000 / having).toFixed(1) + ' raids');
 });
 
 test('perks: 二重底 lets one small find into the pouch outside 霧浜, never a rank 7 or 8, never a second one', () => {
