@@ -72,7 +72,7 @@ export const Records = {
     if (!p) return;
     const ready = safe(() => setsReady(p), 0), stay = el.dataset.view === view;
     el.dataset.view = view;
-    const tabs = '<div class="sub rc-tabs" role="tablist" aria-label="記録">' + VIEWS.map(([k, l]) => '<button type="button" role="tab" data-act="' + k + '" aria-selected="' + (view === k) + '">' + l + (k === 'sets' && ready ? '<span class="n">' + ready + '</span>' : '') + '</button>').join('') + '</div>';
+    const tabs = '<div class="sub rc-tabs" role="tablist" aria-label="記録">' + VIEWS.map(([k, l]) => '<button type="button" role="tab" data-act="' + k + '" aria-selected="' + (view === k) + '">' + l.replace('無線', '無線<wbr>') + (k === 'sets' && ready ? '<span class="n">' + ready + '</span>' : '') + '</button>').join('') + '</div>';
     const body = view === 'pages' ? pagesHTML(p) : view === 'dive' ? diveHTML(p) : view === 'dex' ? dexHTML(p) : view === 'sets' ? setsHTML(p) : view === 'stats' ? statsHTML(p) : view === 'skills' ? skillsHTML(p) : signalJournal(p, MINATO);
     const top = wallMoved();
     if (!stay) el.innerHTML = '';     // another view starts at its top

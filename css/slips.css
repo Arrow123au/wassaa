@@ -126,3 +126,8 @@
 .dia-gap::before, .dia-gap::after { content: ''; flex: 1 1 20px; border-top: 1px dashed var(--line); }
 .dlg.dia-sheet { width: min(100%, 520px); }
 .dia-sheet .dia-p { margin-bottom: 12px; }
+@media (max-width: 372px) {       /* seven tabs of 記録 side by side on the smallest phones */
+  .sub.rc-tabs { gap: 0; margin-left: -6px; margin-right: -6px; }
+  .sub.rc-tabs button { flex: 1 0 44px; white-space: normal; word-break: keep-all; line-height: 1.25; }
+  .sub.rc-tabs .n { position: absolute; top: 0; right: 0; min-width: 16px; padding: 0 3px; line-height: 15px; }
+}
