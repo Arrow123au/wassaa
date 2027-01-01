@@ -25,7 +25,7 @@ export default table('part', `
     mag_dw_gul5 | カモメの凪待ち弾倉 | 凪待ち | dp_grip.1 #8d6a45 #8e3f2f *wave | 4750 | 3 | 長い待ちの仕事のための二列の箱。急がせると、とたんに機嫌が悪い。 | slot=mag fits=gul acc=4 rec=-5 rpm=-6 rld=-11 mag=29 1x2 kg=.17
     mag_dw_gul6 | カモメの片帆弾倉 | 片帆 | dp_grip.0 #8a8470 #bf9343 *wave | 13600 | 4 | 横へ走る船のように、歩きながら構えても手が遅れない。 | slot=mag fits=gul mov=11 han=14 acc=-13 mag=22 kg=.12
     mag_dw_gul7 | カモメの羅針弾倉 | 羅針 | dp_drum.0 #b08a4a #d8d0ba *wave | 63600 | 5 | 丸い胴が重心を銃身の真下へ運ぶ。北を指す針のように先が戻る。 | slot=mag fits=gul acc=13 stl=12 rld=-15 mag=26 kg=.17
-    mag_dw_wsp1 | ワスプの配給弾倉 | 配給 | dp_grip.0 #6e6a52 #9fb7b2 *tri | 710 | 1 | 配給の札と引き換えに渡された薄い箱。数は少なめ、作りも少なめ。 | slot=mag fits=wsp han=15 rel=-6 mag=27 kg=.15
+    mag_dw_wsp1 | ワスプの配給弾倉 | 配給 | dp_grip.0 #6e6a52 #9fb7b2 *tri | 620 | 1 | 配給の札と引き換えに渡された薄い箱。数は少なめ、作りも少なめ。 | slot=mag fits=wsp han=15 rel=-6 mag=27 kg=.15
     mag_dw_wsp2 | ワスプの継ぎ当て弾倉 | 継当て | dp_grip.1 #a07a4c #b8693f *tri | 1600 | 1 | 割れた胴に鉄板を継いだ。重くなったぶん銃がおとなしい。 | slot=mag fits=wsp rec=-10 han=-7 mag=33 1x2 kg=.27
     mag_dw_wsp3 | ワスプの蜜蝋弾倉 | 蜜蝋 | dp_grip.3 #3f5f6d #c7a76a *tri | 2250 | 2 | 蜜蝋を塗って音と錆を防いだ。手がすべるので、替えるときは慌てない。 | slot=mag fits=wsp noi=-6 rel=6 rld=-10 mag=39 1x2 kg=.25
     mag_dw_wsp4 | ワスプの横笛弾倉 | 横笛 | dp_grip.2 #7a5233 #30373a *tri | 9500 | 3 | 穴の並ぶ細い箱。軽くて構えが速く、連射の跳ねも穴から抜けていく。 | slot=mag fits=wsp han=14 rec=-13 acc=-7 mag=30 kg=.16
@@ -123,7 +123,7 @@ export default table('part', `
     mag_dw_wal5 | セイウチの早潮弾帯 | 早潮 | dp_belt.0 #b08a4a #8b9493 *snow | 4500 | 3 | 継ぎ目をゆるめて軽くした。蓋も片手で開くが、ときどきもつれる。 | slot=mag fits=wal han=14 rld=10 rel=-8 mag=76 2x2 kg=.62
     mag_dw_wal6 | セイウチの冬ごもり弾帯 | 冬籠り | dp_belt.2 #6e6a52 #5f6868 *snow | 26000 | 4 | 一冬ぶんの弾が眠る大箱。起こすまでが重く、起きれば止まらない。 | slot=mag fits=wal rec=-7 rel=10 han=-14 mag=129 2x2 kg=1.63
     mag_dw_wal7 | セイウチの大海原弾帯 | 大海原 | dp_belt.3 #a07a4c #d6a63a *snow | 63600 | 5 | 百を超える弾が肩から流れる。歩いても波打たず、先もぶれない。 | slot=mag fits=wal acc=12 mov=13 rld=-14 mag=114 2x2 kg=.84
-    mag_dw_mam1 | マンモスの干し草弾帯 | 干し草 | dp_belt.1 #3f5f6d #5d8780 *mount | 610 | 1 | 干し草を運ぶ袋を縫い直した。軽くて歩きやすいが、銃は跳ねる。 | slot=mag fits=mam mov=16 rec=7 mag=78 2x2 kg=.91
+    mag_dw_mam1 | マンモスの干し草弾帯 | 干し草 | dp_belt.1 #3f5f6d #5d8780 *mount | 630 | 1 | 干し草を運ぶ袋を縫い直した。軽くて歩きやすいが、銃は跳ねる。 | slot=mag fits=mam mov=16 rec=7 mag=78 2x2 kg=.91
     mag_dw_mam2 | マンモスの凍土弾帯 | 凍土 | dp_belt.0 #7a5233 #9fb7b2 *mount | 1850 | 2 | 凍った土から掘り出したような頑丈な箱。蓋の金具も凍ったように固い。 | slot=mag fits=mam rel=15 rld=-8 mag=96 2x1 kg=.81
     mag_dw_mam3 | マンモスの象牙弾帯 | 象牙 | dp_belt.3 #dcd6c4 #b8693f *mount | 1800 | 2 | 白い樹脂の送り板で弾の列がまっすぐ入る。大きくて、どこへでも当たる。 | slot=mag fits=mam acc=12 han=-8 mov=-7 mag=113 2x2 kg=1.22
     mag_dw_mam4 | マンモスの子連れ弾帯 | 子連れ | dp_belt.2 #2f4a4c #c7a76a *mount | 3800 | 3 | 小さめの箱を手早く替えて使う。継ぎ目が多く、雪の日は手がかかる。 | slot=mag fits=mam han=18 rld=15 rel=-8 mag=70 1x2 kg=.47
