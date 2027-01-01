@@ -44,7 +44,8 @@ export function prizes(map, boxes, seed) {
   return won;
 }
 
-function prize(rank, { kind, grid, lock }, map, rng) {
+/** What the draw of a box has won, of the kind that lies in such a box and fits into it. */
+export function prize(rank, { kind, grid, lock }, map, rng) {
   if (rank === 6) {
     const o = { map, locked: !!lock, fit: [grid.w, grid.h] }, id = rollRare(rng, kind, o) || rollRare(rng, null, o);
     return newItem(id);
