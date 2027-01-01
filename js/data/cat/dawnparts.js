@@ -284,7 +284,7 @@ export default table('part', `
     mz_dw_l5 | 炭俵の消音器 | 炭俵 | dp_can.1 #3a3a38 #d8d0ba *tower | 4500 | 2 | 炭の粉が大きな音を食べる。俵のように太くて、持つ所に困る。 | slot=mz fits=L stl=5 han=-7 noi=-39 sup=1 2x1 kg=.47
     mz_dw_l6 | 一里塚の延べ筒 | 延べ筒 | dp_mz.2 #6b4a45 #d6a63a *cat | 6400 | 3 | 一里先の塚を狙うという延べ筒。塚に着くまでに腕が疲れる。 | slot=mz fits=L rng=13 acc=11 han=-7 kg=.16
     mz_dw_l7 | 雪除けの深皿 | 深皿 | dp_mz.5 #5f6f4a #5d8780 *band | 9300 | 3 | 雪も灰も入らない皿の形。皿の縁で、弾の力が少しこぼれる。 | slot=mz fits=L rel=13 mov=11 rng=-7 flash=1 kg=.14
-    mz_dw_l8 | 藁ぐるみの消音器 | 藁包み | dp_can.0 #39464f #3e5d6b *flame | 11000 | 3 | 藁で巻いた軽い筒。背負って歩くにはよいが、消し方は大ざっぱだ。 | slot=mz fits=L mov=4 noi=-40 sup=1 2x1 kg=.38
+    mz_dw_l8 | 藁ぐるみの消音器 | 藁包み | dp_can.0 #39464f #3e5d6b *flame | 11000 | 3 | 藁で巻いた軽い筒。背負って歩くにはよいが、撃つと藁のようになびく。 | slot=mz fits=L mov=7 stl=-10 noi=-48 sup=1 2x1 kg=.36
     mz_dw_l9 | 牛車の横木 | 横木 | dp_mz.7 #5f6f4a #5d8780 *arrow | 21400 | 4 | 太い横木が力を左右へ逃がす。狭い戸口では、必ず引っかかる。 | slot=mz fits=L rec=-20 stl=12 han=-9 kg=.21
     mz_dw_l10 | 深い森の消音器 | 深い森 | dp_can.3 #4f4757 #30373a *note | 26000 | 4 | 木の多い所ほど静かになる。長い筒を枝にぶつけずに歩ければの話だ。 | slot=mz fits=L acc=4 rng=4 mov=-9 noi=-56 sup=1 2x1 kg=.61
     mz_dw_l11 | 花火師の口輪 | 花火口 | dp_mz.7 #2f3d48 #bf9343 *helm | 26000 | 4 | 火の扱いを知りつくした人の口輪。火も跳ねも消えるが、手入れは毎日。 | slot=mz fits=L han=15 rec=-15 rel=-8 flash=1 kg=.11
