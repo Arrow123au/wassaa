@@ -158,13 +158,13 @@ export const pace = (row) => row.reduce((s, r, j) => s + PLATES[j].w / (r.t + RE
  */
 const MARKS = [4, 14, 30, 50, 70, 85, 93];
 const KNOTS = {
-  near: [0.1182, 0.2616, 0.4109, 0.5875, 0.7356, 0.8368, 0.9812],
-  mid: [0.097, 0.1545, 0.2643, 0.4922, 0.7484, 0.9007, 1.11],
-  far: [0.0794, 0.0794, 0.1098, 0.3347, 0.5701, 0.7398, 0.9614],
-  all: [6.5752, 20.3791, 33.1026, 51.738, 71.7463, 83.6955, 92.1737],
+  near: [0.1071, 0.2619, 0.4084, 0.5798, 0.7236, 0.8264, 0.9812],
+  mid: [0.0804, 0.1551, 0.2616, 0.4806, 0.7315, 0.8877, 1.11],
+  far: [0.0794, 0.0794, 0.1108, 0.3177, 0.5531, 0.7368, 0.9614],
+  all: [6.3936, 20.6423, 32.7022, 52.321, 71.4178, 83.2826, 92.224],
 };
 /** Below so many points lie a tenth, a third, two thirds and nine tenths of the guns of a class: for 「小銃の中では上のほう」. */
-const PEERS = { pistol: [13, 25, 38, 47], smg: [39, 48, 63, 75], shotgun: [11, 24, 41, 60], rifle: [53, 67, 79, 88], dmr: [34, 45, 56, 65], sniper: [13, 24, 42, 61], lmg: [63, 70, 82, 88] };
+const PEERS = { pistol: [13, 27, 38, 49], smg: [40, 49, 64, 77], shotgun: [10, 23, 40, 56], rifle: [54, 66, 81, 88], dmr: [35, 46, 57, 67], sniper: [14, 24, 42, 61], lmg: [63, 72, 82, 88] };
 export { KNOTS, MARKS, PEERS };
 /** The points of a pace; what good parts and rounds add beyond the quickest plain gun creeps up to 100. */
 function points(k, x) {

@@ -172,7 +172,7 @@ export const OPENING = [
     text: ['それでも、|霧の中へ漕ぎだす者がいる。', '帰る者も、|帰らない者もいる。'] },
   { img: ART + 'scene-pack.webp', pos: [0.3, 0.56, 1.14], to: [0.56, 0.5, 1.04], tall: { pos: [0.18, 0.5, 1.06], to: [0.5, 0.46, 1.02] },
     text: ['薬。食べもの。|だれかの思い出。', '持って帰れた分だけが、|あしたになる。'] },
-  { img: ART + 'key-wide.webp', pos: [0.45, 0.5, 1.2], to: [0.72, 0.4, 1.02], tall: { img: ART + 'key-tall.webp', pos: [0.62, 0.3, 1.3], to: [0.42, 0.5, 1.02] }, sound: 'flare', logo: true,
+  { img: ART + 'key-wide.webp', pos: [0.45, 0.5, 1.2], to: [0.72, 0.4, 1.02], tall: { img: ART + 'key-tall.webp', pos: [0.62, 0.3, 1.3], to: [0.42, 0.5, 1.02] }, sound: 'logo', logo: true,
     text: ['いつか、|この霧が晴れる日まで。'] },
 ];
 /** Has he not seen it yet? Tests and tools (?dev) start in the middle of things, as with the news. */

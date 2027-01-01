@@ -14,6 +14,7 @@ import { def } from '../game/itemutil.js';
 import { TAU } from '../core/util.js';
 import { COOP, SUPPLY } from '../config.js';
 import { inside } from './atoll.js';
+import { CHEST } from './dawn.js';
 import { LAST } from './down.js';
 import { initSoundscape, resetSoundscape, soundscape } from './soundscape.js';
 
@@ -214,7 +215,7 @@ export function initPresent() {
     lastTideShake = now;
     fx(() => FX.shake(0.12));
   });
-  on('open', ({ c }) => play('open', { x: c.x, y: c.y, kind: c.kind }));
+  on('open', ({ c }) => play(c.lock?.id === CHEST.lock ? 'chest.open' : 'open', { x: c.x, y: c.y, kind: c.kind }));
   // looting: the hands rummage, every find is laid open, and on it goes until the box is empty
   on('loot_open', ({ target: l }) => {
     if (!l) return;

@@ -95,6 +95,7 @@ const sheetHTML = (q, h = 'h4') => '<article class="dia-p" data-n="' + q.n + '">
 /** A sheet he has just read, by itself */
 export function openPage(n, gift = false) {
   const q = PAGES[n - 1];
+  App.sfx('page.turn');
   return sheet(sheetHTML(q, 'h3') + '<p class="sl-say">' + ph('日誌 ' + pagesRead(G.profile) + '/' + PAGES.length + '頁。|記録で|いつでも読める') + (gift ? '<br><b>' + ph('頁のあいだに、|何かがはさまっていた。|記録の日誌で|受け取れる') + '</b>' : '') +
     '</p><div class="dlg-row"><button class="btn primary" type="button" data-close>閉じる</button></div>', { cls: 'dia-sheet', label: q.title }).done;
 }

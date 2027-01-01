@@ -83,8 +83,8 @@ let leaving = false;
 function startFromTitle() {
   if (G.screen !== 'title' || leaving) return;
   leaving = true;
-  App.sfx('ui_click');
-  if (!App.sfx('flare', { vol: 0.9 })) setTimeout(() => App.sfx('flare', { vol: 0.9 }), 140);     // the first touch of all has only just switched the sound on
+  App.sfx('title.start');     // (the first touch of all has only just switched the sound on: this cue waits for it, see core/audio.js)
+  setTimeout(() => App.sfx('flare', { vol: 0.5 }), 140);
   Title.go().then(() => {
     if (G.screen !== 'title') return;
     const enter = () => { if (G.screen === 'title') App.show('hub'); };

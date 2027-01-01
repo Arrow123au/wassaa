@@ -63,7 +63,7 @@ const byBody = its => sortItems(its).sort((a, b) => WORN.indexOf(def(a).type) - 
 const widthOf = (t, px) => [...String(t)].reduce((n, c) => n + (c.charCodeAt(0) > 255 ? 1 : 0.56), 0) * px;
 /** The largest letters in which a name keeps to one line of `wide` px; 0: none of them. */
 const letters = (name, wide, sizes) => sizes.find(px => widthOf(name, px) <= wide) || 0;
-const script = c => (/[ァ-ヺー]/.test(c) ? 'k' : /[ぁ-ゖ]/.test(c) ? 'h' : /[\u3400-\u9fff々]/.test(c) ? 'j' : 'a');
+const script = c => (/[ァ-ヺー]/.test(c) ? 'k' : /[\u3041-\u3096]/.test(c) ? 'h' : /[\u3400-\u9fff々]/.test(c) ? 'j' : 'a');
 /** A name in two lines of about the same length, cut where a word ends (`any`: if need be also inside one); '' when that does not fit into `wide` px. */
 function halves(name, wide, px, any = false) {
   const c = [...name];

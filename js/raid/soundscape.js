@@ -3,6 +3,7 @@
 import { on } from '../core/events.js';
 import { G } from '../core/state.js';
 import { Audio, cueInfo, gunSound } from '../core/audio.js';
+import { ITEMS } from '../data/items.js';
 
 const T = 32;
 const isPlayer = (a) => !!a && !!G.raid && a === G.raid.player;
@@ -65,9 +66,9 @@ export function initSoundscape() {
   on('dig', ({ dig, phase }) => {
     const o = at(dig.x, dig.y, { occluded: false });
     if (phase === 'tick') { if (cueInfo('dig')) play('dig', o); else play('step', { ...o, surface: 'gravel', mode: 'sprint', vol: 1 }); }
-    else if (phase === 'done') play('lock_break', { ...o, vol: 0.5 });
+    else if (phase === 'done') play('chest.open', o);
   });
-  on('rare', () => play('ui.rare', { delay: 0.15 }));
+  on('rare', ({ id }) => play(ITEMS[id]?.rarity === 8 ? 'dawn.find' : 'ui.rare', { delay: 0.15 }));   // 暁級 has a sound of its own
   on('raid_end', quiet);
 }
 

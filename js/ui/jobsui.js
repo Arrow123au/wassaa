@@ -300,7 +300,7 @@ function go(to, t, ctx) {
 function claim(p, id, ctx) {
   const t = taskDef(id), lvBefore = p.level, glass = lensPieces(p), begun = new Set(chapters(p).filter((c) => c.open).map((c) => c.id)), r = safe(() => claimTask(p, id), { ok: false, msg: '' });
   if (r.ok) {
-    App.sfx('ui_task');
+    App.sfx(t.ch ? 'quest.done' : 'ui_task');
     App.save();
     const news = [], ready = [];
     fresh.clear();
