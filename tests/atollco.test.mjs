@@ -8,6 +8,8 @@ import { rowOf } from '../js/core/util.js';
 import { allItems } from '../js/game/inventory.js';
 import { newProfile } from '../js/game/profile.js';
 import { WATCH, mark, remaining } from '../js/raid/atoll.js';
+import { CHEST } from '../js/raid/dawn.js';
+import { startUnlock } from '../js/raid/lock.js';
 import { worldHash } from '../js/raid/party.js';
 import { Raid } from '../js/raid/raid.js';
 import { partyRaid } from '../js/net/coraid.js';
@@ -189,4 +191,21 @@ test('what one has killed in a world of his own stands up again, and the bell is
   w.run(2); as(w, 0, (r) => { for (const s of r.stations) r.kill(s.chief, r.player); }); w.run(2);
   assert.deepEqual([remaining(g.raid), open(g), remaining(h.raid), open(h)], [0, true, 0, true]);
   assert.deepEqual(relics(g), had); assert.ok(!relics(h).some((x) => x.startsWith('relic_chain')), 'everybody has a lot of his own');
+});
+
+// ------------------------------------------------------------------ 灯台の錠箱
+test('two at the chest of the pier in the same moment: it opens once for all, everybody finds the same in it on his own page, and a mate who comes later just opens it', () => {
+  for (const net of [{}, { latency: 250, jitter: 80, loss: 0.05 }]) {
+    const w = pages(3, { map: 'atoll', seed: 23, calm: true, net }), chest = (i) => w.pages[i].raid.containers.find((c) => c.lock?.id === CHEST.lock), c = chest(0), map = w.pages[0].raid.map, lost = [];
+    const free = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([x, y]) => map.reachable(c.tx + x, c.ty + y)), ids = (i) => allItems([chest(i).grid]).map((it) => it.id + 'x' + (it.n || 1)).sort().join();
+    assert.ok(free.length > 1);
+    w.pages.forEach((p, i) => { const [x, y] = free[i % free.length]; w.put(i, c.x + x * T, c.y + y * T); });
+    w.run(1.5); const was = ids(0);
+    for (const i of [0, 1]) as(w, i, (raid) => { startUnlock(raid, chest(i)); raid.unlocking.need = 2 + i * 0.05; });
+    w.run(4, (p) => { if (p.raid.state !== 'play') lost.push(p.me); });
+    for (const i of [0, 1, 2]) { assert.ok(chest(i).lock.open, 'open for P' + (i + 1)); assert.equal(ids(i), was); assert.equal(w.pages[i].raid.unlocking, null); }
+    assert.ok(w.pages[0].raid.looting?.obj === chest(0) && (w.pages[0].raid.stats.unlocked || 0) === 1);
+    assert.ok((w.pages[1].raid.stats.unlocked || 0) <= 1 && !w.pages[2].raid.stats.unlocked);
+    as(w, 2, (raid) => raid.openContainer(chest(2))); assert.equal(w.pages[2].raid.looting?.obj, chest(2)); assert.deepEqual(lost, []);
+  }
 });

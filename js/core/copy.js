@@ -20,7 +20,7 @@ import { SETS } from '../data/sets.js';
 import { RECORDINGS } from '../data/signals.js';
 import { TASK_BY_ID } from '../data/tasks.js';
 import { BOARD, noticeDef } from '../game/board.js';
-import { POUCHES } from '../game/hideout.js';
+import { POUCHES, pouchSize } from '../game/hideout.js';
 import { TRADERS, TRUST } from '../data/traders.js';
 import { BARTER } from '../data/barter.js';
 import { WEAR_MAX, durOf, itemSize, newItem } from '../game/itemutil.js';
@@ -181,6 +181,7 @@ export function clean(raw) {
 /** … and as the game opens a save. That finds a place for what lies on something else, in its bag; what has no room there goes into the stash, which grows for it. */
 function open(raw) {
   const p = migrate(clean(raw)), lo = p.loadout, over = [];
+  [lo.pouch.w, lo.pouch.h] = pouchSize(p);      // earned with the 金庫 and the story, whatever the code says: the game itself never makes a larger one
   const look = (g) => {
     const free = ground(g.w, g.h);
     g.items = g.items.filter(({ it, x, y }) => { if (it.g) look(it.g); return free(it, x, y) || !over.push(it); });

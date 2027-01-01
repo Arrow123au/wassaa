@@ -513,15 +513,16 @@ test('夜明け in a party: over low cover a mate\'s rounds hurt him where the e
     const w = pages(2, { map: 'refinery', calm: true, kit: gun(id, ammo, 20) }), i = target(w, { hp: 4000, armor: null, m: 7 }), [h, g] = w.pages, me = g.raid.player;
     const wall = Math.floor(me.x / T) + 4, row = Math.floor(me.y / T);
     for (const q of w.pages) for (let y = row - 2; y <= row + 2; y++) q.raid.map.tiles[y * q.raid.map.w + wall] = 'c'.charCodeAt(0);
-    const [there, here] = w.pages.map((q) => q.raid.enemies[i]); let glow = 0, his = 0;      // s that he still glows, here and where the enemies think
-    w.run(1); g.bot = shoots((r) => r.enemies[i]); w.run(2, () => { glow = Math.max(glow, here.markT - g.raid.t); his = Math.max(his, there.markT - h.raid.t); });
+    const [there, here] = w.pages.map((q) => q.raid.enemies[i]); let glow = 0, his = 0, past = 0;      // s that he still glows, here and where the enemies think; and how far past the wall (tiles) they see his rounds fly there
+    w.run(1); g.bot = shoots((r) => r.enemies[i]); w.run(2, () => { glow = Math.max(glow, here.markT - g.raid.t); his = Math.max(his, there.markT - h.raid.t); for (const b of h.raid.bullets) if (b.owner.remote) past = Math.max(past, b.x / T - wall - 1); });
     g.bot = null; g.input.state.fire = false; w.run(1);
-    return { lost: there.maxHp - there.hp, off: Math.abs(there.hp - here.hp), glow, his, shots: g.raid.stats.shots };
+    return { lost: there.maxHp - there.hp, off: Math.abs(there.hp - here.hp), glow, his, past, shots: g.raid.stats.shots };
   };
   const d = shot('dawn_gun', 'a68_fmj'), k = shot('ar_kestrel', 'a556_fmj');
   assert.ok(d.lost > 0 && d.off < d.lost * 0.02, 'one and the same enemy, but for what he bleeds meanwhile: ' + JSON.stringify(d));
   assert.ok(Math.abs(d.glow - TRAITS.dawn.s) < 0.1 && d.his === 0, JSON.stringify(d));
   assert.ok(k.shots > 0 && k.lost === 0 && k.glow === 0, JSON.stringify(k));
+  assert.ok(d.past > 0 && k.past <= 0, 'and seen to fly over it on the page of the other one: ' + d.past + ', ' + k.past);
 });
 
 test('nothing of this happens in a trial walk', () => {

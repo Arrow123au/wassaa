@@ -29,6 +29,8 @@ import { applyRaidResult, beginRaid, claimTask, deployNotes, handover, migrate, 
 import { priceAt } from '../js/game/shop.js';
 import { PARTS } from '../js/raid/body.js';
 import { Raid } from '../js/raid/raid.js';
+import { worldHash } from '../js/raid/party.js';
+import { partyRaid } from '../js/net/coraid.js';
 import { errandNote, errandReport, errandZones, walkErrands } from '../js/raid/errand.js';
 import { sourcesOf, wantsOf } from '../js/ui/itemui.js';
 
@@ -197,6 +199,36 @@ test('goals: no dead end before the atoll. Without a card a spare one lies on th
     autoPlace(home.stash, newItem('key_atoll'));
     assert.equal(spareCard(home), null, 'a card of his own goes first');
   }
+});
+
+test('goals: with others the page of each of them has his own errands, and the world stays one', (t) => {
+  t.after(clearAll);
+  const mine = [...CAMPAIGN_TASKS.map((q) => [q.id, q.goal]), ...Object.keys(LETTERS).map((id) => ['bw.' + id, LETTERS[id].bounty.goal])].filter(([, g]) => g.place);
+  assert.ok(mine.length > 30 && mine.some(([, g]) => g.item !== 'dawn_shard'));
+  const hash = {};
+  for (const [id, g] of mine) {
+    const p = level(newProfile(), 14), map = g.map || 'port';
+    p.flags.tutorial = false;
+    hash[map] ??= worldHash(partyRaid(p, { map, seed: 4321, party: 2, seat: 0 }));
+    if (id.startsWith('bw.')) p.board.special.push({ id, at: 0, state: 'active', progress: 0 }); else p.tasks[id] = { state: 'active', progress: 0 };
+    const r = partyRaid(p, { map, seed: 4321, party: 2, seat: 1 });
+    assert.ok(r.errands.things.length + r.errands.away.length, id);
+    assert.equal(worldHash(r), hash[map], id + ': the room would say that the maps do not agree');
+    clearAll();
+  }
+});
+
+test('goals: the wanted man is still himself after he has aimed at somebody', (t) => {
+  t.after(clearAll);
+  const q = Object.keys(LETTERS).map((id) => letterNotice(id)).find((x) => x.goal.type === 'wanted' && x.goal.wclass === 'pistol' && !x.goal.when), p = level(newProfile(), 14);
+  p.flags.tutorial = false; p.board.special.push({ id: q.id, at: 0, state: 'active', progress: 0 });
+  const r = new Raid({ mapDef: q.goal.map, inv: p.loadout, profile: p, seed: 77 }), [{ a }] = r.errands.marks, me = r.player, input = { state: { move: { x: 0, y: 0 }, aim: { x: 0, y: 0 } }, pressed: () => false };
+  for (let k = 0; k < 32; k++) { const u = k * Math.PI / 16, x = a.x + Math.cos(u) * 220, y = a.y + Math.sin(u) * 220; if (r.map.raySight(a.x, a.y, x, y) && r.map.reachable(Math.floor(x / TILE), Math.floor(y / TILE))) { Object.assign(me, { x, y }); break; } }
+  a.takeHit(r, { dmg: 3, pen: 1, armorDmg: 0, from: me, ang: 0, x: a.x, y: a.y, cls: 'pistol', part: 'chest' });
+  for (let i = 0; i < 600 && typeof a.mark !== 'number'; i++) { for (const k in me.body.hp) me.body.hp[k] = Math.max(30, me.body.hp[k]); r.update(1 / 60, input); }
+  assert.equal(typeof a.mark, 'number', 'he has aimed');
+  a.lastHit = { zone: 'head', cls: 'pistol', m: 20 }; r.kill(a, me);
+  assert.equal(raidProgress(q.goal, result({ map: q.goal.map, log: r.stats.log }), q.id), 1);
 });
 
 test('goals: what counts and what does not', () => {

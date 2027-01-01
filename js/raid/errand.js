@@ -20,7 +20,8 @@ function owns(p, id, n) {
   return countItem([p.stash, lo.pockets, lo.rig?.g, lo.backpack?.g, lo.pouch].filter(Boolean), id) >= n;
 }
 
-/** Put the thing into a box of its district that is not locked. how: what stands on it ({ issued }: entrusted to him, nobody pays for it). Returns that box. */
+/** Put the thing into a box of its district that is not locked. how: what stands on it ({ issued }: entrusted to him, nobody pays for it).
+ *  Returns { box, it }, it: what lies there, for no mate's page knows of it (worldHash in party.js). */
 function layOut(raid, id, zone, rng, how = null) {
   const busy = new Set([raid.dive?.box, raid.relay?.box, raid.relay?.end?.box]);
   const boxes = raid.containers.filter((c) => !c.lock && !busy.has(c) && inRect(zone.rect, c.tx, c.ty));
@@ -30,7 +31,7 @@ function layOut(raid, id, zone, rng, how = null) {
   const tall = Math.max(it.r ? def(id).w : def(id).h, 1);
   g.w = Math.max(g.w, Math.min(def(id).w, def(id).h));
   for (let i = 0; i <= tall + 1; i++) {
-    if (autoPlace(g, it)) { c.orig.add(it.u); c.total = g.items.length; c.searched = false; return c; }
+    if (autoPlace(g, it)) { c.orig.add(it.u); c.total = g.items.length; c.searched = false; return { box: c, it }; }
     g.h++;
   }
   return null;
@@ -40,10 +41,10 @@ function layOut(raid, id, zone, rng, how = null) {
 function single(raid, g, id) {
   const z = raid.map.zones.find((q) => q.id === g.zone), x = (z.rect[0] + z.rect[2] / 2) * TILE, y = (z.rect[1] + z.rect[3] / 2) * TILE;
   const near = (list) => list.sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
-  const free = raid.enemies.slice(0, raid.settled).filter((a) => a && !a.dead && !a.mark && a.faction !== 'boss');
+  const free = raid.enemies.slice(0, raid.settled).filter((a) => a && !a.dead && !a.wanted && a.faction !== 'boss');
   const a = near(free.filter((q) => q.faction === g.faction)) || near(free);
   if (!a) return null;
-  a.mark = id; a.name = g.name;
+  a.wanted = id; a.name = g.name;                          // (a.mark is taken: the part of the body he aims at, ai.js)
   if (!raid.co && g.hp) a.hp = a.maxHp = Math.round(a.maxHp * g.hp);      // with others he is as strong as on their pages
   return a;
 }
@@ -54,8 +55,8 @@ export function createErrands(raid) {
   const e = { zones: {}, things: [], marks: [], away: [], visits: [], at: 0 };
   const spare = raid.map.id === SPARE_CARD.map && spareCard(p), rngOf = (id) => makeRng((raid.seed ^ hash(id)) >>> 0);
   if (spare) {                                             // no card for the crossing the story asks for: one lies on the cape
-    const zone = raid.map.zones.find((z) => z.id === SPARE_CARD.place), box = zone && layOut(raid, PASS, zone, rngOf(PASS), { issued: true, lent: true });
-    if (box) e.things.push({ id: spare.id, item: PASS, zone, box });
+    const zone = raid.map.zones.find((z) => z.id === SPARE_CARD.place), laid = zone && layOut(raid, PASS, zone, rngOf(PASS), { issued: true, lent: true });
+    if (laid) e.things.push({ id: spare.id, item: PASS, zone, ...laid });
   }
   for (const t of openWork(p)) {
     const g = t.goal;
@@ -63,8 +64,8 @@ export function createErrands(raid) {
     const off = g.when && !g.when.includes(raid.cond.fog), rng = rngOf(t.id);
     if (off) { e.away.push(t.id); continue; }
     if (g.type === 'handover' && g.place && !owns(p, g.item, (g.n || 1) - (p.tasks?.[t.id]?.progress || 0)) && !e.things.some((q) => q.item === g.item)) {
-      const zone = raid.map.zones.find((z) => z.id === g.place), box = zone && layOut(raid, g.item, zone, rng, t.kind ? null : { issued: true });   // a letter leaves him what he finds
-      if (box) e.things.push({ id: t.id, item: g.item, zone, box });
+      const zone = raid.map.zones.find((z) => z.id === g.place), laid = zone && layOut(raid, g.item, zone, rng, t.kind ? null : { issued: true });   // a letter leaves him what he finds
+      if (laid) e.things.push({ id: t.id, item: g.item, zone, ...laid });
     }
     if (g.type === 'wanted') {
       const a = single(raid, g, t.id);
