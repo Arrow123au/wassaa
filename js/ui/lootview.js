@@ -380,7 +380,7 @@ const head = f => (f.fit ? '<i class="il-g fit">' + esc(f.main) + svg('check') +
 function price(it, px, tile = false) {
   if (it.issued) return '<span class="il-v free">支給品</span>';
   const all = fmtN(itemValue(it)), one = !tile && cellsOf(it) > 1 ? '1マス ' + fmtN(perCell(it)) : '', w = widthOf(all, 13);
-  return w > px ? '' : '<span class="il-v">' + (one && w + widthOf(one, 11.5) + 10 <= px ? '<small>' + one + '</small>' : '') + all + '</span>';
+  return w > px ? '' : '<span class="il-v">' + (one && w + widthOf(one, 12) + 10 <= px ? '<small>' + one + '</small>' : '') + all + '</span>';
 }
 function at4(el, e) {
   const k = e.x + ',' + e.y + ',' + e.w + ',' + e.h;
