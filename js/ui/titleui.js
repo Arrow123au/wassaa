@@ -102,7 +102,7 @@ function build(root, { band, word, cloud, turn }) {
   S = {
     root, el: q('.ti'), scene: q('.ti-scene'), art: q('.ti-art'), lit: q('.ti-lit'), unlit: q('.ti-unlit'), fx: q('.ti-fx'), flash: q('.ti-flash'),
     g: q('.ti-fx').getContext('2d'), rnd, t: 0, born: -1, went: -1, W: 0, H: 0, k: 1, low: 0, slow: 0, ready: false, mx: 0, my: 0, ax: 0, ay: 0, seenLit: -1,
-    fog: null, rain: null, ember: null, puff: null, stats: { n: 0, ms: 0, worst: 0 },
+    fog: null, rain: null, ember: null, puff: null, stats: { n: 0, ms: 0, last: 0, worst: 0 },
   };
   S.rain = Array.from({ length: RAIN }, () => ({ x: rnd() * 1.2, y: rnd(), v: 1.15 + rnd() * 0.8, l: 0.02 + rnd() * 0.03, far: rnd() < 0.55 }));
   S.ember = Array.from({ length: EMBERS }, () => ({ a: 1, life: 0.2 + rnd() * 1.6 }));
@@ -253,7 +253,7 @@ export const Title = {
     pose(dt);
     safely(() => draw(dt));
     const st = S.stats, ms = performance.now() - t0;
-    st.n++; st.ms += (ms - st.ms) * (st.n < 30 ? 1 / st.n : 0.03); if (st.n > 5) st.worst = Math.max(st.worst, ms);
+    st.n++; st.last = ms; st.ms += (ms - st.ms) * (st.n < 30 ? 1 / st.n : 0.03); if (st.n > 5) st.worst = Math.max(st.worst, ms);
     if (S.t - S.born > 3 && S.low < 2) { S.slow = dt > 0.03 ? S.slow + dt : Math.max(0, S.slow - dt * 2); if (S.slow > 1.5) { S.slow = 0; S.low++; layout(); } }
   },
   /** The title comes onto the screen: as it was before somebody started. */

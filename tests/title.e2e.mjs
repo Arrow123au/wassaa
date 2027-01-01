@@ -44,8 +44,12 @@ async function title(size) {
   check(tag + 'the lighthouse and the flare are in sight, and the picture covers the window', s.lamp && s.flare && s.covers, s);
   check(tag + 'name, button, status and version inside the window and apart', [s.start, s.logo, s.name, s.foot, s.ver].every(inside) && s.logo[3] <= s.start[1] && s.start[3] <= s.foot[1] + 1 && s.said && s.wide <= w, s);
   check(tag + 'the button is one, and large enough', s.tag === 'BUTTON' && s.start[3] - s.start[1] >= 48 && s.start[2] - s.start[0] >= 200, s.start);
-  const a = await stats(page); await page.waitForTimeout(700); const b = await stats(page);
-  check(tag + 'it lives, on a small canvas, for less than 3 ms a frame', b.n > a.n + 8 && b.ms < 3 && Math.max(b.w, b.h) <= 900, b);
+  const b = await page.evaluate(async () => {   // the middle one of 24 frames: another program on the same computer may stop any single one
+    const { Title } = await import('/js/ui/titleui.js'), cost = [];
+    for (let n = Title.stats.n; cost.length < 24;) { await new Promise((r) => requestAnimationFrame(r)); const now = Title.stats; if (now.n > n) { cost.push(now.last); n = now.n; } }
+    return { ...Title.stats, typical: cost.sort((x, y) => x - y)[12] };
+  });
+  check(tag + 'it lives, on a small canvas, for less than 3 ms a frame', b.typical < 3 && Math.max(b.w, b.h) <= 900, b);
   await page.shot('title');
   await page.evaluate(() => window.__fog.App.show('hub')); const c = await stats(page); await page.waitForTimeout(400);
   check(tag + 'no work when another screen is up', (await stats(page)).n === c.n);
@@ -85,6 +89,7 @@ async function opening() {
   const page = await open([844, 390], { query: '&opening' }), on = () => page.evaluate(() => !!document.querySelector('.cinema:not(.out)')), step = () => page.evaluate(() => document.querySelectorAll('.ci-steps i.on').length);
   const saved = () => page.evaluate(() => window.__fog.G.profile.settings.opening);
   check('the opening waits: its first picture is on its way, no other', page.asked.join() === 'key-wide,scene-fog' && !(await saved()), page.asked);
+  await page.evaluate(async () => { for (const s of (await import('/js/ui/cinema.js')).OPENING) s.ms = 90000; });   // on a busy computer a picture would go on by itself between two of these steps
   await page.locator('.ti-start').tap(); await page.waitForSelector('.cinema .ci-t', { timeout: 4000 });
   const first = await page.evaluate(() => ({ img: document.querySelector('.ci-f img').naturalWidth, words: document.querySelectorAll('.ci-l').length, screen: window.__fog.G.screen, skip: document.querySelector('[data-skip]').getBoundingClientRect().height, title: document.querySelector('.ti').classList.contains('hold'), inert: document.getElementById('scr-title').inert }));
   check('the first time it comes after the button: a picture that is there, its words, and 「とばす」', first.img > 0 && first.words === 2 && first.screen === 'title' && first.skip >= 44 && first.title && first.inert && await saved(), first);

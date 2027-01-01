@@ -107,21 +107,21 @@
   content: ''; flex: none; width: 10px; height: 10px; border-radius: 50%; background: #ffd9b8; box-shadow: 0 0 0 3px rgba(255, 92, 58, .55), 0 0 16px 5px rgba(255, 84, 52, .6); animation: ti-ember 1.9s ease-in-out infinite;
 }
 .ti-start::after {   /* the pulse: a second edge that goes out from the plate */
-  content: ''; position: absolute; z-index: -1; inset: -1px; border: 1px solid rgba(255, 128, 92, .8); border-radius: 5px; animation: ti-pulse 2.6s ease-out 2s infinite both; pointer-events: none;
+  content: ''; position: absolute; z-index: -1; inset: 0; outline: 1px solid rgba(255, 128, 92, .8); border-radius: 4px; animation: ti-pulse 2.6s ease-out 2s infinite both; pointer-events: none;   /* an outline adds nothing to the size of the button */
 }
 .ti-start:hover { border-color: #ffb595; background: linear-gradient(180deg, rgba(150, 38, 22, .72), rgba(60, 17, 13, .82)); }
 .ti-start:active { transform: translateY(1px); }
 .ti-start:focus-visible { outline: 2px solid var(--bone); outline-offset: 4px; }
-.ti-start .pg { height: 1.35em; }
+.ti-start .pg { height: 1.35em; margin: 0 .3em; }
 @keyframes ti-ember { 0%, 100% { opacity: 1; transform: none; } 45% { opacity: .72; transform: scale(.8); } 62% { opacity: 1; transform: scale(1.12); } }
-@keyframes ti-pulse { 0% { opacity: 0; transform: none; } 12% { opacity: .85; } 70%, 100% { opacity: 0; transform: scale(1.075, 1.34); } }
+@keyframes ti-pulse { 0% { opacity: 0; outline-offset: 0; } 12% { opacity: .85; } 70%, 100% { opacity: 0; outline-offset: 10px; } }
 
 .ti-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 20px; align-self: stretch; min-height: 18px; margin-top: calc(2.4 * var(--vh) + 3px); animation: ti-fade .8s ease 1.9s both; }
 .ti-cloud { color: #a9bbb5; }
 .ti-rot { display: none; align-items: center; gap: 6px; color: #a9bbb5; font-size: 12px; line-height: 1; }
 .ti-rot .ic { width: 18px; height: 18px; }
 .ti-ver { margin-left: auto; color: #c9c4b6; font-size: 14px; font-weight: 700; line-height: 1; letter-spacing: .06em; white-space: nowrap; text-shadow: 0 1px 6px #04080a; }
-body:not(.pad) #scr-title:has(.ti-ver) ~ #fps { bottom: 1px; }
+body:not(.pad) #scr-title.on ~ #fps { bottom: 1px; }   /* below the line with the version */
 
 @media (orientation: portrait) {
   .ti-shade {
