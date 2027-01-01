@@ -12,6 +12,7 @@
 import { App } from '../core/app.js';
 import { G } from '../core/state.js';
 import { Pad } from '../core/pad.js';
+import { loadBanks } from '../core/samples.js';
 import { ph, modalOpen } from './dialog.js';
 import { nameHTML } from './titleui.js';
 
@@ -177,8 +178,8 @@ export const OPENING = [
 ];
 /** Has he not seen it yet? Tests and tools (?dev) start in the middle of things, as with the news. */
 export const openingDue = (p = G.profile) => !!p && !!p.settings && !p.settings.opening && !('dev' in (G.params || {}) && !('opening' in G.params));
-/** The first picture, before anybody asks for it. */
-export const readyOpening = () => { if (openingDue()) picture(OPENING[0].img); };
+/** The first picture and its foghorn (the recordings of the harbour would come last of all), before anybody asks for them. */
+export const readyOpening = () => { if (openingDue()) { picture(OPENING[0].img); loadBanks(['amb']); } };
 /** Show it. It counts as seen as soon as it has begun: who leaves the page in the middle of it is not shown it again. */
 export function playOpening(onEnd) {
   const p = G.profile;

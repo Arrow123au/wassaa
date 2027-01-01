@@ -381,9 +381,9 @@ export const STORY_TITLE = '灯をともした人';
 /** The ending: pictures and lines for cinema(). */
 export const ENDING = [
   { img: 'assets/title/scene-fog.webp', text: ['六十秒。', '灯室の床が、かすかに震えた。'] },
-  { img: 'assets/title/scene-dawn.webp', pos: '50% 40%', text: ['鴎崎の灯が、白い夜をまっすぐに割った。'] },
-  { img: 'assets/title/scene-dawn.webp', pos: '70% 50%', text: ['三つ、間を置いて二つ。', '沖から、鐘が返ってくる。'] },
-  { img: 'assets/title/scene-dawn.webp', pos: '30% 60%', text: ['「点呼。避難船、十三隻を確認」', 'ミナトの声は、少しだけ震えていた。'] },
+  { img: 'assets/title/scene-dawn.webp', pos: '50% 40%', sound: 'dawn.find', text: ['鴎崎の灯が、白い夜をまっすぐに割った。'] },
+  { img: 'assets/title/scene-dawn.webp', pos: '70% 50%', sound: 'amb_bell', text: ['三つ、間を置いて二つ。', '沖から、鐘が返ってくる。'] },
+  { img: 'assets/title/scene-dawn.webp', pos: '30% 60%', sound: 'radio', text: ['「点呼。避難船、十三隻を確認」', 'ミナトの声は、少しだけ震えていた。'] },
   { img: 'assets/title/scene-dawn.webp', pos: '50% 55%', text: ['霧はまだ、すべて晴れたわけじゃない。', 'それでも、帰る方角はもう分かる。'] },
-  { img: 'assets/title/scene-dawn.webp', pos: '50% 30%', text: ['ここまで歩いてくれて、ありがとう。', 'この灯は、あなたがともした。'] },
+  { img: 'assets/title/scene-dawn.webp', pos: '50% 30%', sound: 'logo', text: ['ここまで歩いてくれて、ありがとう。', 'この灯は、あなたがともした。'] },
 ];
