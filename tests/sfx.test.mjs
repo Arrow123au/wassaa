@@ -162,6 +162,7 @@ test('events of a raid reach the right sounds', async () => {
     assert.deepEqual(of('search', { c, done: true, it: { id: 'v_docs', u: 'a2' } }), ['pickup:paper']);
     emit('loot_close', {}); assert.ok(stopped.includes('search'));
     assert.deepEqual(of('rare', { id: 'x_key_master' }), ['ui.rare']);
+    assert.deepEqual(of('errand', { msg: '' }), ['ui_task']);
     assert.deepEqual(of('dry', { a: me }), ['dry']);
     assert.deepEqual(of('dry', { a: me, door: {} }), ['key_turn']);
     const hit = (t, x) => of('hit', { target: t, from: me, zone: 'torso', dmg: 20, x: 300, y: 100, ang: 0, ...x });

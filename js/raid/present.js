@@ -262,6 +262,7 @@ export function initPresent() {
     play('radio', at); play('voice_alert', { ...at, vol: 0.7 });
   });
   on('ui_buy', () => play('ui_buy'));
+  on('errand', () => play('ui_task', { vol: 0.7 }));       // a step of a request is done
 }
 
 /** He stands where one of the chiefs of the atoll is about to strike. Heard and felt once for each mark, whatever lies over the picture: the bag, the chart, the sheet of the room. */
