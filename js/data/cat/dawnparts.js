@@ -19,7 +19,7 @@ export default table('part', `
     mag_dw_kwz6 | カワズの田植え弾倉 | 田植え | dp_drum.1 #6b4a45 #8b9493 *leaf | 10500 | 4 | 苗のように弾を並べた丸い箱。小さな銃が急に働き者になる。 | slot=mag fits=kwz stl=13 han=-14 mov=-11 mag=18 1x2 kg=.18
     mag_dw_kwz7 | カワズの朝露弾倉 | 朝露 | dp_grip.0 #b9c2c0 #5f6868 *leaf | 63600 | 5 | つるりとした銀の胴。懐からすべり出て、そのまま狙いに入る。 | slot=mag fits=kwz han=10 acc=17 rec=15 mag=14 1x2 kg=.084
     mag_dw_gul1 | カモメの桟橋弾倉 | 桟橋 | dp_grip.1 #39464f #d6a63a *wave | 1400 | 1 | 桟橋の杭に使う硬い木を底に付けた。重いが、手の中で座りがよい。 | slot=mag fits=gul stl=13 han=-6 mag=17 kg=.097
-    mag_dw_gul2 | カモメの白ペンキ弾倉 | 白塗り | dp_grip.0 #dcd6c4 #5d8780 *wave | 4250 | 2 | 暗い所でも口が見えるように白く塗った。塗りが厚く、差すと音がする。 | slot=mag fits=gul rld=14 noi=11 mag=20 kg=.08
+    mag_dw_gul2 | カモメの白ペンキ弾倉 | 白塗り | dp_grip.0 #dcd6c4 #5d8780 *wave | 3050 | 2 | 暗い所でも口が見えるように白く塗った。厚い塗りのぶん、差したあとに少し遊ぶ。 | slot=mag fits=gul rld=14 stl=-9 mag=20 kg=.08
     mag_dw_gul3 | カモメの風切り弾倉 | 風切り | dp_grip.2 #93867a #3e5d6b *wave | 3700 | 2 | 的当て用の短い箱。一発目のための釣り合いで、二発目は考えていない。 | slot=mag fits=gul acc=21 stl=-7 mag=15 kg=.091
     mag_dw_gul4 | カモメの船倉弾倉 | 船倉 | dp_grip.3 #2f3d48 #30373a *wave | 9100 | 3 | 塩に強い厚い鉄。船の底に一年置いても、ばねは生きている。 | slot=mag fits=gul rel=16 mov=-11 mag=24 kg=.16
     mag_dw_gul5 | カモメの凪待ち弾倉 | 凪待ち | dp_grip.1 #8d6a45 #8e3f2f *wave | 4750 | 3 | 長い待ちの仕事のための二列の箱。急がせると、とたんに機嫌が悪い。 | slot=mag fits=gul acc=4 rec=-5 rpm=-6 rld=-11 mag=29 1x2 kg=.17
@@ -44,7 +44,7 @@ export default table('part', `
     mag_dw_tob3 | トビウオの干物弾倉 | 干物 | dp_grip.3 #5f6f4a #c7a76a *fish | 1250 | 2 | からりと乾かした作りで湿気に強い。胴の反りが狙いを少し狂わせる。 | slot=mag fits=tob rel=11 acc=-10 mag=40 kg=.18
     mag_dw_tob4 | トビウオの網元弾倉 | 網元 | dp_grip.2 #39464f #8b9493 *fish | 4750 | 3 | 網をたぐる人の手に合う太い胴。重いが、替えるときに迷わない。 | slot=mag fits=tob rld=5 rec=-7 han=-14 mag=47 1x2 kg=.37
     mag_dw_tob5 | トビウオの大漁弾倉 | 大漁 | dp_drum.0 #59634a #5f6868 *fish | 3800 | 3 | 大漁の日の樽を模した丸い箱。六十発ほど入り、しばらく港へ帰らない。 | slot=mag fits=tob stl=8 mov=-11 rld=-9 mag=59 1x2 kg=.36
-    mag_dw_tob6 | トビウオの滑空弾倉 | 滑空 | dp_grip.0 #93867a #d6a63a *fish | 26000 | 4 | ひれのような板が腕に沿う。歩いても狙いが水平に伸びていく。 | slot=mag fits=tob acc=13 mov=13 noi=14 mag=37 kg=.14
+    mag_dw_tob6 | トビウオの滑空弾倉 | 滑空 | dp_grip.0 #93867a #d6a63a *fish | 22800 | 4 | ひれのような板が腕に沿う。歩いても狙いが水平に伸びるが、差すときに引っ掛かる。 | slot=mag fits=tob acc=13 mov=13 rld=-10 mag=37 kg=.14
     mag_dw_tob7 | トビウオの朝焼け弾倉 | 朝焼け | dp_grip.1 #9a4030 #b8693f *fish | 31800 | 5 | 赤い銅で内を張った。熱を逃がして跳ねを抑え、最後の一発まで引っかからない。 | slot=mag fits=tob rec=-14 rel=11 acc=-15 mag=50 1x2 kg=.35
     mag_dw_mul1 | ミュールの荷札筒 | 荷札筒 | dp_tube.0 #8d6a45 #3e5d6b *key | 1750 | 1 | 荷札の付いた古い延長筒。先が重くなり、跳ねが少しやわらぐ。 | slot=mag fits=mul rec=-13 rld=-6 mag=6 2x1 kg=.29
     mag_dw_mul2 | ミュールの鞍袋筒 | 鞍袋 | dp_tube.1 #8a8470 #30373a *key | 2700 | 2 | 鞍に下げる袋のように、筒が銃の脇へ沿う。歩く足のじゃまをしない。 | slot=mag fits=mul mov=13 han=-10 mag=7 2x1 kg=.24
@@ -57,7 +57,7 @@ export default table('part', `
     mag_dw_cor2 | ウミウの石段弾倉 | 石段 | dp_box.3 #2f4a4c #30373a *crane | 4350 | 2 | 石段のように重い底。撃つたびに銃が下へ戻ろうとする。 | slot=mag fits=cor rec=-12 mov=-11 mag=12 1x2 kg=.5
     mag_dw_cor3 | ウミウのひと潜り弾倉 | 一潜り | dp_box.1 #4f4757 #8e3f2f *crane | 1400 | 2 | 一息で潜って戻るための短い箱。軽くて替えやすいが、跳ねは抑えない。 | slot=mag fits=cor rld=13 mov=12 stl=-7 mag=7 1x2 kg=.2
     mag_dw_cor4 | ウミウの鵜匠弾倉 | 鵜匠 | dp_box.2 #5b3f2c #bf9343 *crane | 5600 | 3 | 紐を引けば空の箱が手へ帰ってくる。長くて腰の回りは窮屈だ。 | slot=mag fits=cor rld=11 han=-15 mag=14 1x2 kg=.62
-    mag_dw_cor5 | ウミウの篝火弾倉 | 篝火 | dp_box.0 #9a4030 #30373a *crane | 11000 | 3 | 煤に強い重い口金で、銃口まで落ちつく。がちゃがちゃと音はにぎやかだ。 | slot=mag fits=cor rel=11 stl=9 noi=13 mag=11 1x2 kg=.45
+    mag_dw_cor5 | ウミウの篝火弾倉 | 篝火 | dp_box.0 #9a4030 #30373a *crane | 8500 | 3 | 煤に強い重い口金で、銃口まで落ちつく。そのぶん、構えはゆっくりになる。 | slot=mag fits=cor rel=11 stl=9 han=-10 mag=11 1x2 kg=.52
     mag_dw_cor6 | ウミウの大鍋弾倉 | 大鍋 | dp_drum.1 #8a3f2c #9fb7b2 *crane | 10800 | 4 | 十八発を煮込む鉄の鍋。どっしりして、持ち替えるときは両手がいる。 | slot=mag fits=cor stl=13 han=-12 rld=-13 mag=18 2x2 kg=1.77
     mag_dw_cor7 | ウミウの川霧弾倉 | 川霧 | dp_box.1 #4a5a4e #b8693f *crane | 40400 | 5 | 布と蝋で包んだ静かな箱。川霧のなかで、蓋の音ひとつ立てない。 | slot=mag fits=cor noi=-16 rel=11 han=-15 mag=15 1x2 kg=.67
     mag_dw_kes1 | ケストレルの村役場弾倉 | 村役場 | dp_box.1 #70513f #c7a76a *sun | 690 | 1 | 番号の焼き印が二つある。口が固いので、撃つあいだはびくともしない。 | slot=mag fits=kes stl=12 rld=-6 mag=25 kg=.2
@@ -73,7 +73,7 @@ export default table('part', `
     mag_dw_kum4 | クマタカの爪掛け弾倉 | 爪掛け | dp_curve.3 #8d6a45 #d6a63a *maple | 3800 | 3 | 鳥の爪の形の引っかけ。見なくても掛かり、撃っても外れない。 | slot=mag fits=kum rld=7 stl=11 han=-10 mag=38 1x2 kg=.33
     mag_dw_kum5 | クマタカの峰越し弾倉 | 峰越し | dp_drum.1 #c3cccb #5d8780 *maple | 3800 | 3 | 雪の峰を越える隊商が運んだ丸い箱。頑丈さのほかは、みな重い。 | slot=mag fits=kum rel=8 han=-11 rld=-9 mag=58 1x2 kg=.6
     mag_dw_kum6 | クマタカの鷹匠弾倉 | 鷹匠 | dp_curve.1 #b08a4a #3e5d6b *maple | 26000 | 4 | 腕に止まるように重さが収まる。歩きながらでも目が相手から離れない。 | slot=mag fits=kum acc=10 mov=10 rpm=-8 mag=48 1x2 kg=.39
-    mag_dw_kum7 | クマタカの尾根火弾倉 | 尾根火 | dp_curve.3 #9a4030 #30373a *maple | 63600 | 5 | 赤い鋼の厚い胴。反動を呑み込み、合図のような音で差し込まれる。 | slot=mag fits=kum rec=-10 rld=10 noi=18 mag=54 1x2 kg=.46
+    mag_dw_kum7 | クマタカの尾根火弾倉 | 尾根火 | dp_curve.3 #9a4030 #30373a *maple | 58200 | 5 | 赤い鋼の厚い胴。反動を呑み込み、素早く差せる。歩くと、重さに腕を引かれる。 | slot=mag fits=kum rec=-13 rld=12 mov=-16 mag=54 1x2 kg=.53
     mag_dw_vul1 | ヴァルチャーの谷底弾倉 | 谷底 | dp_box.3 #a07a4c #8e3f2f *eye | 1750 | 1 | 谷底で見つけた重い箱。銃の腹を下へ引き、跳ねてもすぐ戻る。 | slot=mag fits=vul rec=-6 stl=7 han=-6 mag=19 kg=.33
     mag_dw_vul2 | ヴァルチャーの一巡り弾倉 | 一巡り | dp_box.0 #3f5f6d #bf9343 *eye | 2650 | 2 | 輪を一つ描くあいだだけの弾数。軽くて先がよく動くが、すぐ次がいる。 | slot=mag fits=vul han=14 acc=11 rld=-7 mag=15 1x2 kg=.17
     mag_dw_vul3 | ヴァルチャーの峡谷弾倉 | 峡谷 | dp_box.2 #7a5233 #5f6868 *eye | 4350 | 2 | 両側の溝が砂を谷へ落とす。中で弾が踊るので、揺れは残りやすい。 | slot=mag fits=vul rel=11 stl=-9 mag=25 1x2 kg=.28
@@ -82,7 +82,7 @@ export default table('part', `
     mag_dw_vul6 | ヴァルチャーの旋回弾倉 | 旋回 | dp_curve.2 #4f4757 #3e5d6b *eye | 26000 | 4 | 弾の向きを最後まで守る長い口。遠い的を、同じ所から離さない。 | slot=mag fits=vul stl=11 rng=10 han=-12 mag=27 1x2 kg=.5
     mag_dw_vul7 | ヴァルチャーの高空弾倉 | 高空 | dp_box.3 #5b3f2c #30373a *eye | 63600 | 5 | 薄い空気の上で作ったと店主は言う。三十四発が一本の線に乗る。 | slot=mag fits=vul acc=8 rec=-9 rld=-16 mag=34 1x2 kg=.39
     mag_dw_yad1 | ヤドカリの空き缶弾倉 | 空き缶 | dp_box.0 #4b4f63 #8e3f2f *hex | 1050 | 1 | 空き缶を継いだ四角い胴。口が広くて差しやすいが、がたがある。 | slot=mag fits=yad rld=11 acc=-7 mag=32 kg=.22
-    mag_dw_yad2 | ヤドカリの引っ越し弾倉 | 引越し | dp_box.1 #8a3f2c #bf9343 *hex | 3600 | 2 | 荷物の多い旅の人向け。体に沿って揺れないが、歩くと鳴る。 | slot=mag fits=yad mov=18 noi=9 mag=29 kg=.17
+    mag_dw_yad2 | ヤドカリの引っ越し弾倉 | 引越し | dp_box.1 #8a3f2c #bf9343 *hex | 2950 | 2 | 荷物の多い旅の人向け。体に沿って揺れないが、ほどくのに手間がかかる。 | slot=mag fits=yad mov=18 rld=-7 mag=29 kg=.17
     mag_dw_yad3 | ヤドカリの磯遊び弾倉 | 磯遊び | dp_curve.0 #4a5a4e #d8d0ba *hex | 1700 | 2 | 潮だまりに落としても平気な樹脂の箱。軽いぶん、跳ねは隠せない。 | slot=mag fits=yad rel=11 rec=11 mag=38 1x2 kg=.32
     mag_dw_yad4 | ヤドカリの小部屋弾倉 | 小部屋 | dp_box.2 #70513f #9fb7b2 *hex | 4950 | 3 | 銃の尻から出っ張らない短さ。頬が付けやすく、狭い廊下でも回れる。 | slot=mag fits=yad acc=14 han=18 rld=-8 mag=23 1x2 kg=.18
     mag_dw_yad5 | ヤドカリの大家弾倉 | 大家 | dp_drum.0 #7d6b3f #b8693f *hex | 3800 | 3 | 四十六発が住む丸い家。家主のようにどっしりと、跳ねを許さない。 | slot=mag fits=yad rec=-11 han=-9 mov=-11 mag=46 1x2 kg=.38
@@ -129,7 +129,7 @@ export default table('part', `
     mag_dw_mam4 | マンモスの子連れ弾帯 | 子連れ | dp_belt.2 #2f4a4c #c7a76a *mount | 3800 | 3 | 小さめの箱を手早く替えて使う。継ぎ目が多く、雪の日は手がかかる。 | slot=mag fits=mam han=18 rld=15 rel=-8 mag=70 1x2 kg=.47
     mag_dw_mam_yuki | マンモスの雪原弾帯 | 雪原 | dp_belt.1 #cfd4cf #8b9493 *mount | 4100 | 3 | 布で包んだ長い帯。重い銃の金物の音が消え、調子はゆったりになる。 | slot=mag fits=mam noi=-8 stl=6 rpm=-8 mag=131 2x2 kg=1.14
     mag_dw_mam6 | マンモスの行進弾帯 | 行進 | dp_belt.3 #5b3f2c #5f6868 *mount | 26000 | 4 | 背負い具から弾が来る。百五十発を連れて、足並みを乱さず進む。 | slot=mag fits=mam mov=7 rec=-8 han=-15 mag=157 2x2 kg=2.05
-    mag_dw_mam7 | マンモスの地鳴り弾帯 | 地鳴り | dp_belt.0 #4b4f63 #d6a63a *mount | 26000 | 4 | 太い継ぎ目がうなりを上げて走る。重さが銃を地面へ押しつけ、遠くまで響く。 | slot=mag fits=mam rec=-13 stl=12 noi=15 mag=113 2x2 kg=1.02
+    mag_dw_mam7 | マンモスの地鳴り弾帯 | 地鳴り | dp_belt.0 #4b4f63 #d6a63a *mount | 26000 | 4 | 太い継ぎ目がうなりを上げて走る。銃を地面へ押しつけ、なかなか持ち上げさせない。 | slot=mag fits=mam rec=-13 stl=12 han=-11 mag=113 2x2 kg=1.17
     // Barrels: 7 for every family that can take one
     brl_dw_hnd1 | ハウンドの路地裏銃身 | 路地裏 | dp_brl.0 #8a3f2c #5d8780 *paw | 660 | 1 | 路地の角で鳴るように詰めた短い筒。通りの向こうは考えていない。 | slot=brl fits=hnd han=10 rng=-5 kg=.11
     brl_dw_hnd2 | ハウンドの置き石銃身 | 置き石 | dp_brl.1 #4a5a4e #3e5d6b *paw | 2700 | 2 | 先に鉄の輪をはめて重くした。手首の負担は減り、腰の負担は増えた。 | slot=brl fits=hnd rec=-18 han=-8 kg=.14
@@ -366,7 +366,7 @@ export default table('part', `
     stk_dw_d9 | 獅子頭の銃床 | 獅子頭 | dp_stk.0 #8a3f2c #d6a63a *crown | 21200 | 4 | 祭りの頭と同じ桐で軽く、かんで受けるように跳ねを止める。 | slot=stk fits=D rec=-18 mov=14 acc=-8 2x1 kg=.41
     stk_dw_d10 | 鐘撞き堂の床 | 撞き堂 | dp_stk.5 #b08a4a #3e5d6b *cat | 25800 | 4 | 鐘を突く丸太の端。揺れが一度で収まるが、太くて弾を込めにくい。 | slot=stk fits=D rec=-15 stl=19 rld=-8 2x1 kg=.48
     stk_dw_d11 | 蔵元の琥珀床 | 琥珀床 | dp_stk.6 #c98a3a #30373a *band | 61000 | 5 | 酒樽の古材に琥珀色の樹脂を吸わせた。重い樽ほど、静かに座っている。 | slot=stk fits=D stl=13 rec=-13 acc=14 han=-11 2x1 kg=.63
-    stk_dw_d12 | 川漁師の簗床 | 簗床 | dp_stk.4 #a07a4c #8e3f2f *flame | 15200 | 4 | すのこの間に弾を差しておける。流れの中を歩く音は、隠さない。 | slot=stk fits=D mov=19 rld=12 noi=12 2x1 kg=.44
+    stk_dw_d12 | 川漁師の簗床 | 簗床 | dp_stk.4 #a07a4c #8e3f2f *flame | 13100 | 4 | すのこの間に弾を差しておける。流れの中でも歩けるが、反動は水のように抜けてくる。 | slot=stk fits=D mov=20 rld=12 rec=9 2x1 kg=.44
     stk_dw_e1 | 乳母車の押し手床 | 押し手 | dp_stk.2 #3f5f6d #bf9343 *heart | 830 | 1 | 乳母車の取っ手を曲げた細い床。町を歩くには自然な形だが、撃つと少し揺れる。 | slot=stk fits=E mov=6 rld=6 stl=-6 2x1 kg=.39
     stk_dw_e2 | 箒の柄の短床 | 箒の柄 | dp_stk.1 #a07a4c #c7a76a *flower | 1250 | 1 | 箒の柄を二本束ねた。案外よく受けるが、節から割れることがある。 | slot=stk fits=E rec=-13 rel=-7 2x1 kg=.52
     stk_dw_e3 | 岡持ちの箱床 | 岡持ち | dp_stk.6 #3c4643 #d6a63a *helm | 2450 | 2 | 出前の箱のように蓋がすべり、中に弾倉が二つ。銃より箱のほうが重い。 | slot=stk fits=E rld=20 han=-6 2x1 kg=.64
@@ -375,7 +375,7 @@ export default table('part', `
     stk_dw_e6 | 屋形船の引き床 | 屋形床 | dp_stk.3 #5b3f2c #30373a *quarter | 3800 | 3 | 低い屋根の下で引き出せる肩当て。引くたびに、弾倉の前を横切る。 | slot=stk fits=E stl=11 han=12 rld=-8 2x1 kg=.5
     stk_dw_e7 | 雨傘の骨床 | 傘骨床 | dp_stk.2 #4b4f63 #8e3f2f *x | 5100 | 3 | 傘の骨を八本束ねた。濡れても歩いても平気で、風の強い連射には弱い。 | slot=stk fits=E mov=15 rel=11 stl=-9 2x1 kg=.34
     stk_dw_e8 | 銭湯の桶床 | 桶床 | dp_stk.0 #2f3d48 #8e3f2f *arrow | 5800 | 3 | 湯にも水にも慣れた桶の木。底の丸い分だけ、狙いがころがる。 | slot=stk fits=E rec=-15 rel=11 acc=-8 2x1 kg=.56
-    stk_dw_e9 | 軽業師の半折れ床 | 半折れ | dp_stk.2 #4a5a4e #d8d0ba *note | 17800 | 4 | 宙返りのあいだに開く仕掛け。開くたびに、舞台の拍子木のように鳴る。 | slot=stk fits=E han=19 mov=13 noi=11 2x1 kg=.35
+    stk_dw_e9 | 軽業師の半折れ床 | 半折れ | dp_stk.2 #4a5a4e #d8d0ba *note | 14800 | 4 | 宙返りのあいだに開く仕掛け。身軽だが、蝶番の遊びが撃つたびに残る。 | slot=stk fits=E han=19 mov=13 stl=-8 2x1 kg=.35
     stk_dw_e10 | 飴細工の透かし床 | 透かし | dp_stk.7 #8a8470 #d8d0ba *tower | 25800 | 4 | 透き通った樹脂を引き伸ばした床。見事に揺れを止めるが、熱い日は触らない。 | slot=stk fits=E stl=15 acc=20 rel=-9 2x1 kg=.44
     stk_dw_e11 | 町火消しの纏床 | 纏床 | dp_stk.3 #b08a4a #9fb7b2 *cat | 27400 | 5 | 屋根の上で振る大きな印と同じ釣り合い。火の中でも、先が踊らない。 | slot=stk fits=E stl=10 rec=-14 han=16 acc=-11 2x1 kg=.47
     stk_dw_e12 | 糸操りの関節床 | 関節床 | dp_stk.2 #a9a08c #c7a76a *bars | 15200 | 4 | 人形の肘と同じ関節で体に付いてくる。柔らかい肘は、跳ねも通す。 | slot=stk fits=E rld=17 mov=18 rec=9 2x1 kg=.42
@@ -400,7 +400,7 @@ export default table('part', `
     inr_dw_smg6 | 針千本の軽い遊底 | 軽遊底 | dp_inr.2 #4f4757 #d6a63a *note | 4300 | 3 | 肉を抜けるだけ抜いた遊底。歩きながらでも回り続けるが、落ちつきはない。 | slot=inr fits=smg rpm=5 mov=13 stl=-7 kg=.084
     inr_dw_smg7 | 砂時計の落とし金 | 砂落し | dp_inr.7 #5b3f2c #5d8780 *ship | 7200 | 3 | 落ちる砂のように同じ重さで切れる。砂が落ち切るまで、替えには移れない。 | slot=inr fits=smg acc=14 stl=12 rld=-9 kg=.087
     inr_dw_smg8 | 布団屋の綿入れ筒 | 綿入れ | dp_inr.3 #4b4f63 #3e5d6b *bolt | 4300 | 3 | 綿の筒が遊底の音と力を受ける。眠たくなるほどゆっくり、静かに回る。 | slot=inr fits=smg rec=-12 noi=-14 rpm=-5 2x1 kg=.31
-    inr_dw_smg9 | 独楽師の回し紐 | 回し紐 | dp_inr.0 #8a3f2c #30373a *bars | 10200 | 4 | 軸がぶれない速い回り。うなり独楽なので、音は遠くまで届く。 | slot=inr fits=smg rpm=6 stl=19 noi=12 kg=.077
+    inr_dw_smg9 | 独楽師の回し紐 | 回し紐 | dp_inr.0 #8a3f2c #30373a *bars | 19100 | 4 | 軸がぶれない速い回り。独楽と同じで、砂をかむとすぐに止まる。 | slot=inr fits=smg rpm=6 stl=25 rel=-8 kg=.093
     inr_dw_smg10 | 渡し船の水切り | 水切り | dp_inr.6 #4a5a4e #8e3f2f *drop | 10200 | 4 | 水も泥も切って進む平たい部品。岸に着ける場所は、だいたいでよい。 | slot=inr fits=smg rel=12 han=10 rld=12 acc=-10 kg=.091
     inr_dw_smg11 | 花吹雪の連なり | 花吹雪 | dp_inr.5 #70513f #bf9343 *check | 24600 | 5 | 花びらが途切れず落ちる速さで弾が続く。花びらが溝に残ることもある。 | slot=inr fits=smg rpm=6 stl=13 acc=11 rel=-10 kg=.096
     inr_dw_sho1 | 薬味箱の送り板 | 薬味板 | dp_inr.4 #b79a55 #d8d0ba *arrow | 570 | 1 | 次の弾を指の先へ送る竹の板。弾は早く入り、粒の並びは気にしない。 | slot=inr fits=shotgun rld=13 acc=-7 kg=.1
@@ -408,7 +408,7 @@ export default table('part', `
     inr_dw_sho3 | 餅つきの合いの手 | 合の手 | dp_inr.1 #54606a #b8693f *tower | 1500 | 2 | 掛け声のように次の弾を呼ぶ。杵も銃口も、そのたび高く上がる。 | slot=inr fits=shotgun rpm=4 rld=11 stl=-7 kg=.098
     inr_dw_sho4 | 煮干しの骨抜き | 骨抜き | dp_inr.5 #6b4a45 #3e5d6b *cat | 1500 | 2 | 余分な骨を抜いた軽い撃鉄。抜きすぎたのか、ときどき腰が砕ける。 | slot=inr fits=shotgun han=18 rel=-8 kg=.079
     inr_dw_sho5 | 桶洗いの粗い溝 | 粗い溝 | dp_inr.6 #5f6f4a #30373a *band | 1600 | 2 | 砂利でも流れる粗い溝。動きが荒いので、肩にも荒い。 | slot=inr fits=shotgun rel=20 rec=7 kg=.081
-    inr_dw_sho6 | 酒屋の逆さ漏斗 | 逆漏斗 | dp_inr.6 #39464f #8e3f2f *flame | 4300 | 3 | 口の広い弾の受け皿。二発ずつ入って速いが、瓶のように鳴る。 | slot=inr fits=shotgun rld=13 rpm=6 noi=11 2x1 kg=.29
+    inr_dw_sho6 | 酒屋の逆さ漏斗 | 逆漏斗 | dp_inr.6 #39464f #8e3f2f *flame | 4300 | 3 | 口の広い弾の受け皿。二発ずつ入って速いが、座りが甘く、的から少しそれる。 | slot=inr fits=shotgun rld=16 rpm=6 acc=-8 2x1 kg=.29
     inr_dw_sho7 | 凧揚げの糸引き金 | 凧糸 | dp_inr.2 #59634a #bf9343 *heart | 7600 | 3 | 風を読んで糸を引くように切れる。風が来るまで待つ人の引き金。 | slot=inr fits=shotgun acc=13 stl=13 rpm=-5 kg=.08
     inr_dw_sho8 | 搗き屋の重り遊底 | 重遊底 | dp_inr.7 #93867a #d8d0ba *gear | 7800 | 3 | 米をつく重りが後ろで力を受ける。足を止めて使えば、山のように動かない。 | slot=inr fits=shotgun rec=-12 stl=14 mov=-7 2x1 kg=.47
     inr_dw_sho9 | 板前の早さばき | 早捌き | dp_inr.4 #2f3d48 #9fb7b2 *helm | 10200 | 4 | 包丁と同じ握りで弾を切り分ける。まな板のない肩は、自分で守ること。 | slot=inr fits=shotgun rld=20 han=14 rec=9 kg=.091
@@ -422,21 +422,21 @@ export default table('part', `
     inr_dw_rif6 | 絵馬師の薄板遊底 | 薄板 | dp_inr.2 #3c4643 #b8693f *bolt | 4300 | 3 | 絵馬ほどの薄い鋼で速く動く。願いがかなうまで、先は落ちつかない。 | slot=inr fits=rifle rpm=6 han=14 stl=-8 kg=.077
     inr_dw_rif7 | 麓の村の厚掛け油 | 厚油 | dp_inr.4 #2f4a4c #c7a76a *bars | 5900 | 3 | 冬を越すための濃い油。凍らず柔らかく動くが、弾倉の口もべたつく。 | slot=inr fits=rifle rel=14 rec=-11 rld=-8 kg=.091
     inr_dw_rif8 | 石臼の回し芯 | 石臼芯 | dp_inr.3 #4f4757 #8b9493 *drop | 7400 | 3 | 石臼の芯棒と同じ鋼。弾に力を渡しきり、肩には粉ほどしか残さない。 | slot=inr fits=rifle rec=-15 rng=11 han=-9 2x1 kg=.45
-    inr_dw_rif9 | 郵便馬車の連打金 | 連打金 | dp_inr.5 #5b3f2c #5f6868 *check | 10200 | 4 | 鈴を鳴らして走る馬車の速さ。道を空けてもらうには、音も必要だ。 | slot=inr fits=rifle rpm=6 rld=8 han=11 noi=12 kg=.09
+    inr_dw_rif9 | 郵便馬車の連打金 | 連打金 | dp_inr.5 #5b3f2c #5f6868 *check | 10200 | 4 | 鈴を鳴らして走る馬車の速さ。道は空くが、車体の揺れはなかなか収まらない。 | slot=inr fits=rifle rpm=6 rld=8 han=12 stl=-9 kg=.09
     inr_dw_rif10 | 琴柱の一点受け | 琴柱 | dp_inr.2 #4b4f63 #d6a63a *arrow | 21400 | 4 | 一点で支えて狂いを逃がす。弦の鳴りやむ前に、次を引かないこと。 | slot=inr fits=rifle acc=14 rel=19 rpm=-5 kg=.095
     inr_dw_rif11 | 渡り大工の差し金 | 差し金 | dp_inr.6 #8a3f2c #5d8780 *flower | 61800 | 5 | 一枚の曲がり金で遊底の道を測り直した。どこへ行っても直角のまま。 | slot=inr fits=rifle acc=11 stl=12 mov=17 rld=-10 kg=.077
     inr_dw_dmr1 | 凧糸の重ねばね | 重ばね | dp_inr.0 #4a5a4e #3e5d6b *tower | 1300 | 1 | 糸のように細いばねを三重にした。肩は楽になり、次の一発は少し遅い。 | slot=inr fits=dmr rec=-13 rpm=-4 kg=.079
     inr_dw_dmr2 | 栞の紙一枚 | 栞一枚 | dp_inr.5 #8a8470 #3e5d6b *dot | 1350 | 1 | 引き金の間に紙を一枚。遊びもふらつきも消えるが、雨の日は紙を替える。 | slot=inr fits=dmr acc=6 stl=8 rel=-6 kg=.078
     inr_dw_dmr3 | 渡り鳥の帯留め | 帯留め | dp_inr.4 #b08a4a #30373a *quarter | 2250 | 2 | 軽い留め金で銃を起こしやすくした。渡りの途中は、少し揺れる。 | slot=inr fits=dmr han=20 stl=-7 kg=.067
     inr_dw_dmr4 | 井戸端の石けん溝 | 石鹸溝 | dp_inr.6 #a9a08c #bf9343 *flame | 1500 | 2 | 汚れが滑って落ちる広い溝。狙いも、少しだけ滑る。 | slot=inr fits=dmr rel=19 acc=-7 kg=.11
-    inr_dw_dmr5 | 火の見の半鐘板 | 半鐘板 | dp_inr.3 #54606a #d8d0ba *heart | 2800 | 2 | 半鐘に使う厚い板で跳ねをまとめる。鳴らすと、やはり半鐘の音がする。 | slot=inr fits=dmr stl=20 noi=9 kg=.093
+    inr_dw_dmr5 | 火の見の半鐘板 | 半鐘板 | dp_inr.3 #54606a #d8d0ba *heart | 1500 | 2 | 半鐘に使う厚い板で跳ねをまとめる。重い板を押さえるぶん、弾込めが遅い。 | slot=inr fits=dmr stl=16 rld=-8 kg=.11
     inr_dw_dmr6 | 飛び石の送り車 | 飛び石 | dp_inr.1 #a9a08c #8b9493 *flower | 4300 | 3 | 石から石へ跳ぶように弾が来る。水に落ちないよう、しっかり踏ん張る。 | slot=inr fits=dmr rpm=6 rld=14 rec=7 kg=.099
     inr_dw_dmr7 | 硝子屋の水平受け | 水平受 | dp_inr.7 #5f6f4a #5d8780 *helm | 6700 | 3 | 硝子を寝かせる平らな台と同じ仕上げ。先まで乱れず、動かすのは慎重に。 | slot=inr fits=dmr acc=12 rng=12 han=-7 kg=.12
     inr_dw_dmr8 | 鴨居の細い遊底 | 細遊底 | dp_inr.2 #39464f #3e5d6b *crown | 4300 | 3 | 溝の中を障子のように滑る。歩いても収まりがよく、乾くときしむ。 | slot=inr fits=dmr stl=11 mov=13 rel=-9 kg=.076
     inr_dw_dmr9 | 水車大工の大歯車 | 大歯車 | dp_inr.7 #59634a #30373a *dot | 18200 | 4 | 水車の歯を十分の一にした受け。重い水を受けるように、跳ねを受ける。 | slot=inr fits=dmr rec=-12 stl=11 rld=10 mov=-8 2x1 kg=.33
     inr_dw_dmr10 | 活版所の点字引き金 | 点字金 | dp_inr.5 #4f4757 #30373a *drop | 12700 | 4 | 指先が七つの点を順に読む。読み終えた所で、音もなく落ちる。 | slot=inr fits=dmr acc=13 han=17 rld=-9 kg=.075
     inr_dw_dmr11 | 暦職人の閏年ばね | 閏年 | dp_inr.7 #2f3d48 #bf9343 *x | 51600 | 5 | 四年に一度しか狂わないという。次の一発を急がなければ、もっと狂わない。 | slot=inr fits=dmr rng=11 acc=15 rel=14 rpm=-6 kg=.1
-    inr_dw_lmg1 | 荷馬車の車軸油 | 車軸油 | dp_inr.1 #4b4f63 #bf9343 *arrow | 1200 | 1 | 黒い油をたっぷり差す。砂利道でも回り続け、車輪のようにきしむ。 | slot=inr fits=lmg rel=14 noi=8 kg=.092
+    inr_dw_lmg1 | 荷馬車の車軸油 | 車軸油 | dp_inr.1 #4b4f63 #bf9343 *arrow | 760 | 1 | 黒い油をたっぷり差す。砂利道でも回り続けるが、車輪のように横へ滑る。 | slot=inr fits=lmg rel=15 acc=-7 kg=.081
     inr_dw_lmg2 | 大八車の引き手 | 引き手 | dp_inr.4 #8a8470 #9fb7b2 *note | 1050 | 1 | 引く力を前へ集めた。大きな銃を起こしやすいが、止まるまでが長い。 | slot=inr fits=lmg han=14 stl=-6 kg=.075
     inr_dw_lmg3 | 杵つき場の太ばね | 太ばね | dp_inr.0 #b08a4a #b8693f *ship | 4150 | 2 | 大人の指ほどの太いばね。跳ねを飲み込み、調子を一段落とす。 | slot=inr fits=lmg rec=-19 rpm=-4 2x1 kg=.38
     inr_dw_lmg4 | 綱引きの結び目 | 結び目 | dp_inr.3 #6e6a52 #c7a76a *bolt | 1950 | 2 | 力が集まる所に結んだ鋼の輪。ずれないが、蓋を開けるのに手間取る。 | slot=inr fits=lmg stl=19 rld=-7 kg=.073
@@ -444,7 +444,7 @@ export default table('part', `
     inr_dw_lmg6 | 雪かきの広口 | 広口 | dp_inr.6 #3f5f6d #5f6868 *drop | 4300 | 3 | 雪をかくように空の殻を捨てる。口が広くて帯も替えやすく、そのぶん重い。 | slot=inr fits=lmg rel=9 rld=15 han=-8 2x1 kg=.36
     inr_dw_lmg7 | 行列の先触れ金 | 先触れ | dp_inr.5 #7a5233 #bf9343 *check | 7900 | 3 | 行列の先を歩く人の調子で撃つ。急がないので、歩いても乱れない。 | slot=inr fits=lmg mov=13 acc=12 rpm=-5 kg=.071
     inr_dw_lmg8 | 大太鼓の胴受け | 胴受け | dp_inr.7 #3c4643 #d8d0ba *arrow | 5700 | 3 | 太鼓の胴で震えを抱える。打つたびに腹へ響き、銃口には残らない。 | slot=inr fits=lmg rec=-13 stl=11 han=-8 2x1 kg=.34
-    inr_dw_lmg9 | 山車の連なり車 | 山車車 | dp_inr.1 #2f4a4c #9fb7b2 *flower | 10200 | 4 | 十人で引く山車の車輪を並べた受け。掛け声が遠くからでも聞こえる。 | slot=inr fits=lmg rpm=6 rec=-15 noi=12 kg=.091
+    inr_dw_lmg9 | 山車の連なり車 | 山車車 | dp_inr.1 #2f4a4c #9fb7b2 *flower | 10200 | 4 | 十人で引く山車の車輪を並べた受け。よく回るが、歩きながらでは曲がれない。 | slot=inr fits=lmg rpm=6 rec=-17 mov=-8 kg=.1
     inr_dw_lmg10 | 峠の荷下ろし板 | 荷下し | dp_inr.4 #4f4757 #b8693f *tower | 19700 | 4 | 重さを腰へ逃がす板。峠の先まで楽に行けるが、砂利を拾いやすい。 | slot=inr fits=lmg mov=17 han=18 rel=-10 kg=.089
     inr_dw_lmg11 | 大鐘の揺れ止め | 揺れ止 | dp_inr.3 #5b3f2c #c7a76a *cat | 61800 | 5 | 鐘の余韻を手のひらで止める仕掛け。百発の余韻が、一度に消える。 | slot=inr fits=lmg stl=13 rec=-12 acc=15 rld=-10 2x1 kg=.32
     inr_dw_sni1 | 糸巻きの丸つまみ | 丸摘み | dp_inr.4 #4b4f63 #8b9493 *band | 400 | 1 | 糸巻きを付けた大きなつまみ。早く引けるが、引くと体も動く。 | slot=inr fits=sniper rpm=6 acc=-7 kg=.1
@@ -536,12 +536,12 @@ export default table('part', `
     st_dw_l16 | 梟の宿の暗視鏡 | 梟宿鏡 | dp_st.5 #2f4a4c #d8d0ba *crab | 29600 | 5 | 両目で見る夜の鏡。森を歩いても枝一本まで見え、手元の弾倉だけが見えない。 | slot=st fits=long mov=21 stl=15 rld=-9 nv=26 2x1 kg=.29
     st_dw_l17 | 帆影の折れ照門 | 帆影門 | dp_st.1 #93867a #b8693f *gear | 4200 | 3 | 近い的のために二つに折れる門。連射の間も、的が門から出ない。 | slot=st fits=long stl=14 mov=11 rng=-9 kg=.096
     st_dw_l18 | 石灯籠の照星 | 灯籠星 | dp_st.0 #2f3d48 #c7a76a *helm | 4500 | 2 | 重い石の粉を固めた照星。先が沈んで跳ねないが、遠くは見づらい。 | slot=st fits=long rec=-20 rng=-6 kg=.15
-    st_dw_l19 | 竹林の筒照門 | 竹林門 | dp_st.2 #b79a55 #8b9493 *crown | 9300 | 3 | 細い竹の筒を通して見る。歩いても的が筒の中にいて、筒は風で鳴る。 | slot=st fits=long acc=13 mov=11 noi=10 kg=.11
+    st_dw_l19 | 竹林の筒照門 | 竹林門 | dp_st.2 #b79a55 #8b9493 *crown | 11000 | 3 | 細い竹の筒を通して見る。歩いても的が筒の中にいるが、遠くの的は筒より小さい。 | slot=st fits=long acc=17 mov=10 rng=-7 kg=.1
     st_dw_l20 | 鏡台の古い枠窓 | 枠窓 | dp_st.3 #8a8470 #5f6868 *dot | 770 | 1 | 鏡の外れた枠だけを使った。近くの相手なら、揺れても枠に入れば当たる。 | slot=st fits=long han=5 stl=8 rng=-7 kg=.14
     st_dw_l21 | 天守の物見鏡 | 物見鏡 | dp_st.4 #b08a4a #d6a63a *quarter | 11500 | 4 | 城の窓に据えてあった頑丈な鏡。一発ずつ、殿様に報告しながら撃つ。 | slot=st fits=long stl=12 rel=12 rpm=-5 zoom=1.5 2x1 kg=.48
     st_dw_l22 | 湯治場の湯けむり鏡 | 湯煙鏡 | dp_st.7 #6e6a52 #5d8780 *x | 9200 | 3 | 湯けむりの中でも人の熱源を大きく映す。のんびり歩いて、のんびり撃つ。 | slot=st fits=long mov=13 rpm=-4 han=-5 zoom=1.5 heat=8 2x1 kg=.42
     // Lamps, lights and weights under the barrel
-    tac_dw_h1 | 鏡板のうす灯り | うす灯 | dp_tac.0 #a07a4c #3e5d6b *crab | 2200 | 2 | 細い銅の筒に弱い電球。足元だけ見えれば、手はもう次へ動いている。 | slot=tac fits=hand han=7 rld=9 noi=9 lamp=1 kg=.15
+    tac_dw_h1 | 鏡板のうす灯り | うす灯 | dp_tac.0 #a07a4c #3e5d6b *crab | 1350 | 2 | 細い銅の筒に弱い電球。足元だけ見えれば、手はもう次へ動いている。狙うには暗い。 | slot=tac fits=hand han=7 rld=9 acc=-7 lamp=1 kg=.15
     tac_dw_h2 | 蛍袋の拳銃ライト | 蛍袋 | dp_tac.1 #3f5f6d #30373a *note | 4750 | 3 | 花の形の小さな灯りが、狙いを真ん中で支える。歩くと花が揺れる。 | slot=tac fits=hand stl=9 acc=11 mov=-8 lamp=2 kg=.2
     tac_dw_h3 | 朱線の小さな指し | 朱線 | dp_tac.2 #7a5233 #c7a76a *ship | 25800 | 4 | 赤い糸のような光が手の揺れを教える。糸くずには弱い。 | slot=tac fits=hand rec=-11 stl=19 rel=-8 laser=1 kg=.14
     tac_dw_h4 | 御守り袋の重り | 御守袋 | dp_tac.3 #3c4643 #8b9493 *bolt | 3250 | 2 | 砂鉄を縫い込んだ袋を前に下げる。効き目は重さの分だけ、確かにある。 | slot=tac fits=hand rec=-10 rel=9 han=-7 kg=.18
@@ -551,22 +551,22 @@ export default table('part', `
     tac_dw_h8 | 煙草入れの根付 | 根付 | dp_tac.3 #d8cdb0 #3e5d6b *arrow | 1450 | 1 | 象牙色の小さな彫り物を前に下げた。揺れを止めるが、服に絡む。 | slot=tac fits=hand stl=16 han=-7 kg=.15
     tac_dw_l1 | 坑道の古い角灯 | 角灯 | dp_tac.0 #8a3f2c #30373a *flower | 1950 | 2 | 坑道で四十年ともった頑丈な灯り。照らせるのは、次の枕木まで。 | slot=tac fits=long rel=16 rng=-6 lamp=1 kg=.12
     tac_dw_l2 | 辻番の丸い灯り | 辻番灯 | dp_tac.1 #4a5a4e #8e3f2f *tower | 3650 | 3 | 四つ辻に立つ番人の灯り。立っているぶんには、揺れも消えもしない。 | slot=tac fits=long stl=9 rel=12 mov=-9 lamp=2 kg=.16
-    tac_dw_l3 | 花道の足もと灯り | 花道灯 | dp_tac.4 #70513f #bf9343 *cat | 26000 | 4 | 舞台へ続く道を照らす低い光。歩幅を乱さず、衣ずれまで照らす。 | slot=tac fits=long mov=12 acc=16 noi=12 lamp=2 kg=.12
+    tac_dw_l3 | 花道の足もと灯り | 花道灯 | dp_tac.4 #70513f #bf9343 *cat | 20200 | 4 | 舞台へ続く道を照らす低い光。歩幅は乱れないが、顔を上げるのが一拍遅れる。 | slot=tac fits=long mov=12 acc=16 han=-10 lamp=2 kg=.14
     tac_dw_l4 | 岬巡りの投光器 | 岬投光 | dp_tac.4 #7d6b3f #d8d0ba *band | 70000 | 5 | 岬から岬へ届く小さな太陽。持ち上げるときは、朝日のようにゆっくり。 | slot=tac fits=long acc=16 rec=-9 stl=10 han=-10 lamp=3 kg=.17
-    tac_dw_l5 | 藍染めの細い光 | 藍の光 | dp_tac.6 #35506e #9fb7b2 *flame | 18400 | 4 | 藍色の線が構える前から行き先を示す。箱の中で、小さくうなる。 | slot=tac fits=long han=15 stl=15 noi=12 laser=1 kg=.11
+    tac_dw_l5 | 藍染めの細い光 | 藍の光 | dp_tac.6 #35506e #9fb7b2 *flame | 10800 | 4 | 藍色の線が構える前から行き先を示す。歩くと、線のほうが先に揺れる。 | slot=tac fits=long han=15 stl=13 mov=-8 laser=1 kg=.15
     tac_dw_l6 | 墨つぼの赤い糸 | 赤い糸 | dp_tac.2 #54606a #b8693f *heart | 10700 | 3 | 材木に引く糸のように赤い線が一本。糸車に木くずが入ると止まる。 | slot=tac fits=long acc=22 rel=-8 laser=1 kg=.15
     tac_dw_l7 | 煉瓦の小さな欠け | 煉瓦欠 | dp_tac.9 #6b4a45 #3e5d6b *gear | 4050 | 2 | 針金で煉瓦を縛り付けた。跳ねは本当に減るので、誰も笑わない。 | slot=tac fits=long rec=-19 mov=-7 kg=.18
     tac_dw_l8 | 風呂桶の栓の鎖 | 栓の鎖 | dp_tac.3 #5f6f4a #30373a *helm | 2150 | 2 | 引けば弾倉の留めが外れる鎖。撃つたびに、ちゃらちゃらと遊ぶ。 | slot=tac fits=long rld=19 stl=-7 kg=.13
     tac_dw_l9 | 弁当箱の道具入れ | 道具入 | dp_tac.5 #39464f #8e3f2f *crown | 6100 | 3 | ばねと布と油が一段に収まる。昼飯のぶんだけ、銃が重い。 | slot=tac fits=long rel=17 rld=10 han=-8 kg=.16
     tac_dw_l10 | 舟のおもりの水袋 | 水袋 | dp_tac.3 #59634a #bf9343 *dot | 7100 | 3 | 水が揺れて跳ねと歩みを打ち消す。水が静まるまで、連射は控えめに。 | slot=tac fits=long rec=-7 mov=17 rpm=-5 kg=.11
     tac_dw_l11 | 風よけの鋼の衝立 | 衝立 | dp_tac.12 #93867a #d8d0ba *quarter | 9800 | 4 | 先を風から守る薄い板。遠くの的は近くなり、狭い戸口は遠くなる。 | slot=tac fits=long rng=12 rec=-9 rel=10 han=-7 mov=-5 kg=.18
-    tac_dw_l12 | 楽士の拍子木 | 拍子木 | dp_tac.10 #2f3d48 #9fb7b2 *x | 21200 | 4 | 撃つ間合いを体に教える木。よくそろった連射に、よく響く伴奏が付く。 | slot=tac fits=long stl=16 rec=-15 noi=13 kg=.15
+    tac_dw_l12 | 楽士の拍子木 | 拍子木 | dp_tac.10 #2f3d48 #9fb7b2 *x | 16000 | 4 | 撃つ間合いを体に教える木。連射はよくそろうが、弾込めまで拍子を待つ。 | slot=tac fits=long stl=11 rec=-19 rld=-10 kg=.16
     tac_dw_l13 | 水準器の金の箱 | 金の箱 | dp_tac.5 #8d6a45 #b8693f *crab | 56800 | 5 | 泡が真ん中に来ると、かちりと鳴る。弾倉を替えると、また泡を探す。 | slot=tac fits=long acc=15 stl=11 rng=13 rld=-10 kg=.14
     tac_dw_l14 | 自転車の前照灯 | 前照灯 | dp_tac.0 #8a8470 #c7a76a *note | 980 | 1 | こがなくてもつくように直した。走る人のための灯りで、受け止める力はない。 | slot=tac fits=long mov=11 rec=6 lamp=1 kg=.14
     tac_dw_l15 | 蹄鉄の幸運の重り | 蹄鉄 | dp_tac.8 #b08a4a #8b9493 *ship | 1500 | 1 | 先に蹄鉄を一つ。幸運のほうは知らないが、跳ねは減る。 | slot=tac fits=long rec=-14 han=-6 kg=.14
     tac_dw_l16 | 占い師の水晶灯り | 水晶灯 | dp_tac.15 #6e6a52 #5f6868 *bolt | 3650 | 3 | 灯りと細い光が一つの玉から出る。当たるも八卦、外れるも八卦。 | slot=tac fits=long han=20 acc=-7 rel=-4 lamp=2 laser=1 kg=.11
     tac_dw_l17 | 井戸さらいの下げ灯り | 下げ灯 | dp_tac.4 #a07a4c #d6a63a *bars | 2850 | 2 | 深い井戸の底まで照らす重い灯り。底に着けば、水の輪まで見える。 | slot=tac fits=long acc=16 han=-5 mov=-4 lamp=2 kg=.17
-    tac_dw_l18 | 夜祭りのカーバイド灯 | 夜祭灯 | dp_tac.0 #3f5f6d #5d8780 *drop | 9800 | 4 | 白く強い火がしゅうしゅうと鳴る。屋台のように早く、屋台のように汚れる。 | slot=tac fits=long han=15 rld=11 noi=8 rel=-6 lamp=3 kg=.15
+    tac_dw_l18 | 夜祭りのカーバイド灯 | 夜祭灯 | dp_tac.0 #3f5f6d #5d8780 *drop | 9800 | 4 | 白く強い火で、手元が屋台のように明るい。屋台のように早く、屋台のように汚れる。 | slot=tac fits=long han=14 rld=10 rel=-9 lamp=3 kg=.13
     tac_dw_l19 | 将棋盤の脚の台 | 盤の脚 | dp_tac.13 #7a5233 #9fb7b2 *check | 9400 | 3 | くちなしの実の形の脚が前を支える。長考する人の銃によく合う。 | slot=tac fits=long acc=12 stl=14 mov=-7 kg=.18
     tac_dw_l20 | 糸車の鋼の輪 | 鋼の輪 | dp_tac.11 #3c4643 #b8693f *arrow | 3200 | 2 | 軽い輪が回って先を落ちつかせる。糸くずを掃除する人が要る。 | slot=tac fits=long stl=4 han=16 rel=-6 kg=.12
     tac_dw_l21 | 北極光の三色指し | 三色光 | dp_tac.7 #2f4a4c #c7a76a *flower | 38200 | 5 | 緑と赤と青の線が一つに重なった所へ当たる。見上げるように、先も上がる。 | slot=tac fits=long han=11 mov=10 acc=14 rec=10 laser=1 kg=.14
