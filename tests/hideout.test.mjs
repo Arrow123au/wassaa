@@ -8,15 +8,19 @@ import { clearAll } from '../js/core/events.js';
 import { makeRng } from '../js/core/util.js';
 import { XP, GRIDS, ECON } from '../js/config.js';
 import {
-  newProfile, migrate, beginRaid, applyRaidResult, recoverInterruptedRaid, emptyLoadout, giveItems, sellPrice, buyPrice,
+  newProfile, migrate, beginRaid, applyRaidResult, recoverInterruptedRaid, emptyLoadout, giveItems, sellPrice, buyPrice, isHotItem,
 } from '../js/game/profile.js';
 import { newItem, def } from '../js/game/itemutil.js';
 import { allItems, autoPlace, place, countItem, makeGrid, canPlace, findSpace, removeItem, pouchRefuses } from '../js/game/inventory.js';
 import {
   MODULES, MODULE_IDS, RECIPES, NET_TABLES, HIDEOUT_MAX, NET_MIN_RAID_TIME, defaultHideout, ensureHideout, moduleLevel, stashCount,
   upgradeCheck, upgrade, craftCheck, craft, unlockedRecipes, netCatch, netEligible, collect, collectAll, trayCap, raidPerks, pouchSize,
-  readyUpgrades, upgradeNeeds, reserveForUpgrades,
+  readyUpgrades, upgradeNeeds, reserveForUpgrades, craftFee,
 } from '../js/game/hideout.js';
+import { setPerk } from '../js/game/dex.js';
+import { MAX, pointsAt } from '../js/game/skills.js';
+import { SETS } from '../js/data/sets.js';
+import { ALL_TASKS } from '../js/data/tasks.js';
 import { BROKER } from '../js/data/traders.js';
 import { ITEMS } from '../js/data/items.js';
 import { MAPS } from '../js/data/maps.js';
@@ -352,6 +356,26 @@ test('no-profit invariant: no recipe turns its inputs (bought or found) into mor
   }
   // the broker's prices stay above what crafting can recover
   assert.ok(ECON.sellMul < ECON.buyMul);
+});
+
+test('no-profit invariant with everything a long career gives: dearer sales and smaller fees leave no recipe a gain', () => {
+  const p = runner(20, 0);
+  for (const s of SETS) p.sets[s.id] = true;
+  for (const t of ALL_TASKS) p.tasks[t.id] = { state: 'claimed', progress: 1 };
+  p.skills.deal = p.skills.craft = pointsAt(MAX);
+  assert.ok(craftFee(p, { fee: 1000 }) < 700 && setPerk(p, 'sell') > 5, 'the perks are on');
+  const sold = (id, n) => { let cr = 0; for (const st = def(id).stack || 1; n > 0; n -= st) cr += sellPrice(newItem(id, { n: Math.min(st, n) }), p); return cr; };
+  let seen = 0;
+  for (let round = 0; round < 40; round++) {
+    p.flags.demand = round * 7;
+    for (const r of RECIPES) {
+      if ([r.out, ...r.in].some(([id]) => isHotItem(p, id))) continue;      // what is in demand today is another matter: a third more for one thing in hundreds
+      seen++;
+      const out = sold(...r.out), work = craftFee(p, r) + r.in.reduce((s, [id, n]) => s + sold(id, n), 0);
+      assert.ok(out <= work, r.id + ': sells for ' + out + ', costs ' + work);
+    }
+  }
+  assert.ok(seen > RECIPES.length * 20);
 });
 
 // ------------------------------------------------------------------ drift net

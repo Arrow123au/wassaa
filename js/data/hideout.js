@@ -82,14 +82,15 @@ export const MODULES = {
  * Bench recipes. bench = bench level that unlocks it; in = [[itemId, count]] taken from the stash;
  * fee = CR; out = [itemId, count] placed into the stash.
  * Invariant (tests/hideout.test.mjs): sell value of the output < sell value of the inputs + fee, and below the
- * broker's price for any input he sells, so crafting is never a money loop; it saves CR against buying instead.
+ * broker's price for any input he sells, so crafting is never a money loop; it saves CR against buying instead. That holds with every
+ * perk switched on too: they make selling better and the fee smaller, so a fee has to stand well above what the work adds.
  * The catalogue has over 3,000 goods, so any one of them turns up about once in 20 to 50 raids. A recipe therefore asks only for goods
  * that LOOT_TABLES (loot.js) names: they lie on every map, and nothing here takes a player more than about seven raids to collect.
  */
 export const RECIPES = [
   // ---- 作業台 Lv 1 (10種: 基礎弾薬・応急処置・簡易投げ物・夜間作業灯・手入れ具)
   { id: 'r_a9', bench: 1, in: [['j_bolts', 1], ['j_wires', 1]], fee: 200, out: ['a9_fmj', 30] },
-  { id: 'r_bandage', bench: 1, in: [['j_tape', 1]], fee: 300, out: ['bandage', 2] },
+  { id: 'r_bandage', bench: 1, in: [['j_tape', 1]], fee: 370, out: ['bandage', 2] },
   { id: 'r_splint1', bench: 1, in: [['g_cl_tenugui', 1], ['j_tape', 1]], fee: 50, out: ['med_driftwood', 1] },
   { id: 'r_pain1', bench: 1, in: [['g_ivset', 1]], fee: 100, out: ['med_paintab', 1] },
   { id: 'r_frag1', bench: 1, in: [['v_canned', 1], ['j_bolts', 1]], fee: 300, out: ['th_frag_tin', 1] },
@@ -103,11 +104,11 @@ export const RECIPES = [
   { id: 'r_buck', bench: 2, in: [['j_bolts', 1], ['j_tape', 1]], fee: 100, out: ['a12_buck', 20] },
   { id: 'r_a9ap', bench: 2, in: [['j_bolts', 2], ['j_valve', 1]], fee: 500, out: ['a9_ap', 25] },
   { id: 'r_slug', bench: 2, in: [['j_bolts', 2], ['j_tape', 1]], fee: 220, out: ['a12_slug', 16] },
-  { id: 'r_hemostat', bench: 2, in: [['bandage', 1], ['j_tape', 1]], fee: 300, out: ['hemostat', 1] },
-  { id: 'r_medkit', bench: 2, in: [['bandage', 2], ['j_tape', 1]], fee: 1000, out: ['medkit', 1] },
-  { id: 'r_alusplint', bench: 2, in: [['j_wires', 2], ['g_cl_tenugui', 1], ['j_tape', 1]], fee: 700, out: ['med_alusplint', 1] },
+  { id: 'r_hemostat', bench: 2, in: [['bandage', 1], ['j_tape', 1]], fee: 370, out: ['hemostat', 1] },
+  { id: 'r_medkit', bench: 2, in: [['bandage', 2], ['j_tape', 1]], fee: 1050, out: ['medkit', 1] },
+  { id: 'r_alusplint', bench: 2, in: [['j_wires', 2], ['g_cl_tenugui', 1], ['j_tape', 1]], fee: 820, out: ['med_alusplint', 1] },
   { id: 'r_flash2', bench: 2, in: [['v_lighter', 1], ['j_bolts', 1]], fee: 300, out: ['th_flash_bean', 1] },
-  { id: 'r_sup_m2', bench: 2, in: [['j_valve', 2], ['j_wires', 1], ['j_tape', 1]], fee: 1300, out: ['mz_m_colander', 1] },
+  { id: 'r_sup_m2', bench: 2, in: [['j_valve', 2], ['j_wires', 1], ['j_tape', 1]], fee: 1600, out: ['mz_m_colander', 1] },
   { id: 'r_dot2', bench: 2, in: [['g_mcu', 1], ['v_phone', 1]], fee: 300, out: ['st_dot_keshi', 1] },
   { id: 'r_lamp2', bench: 2, in: [['g_mcu', 1], ['j_wires', 2]], fee: 700, out: ['tac_l_mebari', 1] },
   { id: 'r_armglue', bench: 2, in: [['g_thinner', 1], ['j_fuel', 1]], fee: 300, out: ['tool_arm_glue', 1] },
@@ -115,15 +116,15 @@ export const RECIPES = [
   { id: 'r_a762', bench: 3, in: [['j_bolts', 2], ['j_fuel', 1]], fee: 200, out: ['a762_fmj', 30] },
   { id: 'r_a556ap', bench: 3, in: [['j_wires', 2], ['j_bolts', 1]], fee: 600, out: ['a556_ap', 20] },
   { id: 'r_a762ap', bench: 3, in: [['j_valve', 2], ['j_wires', 2]], fee: 850, out: ['a762_ap', 15] },
-  { id: 'r_surgkit', bench: 3, in: [['medkit', 1], ['j_tape', 2]], fee: 2900, out: ['surgkit', 1] },
-  { id: 'r_antidote', bench: 3, in: [['medkit', 1], ['j_filter', 2]], fee: 1400, out: ['antidote', 1] },
+  { id: 'r_surgkit', bench: 3, in: [['medkit', 1], ['j_tape', 2]], fee: 4000, out: ['surgkit', 1] },
+  { id: 'r_antidote', bench: 3, in: [['medkit', 1], ['j_filter', 2]], fee: 1450, out: ['antidote', 1] },
   { id: 'r_adren', bench: 3, in: [['medkit', 1], ['g_ivset', 1]], fee: 900, out: ['adrenaline', 1] },
-  { id: 'r_flare3', bench: 3, in: [['j_fuel', 1], ['j_tape', 1]], fee: 700, out: ['th_flare_long', 1] },
+  { id: 'r_flare3', bench: 3, in: [['j_fuel', 1], ['j_tape', 1]], fee: 800, out: ['th_flare_long', 1] },
   { id: 'r_sup_l3', bench: 3, in: [['j_valve', 3], ['j_fuel', 1]], fee: 1200, out: ['mz_l_shoha2', 1] },
   { id: 'r_therm3', bench: 3, in: [['v_camera', 1], ['v_board', 1], ['g_mcu', 1]], fee: 2200, out: ['st_th_koba', 1] },
   { id: 'r_picks3', bench: 3, in: [['v_tools', 1], ['j_wires', 2]], fee: 1500, out: ['tool_lock_picks', 1] },
   // 潮の記憶. All these materials can be found outside locked boxes and are also wanted in barter.
-  { id: 'r_t_md_knot', bench: 1, in: [['g_t_cloth_salt', 1]], fee: 200, out: ['md_t_knot', 1] },
+  { id: 'r_t_md_knot', bench: 1, in: [['g_t_cloth_salt', 1]], fee: 240, out: ['md_t_knot', 1] },
   { id: 'r_t_md_clamp', bench: 1, in: [['g_t_cloth_liner', 1], ['g_t_hard_cliplock', 1]], fee: 150, out: ['md_t_clamp', 1] },
   { id: 'r_t_md_reed', bench: 1, in: [['g_t_build_gap', 1], ['g_t_cloth_wrist', 1]], fee: 100, out: ['md_t_reed', 1] },
   { id: 'r_t_th_pier', bench: 1, in: [['g_t_ind_button', 1]], fee: 150, out: ['th_t_pier', 1] },
@@ -138,15 +139,15 @@ export const RECIPES = [
   { id: 'r_t_th_buoy', bench: 2, in: [['g_t_ind_inlet', 1], ['g_t_hard_shim', 1]], fee: 500, out: ['th_t_buoy', 1] },
   { id: 'r_t_th_blink', bench: 2, in: [['g_t_elec_trace', 1], ['g_t_elec_bellbat', 1]], fee: 550, out: ['th_t_blink', 1] },
   { id: 'r_t_th_door', bench: 2, in: [['g_t_ind_gear', 1], ['g_t_build_mat', 1]], fee: 750, out: ['th_t_door', 1] },
-  { id: 'r_t_st_lens', bench: 2, in: [['g_t_ind_meter', 1], ['g_t_medsup_glasses', 1]], fee: 1600, out: ['st_t_lens', 1] },
+  { id: 'r_t_st_lens', bench: 2, in: [['g_t_ind_meter', 1], ['g_t_medsup_glasses', 1]], fee: 1650, out: ['st_t_lens', 1] },
   { id: 'r_t_mag_kes_bay', bench: 2, in: [['g_t_hard_spring', 1], ['g_t_ind_sieve', 1]], fee: 500, out: ['mag_t_kes_bay', 1] },
   { id: 'r_t_stk_hide', bench: 2, in: [['g_t_cloth_belt', 1], ['g_t_hard_bead', 1]], fee: 1050, out: ['stk_t_hide', 1] },
-  { id: 'r_t_kit_reedkey', bench: 2, in: [['g_t_tool_awl', 1], ['g_t_hard_spring', 1]], fee: 800, out: ['kit_t_reedkey', 1] },
-  { id: 'r_t_md_field', bench: 3, in: [['g_t_medsup_clamp', 1], ['g_t_medsup_box', 1]], fee: 2750, out: ['md_t_field', 1] },
+  { id: 'r_t_kit_reedkey', bench: 2, in: [['g_t_tool_awl', 1], ['g_t_hard_spring', 1]], fee: 880, out: ['kit_t_reedkey', 1] },
+  { id: 'r_t_md_field', bench: 3, in: [['g_t_medsup_clamp', 1], ['g_t_medsup_box', 1]], fee: 2850, out: ['md_t_field', 1] },
   { id: 'r_t_md_mistgel', bench: 3, in: [['g_t_medsup_coldcase', 1], ['g_t_chem_dryer', 1]], fee: 1650, out: ['md_t_mistgel', 1] },
   { id: 'r_t_th_nook', bench: 3, in: [['g_t_ind_gearhead', 1], ['g_t_ind_belt', 1]], fee: 1000, out: ['th_t_nook', 1] },
   { id: 'r_t_mz_comb', bench: 3, in: [['g_t_tool_bar', 1], ['g_t_ind_pinrun', 1]], fee: 850, out: ['mz_t_comb', 1] },
-  { id: 'r_t_inr_tooth', bench: 3, in: [['g_t_ind_gear', 1], ['g_t_hard_washer', 1]], fee: 1700, out: ['inr_t_tooth', 1] },
+  { id: 'r_t_inr_tooth', bench: 3, in: [['g_t_ind_gear', 1], ['g_t_hard_washer', 1]], fee: 1780, out: ['inr_t_tooth', 1] },
   { id: 'r_t_brl_trn_bay', bench: 3, in: [['g_t_tool_spanner', 1], ['g_t_hard_hasp', 1]], fee: 800, out: ['brl_t_trn_bay', 1] },
   { id: 'r_t_kit_enamel', bench: 3, in: [['g_t_chem_resin', 1], ['g_t_tool_torch', 1]], fee: 2150, out: ['kit_t_enamel', 1] },
 ];
