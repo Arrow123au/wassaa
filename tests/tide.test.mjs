@@ -124,7 +124,7 @@ test('幻 by map: 41 common plus 16 local; the cape\'s own finds only in locked 
     }
     found[map] = new Set([...got, ...open]).size;
   }
-  assert.deepEqual(found, { port: 52, refinery: 52, shipyard: 52, cape: 52 });
+  assert.deepEqual(found, { port: 57, refinery: 57, shipyard: 57, cape: 57 });
 });
 
 test('the actual cape container roll packs every local find in a locked grid and none in an open one', () => {
