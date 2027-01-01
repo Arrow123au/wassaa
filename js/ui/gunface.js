@@ -7,7 +7,7 @@ import { App } from '../core/app.js';
 import { esc } from '../core/util.js';
 import { WCLASS } from '../data/gunsys.js';
 import { def } from '../game/itemutil.js';
-import { DISTANCES, FIGHT, gunScore } from '../game/gunscore.js';
+import { DISTANCES, FIGHT, gunScore, usualRound } from '../game/gunscore.js';
 import { gradeBadge, gunBars } from './itemfacts.js';
 import { ph, tx } from './dialog.js';
 
@@ -62,10 +62,13 @@ export function verdictHTML(it, o = {}) {
     bar(q.n, was ? was.dist[i].n : undefined) + '<small>' + secs(q) + '</small></button>').join('') + '</div>';
   const plates = '<button type="button" class="gv-a ' + arm.id + '" data-gv="armour" data-c="' + arm.cls + '" aria-expanded="false"><span class="gv-k">防具に</span><b>' + arm.word + '</b>' + pips(arm.cls) +
     (was && was.armour.cls !== arm.cls ? '<i class="gv-x ' + (arm.cls > was.armour.cls ? 'good">▲' : 'bad">▼') + '</i>' : '') + '<small>' + pierceText(arm.cls) + '</small></button>';
-  const tip = '<p class="gv-t" hidden></p>', peer = WCLASS[d.wclass].name + 'の中では|' + s.peer;
+  const tip = '<p class="gv-t" hidden></p>', plain = usualRound(d), usual = gunScore(it, plain), peer = WCLASS[d.wclass].name + 'の中では|' + usual.peer;   // among its class it stands with the round that all of them are judged with
   if (o.plain) return '<div class="gv plain"><div class="gv-h">' + badge + dist + moreHTML(it, o.than, !open.bench) + '</div><div class="gv-l">' + plates + '<button type="button" class="gv-o" data-gv="bench" aria-pressed="' + open.bench + '">' + (open.bench ? '距離' : '細かく') + '</button></div>' + tip + '</div>';
   const vs = was ? '<p class="gv-vs"><span>' + ph((o.word || '') + def(o.than).name) + '</span> <span class="nb">' + gradeBadge(o.than, { n: 1 }) + (D ? ' より ' + stepHTML(D, 'big') : ' と同じ') + '</span></p>' : '<p class="gv-sub">' + ph(peer) + '</p>';
-  const notes = s.notes.slice().sort((a, b) => a.good - b.good).slice(0, 3).map((n) => '<li class="' + (n.good ? 'good' : 'bad') + '"><i aria-hidden="true">' + (n.good ? '+' : '！') + '</i>' + ph(n.t) + '</li>').join('') + (was ? '<li><i aria-hidden="true">・</i>' + ph(peer) + '</li>' : '');
+  // The letter goes by the round in the magazine: where another one would make a difference, say so.
+  const odd = s.ammo !== plain && (usual.g !== s.g || Math.abs(usual.n - s.n) > 4);
+  const load = odd ? '<li><i aria-hidden="true">・</i><span>' + ph(def(s.ammo).name + 'が入っている。|ふつうの弾なら ') + gradeBadge(it, { n: 1, ammo: plain }) + '</span></li>' : '';
+  const notes = load + s.notes.slice().sort((a, b) => a.good - b.good).slice(0, 3).map((n) => '<li class="' + (n.good ? 'good' : 'bad') + '"><i aria-hidden="true">' + (n.good ? '+' : '！') + '</i>' + ph(n.t) + '</li>').join('') + (was ? '<li><i aria-hidden="true">・</i>' + ph(peer) + '</li>' : '');
   return '<div class="gv"><div class="gv-h">' + badge + '<div class="gv-w"><p class="gv-say">' + tx(s.say) + '</p>' + vs + '</div></div>' + dist + plates + tip + (notes ? '<ul class="gv-n">' + notes + '</ul>' : '') +
     '<div class="gv-f"><button type="button" class="gv-o" data-gv="more" aria-expanded="' + open.more + '">細かい性能</button><button type="button" class="gv-o" data-gv="help" aria-expanded="' + open.help + '">強さの見方</button></div>' +
     '<div class="gv-more"' + (open.more ? '' : ' hidden') + '>' + moreHTML(it, o.than) + tip + '</div>' +

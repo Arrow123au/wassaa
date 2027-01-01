@@ -41,8 +41,8 @@ import { signed } from './padglyph.js';
 import {
   GridView, ListView, SCALE_X, button, cellBadge, cellLabel, fmtKg, fmtN, fmtShort, drawAhead, gridSig, h, iconCellFor, iconSrc, idOf, itemEl, itemSig, paintItem, ready, setIcon, svg, whenReady,
 } from './invgrid.js';
-import { SORTS, better, bestFind, bulkSale, facets, filterName, finder, groupKinds, isValuable, isWanted, keeps, kindRank, layOut, packAs, perCell, rarOf, search, sortItems, sortKinds } from './invlist.js';
-import { buildCard, isGear, useWord, wholeRows, wornLike } from './invcard.js';
+import { SORTS, bestFind, bulkSale, facets, filterName, finder, groupKinds, isValuable, isWanted, keeps, kindRank, layOut, packAs, perCell, rarOf, search, sortItems, sortKinds } from './invlist.js';
+import { buildCard, isGear, standing, useWord, wholeRows } from './invcard.js';
 import { filterPane, loadPane, loadWords, orderPane, salePane } from './invpane.js';
 import { tidyPane } from './tidyui.js';
 import { bodyPane, stateWord } from './bodyui.js';
@@ -166,7 +166,7 @@ class Session {
     let cls = drag && drag.it === it ? ' drag-src' : '', flags = '';
     if (view && !it.issued && this.wanted(it.id)) flags += svg('star');
     if (loot) {
-      const b = better(it, wornLike(this.inv, it));
+      const b = standing(this.inv, it, isGear(d) && !!this.emptySlotFor(it));
       if (b) flags += svg(b > 0 ? 'up' : 'down');
       else if (d.type === 'ammo' && this.uses(d.caliber)) flags += svg('arrow');
       if (it === this.best) cls += ' best';

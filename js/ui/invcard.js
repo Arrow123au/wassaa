@@ -13,7 +13,7 @@ import { RARITY_NAMES } from '../data/items.js';
 import { TRADERS } from '../data/traders.js';
 import { factRows, fitsText, goodsName, gunsFor, hands, usesOf } from './itemfacts.js';
 import { verdictEl } from './gunface.js';
-import { rarOf } from './invlist.js';
+import { better, rarOf } from './invlist.js';
 import { button, fmtKg, fmtN, h, iconSrc, setIcon, svg } from './invgrid.js';
 import { nm, tx } from './dialog.js';
 import { charmSay, crewHTML } from './wornui.js';
@@ -30,6 +30,17 @@ export function wornLike(inv, it) {
   const d = def(it), k = d.type === 'weapon' ? (d.slot === 'primary' ? 'primary' : 'secondary') : d.type;
   const w = isGear(d) ? inv[k] || null : null;
   return w === it || (d.type === 'weapon' && (inv.primary === it || inv.secondary === it)) ? null : w;
+}
+
+/**
+ * Better than what is worn in its place (1), worse (-1), about the same (0)? empty: its slot is free. Then anything is better than nothing, but
+ * the arrow of a gun stands beside its letter: it only gets one when it also beats the gun he has in the other slot.
+ */
+export function standing(inv, it, empty = false) {
+  const worn = wornLike(inv, it);
+  if (worn || !empty) return better(it, worn);
+  const gun = def(it).type === 'weapon' && (inv.primary || inv.secondary);
+  return gun ? Math.max(0, better(it, gun)) : 1;
 }
 
 /**

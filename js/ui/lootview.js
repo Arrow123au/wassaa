@@ -7,9 +7,9 @@ import { inDex, isMarked } from '../game/dex.js';
 import { G } from '../core/state.js';
 import { allowedIn, findSpace, stacksWith } from '../game/inventory.js';
 import { def, issuedName, itemSize, itemValue, magOf } from '../game/itemutil.js';
-import { isGear, wornLike } from './invcard.js';
+import { isGear, standing, wornLike } from './invcard.js';
 import { GridView, SCALE_X, cellBar, fmtN, gridSig, gunMarks, h, setIcon, svg } from './invgrid.js';
-import { better, cellsOf, isValuable, perCell, rarOf, sortItems } from './invlist.js';
+import { cellsOf, isValuable, perCell, rarOf, sortItems } from './invlist.js';
 import { gunScore, piercing } from '../game/gunscore.js';
 import { wasWorn } from '../raid/remains.js';
 import { factLine, gradeBadge, gunsFor, usesOf } from './itemfacts.js';
@@ -86,9 +86,9 @@ function halves(name, wide, px, any = false) {
 const room = d => (d.grid ? d.grid[0] * d.grid[1] : 0);
 /** One line that says how good it is, one that compares it: { main, sub, mark: 1 better than what is worn, -1 worse, fit: a gun that takes the same rounds }. */
 function strength(s, it, d) {
-  const inv = s.inv, worn = isGear(d) ? wornLike(inv, it) : null, w = worn && def(worn), mark = better(it, worn);
+  const inv = s.inv, worn = isGear(d) ? wornLike(inv, it) : null, w = worn && def(worn);
   const mine = (now, none = 'いまは無し') => (worn ? 'いま ' + now(w) : none);
-  const free = isGear(d) && !worn && !!s.emptySlotFor(it), rated = { mark: free ? 1 : mark, free };      // nothing there yet: an arrow, too
+  const free = isGear(d) && !worn && !!s.emptySlotFor(it), rated = { mark: standing(inv, it, free), free };
   switch (d.type) {
     case 'weapon': return { main: CALIBER_NAMES[d.caliber], fit: [inv.primary, inv.secondary].some(g => g && g !== it && def(g).caliber === d.caliber), sub: (it.ld?.n || 0) + '/' + magOf(it) + '発', ...rated };
     case 'armor': case 'helmet': return { main: 'クラス' + d.tier, sub: mine(x => 'クラス' + x.tier), ...rated };

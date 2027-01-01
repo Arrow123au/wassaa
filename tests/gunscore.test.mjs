@@ -86,6 +86,11 @@ test('the badge for lists: letter, points if asked for, words for who cannot see
 
 test('the block on the card: grade, three distances, plates, steps with a sign; folded away: what the six bars said', () => {
   const html = verdictHTML(newItem('smg_wasp'), { than: newItem('ar_kestrel'), word: '手持ち' }), text = html.replace(/<[^>]+>/g, '');
+  // a body's gun with the rounds of a range in it: the card says so, and what it would be worth with ordinary ones
+  const said = (a) => verdictHTML(newItem('ar_kestrel', { ld: { a, n: 12 } })).replace(/<[^>]+>/g, '');
+  assert.ok(gunScore('ar_kestrel').g !== gunScore('ar_kestrel', 'a556_tr').g);
+  assert.match(said('a556_tr'), new RegExp('訓練弾が入っている。ふつうの弾なら ' + gunScore('ar_kestrel').g + gunScore('ar_kestrel').n));
+  assert.ok(!/ふつうの弾なら/.test(said('a556_fmj')));
   for (const w of ['近距離', '中距離', '遠距離', '防具に', '強さの見方']) assert.ok(text.includes(w), w);
   assert.ok(/▼/.test(text), 'the weaker gun says so without colours');
   assert.doesNotMatch(html, /undefined|NaN|style=/);

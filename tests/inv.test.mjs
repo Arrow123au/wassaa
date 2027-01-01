@@ -12,6 +12,7 @@ import {
 } from '../js/ui/invlist.js';
 import { gunScore } from '../js/game/gunscore.js';
 import { GridView, oneOf } from '../js/ui/invgrid.js';
+import { standing } from '../js/ui/invcard.js';
 import { reads, unread } from '../js/ui/kana.js';
 
 test('a pad can follow a key and its relic through off-screen rows, but stops before empty shelves', () => {
@@ -279,4 +280,8 @@ test('better or worse than what is worn: protection, condition, room; other kind
     const m = better(a, b), x = face.get(a), y = face.get(b);
     assert.ok(m ? m === Math.sign(x.n - y.n) : x.g === y.g, a.id + ' ' + x.n + x.g + ', ' + b.id + ' ' + y.n + y.g + ': ' + m);
   }
+  // an empty slot: any vest is welcome, but the C of a pistol gets no arrow up while he holds an A
+  const rifle = newItem('ar_kestrel'), pistol = newItem('pistol_hound');
+  assert.equal(standing({}, vest(1), true), 1);
+  assert.deepEqual([standing({ primary: rifle }, pistol, true), standing({ secondary: pistol }, rifle, true), standing({}, pistol, true), standing({ primary: rifle }, pistol)], [0, 1, 1, 0]);
 });
