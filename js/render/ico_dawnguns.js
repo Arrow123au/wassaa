@@ -4,14 +4,14 @@
 import { C, D, OUTLINE, P, glint, guard, mark, rail, ribsTex, shade, slots, stippleTex, tintOr } from './iconkit.js';
 import { calibre } from './tidepaint.js';
 
-const DARK = '#141a1a', GLASS = '#7cc0b4';
+export const DARK = '#141a1a', GLASS = '#7cc0b4';
 const HOLE = { d: 0, hw: 0.8, hl: 0.5, inset: true, line: false, out: false, grad: false };
-const box = (R, x0, y0, x1, y1, r, col, o) => R.part(P().rr(x0, y0, x1 - x0, y1 - y0, r), col, o || { d: 4 });
-const cut = (R, p, r, col, d = 5, o) => R.part(P().rp(p, r), col, { d, ...o });
-const nail = (R, x, y, r = 2.4) => R.part(P().circ(x, y, r), C.steelL, { d: 1, hw: 0.7 });
-const seam = (R, p, a = 0.5, w = 1.1) => R.line(P().pl(p), OUTLINE, w, { a });
+export const box = (R, x0, y0, x1, y1, r, col, o) => R.part(P().rr(x0, y0, x1 - x0, y1 - y0, r), col, o || { d: 4 });
+export const cut = (R, p, r, col, d = 5, o) => R.part(P().rp(p, r), col, { d, ...o });
+export const nail = (R, x, y, r = 2.4) => R.part(P().circ(x, y, r), C.steelL, { d: 1, hw: 0.7 });
+export const seam = (R, p, a = 0.5, w = 1.1) => R.line(P().pl(p), OUTLINE, w, { a });
 /** Cord wound around something: slanted strokes between x0 and x1. */
-function cord(R, x0, x1, y0, y1, col, step = 5) {
+export function cord(R, x0, x1, y0, y1, col, step = 5) {
   box(R, x0, y0, x1, y1, 2.5, col, { d: 4 });
   if (R.lod < 26) return;
   const s = P(); for (let x = x0 + 3; x < x1 - 1; x += step) s.m(x + 1.5, y0 + 1).l(x - 1.5, y1 - 1);
