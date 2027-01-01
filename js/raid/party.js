@@ -3,6 +3,7 @@
 // place, aim, gait, HP and flags are set from outside. What hurts them and what it costs them is decided on their own pages. No DOM access.
 import { COOP, RAID, TILE } from '../config.js';
 import { dist2 } from '../core/util.js';
+import { SHARD } from '../data/cat/dawn.js';
 import { allItems } from '../game/inventory.js';
 import { def } from '../game/itemutil.js';
 
@@ -51,12 +52,12 @@ const WORN = ['primary', 'secondary', 'armor', 'helmet', 'aux', 'rig', 'backpack
  * 32 bits over everything a page builds by itself and that has to be the same on all of them: weather, boxes and what is in them, loose
  * things, enemies with their place and gear, exits, entry, receiver, the time of the supply crate. To be taken before the first step of
  * the raid. Left out is what may differ: uids, the exits somebody knows, and the 幻 items, for a rumour or a dive puts one of them into
- * the box of its owner's page alone. A shore treasure is likewise a private roll.
+ * the box of its owner's page alone. A shore treasure is likewise a private roll, and a walk on trial has none of the daybreak (js/raid/dawn.js).
  */
 export function worldHash(raid) {
   let h = 0x811c9dc5;
   const put = (...v) => { for (const c of v.join() + ';') h = Math.imul(h ^ c.codePointAt(0), 0x01000193); };
-  const things = (grids) => { for (const it of allItems(grids)) if (def(it).rarity !== 6 && !def(it).shore) put(it.id, it.n, it.q, Math.round(it.d), it.ld?.a, it.ld?.n, JSON.stringify(it.p)); };
+  const things = (grids) => { for (const it of allItems(grids)) if (def(it).rarity !== 6 && !def(it).shore && !def(it).dawn && it.id !== SHARD) put(it.id, it.n, it.q, Math.round(it.d), it.ld?.a, it.ld?.n, JSON.stringify(it.p)); };
   const s = raid.signal;
   put(raid.map.id, raid.cond.fog, raid.start.map(Math.round), Math.round(raid.supplyDropAt * 10), s?.radio.tx, s?.radio.ty, s?.cache.tx, s?.cache.ty);
   for (const e of raid.extracts) put(e.id, e.open);

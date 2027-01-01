@@ -13,11 +13,13 @@ import { findTags } from '../game/shop.js';
 import { levelData, MODULE_IDS, moduleLevel } from '../game/hideout.js';
 import { CALIBER_NAMES, RARITY_NAMES } from '../data/items.js';
 import { WCLASS } from '../data/gunsys.js';
-import { CONTAINERS, LOOT_TABLES, TAG_TABLES } from '../data/loot.js';
+import { CONTAINERS, LOADOUTS, LOOT_TABLES, TAG_TABLES } from '../data/loot.js';
+import { SHARD } from '../data/cat/dawn.js';
 import { VAULT_BY_ID } from '../data/vaults.js';
 import { LOCK_BY_ID } from '../data/locks.js';
 import { DESTINATIONS } from '../data/maps.js';
 import { PASS_HINT } from '../game/atoll.js';
+import { CHEST } from '../raid/dawn.js';
 import { parseTag, tagged } from '../data/pools.js';
 import { BROKER, TRADERS, TRADER_IDS, TRUST } from '../data/traders.js';
 import { BARTER } from '../data/barter.js';
@@ -58,6 +60,8 @@ const inTag = (spec, d) => {
   return !!l && l[d.rarity - 1].includes(d.id);
 };
 const WORN = new Set(['weapon', 'armor', 'helmet', 'rig', 'backpack']);
+/** What a leader may wear or carry. */
+const LED = [...new Set(Object.keys(LOADOUTS).filter((k) => k.startsWith('boss')).flatMap((k) => [LOADOUTS[k].primary, LOADOUTS[k].armor, LOADOUTS[k].helmet].flat()).map((r) => r[0]))].filter((tag) => tag && tag[0] === '@');
 const fitsIn = (d, kind) => { const g = CONTAINERS[kind] && CONTAINERS[kind].grid; return !g || (d.w <= g[0] && d.h <= g[1]) || (d.h <= g[0] && d.w <= g[1]); };
 /** Names of the containers it lies in most, the likeliest first. */
 function placesOf(d) {
@@ -88,14 +92,15 @@ export function sourcesOf(id, p = null) {
       { kind: 'map', text: v.zone + 'の水際。' + v.name + 'だけを開けられる' }];
   }
   if (d.shore) out.push({ kind: 'find', text: '霧浜・潮見・黒崎・鴎崎の箱で、ごくまれに見つかる' });
-  else if (d.rarity === 8) out.push({ kind: 'find', text: '危険な地区の箱で、信じられないほどまれに見つかる' });
+  else if (d.rarity === 8) out.push({ kind: 'find', text: '赤い地区の箱か、遠凪環礁の' + CHEST.name + 'で、信じられないほどまれに見つかる' });
+  else if (id === SHARD) out.push({ kind: 'find', text: '赤い地区の箱か、遠凪環礁の頭目から、まれに見つかる' });
   else if (d.rarity === 7) {
     const s = DESTINATIONS.atoll.sectors.find(s => 'relic_' + s.id === d.id);
     out.push({ kind: 'find', text: s.name + 'の頭目「' + s.boss + '」がまれに持っている' });
-  } else if (d.rarity === 6) out.push({ kind: 'find', text: '施錠された箱の奥に、ごくまれに' }, { kind: 'shop', id: 'yura', view: 'service', text: 'ありかの噂はユラが聞いてくる' });
+  } else if (d.rarity === 6) out.push({ kind: 'find', text: 'どの箱にもごくまれに。赤い地区と、錠のかかった箱ほど見つかりやすい' }, { kind: 'shop', id: 'yura', view: 'service', text: 'ありかの噂はユラが聞いてくる' });
   else if (!d.issue && !d.story) {
     const l = placesOf(d);
-    if (WORN.has(d.type) || (d.type === 'ammo' && d.rarity < 5)) l.push('倒した敵');
+    if (d.rarity === 5 ? LED.some((tag) => inTag(tag, d)) : WORN.has(d.type) || d.type === 'ammo') l.push(d.rarity === 5 ? 'ボス' : '倒した敵');
     if (l.length) out.push({ kind: 'find', text: l.join('・') });
   }
   if (where && DESTINATIONS[where]) out.push({ kind: 'map', text: DESTINATIONS[where].name + 'だけで見つかる' });

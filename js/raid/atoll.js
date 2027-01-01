@@ -2,11 +2,13 @@
 import { COOP, TILE as T } from '../config.js';
 import { emit } from '../core/events.js';
 import { dist2, makeRng, rowOf } from '../core/util.js';
+import { leaveSplinter } from './dawn.js';
 import { counts, stillIn } from './party.js';
 import { PASS } from '../data/cat/atoll.js';
 import { LOCKED_RATE, PASS_RATE, RELIC_RATE } from '../game/atoll.js';
 import { autoPlace } from '../game/inventory.js';
-import { def, newItem } from '../game/itemutil.js';
+import { def, newItem, WEAR_MAX } from '../game/itemutil.js';
+import { pickTag } from '../data/pools.js';
 
 /** Separate stream and a spare row if the box was full. Never displace or reroll the original contents. */
 export function leaveCards(raid, seed) {
@@ -75,11 +77,33 @@ function weigh(raid) {
   }
 }
 
+/**
+ * The gun, the plates and the helmet of a station belong to it and come to pieces with the man who wore them. Once in so many chiefs one of the
+ * three is still whole; in place of the others lie worn everyday ones. The same on every page: no seat in the draw.
+ */
+export const WHOLE = 1 / 8;
+const SPARE = { weapon: d => d.wclass === 'lmg' ? '@lmg:1-2' : '@' + d.wclass + ':2-3', armor: () => '@armor:3', helmet: () => '@helmet:3' };
+function strip(raid, site, grid) {
+  const rng = rowOf(raid.seed, 20001 + site.i), fine = grid.items.filter(({ it }) => def(it).rarity === 5 && SPARE[def(it).type]);
+  const kept = rng.chance(WHOLE) ? rng.pick(fine) : null;
+  for (const e of fine) {
+    if (e === kept) continue;
+    const id = pickTag(rng, SPARE[def(e.it).type](def(e.it)), { tier: 2, map: raid.map.id }), it = newItem(id), full = it.d ?? WEAR_MAX;
+    it.d = Math.ceil(full * rng.range(.3, .6)); it.m = Math.ceil(full * rng.range(.7, .9));
+    grid.items.splice(grid.items.indexOf(e), 1);
+    if (!autoPlace(grid, it)) { grid.h += Math.max(def(it).w, def(it).h); autoPlace(grid, it); }
+  }
+}
+
 /** A separate, once-only roll per person and station, made on the body, never on opening it. */
 export function spoils(raid, a, grid) {
-  if (raid.trial || !a.info?.post || a.faction !== 'boss') return;
+  if (!a.info?.post || a.faction !== 'boss') return;
   const site = raid.stations.find(s => s.n === a.n);
-  if (!site || !rowOf(raid.seed, 10001 + site.i * 4 + raid.seat).chance(RELIC_RATE)) return;
+  if (!site) return;
+  strip(raid, site, grid);
+  leaveSplinter(raid, site, grid);
+  if (raid.trial) return;
+  if (!rowOf(raid.seed, 10001 + site.i * 4 + raid.seat).chance(RELIC_RATE)) return;
   const it = newItem('relic_' + site.id);
   if (!autoPlace(grid, it)) { grid.h += def(it).h; autoPlace(grid, it); }
 }

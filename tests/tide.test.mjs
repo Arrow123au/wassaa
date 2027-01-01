@@ -16,11 +16,12 @@ import { CONTAINERS, TAG_TABLES, rollContainerGrid } from '../js/data/loot.js';
 import { RARES, parseTag, pickTag, rollRare, tagged } from '../js/data/pools.js';
 import { wantedWeight } from '../js/data/wanted.js';
 import { TRAITS } from '../js/data/traits.js';
-import { newItem, itemValue } from '../js/game/itemutil.js';
+import { def, newItem, itemValue } from '../js/game/itemutil.js';
 import { attach, detach, gunDef, partFits } from '../js/game/gun.js';
 import { autoPlace, makeGrid, loadRounds } from '../js/game/inventory.js';
 import { newProfile, migrate, applyRaidResult, beginRaid } from '../js/game/profile.js';
 import { dexAdd, dexCode, dexCount, inDex, rollRumor } from '../js/game/dex.js';
+import { prize } from '../js/raid/fieldstock.js';
 import { Raid } from '../js/raid/raid.js';
 import { reads } from '../js/ui/kana.js';
 import { useWord } from '../js/ui/invcard.js';
@@ -127,19 +128,16 @@ test('幻 by map: 36 common plus 16 local; the cape\'s own finds only in locked 
   assert.deepEqual(found, { port: 52, refinery: 52, shipyard: 52, cape: 52 });
 });
 
-test('the actual cape container roll packs every local find in a locked grid and none in an open one', () => {
+test('the draw of a box of the cape packs every local find in a locked grid and none in an open one', () => {
   const r = start('cape'), ids = new Set();
   for (const locked of [false, true]) {
     const kinds = new Set(r.containers.filter((c) => !!c.lock === locked).map((c) => c.kind));
     for (const kind of kinds) for (let i = 0; i < RARES.length; i++) {
-      // Select the rare branch and sweep its candidates. Let the normal packing code fill the rest.
-      const rng = makeRng(9600 + i);
-      let turn = 0;
-      const grid = rollContainerGrid(kind, 3, () => ++turn === 1 ? 0 : turn === 2 ? i / RARES.length : rng(), { map: 'cape', locked });
-      for (const { it } of grid.items) if (capeIds.has(it.id)) {
-        assert.ok(locked, kind + ' ' + it.id);
-        ids.add(it.id);
-      }
+      // Sweep the candidates of a won draw (since 2.0 it is the box's own: js/raid/fieldstock.js). What the roll of the contents gives beside it is never one of them.
+      const grid = makeGrid(...CONTAINERS[kind].grid, 'loot'), it = prize(6, { kind, grid, lock: locked ? { id: 'x' } : null }, 'cape', () => i / RARES.length);
+      assert.ok(def(it).rarity === 6 && autoPlace(grid, it), kind + ' ' + it.id);
+      if (capeIds.has(it.id)) { assert.ok(locked, kind + ' ' + it.id); ids.add(it.id); }
+      for (const e of rollContainerGrid(kind, 3, makeRng(9600 + i), { map: 'cape', locked }).items) assert.ok(def(e.it).rarity < 6, e.it.id);
     }
   }
   assert.deepEqual(ids, capeIds);

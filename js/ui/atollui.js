@@ -1,13 +1,20 @@
 // The sealed crossing. Always show what is on the other shore and how to get there.
 import { fmtTime } from '../core/util.js';
 import { PASS, RELICS } from '../data/cat/atoll.js';
-import { ATOLL, PASS_HINT, passCount, passage, ward } from '../game/atoll.js';
+import { topOdds } from '../data/finds.js';
+import { ATOLL, PASS_HINT, passCount, passage, RELIC_RATE, ward } from '../game/atoll.js';
 import { commsIntel } from '../game/intel.js';
 import { def } from '../game/itemutil.js';
 import { WATCH } from '../raid/atoll.js';
 import { itemImg, svg } from './kitui.js';
 import { exitsHTML, minimapURL } from './mapui.js';
 import { ph, tx } from './dialog.js';
+
+/** How likely a 幻 is for somebody whose way leads through the red district: reckoned from what the boxes draw by. */
+export function topRow(map) {
+  const o = topOdds(map);
+  return o ? '<div><dt>幻級以上</dt><dd>' + ph('赤い地区で|約' + o.red + '回に1回') + '</dd></div>' : '';
+}
 
 export function crossing(p, selected) {
   const have = passage(p);
@@ -35,7 +42,8 @@ export function atollBrief(p, m, tabs, wider) {
     '<dl class="dp-facts">' +
       '<div><dt>危険</dt><dd class="at-risk">最高難度</dd></div>' +
       '<div><dt>制限</dt><dd><b class="num">' + fmtTime(m.timeLimit) + '</b></dd></div>' +
-      '<div><dt>天候</dt><dd>' + ph(ci.forecast.replace(/か(?=.+の見込み$)|の(?=見込み$)/g, '$&|')) + '</dd></div>' +
+      '<div><dt>天候</dt><dd>' + ph(ci.forecast.replace(/か(?=.+の見込み$)|の(?=見込み$)/g, '$&|')) + '</dd></div>' + topRow(m.id) +
+      '<div><dt>秘宝級</dt><dd>' + ph('頭目ごとに|約' + Math.round(1 / RELIC_RATE) + '回に1回') + '</dd></div>' +
       (ci.commsLv ? '<div><dt>通信室</dt><dd>' + ph(ci.commsLv >= 2 ? '信号なし・|投下なし' : '信号なし') + '</dd></div>' : '') +
     '</dl></div>' +
     '<div class="dp-ex-wrap"><div class="dp-sub">脱出地点</div>' + exitsHTML(m) + '</div>' +

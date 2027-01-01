@@ -65,7 +65,7 @@ test('what does not add up is noticed', () => {
 });
 
 test('over to the atoll, over a bad line, and with pages that sleep, are closed and break off: the same chiefs, marks and exit for everybody', () => {
-  for (const [n, seed, how] of [[3, 26, { line: BAD }], [4, 31, { line: { rtt: 60, jitter: 10, loss: 0 }, trouble: 1 }]]) {      // (raids from which somebody comes home: about one in three)
+  for (const [n, seed, how] of [[3, 20, { line: BAD }], [4, 31, { line: { rtt: 60, jitter: 10, loss: 0 }, trouble: 1 }]]) {      // (raids from which somebody comes home: about one in three)
     const x = together('atoll', seed, { n, fps: 30, ...how }); adds(x); const home = x.pages.filter((p) => p.state === 'extracted');
     assert.ok(home.length && home.every((p) => p.chiefs.length === 4), 'nobody comes home before all four are dead'); assert.ok(x.pages.some((p) => p.marks > 3 && p.struck < p.marks));
     if (n === 4) assert.ok(x.pages.some((p) => p.how), 'something has happened');

@@ -72,7 +72,7 @@ async function cross(width, height) {
   };
   let stage = 'sealed';
   try {
-    await page.goto('http://localhost:' + port + '/?dev&scene=hub&seed=97&fog=light&god');
+    await page.goto('http://localhost:' + port + '/?dev&scene=hub&seed=301&fog=light&god');      // (a raid whose boxes hold a card on the port, and whose first chief has his treasure on the atoll)
     await ready();
     const prof = expedition(); takePass(prof); prof.flags.map = 'port';
     await ev(async p => {

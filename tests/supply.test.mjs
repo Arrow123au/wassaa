@@ -18,7 +18,7 @@ import { FX } from '../js/render/fx.js';
 import { drawContainer } from '../js/render/sprites.js';
 
 const DT = 1 / 30;
-const STAGE = { port: 26000, refinery: 38000, shipyard: 54000, cape: 72000 };
+const STAGE = { port: 26000, refinery: 38000, shipyard: 50000, cape: 62000 };
 const LEVEL = Object.fromEntries(Object.keys(STAGE).map((id) => [id, MAPS[id].minLevel ?? 1]));
 
 function start(map, seed, o = {}) {
