@@ -13,7 +13,7 @@ import { fmt, makeRng } from '../core/util.js';
 import { defaultHideout, ensureHideout, netCatch, netEligible } from './hideout.js';
 import { DEED, mendRound, mendSkills, seedSkills, settle, skillOf, train } from './skills.js';
 import { addTrust, mendShop, noteSold, shopState, traderBase, traderStock, trustLevel } from './shop.js';
-import { LOW, bagHome, bodyAfterRaid, bodyReport, claimInsurance, mendCare, payInsurance, returnsArrive, settleBody } from './care.js';
+import { LOW, bagHome, bodyAfterRaid, bodyReport, claimInsurance, firstAid, mendCare, payInsurance, returnsArrive, settleBody } from './care.js';
 import { newLedger, mendRelay, settleRelay } from './relay.js';
 import { activeDive, mendDive, settleDive } from './dive.js';
 import { giveBack, mendSlips, newSlips, noteSlip } from './slips.js';
@@ -21,6 +21,11 @@ import { dexAdd, dexCount, dexNote, mendDex, rollRumor, setPerk } from './dex.js
 import { CAT_NAMES, ITEMS } from '../data/items.js';
 import { PASS } from '../data/cat/atoll.js';
 import { kitOnly, releasePouch } from './pouch.js';
+import { killsFor, raidProgress } from './goals.js';
+import { boardAfterRaid, letterWith, mendBoard, newBoard, noticeClaimed, noticeDef, noticeState, openNotices, renewBoard } from './board.js';
+import { storyPerk } from './campaign.js';
+
+export { killsFor };
 
 export const PROFILE_VERSION = 1;
 export const SLOTS = ['primary', 'secondary', 'helmet', 'aux', 'armor', 'rig', 'backpack'];
@@ -69,6 +74,7 @@ export function newProfile() {
     dex: '', sets: {}, rumor: null,                   // 図鑑, collections, a 幻 item somebody has heard of (dex.js)
     skills: {}, skillRound: [0, 0, 0],                // 腕前: points by id; what this round of the shops has taught (skills.js)
     slips: newSlips(),                                // 霧札, 宝の地図, 封じ箱 and the sheets of the 日誌 he has read (slips.js)
+    board: newBoard(),                                // 張り紙: the notices that are up (board.js)
   };
   // starter kit (equipped)
   p.loadout.secondary = newItem('pistol_hound', { ld: { a: 'a9_fmj', n: 15 } });
@@ -215,6 +221,7 @@ export function migrate(p) {
   mendSlips(p);
   p.skills = learned ? mendSkills(learned) : seedSkills(p);                             // who played before there were skills has learned something, too
   p.skillRound = mendRound(p.skillRound);
+  mendBoard(p);
   p.flags.map = mapById(p.flags.map, p.level).id;
   p.v = PROFILE_VERSION;
   for (const t of ALL_TASKS) {
@@ -223,6 +230,7 @@ export function migrate(p) {
     else if (!['locked', 'active', 'done', 'claimed'].includes(fill(s, { state: 'locked', progress: 0 }).state)) s.state = 'locked';
   }
   refreshTasks(p);
+  renewBoard(p);
   return p;
 }
 
@@ -243,7 +251,7 @@ export function addXp(p, n) {
 }
 
 // ------------------------------------------------------------------ economy
-export function buyPrice(id, n = 1, p = null) { return Math.round((def(id).value || 0) * (BROKER.buyMul || ECON.buyMul) * (1 + skillOf(p, 'deal', 'buy')) * n); }
+export function buyPrice(id, n = 1, p = null) { return Math.round((def(id).value || 0) * (BROKER.buyMul || ECON.buyMul) * (1 + skillOf(p, 'deal', 'buy')) * (1 - storyPerk(p, 'buy') / 100) * n); }
 
 const HOT_ROUND = 3;   // raids a demand list stays up: long enough to go out and look for the goods
 const demandCount = (p) => Math.max(0, p?.flags?.demand | 0);
@@ -295,7 +303,7 @@ export function sellPrice(it, p = null) {
     const free = issuedRounds(it);
     v = Math.round((ownValue(it) - (free && free * def(it.ld.a).value)) * payRate(def(it))[1]);
     if (isHotItem(p, it.id)) v = Math.round(v * (BROKER.hotMul || 1.35));
-    if (p && p.sets) v = Math.round(v * (1 + setPerk(p, 'sell') / 100) * (1 + skillOf(p, 'deal', 'sell')));
+    if (p && p.sets) v = Math.round(v * (1 + (setPerk(p, 'sell') + storyPerk(p, 'sell')) / 100) * (1 + skillOf(p, 'deal', 'sell')));
   }
   if (it.g) for (const e of it.g.items) v += sellPrice(e.it, p);
   return v;
@@ -314,9 +322,9 @@ export function handoverWarning(p, it) {
   const contents = it.g ? allItems([it.g]) : null;
   const waiting = ALL_TASKS.reduce((xp, t) => xp + (p.tasks?.[t.id]?.state === 'done' ? t.reward?.xp || 0 : 0), 0);
   const level = Math.max(p.level, levelFor((p.xp || 0) + waiting));   // the rewards may bring the level the job asks for
-  for (const t of ALL_TASKS) {
+  for (const t of [...ALL_TASKS, ...openNotices(p)]) {
     if (t.goal.type !== 'handover') continue;
-    const state = p.tasks?.[t.id]?.state;
+    const state = p.tasks?.[t.id]?.state ?? 'active';                 // an open notice has no place in p.tasks
     const next = state === 'locked' && level >= (t.minLevel || 1) && t.requires?.length &&
       t.requires.every((id) => ['done', 'claimed'].includes(p.tasks[id]?.state));
     if (!next && state !== 'active') continue;
@@ -501,7 +509,10 @@ export function fixBagKind(slot, it) {
 }
 
 // ------------------------------------------------------------------ tasks
-export function taskDef(id) { return Object.hasOwn(TASK_BY_ID, id) ? TASK_BY_ID[id] : undefined; }
+/** A request of the traders or the story, or a notice of the board. */
+export function taskDef(id) { return Object.hasOwn(TASK_BY_ID, id) ? TASK_BY_ID[id] : noticeDef(id); }
+/** How it stands with a request: { state, progress }, wherever that is kept. */
+export const taskState = (p, id) => (Object.hasOwn(TASK_BY_ID, id) ? p.tasks?.[id] : noticeState(p, id));
 
 /** Unlock tasks whose requirements are met. Returns ids that became active; `done` gets the ids of jobs that ask how the player stands and are finished now. */
 export function refreshTasks(p, done = null) {
@@ -528,15 +539,6 @@ export function refreshTasks(p, done = null) {
   return became;
 }
 
-/**
- * Kills of a raid that count for a goal: by faction, or from the log ([faction, class of the gun, head, metres]) when it asks how. assists: { faction: n } that
- * somebody else has finished after I had hit them. They count where only the enemy matters; how he was killed is up to whoever has done it.
- */
-export function killsFor(g, kills, log, assists = {}) {
-  if (!g.wclass && !g.head && !g.from) return [kills, assists].reduce((s, o) => s + (g.faction ? o[g.faction] || 0 : Object.values(o).reduce((a, n) => a + n, 0)), 0);
-  return (log || []).filter(([f, cls, head, m]) => (!g.faction || f === g.faction) && (!g.wclass || cls === g.wclass) && (!g.head || head) && m >= (g.from || 0)).length;
-}
-
 /** Goals that ask how the player stands, not for something done in a raid: null for all others. */
 function standing(p, g) {
   switch (g.type) {
@@ -544,12 +546,13 @@ function standing(p, g) {
     case 'trust': return trustLevel(p, g.trader);
     case 'dex': return dexCount(p).have;
     case 'sets': return Object.values(p.sets || {}).filter((v) => v === true).length;
+    case 'notices': return p.board?.done || 0;
     default: return null;
   }
 }
 
 function progressTask(p, t, amount, out) {
-  const s = p.tasks[t.id];
+  const s = taskState(p, t.id);
   if (!s || s.state !== 'active') return;
   s.progress = Math.min(t.goal.n || 1, (s.progress || 0) + amount);
   if (s.progress >= (t.goal.n || 1)) { s.state = 'done'; out.push(t.id); }
@@ -576,7 +579,7 @@ export function handoverHave(p, t) { const grids = handoverGrids(p); return hand
  */
 export function handover(p, taskId, only = null) {
   const t = taskDef(taskId);
-  const s = p.tasks[taskId];
+  const s = taskState(p, taskId);
   if (!t || !s || s.state !== 'active' || t.goal.type !== 'handover') return { ok: false, msg: '' };
   const need = (t.goal.n || 1) - (s.progress || 0);
   const grids = handoverGrids(p), what = t.goal.cat ? CAT_NAMES[t.goal.cat] : def(t.goal.item).name;
@@ -593,22 +596,24 @@ export function handover(p, taskId, only = null) {
 /** Claim rewards for a finished task. */
 export function claimTask(p, taskId) {
   const t = taskDef(taskId);
-  const s = p.tasks[taskId];
+  const s = taskState(p, taskId);
   if (!t || !s || s.state !== 'done') return { ok: false, msg: '' };
-  const r = t.reward || {};
+  const r = t.reward || {}, letter = letterWith(p, taskId);
   // all-or-nothing like buy(): place every reward item into a copy of the stash, commit only if all fit
   const sim = JSON.parse(JSON.stringify(p.stash));
-  for (const [id, n] of r.items || []) {
+  for (const [id, n] of [...(r.items || []), ...letter]) {
     if (giveItems(sim, id, n) > 0) return { ok: false, msg: '倉庫に空きがないため受け取れない' };
   }
   p.stash.items = sim.items;
   p.credits += r.cr || 0;
   const lv = addXp(p, r.xp || 0);
   s.state = 'claimed';
+  if (s !== p.tasks[taskId]) noticeClaimed(p, taskId);
+  if (r.perk) ensureHideout(p);                                                         // a larger pouch, more shelves
   const trust = addTrust(p, t.giver || 'minato', r.trust || r.cr || 0);
   noteOwned(p);
   const unlocked = refreshTasks(p);
-  return { ok: true, msg: '報酬を受け取った', levelUps: lv, unlocked, trust, trader: t.giver || 'minato' };
+  return { ok: true, msg: '報酬を受け取った', levelUps: lv, unlocked, trust, trader: t.giver || 'minato', letter: letter[0]?.[0] };
 }
 
 // ------------------------------------------------------------------ raids
@@ -620,6 +625,7 @@ export function claimTask(p, taskId) {
 export function beginRaid(p) {
   p.fresh = false;
   settleBody(p);
+  firstAid(p);
   p.inRaid = { at: Date.now(), backup: JSON.parse(JSON.stringify(p.loadout)), credits: p.credits };
   const { ins, cr } = payInsurance(p);
   if (ins.length) { p.inRaid.ins = ins; p.inRaid.fee = cr; }
@@ -798,27 +804,14 @@ export function applyRaidResult(p, result, opts = {}) {
   cardBack(p, card);
   // task progress
   for (const t of ALL_TASKS) {
-    // Older results without a map came from the port. Use the actual raid, never the current hub selection.
-    if (t.goal.map !== 'any' && (t.goal.map ?? 'port') !== (result.map ?? 'port')) continue;
-    const s = p.tasks[t.id];
-    if (!s) continue;
-    const g = t.goal;
+    const s = p.tasks[t.id], n = s ? raidProgress(t.goal, result, t.id, recording) : 0;
+    if (!n) continue;
     // A train or tug extraction can follow its switch in the same raid, before the first reward is claimed.
-    if (s.state === 'locked' && g.type === 'extract_via' && result.state === 'extracted' && result.exId === g.extract &&
-      (t.requires || []).every((r) => p.tasks[r] && (p.tasks[r].state === 'done' || p.tasks[r].state === 'claimed'))) {
-      s.progress = Math.min(g.n || 1, (s.progress || 0) + 1);
-      continue;
-    }
-    if (s.state !== 'active') continue;
-    switch (g.type) {
-      case 'kill': { const n = killsFor(g, k, result.log, result.assists); if (n) progressTask(p, t, n, done); break; }
-      case 'unlock': if (result.unlocked > 0) progressTask(p, t, result.unlocked, done); break;
-      case 'extract': if (result.state === 'extracted' && (!g.signal || recording)) progressTask(p, t, 1, done); break;
-      case 'extract_via': if (result.state === 'extracted' && result.exId === g.extract) progressTask(p, t, 1, done); break;
-      case 'switch': if ((result.switches || []).includes(g.switch)) progressTask(p, t, 1, done); break;
-      case 'loot_value': if (result.state === 'extracted' && (result.lootValue || 0) >= (g.n || 0)) { s.progress = g.n; s.state = 'done'; done.push(t.id); } break;
-    }
+    if (s.state === 'locked' && t.goal.type === 'extract_via' &&
+      (t.requires || []).every((r) => p.tasks[r] && (p.tasks[r].state === 'done' || p.tasks[r].state === 'claimed'))) s.progress = Math.min(t.goal.n || 1, (s.progress || 0) + 1);
+    else progressTask(p, t, n, done);
   }
+  boardAfterRaid(p, result, done);
   const levelUps = addXp(p, result.xp || 0);
   // dead or overtaken by the tide: half of it. Giving up can be done at any second and without risk, so it teaches nothing
   const skills = result.state === 'mia' && result.killer !== 'tide' ? [] : settle(p, result.skills, result.state === 'extracted');
@@ -843,6 +836,7 @@ export function applyRaidResult(p, result, opts = {}) {
   // advances the market and rolls the next one, after counting today's discoveries.
   if (p.rumor && (fresh.includes(p.rumor.id) || returned.includes(p.rumor.id))) p.rumor = null;
   if (netEligible(result)) { shopState(p); rollRumor(p, chance); }
+  renewBoard(p);
   if (fresh.length) refreshTasks(p, done);          // the 図鑑 may have grown enough for a job
   return { levelUps, tasksDone: done, xp: result.xp || 0, protected: shielded, caught, recording, dive, relay, cardPay, insured, fresh, covered: !!(ins && ins.length), fee, gone, homeBag, skills };
 }

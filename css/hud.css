@@ -1090,6 +1090,10 @@ body.isdown :is(.tc-hint-aim, .tc-stick-aim, .tc-stick-move .tc-lock) { visibili
 .hm-p b { display: block; font-weight: 500; font-size: 13px; color: var(--bone); }
 .hm-job { display: flex; align-items: baseline; gap: 6px; padding: 2px 5px; font: 500 12px/1.4 var(--f-jp); color: var(--bone); }
 .hm-job > span:first-child { flex: 1 1 auto; min-width: 0; }
+.hm-job i { margin-right: 5px; font-style: normal; color: var(--ochre, #d6b56c); }
+.hm-job small { display: block; font-size: 12px; color: var(--mist); }
+.hm-job.lead { border-left: 2px solid var(--ochre, #d6b56c); background: rgba(214, 181, 108, .09); }
+.hm-job.off { color: var(--mist); }
 .hm-job.done { color: var(--st-open); }
 .hm-job.done .ml-d { color: inherit; }
 .hm-legend { margin-top: 3px; }

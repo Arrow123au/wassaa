@@ -5,6 +5,7 @@ import { Raid } from '../js/raid/raid.js';
 import { RECORDINGS, archived, recordingsFor } from '../js/data/signals.js';
 import { ALL_TASKS } from '../js/data/tasks.js';
 import { TRADER_TASKS } from '../js/data/jobs.js';
+import { CAMPAIGN_TASKS } from '../js/data/campaign.js';
 import { inDex } from '../js/game/dex.js';
 import { ECON } from '../js/config.js';
 import { makeRng } from '../js/core/util.js';
@@ -54,7 +55,7 @@ const NEW_ACTIVE = {   // new jobs a runner of that level and progress can start
   v06radio: ['pipe_sweep', 'pressure_check', 'catalyst_hunt', 'flood_gate', 'yard_call'],
   v06yard: ['port_call', 'tide_call', 'yard_call', 'cape_winch', 'cape_call'],
 };
-const BY_TRADER = new Set(TRADER_TASKS.map((t) => t.id));   // BETA 0.8: the jobs of the six traders
+const BY_TRADER = new Set([...TRADER_TASKS, ...CAMPAIGN_TASKS].map((t) => t.id));   // BETA 0.8: the jobs of the six traders; 霧が晴れる日: the story
 for (const name of Object.keys(SAVES)) test(name + ': nothing is lost or reset, new fields get their defaults', () => {
   const old = load(name), p = migrate(load(name));
   assert.deepEqual(changed(old, p), []);
@@ -70,6 +71,8 @@ for (const name of Object.keys(SAVES)) test(name + ': nothing is lost or reset, 
   // BETA 0.8: a stock of his own for everybody (a random number), and the things he owns are known to the 図鑑
   assert.ok(Number.isInteger(rest['flags.shop']) && rest['flags.shop'] >= 0); delete rest['flags.shop'];
   assert.ok(rest.dex.length > 0 && ownedItems(p).every((it) => inDex(p, it.id))); delete rest.dex;
+  // 霧が晴れる日: the notice board is hung with its first three notices
+  assert.deepEqual([rest['board'].slots.length, rest['board'].special, rest['board'].done, rest['board'].slots.every((s) => s.state === 'active' && s.progress === 0)], [3, [], 0, true]); delete rest['board'];
   // BETA 0.9: the controller
   for (const [k, v] of Object.entries({ padSwap: false, padRumble: true, padAwake: true, padDead: 0.15, padSticks: false, padSigns: 'auto', padMap: null, keyMap: null, keySigns: true, uiScale: 1 })) { assert.deepEqual(rest['settings.' + k], v, k); delete rest['settings.' + k]; }
   assert.deepEqual(rest, {

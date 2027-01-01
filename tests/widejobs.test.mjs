@@ -7,6 +7,7 @@ import { readCopy, writeCopy } from '../js/core/copy.js';
 import { clearAll } from '../js/core/events.js';
 import { ITEMS } from '../js/data/items.js';
 import { TRADER_TASKS } from '../js/data/jobs.js';
+import { CAMPAIGN_TASKS } from '../js/data/campaign.js';
 import { MAPS } from '../js/data/maps.js';
 import { ALL_TASKS, TASK_BY_ID, goalPlace, goalText } from '../js/data/tasks.js';
 import { wantedWeight } from '../js/data/wanted.js';
@@ -20,7 +21,7 @@ const routes = {
   shipyard: ['sw_bridge', 'carrier', 'mooring'],
   cape: ['sw_signallamp', 'signal_boat', 'gauge_pier'],
 };
-const added = ALL_TASKS.slice(64);
+const added = ALL_TASKS.slice(64, 80);   // what follows them is the story of 霧が晴れる日 (js/data/campaign.js)
 const here = (map) => added.filter((t) => t.goal.map === map);
 const ride = (map, id) => here(map).find((t) => t.goal.extract === id);
 
@@ -54,9 +55,10 @@ function claim(p, t) {
 test('the first 64 jobs keep their ids, order and conditions. Four per shore follow, split over five traders', () => {
   const prior = ALL_TASKS.slice(0, 64).map((t) => [t.id, t.goal, t.minLevel, t.requires]);
   assert.equal(createHash('sha256').update(JSON.stringify(prior)).digest('hex'), 'a6c7c3f457b8421d878da542400b5723b1ee3a6dc0c3af19e21d2a62b27bcb29');
-  assert.equal(ALL_TASKS.length, 80);
+  assert.equal(ALL_TASKS.length, 80 + CAMPAIGN_TASKS.length);
   assert.equal(TRADER_TASKS.length, 43);
   assert.deepEqual(TRADER_TASKS.slice(-16), added);
+  assert.deepEqual(ALL_TASKS.slice(80), CAMPAIGN_TASKS);
   assert.equal(new Set(ALL_TASKS.map((t) => t.name)).size, ALL_TASKS.length);
   assert.deepEqual(new Set(added.map((t) => t.giver)), new Set(['yoichi', 'nagi', 'kanna', 'toji', 'yura']));
   for (const [map, [panel, vehicle, fixed]] of Object.entries(routes)) {

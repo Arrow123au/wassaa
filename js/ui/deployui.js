@@ -9,14 +9,16 @@ import { RAID } from '../config.js';
 import { def, gearEffects, itemValue, itemWeight, magOf, wear } from '../game/itemutil.js';
 import { allItems } from '../game/inventory.js';
 import { kitOnly } from '../game/pouch.js';
-import { SLOTS, SLOT_NAMES, freeKitState, claimFreeKit, deployWarning, deployNotes, quickResupply, hotDemand, hotCat, stowLoot } from '../game/profile.js';
+import { storyPerk } from '../game/campaign.js';
+import { SLOTS, SLOT_NAMES, taskState, freeKitState, claimFreeKit, deployWarning, deployNotes, quickResupply, hotDemand, hotCat, stowLoot } from '../game/profile.js';
 import { LOW, backTitle, bodyReport, clinicOffer, treat, insurable, insuranceCost, returnsReady, collectReturns } from '../game/care.js';
 import { shopRound } from '../game/shop.js';
 import { commsIntel } from '../game/intel.js';
 import { inDex, setPerk } from '../game/dex.js';
 import { skillOf, skillSet } from '../game/skills.js';
 import { loadEffect } from '../raid/actor.js';
-import { ALL_TASKS } from '../data/tasks.js';
+import { goalPlace } from '../data/tasks.js';
+import { followed, openWork } from '../game/board.js';
 import { LOCK_BY_ID } from '../data/locks.js';
 import { CALIBER_NAMES, CAT_NAMES } from '../data/items.js';
 import { MAPS, mapById } from '../data/maps.js';
@@ -33,6 +35,7 @@ import { svg, itemImg, miniGrid, setHTML, safe, isTouch, sheet, post } from './k
 import { kitSigns } from './wornui.js';
 import { bodyFigure, partsOfReport } from './bodyview.js';
 import { itemCard } from './itemui.js';
+import { countText, goalWords } from './jobsui.js';
 import { trustNews } from './shopui.js';
 import { hours, woundText } from './careui.js';
 import { exitsHTML, freeCorner, minimapURL, zonesHTML } from './mapui.js';
@@ -119,6 +122,17 @@ function backHTML(p) {
   const back = safe(() => returnsReady(p).items, []);
   return back.length ? '<section class="panel dp-news dp-back">' + newsRow('fetch', 'good', svg('shield'), ph(backTitle(back)), nms(back.slice(0, 2).map((it) => def(it).name)) + (back.length > 2 ? ph('|ほか' + (back.length - 2) + '点') : ''), '<span class="nw-go">受け取る</span>') + '</section>' : '';
 }
+/** 次の目標: the request he follows, and whether the place above is the right one for it. */
+function nextHTML(p, map) {
+  const t = p.stats.raids && safe(() => followed(p));
+  if (!t) return '';
+  const s = taskState(p, t.id), g = t.goal, n = g.n || 1, done = s.state === 'done', off = !done && g.map && g.map !== map.id;
+  const place = done ? '' : goalPlace(g), sky = !done && !off && g.when && safe(() => commsIntel(p, map.id));
+  const note = off ? '行き先がちがう' : sky ? (sky.weathers.some((w) => g.when.includes(w)) ? sky.confirmed ? '予報どおりなら進む' : '予報では、天気が合うかもしれない' : '今回の天気では進まない') : '';
+  return '<section class="panel dp-news dp-next">' + newsRow('follow', done ? 'good' : '', svg(done ? 'check' : 'pin'), ph((done ? '報酬あり：' : '次の目標：') + '|' + t.name),
+    (place ? ph(place) + '　' : '') + goalWords(g) + (!done && n > 1 ? '　<b class="num">' + countText(g, Math.min(n, s.progress || 0)) + '</b>' : '') + (note ? '<br>' + ph(note) : '')) + '</section>';
+}
+
 function newsHTML(p) {
   if (!p.stats.raids) return '';
   const back = safe(() => returnsReady(p), { items: [], waiting: 0 }), ru = safe(() => rumorNow(p));
@@ -169,7 +183,7 @@ const danger = (id) => { const n = (AREA[id] || AREA.port).danger; return '<i cl
 
 function mapCardHTML(p, m) {
   const ru = safe(() => rumorNow(p));
-  const jobs = (id) => ALL_TASKS.filter((t) => t.goal.map === id && p.tasks[t.id] && p.tasks[t.id].state === 'active').length;
+  const work = openWork(p), jobs = (id) => work.filter((t) => t.goal.map === id).length;
   const choices = Object.values(MAPS).map((dest) => {
     const locked = p.level < (dest.minLevel ?? 1), n = locked ? 0 : jobs(dest.id), rumor = !locked && ru && ru.l.map === dest.id;
     const selected = dest === m;
@@ -181,7 +195,7 @@ function mapCardHTML(p, m) {
         (n ? '<span class="dp-mk">' + svg('tasks') + '<b class="num">' + n + '</b></span>' : '') + (rumor ? '<span class="dp-mk ru">' + svg('ear') + '</span>' : '')) + '</small></span></button>';
   }).join('');
   const tabs = '<div class="dp-choices" role="group" aria-label="マップ選択">' + choices + crossing(p, m) + '</div>' +
-    (kitOnly(m.id) ? '<p class="dp-pouch">' + svg('shield') + '<span>' + tx('セーフポーチは持ち込み専用。戦利品は脱出して持ち帰る') + '</span></p>' : '');
+    (kitOnly(m.id) ? '<p class="dp-pouch">' + svg('shield') + '<span>' + tx(storyPerk(G.profile, 'keep') ? 'セーフポーチに入る戦利品は、2マスまでの1点だけ。ほかは脱出して持ち帰る' : 'セーフポーチは持ち込み専用。戦利品は脱出して持ち帰る') + '</span></p>' : '');
   if (m.id === ATOLL) return atollBrief(p, m, tabs, WIDER);
   const url = minimapURL(m);
   return '<section class="panel dp-map" aria-label="出撃先">' + tabs +
@@ -383,11 +397,11 @@ export const Deploy = {
             '<button class="btn small ghost dp-edit" type="button" data-act="gostash" aria-label="装備を変更"><span><span class="opt">装備を</span>変更</span>' + svg('chevron') + '</button></div></header>' +
           '<div class="lo-list">' + SLOTS.filter((k) => lo[k]).map((k) => slotRow(lo, k)).join('') + emptyRow(lo) + '</div>' + insHTML(p) +
           '<div class="lo-grids"><div class="lo-g"><span class="lo-slot">ポケット</span>' + miniGrid(lo.pockets) + '</div>' +
-          '<div class="lo-g"><span class="lo-slot">セーフポーチ<em>' + ph(kitOnly(map.id) ? '持ち込み専用' : '倒れても残る') + '</em></span>' + miniGrid(lo.pouch, 'pouch') + '</div></div>' + kitSigns(lo, (d) => itemImg(d, false, '', 34)) +
+          '<div class="lo-g"><span class="lo-slot">セーフポーチ<em>' + ph(!kitOnly(map.id) ? '倒れても残る' : storyPerk(p, 'keep') ? '拾った品は|1点だけ' : '持ち込み専用') + '</em></span>' + miniGrid(lo.pouch, 'pouch') + '</div></div>' + kitSigns(lo, (d) => itemImg(d, false, '', 34)) +
           '<footer class="lo-sum"><span>持ち込み総額 <b class="num">' + fmt(tot.v) + '</b> CR</span><span class="' + (tot.w > hard ? 'over' : tot.w > soft ? 'much' : '') + '">重量 <b class="num">' + tot.w.toFixed(1) + '</b> kg' +
             (tot.w > hard ? '・走れない' : tot.w > soft ? '・足が重い' : '') + '</span></footer>' +
           '</section>' + slipPanel(p, map, inRoom()) + (hurt ? radio : '') + (file ? '' : banner) + '</div>' +
-        '<div class="dp-right scroll" data-sk="dp-r">' + (raids === 0 && p.level === 1 ? tips + card : card + newsHTML(p) + tips) + '</div>' +
+        '<div class="dp-right scroll" data-sk="dp-r">' + (raids === 0 && p.level === 1 ? tips + card : card + nextHTML(p, map) + newsHTML(p) + tips) + '</div>' +
         '<div class="dp-side scroll" data-sk="dp-s"></div>' +
       '</div>' +
       '<button type="button" class="dp-down" data-act="down" aria-label="続きを見る"></button>' + coop +
@@ -400,7 +414,7 @@ export const Deploy = {
             : kit && warn ? '' : '<div class="dp-state ok">' + (locked ? svg('lock') + ph('渡航には鍵が必要') : svg('check') + ph('準備完了')) + '</div>') +
         '<button class="btn primary dp-go' + (locked ? ' sealed' : '') + '" type="button" data-act="deploy"' + (deploying ? ' disabled' : '') +
           (locked ? ' aria-label="遠凪環礁のカードキーの入手方法"' : '') + '><span class="dp-go-jp">' + (locked ? '鍵の入手先' : '出撃する') +
-          (map.id !== ATOLL && kitOnly(map.id) ? '<span class="dp-go-pouch">ポーチは持込専用</span>' : '') +
+          (map.id !== ATOLL && kitOnly(map.id) && !storyPerk(p, 'keep') ? '<span class="dp-go-pouch">ポーチは持込専用</span>' : '') +
           laidLine(p, map, inRoom()) +
           '</span><span class="dp-dest"><span class="dp-map-name">' + esc(map.name) + '</span><small>' + esc(safe(() => commsIntel(p, map.id).forecast, '')) + '</small></span>' + svg('chevron') + '</button></div>' +
       '</div>' +
@@ -434,6 +448,7 @@ export const Deploy = {
     if (act === 'slips' || act === 'charts') { if (deploying) return; App.sfx('ui_click'); const m = mapById(p.flags.map, p.level); if (act === 'slips') openSlips(ctx, m, inRoom()); else openCharts(m, inRoom()); return; }
     if (act === 'clinic') { ctx.goTab('trade', { trader: 'nagi', view: 'service' }); return; }
     if (act === 'insure') { ctx.goTab('trade', { trader: 'minato', view: 'service' }); return; }
+    if (act === 'follow') { const t = followed(p); ctx.goTab('tasks', { task: t?.id }); return; }
     if (act === 'hot') { ctx.goTab('trade', { mode: 'sell' }); return; }
     if (act === 'shop') { const [trader, kind] = btn.dataset.v.split(':'); ctx.goTab('trade', { trader, view: 'goods', kind }); return; }
     if (act === 'atollitem') { App.sfx('ui_click'); itemCard(btn.dataset.id, ctx); return; }

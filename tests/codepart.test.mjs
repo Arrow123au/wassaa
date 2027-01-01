@@ -196,7 +196,7 @@ test('a kill counts for whoever has shot last and for whoever helped, but how it
   };
   const [alone, mine] = run({}), [both, still] = run({ party: 2, assists: { stray: 2, warden: 1, boss: 1 }, near: { rival: 5 }, helps: 0, downs: 0, home: 0 });
   assert.deepEqual(alone, { stray_cull: 1, yo_pistol: 1, yo_head: 1, yo_long: 1 });
-  assert.deepEqual(both, { ...alone, stray_cull: 3, white_band: 1, iron_mask: 1, ka_plate: 1, mi_heads: 1 });
+  assert.deepEqual(both, { ...alone, stray_cull: 3, white_band: 1, iron_mask: 1, ka_plate: 1, mi_heads: 1, dw_hush: 1 });
   assert.deepEqual(still, mine, 'in the numbers of his career only his own');
 });
 

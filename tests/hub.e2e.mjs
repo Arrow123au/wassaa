@@ -9,6 +9,7 @@ import { once } from 'node:events';
 import { fileURLToPath } from 'node:url';
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
+import { DAYBREAK } from '../js/data/dawn.js';
 
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -30,7 +31,7 @@ function check(name, ok, detail) {
 /** Runs in the page: builds profiles and measures the screen. */
 async function inPage() {
   const F = window.__fog, seam = new RegExp('(' + (await import('./js/ui/dialog.js')).SEAMS + ')$'), M = Object.assign({}, ...await Promise.all(['config', 'data/tasks', 'data/items', 'data/maps', 'data/signals',
-    'game/profile', 'game/itemutil', 'game/inventory', 'game/shop', 'game/care', 'game/dex', 'game/intel', 'data/traders', 'data/barter', 'data/hideout', 'data/locks', 'ui/news'].map((f) => import('./js/' + f + '.js'))));
+    'game/profile', 'game/itemutil', 'game/inventory', 'game/shop', 'game/care', 'game/dex', 'game/intel', 'game/campaign', 'game/board', 'data/traders', 'data/barter', 'data/hideout', 'data/locks', 'ui/news'].map((f) => import('./js/' + f + '.js'))));
   const vis = (el) => !!el && el.checkVisibility({ opacityProperty: true, visibilityProperty: true });
   const name = (el) => el.tagName.toLowerCase() + '.' + String(el.className?.baseVal ?? el.className).trim().replace(/\s+/g, '.');
   window.__T = {
@@ -40,6 +41,7 @@ async function inPage() {
       const p = F.G.profile;
       p.xp = M.XP.levels[level - 1]; p.level = level; p.credits = credits; p.stats.raids = 7;
       p.flags.tutorial = false; p.settings.tips = false; p.settings.vol = 0;
+      M.renewBoard(p); p.board.slots.forEach((s, i) => { s.id = 'nt.' + ['anyone', 'steps', 'hush'][i] + '.port.3.a'; });      // notices that want no goods: what is sold or kept is the same on every day
       return p;
     },
     put: (id, grid = F.G.profile.stash) => M.autoPlace(grid, M.newItem(id)),
@@ -951,8 +953,8 @@ async function run(width, height, how) {
   await look(() => { window.__T.fresh(1); window.__fog.App.show('hub', 'tasks'); });
   await settle();
   const start = await look(() => {
-    const T = window.__T, all = T.M.ALL_TASKS;
-    return { jobs: all.length === 80 && [...document.querySelectorAll('[data-task]')].map((e) => e.dataset.task).sort().join() === all.map((t) => t.id).sort().join(), folds: [...document.querySelectorAll('.tk-fold')].map((d) => [d.open, d.querySelector('summary').textContent, d.querySelectorAll('.tk').length]),
+    const T = window.__T, all = T.M.ALL_TASKS.filter((t) => !t.ch);      // the 80 of the traders; the main story has a view of its own (below)
+    return { jobs: all.length === 80 && document.querySelector('[data-act="view"][aria-selected="true"]').dataset.v === 'givers' && [...document.querySelectorAll('[data-task]')].map((e) => e.dataset.task).sort().join() === all.map((t) => t.id).sort().join(), folds: [...document.querySelectorAll('.tk-fold')].map((d) => [d.open, d.querySelector('summary').textContent, d.querySelectorAll('.tk').length]),
       names: T.M.TRADER_IDS.map((id) => T.M.TRADERS[id].name), first: T.shown('.tk-name') };
   });
   check(D + '依頼: every one of the 80 jobs once, the locked ones folded by the trader who gives them', start.jobs && start.first && start.folds.length === 6 && start.folds.every(([open, t, n], i) => !open && t.startsWith(start.names[i] + n + '件')), start);
@@ -981,6 +983,7 @@ async function run(width, height, how) {
     const T = window.__T, p = T.fresh(9); window.__was = window.__fog.G.profile.tasks;
     for (const t of T.M.ALL_TASKS) if (t.goal.map) p.tasks[t.id] = { state: 'active', progress: 0 };
     window.__fog.App.show('hub', 'tasks');
+    document.querySelector('[data-act="view"][data-v="givers"]').click();
   });
   await rules('依頼 every map');
   const chips = await look(() => { const c = [...document.querySelectorAll('[data-act="place"]')], r = c.map((e) => e.getBoundingClientRect()); return { names: c.map((e) => e.textContent), rows: new Set(r.map((q) => Math.round(q.top))).size, high: document.querySelector('[data-act="place"]').parentElement.offsetHeight }; });
@@ -1068,7 +1071,90 @@ async function run(width, height, how) {
   });
   check(D + '出撃: the button works again after やめる', again);
   await look(() => { const T = window.__T, p = T.fresh(9); for (const t of T.M.ALL_TASKS) p.tasks[t.id] = { state: 'claimed', progress: t.goal.n }; window.__fog.App.show('hub', 'tasks'); });
+  check(D + '依頼: with everything done the six chapters are folded under the burning lens, and the two requests after them, too', await look(() => document.querySelectorAll('.st-over').length === 7 && ![...document.querySelectorAll('.st-over')].some((e) => e.open) && !!document.querySelector('.st-head .lens.lit') && !!document.querySelector('.hub.lit')));
+  await press('[data-act="view"][data-v="givers"]');
   check(D + '依頼: all done is one folded group and a word of thanks', await look(() => document.querySelectorAll('.tk-fold').length === 1 && !document.querySelector('.tk-fold').open && /片付いた/.test(document.querySelector('.tk-none')?.textContent)));
+
+  // the main story, the board and what he has for good (js/data/campaign.js)
+  const storyAt = (id, more = '') => look(([to, run]) => {
+    const T = window.__T, p = T.fresh(9), l = T.M.ALL_TASKS.filter((t) => t.ch).map((t) => t.id);
+    for (const k of ['first_run', 'stray_cull', ...l.slice(0, l.indexOf(to))]) p.tasks[k] = { state: 'claimed', progress: 9 };
+    p.tasks[to] = { state: 'active', progress: 0 };
+    T.M.refreshTasks(p);
+    if (run) new Function('p', 'T', run)(p, T);
+    window.__fog.App.show('hub', 'tasks');
+  }, [id, more]);
+  await storyAt('dw_silent');
+  const tale = await look(() => {
+    const T = window.__T, on = [...document.querySelectorAll('.v-story > .st-ch .tk-grid:not(.tk-fold *) > .tk')];
+    return { view: document.querySelector('[data-act="view"][aria-selected="true"]').dataset.v, tabs: [...document.querySelectorAll('[data-act="view"]')].map((e) => e.textContent), cards: on.length, next: document.querySelector('.tk-next').textContent.startsWith('次の目標'),
+      seen: T.shown('.tk-next') && T.shown('.tk-tabs [aria-selected="true"]'), over: document.querySelectorAll('.st-over').length, shut: document.querySelectorAll('.st-shut').length, rows: new Set([...document.querySelectorAll('[data-act="view"]')].map((e) => Math.round(e.getBoundingClientRect().top))).size };
+  });
+  check(D + '本筋: 次の目標 and four views on top, the open chapter with its requests, the others folded or shut', tale.view === 'story' && tale.tabs.join() === '本筋,張り紙,依頼主,特典' && tale.cards >= 2 && tale.next && tale.seen && tale.over === 2 && tale.shut >= 1 && tale.rows === 1, tale);
+  await rules('本筋');
+  await press('[data-k="ch1"]');
+  await rules('本筋 a chapter that is done');
+  await press('.tk-next');
+  check(D + '本筋: 次の目標 leads to its card', await look(() => window.__T.shown(document.querySelector('.tk.found .tk-name'))));
+  const other = await look(() => document.querySelector('[data-act="track"][aria-pressed="false"]').dataset.id);
+  await press('[data-act="track"][data-id="' + other + '"]');
+  check(D + '本筋: another request can be made the goal', await look((id) => window.__fog.G.profile.flags.track === id && document.querySelector('.tk-next').dataset.id === id, other));
+  await look(() => window.__fog.App.show('hub', 'deploy'));
+  check(D + '出撃: 次の目標 stands under the map', await look((id) => { const e = document.querySelector('.dp-next .nw'); return !!e && e.textContent.includes('次の目標') && e.textContent.replace(/\s/g, '').includes(window.__T.M.TASK_BY_ID[id].name); }, other));
+  await rules('出撃 with 次の目標');
+  await press('.dp-next .nw');
+  check(D + '出撃: and leads to its card', await look((id) => document.querySelector('.tk.found')?.dataset.task === id, other));
+  for (const [id, glass] of [['dw_glass3', true], ['dw_pouch', false]]) {
+    await storyAt(id, "p.tasks['" + id + "'] = { state: 'done', progress: 9 };");
+    check(D + '本筋: what can be collected is the goal and the badge', await look((k) => document.querySelector('.tk-next.done')?.dataset.id === k && document.querySelector('[data-act="view"][data-v="story"] .n').textContent === '1', id));
+    await press('[data-act="claim"][data-id="' + id + '"]');
+    await page.waitForTimeout(320);
+    await rules('本筋 told ' + id, '#modal');
+    check(D + '本筋: what the step has changed is told', await look((g) => { const e = document.querySelector('#modal .st-tell'); return !!e && !!e.querySelector('.st-words').textContent && !!e.querySelector('.lens.new') === g && !!e.querySelector('.st-perk') === !g; }, glass));
+    await press('#modal .btn');
+    await clean();
+  }
+  await press('[data-act="view"][data-v="perks"]');
+  const perks = await look(() => ({ got: document.querySelectorAll('.st-perks .got').length, all: document.querySelectorAll('.st-perks li').length, pouch: document.querySelector('.st-pouch h3').textContent, size: [window.__fog.G.profile.loadout.pouch.w, window.__fog.G.profile.loadout.pouch.h].join('×') }));
+  check(D + '特典: those he has, those to come, and the pouch as it is now', perks.got === 6 && perks.all === 14 && perks.pouch.endsWith(perks.size) && perks.size === '3×2', perks);
+  await rules('特典');
+  // the ending: pictures with words (js/ui/cinema.js), then what it leaves behind
+  await storyAt('dw_dawn', "p.level = 14; p.xp = T.M.XP.levels[13]; p.tasks.dw_dawn = { state: 'done', progress: 1 };");
+  await press('[data-act="claim"][data-id="dw_dawn"]');
+  const film = await look(async () => {
+    const lines = [], wait = (ms) => new Promise((r) => setTimeout(r, ms)), quiet = !document.querySelector('.toast');
+    for (let i = 0; i < 12 && document.querySelector('.cinema'); i++) { lines.push(document.querySelector('.cinema p').textContent); document.querySelector('.cinema').click(); await wait(80); }
+    return { n: lines.length, told: new Set(lines).size, quiet, lamp: window.__fog.G.profile.stash.items.filter((e) => e.it.id === 'dawn_lamp').length };
+  });
+  await page.waitForTimeout(420);
+  check(D + '結末: five to seven pictures with words, nothing over them, and the 暁の羅針 lies in the stash', film.n >= 5 && film.n <= 7 && film.told === film.n && film.quiet && film.lamp === 1, film);
+  await rules('結末 afterwards', '#modal');
+  await press('#modal .btn');
+  check(D + '結末: the lighthouse burns at the base, and two requests are open', await look(() => !!document.querySelector('.hub.lit .hub-beam') && document.querySelectorAll('.v-story > .st-ch .tk').length === 2));
+  await rules('本筋 after the ending');
+  await look(() => window.__fog.App.show('hub', { tab: 'records', view: 'stats' }));
+  check(D + '戦績: the title', await look(() => /灯をともした人/.test(document.querySelector('.rc-name')?.textContent)));
+  await rules('戦績 with the title');
+  await storyAt('dw_silent', "for (const id of ['bw_shiro', 'bt_lp']) T.put(id);");
+  await press('[data-act="view"][data-v="board"]');
+  const wall = () => look(() => ({ notes: document.querySelectorAll('.tk.paper').length, letters: document.querySelectorAll('.tk-letter').length, special: window.__fog.G.profile.board.special.length, left: window.__fog.G.profile.stash.items.filter((e) => /^b[wtd]_/.test(e.it.id)).length }));
+  const w0 = await wall();
+  check(D + '張り紙: three hang there, and the letters he has can be read', w0.notes === 3 && w0.letters === 2, w0);
+  await rules('張り紙');
+  await press('.tk-letter >> nth=0');
+  await page.waitForTimeout(320);
+  await rules('懸賞状', '#modal');
+  await press('#modal .btn:not(.primary)');
+  const w1 = await wall();
+  await press('.tk-letter >> nth=0');
+  await press('#modal .btn.primary');
+  const w2 = await wall();
+  check(D + '張り紙: a letter is put away again, or hung up and gone', w1.letters === 2 && w1.special === 0 && w2.letters === 1 && w2.left === 1 && w2.special === 1 && w2.notes === 4, [w1, w2]);
+  await rules('張り紙 with a 懸賞');
+  await press('.tk.paper [data-act="tear"][data-id^="nt."] >> nth=0');
+  await press('#modal .btn.primary');
+  check(D + '張り紙: one is torn off', (await wall()).notes === 3);
+  await clean();
 
   // ------------------------------------------------------------------ 記録
   const journal = (n) => look((k) => { const T = window.__T, p = T.fresh(6); p.flags.recordings = T.M.RECORDINGS.slice(0, k).map((r) => r.id); window.__fog.App.show('hub', 'records'); }, n);
@@ -1148,13 +1234,13 @@ async function run(width, height, how) {
   await past('dex');
   await rules('記録 図鑑');
   const dex = await look(() => { const M = window.__T.M, p = window.__fog.G.profile; const n = M.dexCount(p); return { sum: document.querySelector('.dx-sum').textContent.replace(/[^\d/]/g, ''), want: n.have + '/' + n.of, cells: document.querySelectorAll('.dx-c').length, leak: [...document.querySelectorAll('.dx-c.dark')].filter((e) => !/？/.test(e.textContent) || e.textContent.trim().length > 1).length, shown: window.__T.shown('.dx-c') }; });
-  check(D + '図鑑: counts all 7,940 items, builds only what is near, keeps the unknown dark', dex.sum === dex.want && dex.want.endsWith('/7940') && dex.cells > 5 && dex.cells < 140 && !dex.leak && dex.shown, dex);
+  check(D + '図鑑: counts all of the items, builds only what is near, keeps the unknown dark', dex.sum === dex.want && dex.want.endsWith('/' + (7940 + DAYBREAK.length)) && dex.cells > 5 && dex.cells < 140 && !dex.leak && dex.shown, dex);
   await look(() => { document.querySelector('.dx-wall').scrollTop = 6000; });
   await settle();
   // points that miss the gaps whatever the number of columns: ten of them have a gap at .2, .5 and .8
   check(D + '図鑑: the wall goes on', await look(() => { const r = document.querySelector('.dx-wall').getBoundingClientRect(); document.body.classList.remove('scr-fresh'); return [.42, .5, .58].some((y) => [.2, .47, .53, .8].some((k) => document.elementFromPoint(r.left + r.width * k, r.top + r.height * y)?.closest('.dx-c'))); }));   // one height alone can lie between two rows
   await press('.dx-r.r6');
-  check(D + '図鑑: a rarity alone', await look(() => /2 \/ 104/.test(document.querySelector('.dx-say').textContent) && [...document.querySelectorAll('.dx-c')].every((e) => e.classList.contains('r6')) && document.querySelector('.dx-wall').scrollTop === 0));
+  check(D + '図鑑: a rarity alone', await look((n) => document.querySelector('.dx-say').textContent.includes('2 / ' + n) && [...document.querySelectorAll('.dx-c')].every((e) => e.classList.contains('r6')) && document.querySelector('.dx-wall').scrollTop === 0, 101 + DAYBREAK.filter((d) => d.rarity === 6).length));
   await press('.dx-c.dark >> nth=0');
   await page.waitForTimeout(320);
   await rules('図鑑 未入手の品', '#modal');

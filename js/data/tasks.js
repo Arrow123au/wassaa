@@ -13,6 +13,7 @@ import { CAT_NAMES, ITEMS } from './items.js';
 import { TRADERS } from './traders.js';
 import { WCLASS } from './gunsys.js';
 import { TRADER_TASKS } from './jobs.js';
+import { CAMPAIGN_TASKS } from './campaign.js';
 import { MAPS, mapById } from './maps.js';
 import { STATIONS, recordingsFor } from './signals.js';
 
@@ -44,7 +45,7 @@ export function deathText(killer, map, how) {
 }
 const WCLASS_TEXT = Object.fromEntries(Object.entries(WCLASS).map(([k, c]) => [k, c.name || k]));
 /** Valid goal types. */
-export const GOAL_TYPES = ['extract', 'kill', 'handover', 'switch', 'extract_via', 'loot_value', 'unlock', 'streak', 'trust', 'dex', 'sets'];
+export const GOAL_TYPES = ['extract', 'kill', 'handover', 'switch', 'extract_via', 'loot_value', 'unlock', 'streak', 'trust', 'dex', 'sets', 'visit', 'wanted', 'notices'];
 
 /**
  * Original port campaign, in recommended order. A goal without a map id belongs to the port.
@@ -332,14 +333,24 @@ export const SIGNAL_TASKS = [
 ];
 
 /** All campaigns, sharing a single id namespace for saves and rewards. */
-export const ALL_TASKS = [...TASKS, ...REFINERY_TASKS, ...SHIPYARD_TASKS, ...CAPE_TASKS, ...SIGNAL_TASKS, ...TRADER_TASKS];
+export const ALL_TASKS = [...TASKS, ...REFINERY_TASKS, ...SHIPYARD_TASKS, ...CAPE_TASKS, ...SIGNAL_TASKS, ...TRADER_TASKS, ...CAMPAIGN_TASKS];
 export const TASK_BY_ID = Object.fromEntries(ALL_TASKS.map((t) => [t.id, t]));
 
 /** Where a goal is worked on: the name of a map, 「どの場所でも」, or '' when it is not done in raids. */
 export function goalPlace(goal) {
-  if (!goal || ['trust', 'dex', 'sets'].includes(goal.type) || (goal.type === 'handover' && !goal.map)) return '';
+  if (!goal || ['trust', 'dex', 'sets', 'notices'].includes(goal.type) || (goal.type === 'handover' && !goal.map)) return '';
   return goal.map === 'any' || goal.type === 'streak' ? 'どの場所でも' : mapById(goal.map).name;
 }
+
+const WEATHER_DAYS = { light: '薄霧の日', heavy: '濃霧の日', rain: '雨の日', night: '夜' };
+/** The name of a district: 「煉瓦倉庫街」 */
+export const zoneName = (map, id) => mapById(map).zones.find((z) => z.id === id)?.name || id || '';
+/** 「雨の日か夜に、」, or '' for a goal that does not ask for a weather. */
+export const whenText = (goal) => (goal?.when ? goal.when.map((w) => WEATHER_DAYS[w]).join('か') + 'に、' : '');
+/** What has to hold on the way: 「一発も撃たずに」 … */
+const howText = (g) => (g.hush ? '一発も撃たずに' : '') + (g.peace ? '誰も倒さずに' : '') + (g.whole !== undefined ? '傷を合計' + g.whole + 'までに抑えて' : '') + (g.under ? g.under + '分以内に' : '');
+/** The way somebody has to go down: 「拳銃で」「15m以上離れて」 */
+const killText = (g) => (g.wclass ? (g.wclass === 'throw' ? '投げ物' : WCLASS_TEXT[g.wclass]) + 'で' : '') + (g.from ? g.from + 'm以上離れて' : '');
 
 /**
  * Short Japanese objective line for a goal, e.g. 'ストレイを5人倒す'. Never throws.
@@ -357,20 +368,28 @@ export function goalText(goal, names) {
   switch (goal.type) {
     case 'extract':
       if (goal.signal) return '無線記録を' + n + '件持ち帰る';
+      if (goal.when || howText(goal)) return whenText(goal).replace('、', '') + howText(goal) + (n > 1 ? n + '回' : '') + '脱出する';
       return n > 1 ? `${n}回脱出する` : '霧の中から脱出する';
     case 'kill': {
       if (goal.faction === 'boss') return goal.map === 'any' ? `各地の頭目を${n}人倒す` : factionName('boss', map) + 'を倒す';
       const how = (goal.wclass ? (goal.wclass === 'throw' ? '投げ物' : WCLASS_TEXT[goal.wclass]) + 'で' : '') + (goal.from ? goal.from + 'm以上離れた' : '');
-      return `${how}${FACTION_NAMES[goal.faction] || '敵'}${goal.head ? 'の頭を撃って' : 'を'}${n}人倒す`;
+      return `${whenText(goal)}${how}${FACTION_NAMES[goal.faction] || '敵'}${goal.head ? 'の頭を撃って' : 'を'}${n}人倒す`;
     }
-    case 'handover': return `${goal.cat ? CAT_NAMES[goal.cat] : (ITEMS[goal.item] && ITEMS[goal.item].name) || goal.item || '品'}を${n}点納品する`;
+    case 'handover': return `${goal.place ? zoneName(map, goal.place) + 'にある' : ''}${goal.cat ? CAT_NAMES[goal.cat] : (ITEMS[goal.item] && ITEMS[goal.item].name) || goal.item || '品'}を${n}点納品する`;
     case 'unlock': return `鍵のかかった箱を${n}個開ける`;
     case 'streak': return `${n}回続けて生還する`;
     case 'trust': return `${TRADERS[goal.trader] ? TRADERS[goal.trader].name : ''}の信頼を${n}に上げる`;
     case 'dex': return `図鑑に${n}種を載せる`;
     case 'sets': return `収集品を${n}組そろえる`;
+    case 'notices': return `張り紙を${n}件片付ける`;
+    case 'visit': {
+      const at = goal.zones.map((z) => zoneName(map, z)).join('と'), many = goal.zones.length > 1;
+      if (goal.stay) return `${whenText(goal)}${howText(goal)}${at}で${goal.stay}秒持ちこたえ、生きて帰る`;
+      return whenText(goal) + howText(goal) + at + (goal.home ? (many ? 'を一度に回って' : 'まで行って') + '、生きて帰る' : many ? 'を一度に回る' : 'まで行く');
+    }
+    case 'wanted': { const way = killText(goal); return `${whenText(goal)}${zoneName(map, goal.zone)}の「${goal.name}」${goal.head ? (way ? `を、${way}頭を狙って` : 'の頭を撃って') : `を${way}`}倒す`; }
     case 'switch': return `${swName(goal.switch)}を起動する`;
-    case 'extract_via': return `${exName(goal.extract)}${exitParticle(map, goal.extract)}脱出する` + (n > 1 ? `（${n}回）` : '');
+    case 'extract_via': return `${whenText(goal)}${howText(goal)}${exName(goal.extract)}${exitParticle(map, goal.extract)}脱出する` + (n > 1 ? `（${n}回）` : '');
     case 'loot_value': return `1回の出撃で${fmt(n)} CR分の戦利品を持ち帰る`;
     default: return '';
   }

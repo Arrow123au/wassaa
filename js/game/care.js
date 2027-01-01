@@ -10,6 +10,7 @@ import { shopRound, addTrust } from './shop.js';
 import { dexNote, setPerk } from './dex.js';
 import { FIELD_SLOTS } from './gun.js';
 import { NO_SKILLS, SKILLS, skillOf, skillSet, study } from './skills.js';
+import { storyPerk } from './campaign.js';
 import { applyUse, BODY, BODY_HP, embody, GONE, PARTS, saveBody } from '../raid/body.js';
 
 // ------------------------------------------------------------------ the body between raids
@@ -36,6 +37,13 @@ export function bodyNow(p, now = Date.now()) {
 }
 /** Write the rested body into the profile (before anything else changes it, and when a raid starts). */
 export function settleBody(p, now = Date.now()) { p.body = bodyNow(p, now); return p.body; }
+/** Before the door closes Nagi looks him over, for whom she does that (story): no part below her share, neither thirst nor hunger. Bones stay as they are. */
+export function firstAid(p) {
+  const least = storyPerk(p, 'aid'), b = p.body;
+  if (!least || !b || !b.hp) return;
+  for (const k of PARTS) b.hp[k] = Math.max(b.hp[k] ?? 1, least / 100);
+  b.w = Math.max(b.w, least); b.e = Math.max(b.e, least);
+}
 
 /** How the runner is: { hp, max (points without bonus), share, worst: 'ok'|'light'|'bad', label, parts: [{ id, name, share, frac, gone }], w, e, minutes until the wounds are healed } */
 export function bodyReport(p, now = Date.now()) {
@@ -95,7 +103,7 @@ export function clinicOffer(p, now = Date.now()) {
   if (b.frac.length) rows.push({ label: '骨折の固定（' + b.frac.length + 'か所）', cr: b.frac.length * CLINIC.frac });
   const meal = Math.max(0, 100 - b.w) + Math.max(0, 100 - b.e);
   if (meal >= 1) rows.push({ label: '水と食事', cr: Math.round(meal * CLINIC.meal / 10) * 10 });
-  const less = setPerk(p, 'care');
+  const less = setPerk(p, 'care') + storyPerk(p, 'care');
   if (less) for (const r of rows) r.cr = Math.round(r.cr * (1 - less / 100) / 10) * 10;
   const cr = rows.reduce((s, r) => s + r.cr, 0);
   const rep = bodyReport(p, now);
@@ -145,7 +153,7 @@ export function repairOffer(it, p = null) {
   const mat = matOf(it), miss = top - now;
   const m = Math.max(now, Math.round((top - miss * mat.loss * (1 + skillOf(p, 'craft', 'loss'))) * 10) / 10);
   if (m - now < 0.5) return null;
-  return { by, cr: Math.max(80, Math.round((def(it).value || 0) * miss / max * 0.42 * mat.cr * (1 - (p ? setPerk(p, 'fix') : 0) / 100) / 10) * 10), d: m, m, loss: Math.round((top - m) * 10) / 10, max };
+  return { by, cr: Math.max(80, Math.round((def(it).value || 0) * miss / max * 0.42 * mat.cr * (1 - (p ? setPerk(p, 'fix') + storyPerk(p, 'fee') : 0) / 100) / 10) * 10), d: m, m, loss: Math.round((top - m) * 10) / 10, max };
 }
 export function repair(p, it) {
   const o = repairOffer(it, p);
@@ -189,7 +197,7 @@ const bare = (it) => itemValue({ ...it, g: undefined, ld: undefined });
 /** Gear that can be insured: [{ slot, it, cr, chance }] */
 export function insurable(p) {
   return GEAR.map((slot) => ({ slot, it: p.loadout[slot] })).filter((e) => e.it && !e.it.issued && comesBack(p, e.it) > 0)
-    .map((e) => ({ ...e, cr: Math.max(40, Math.round(bare(e.it) * 0.09 / 10) * 10), chance: comesBack(p, e.it) }));
+    .map((e) => ({ ...e, cr: Math.max(40, Math.round(bare(e.it) * 0.09 * (1 - storyPerk(p, 'ins') / 100) / 10) * 10), chance: comesBack(p, e.it) }));
 }
 export const insuranceCost = (p) => insurable(p).reduce((s, e) => s + e.cr, 0);
 /** At the start of a raid, when the player wants it (p.flags.ins) and can pay: the uids that are insured. */
@@ -222,7 +230,7 @@ export function claimInsurance(p, ins, before, after, rng, guns = {}) {
     if (max) back.d = Math.max(1, Math.round(now * rng.range(0.7, 1)));       // it has been lying in the fog
     items.push(back);
   }
-  if (items.length) (p.returns || (p.returns = [])).push({ round: shopRound(p) + 1, items });
+  if (items.length) (p.returns || (p.returns = [])).push({ round: shopRound(p) + (storyPerk(p, 'fast') ? 0 : 1), items });
   return items;
 }
 /**

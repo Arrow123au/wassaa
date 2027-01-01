@@ -563,3 +563,9 @@ button.dp-state:not(.soft) { border-color: rgba(255, 77, 58, 0.6); background: r
   .at-survey .dp-facts { font-size: 14px; gap: 6px 12px; }
   .at-pass p, .at-goal { font-size: 14px; }
 }
+
+/* 次の目標, under the map: one row, the frame is the button's own */
+.dp-next { padding: 0; }
+.dp-next .nw { padding: 6px 12px 6px 8px; background: none; }
+#scr-hub .dp-next .nw-ic .ic { color: var(--warn); }
+#scr-hub .dp-next .nw.good .nw-ic .ic { color: var(--good); }

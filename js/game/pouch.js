@@ -1,5 +1,7 @@
 // The destination really entered decides, including when a friend chose it.
 // Previews and walks have no live kit to guard.
+import { ITEMS } from '../data/items.js';
+
 export const kitOnly = map => ['refinery', 'shipyard', 'cape', 'atoll'].includes(map);
 
 // One marker per departure. A second copy of the same key is loot. No new fields
@@ -8,9 +10,10 @@ const kits = new WeakMap(), sockets = new WeakMap(), magazines = new WeakMap();
 export const fieldPouch = it => kits.get(it)?.pouch;
 export const insidePouch = it => !!fieldPouch(it)?.items.some(e => e.it === it);
 
-export function guardPouch(pouch, items) {
+/** keep: cells of the one found thing that may go in all the same (二重底, js/data/campaign.js); 0: none. */
+export function guardPouch(pouch, items, keep = 0) {
   if (!pouch) return;
-  const kit = { pouch };
+  const kit = { pouch, keep };
   kits.set(pouch, kit);
   for (const it of items) {
     kits.set(it, kit);
@@ -28,13 +31,22 @@ export function releasePouch(pouch) {
 }
 
 // A protected pistol cannot act as a container for a found sight or ammunition.
-export function acceptsKit(pouch, it) {
-  const kit = kits.get(pouch);
-  if (!kit) return true;
+function brought(kit, it) {
   if (kits.get(it) !== kit || (it.ld?.n && magazines.get(it) !== kit)) return false;
   for (const slot in it.p) if (!kitPart(it, slot, kit)) return false;
   return true;
 }
+
+/** What may lie in the pouch: the kit it came with and, with a 二重底, one small thing from out there. */
+export function acceptsKit(pouch, it) {
+  const kit = kits.get(pouch);
+  return !kit || brought(kit, it) || (fitsLining(kit, it) && !liningUsed(pouch, it));
+}
+const fitsLining = (kit, it) => { const d = ITEMS[it.id]; return !it.g && !!d && d.w * d.h <= kit.keep && d.rarity <= 6; };
+/** Does something found out there lie in the pouch already (other than `it`)? */
+export const liningUsed = (pouch, it = null) => { const kit = kits.get(pouch); return !!kit && pouch.items.some((e) => e.it !== it && !brought(kit, e.it)); };
+/** Cells of a find that go into this pouch during a raid: 0 none, Infinity: everything (霧浜). */
+export const liningOf = (pouch) => { const kit = kits.get(pouch); return kit ? kit.keep : Infinity; };
 
 function kitPart(w, slot, kit) {
   const part = sockets.get(w)?.[slot];

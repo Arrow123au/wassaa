@@ -12,6 +12,8 @@ import { trustLevel } from '../game/shop.js';
 import { diveHTML, diveClick, mountDive, openDive, resetDives } from './diveui.js';
 import { signalJournal } from './signals.js';
 import { ph } from './dialog.js';
+import { lensPieces, storyTitle } from '../game/campaign.js';
+import { lensSVG } from './storyui.js';
 import { hintRead, setHTML, safe } from './kitui.js';
 import { skillCard, skillsHTML } from './skillsui.js';
 import { face, MINATO } from './faceui.js';
@@ -44,8 +46,10 @@ export function statsHTML(p) {
   const got = (v, label, c, sub) => '<button type="button" class="rc-g' + (v === 'rare' ? ' r6' : '') + '" data-act="to" data-v="' + v + '"><span class="rc-l">' + label + '</span><span class="dx-ct"><b class="num">' + fmt(c[0]) + '</b><small class="num">/' + fmt(c[1]) + '</small></span><span class="bar"><i data-p="' + (c[0] / c[1]).toFixed(3) + '"></i></span>' + (sub ? '<span class="rc-s">' + sub + '</span>' : '') + '</button>';
   const sec = (title, inner, cls = '', line = '') => '<section class="rc-sec"><h3 class="tk-sec">' + title + '</h3><div class="rc-grid' + cls + '">' + inner + '</div>' + line + '</section>';
   const withOthers = (o) => (o && o.raids ? '<p class="rc-best"><span>仲間と出撃 <b class="num">' + fmt(o.raids) + '</b>回</span><span>一緒に脱出 <b class="num">' + fmt(o.out) + '</b>回</span><span>助け起こした <b class="num">' + fmt(o.helped) + '</b>回</span></p>' : '');
+  const name = storyTitle(p);
   return '<div class="rc">' +
     '<div class="rc-a">' +
+      (name ? '<section class="panel rc-name">' + lensSVG(lensPieces(p), true) + '<div><small>称号</small><h3>' + ph(name) + '</h3><p>' + ph('鴎崎の灯台を、|もう一度ともした') + '</p></div></section>' : '') +
       sec('出撃', tile('出撃', fmt(raids) + U('回'), s.time >= 60 ? '霧の中に' + spanText(s.time) : '') + tile('生還率', raids ? rate + '%' : '—', fmt(s.survived || 0) + '回生還') +
         tile('死亡 KIA', fmt(s.kia || 0) + U('回')) + tile('行方不明 MIA', fmt(s.mia || 0) + U('回')) +
         tile('連続生還', fmt(s.streak || 0) + U('回'), '最長 ' + fmt(s.bestStreak || 0) + '回') + tile('開けた錠', fmt(s.unlocked || 0) + U('か所')), '', withOthers(s.party)) +

@@ -1,7 +1,7 @@
 // The card of an item: what it is worth, who wants it, how it compares with what is worn, and what can be done with it, the
 // most likely first. actionsOf() is pure logic; buildCard() makes the element, invui.js places it and carries the actions out.
 import { G } from '../core/state.js';
-import { def, itemSize, itemValue, itemWeight, wear } from '../game/itemutil.js';
+import { def, issuedName, itemSize, itemValue, itemWeight, wear } from '../game/itemutil.js';
 import { FIELD_SLOTS, partsOf, sockets } from '../game/gun.js';
 import { isMarked } from '../game/dex.js';
 import { hasIssued, isHotItem, sellPrice } from '../game/profile.js';
@@ -53,7 +53,7 @@ export function actionsOf(s, it, loc) {
   if (d.slip === 'page' && !raid) add('page', pageRead(G.profile, d.page) ? '読み返す' : '読む');
   if (d.slip === 'chart' && !raid) add('chart', '地図を見る');
   if (d.slip === 'card' && !raid) { const on = laidCard(G.profile)?.it.id === d.id; add(on ? 'unlay' : 'lay', on ? '取りやめる' : '霧札を置く'); }
-  if (d.teach && !raid && lesson(G.profile, d.teach)) add('read', '読む');
+  if (!raid && ((d.teach && lesson(G.profile, d.teach)) || d.slip === 'bounty')) add('read', '読む');
   if (raid && !loot && d.type === 'med' && d.use) add('aidfirst', p.aidChoice === it ? '優先を解除' : '手当てで優先');
   if (d.type === 'weapon' && slot) add('mod', '改造');
   if (isGear(d)) { if (slot) add('equip', '外す'); else if (s.equipSlotFor(it)) add('equip', '装備'); }
@@ -170,7 +170,7 @@ export function buildCard(s, it, loc, big = 0) {
   title.innerHTML = nm(d.name || '不明なアイテム');
   const sub = h('div', 'icard-t');
   sub.append(h('span', 'icard-rar', RARITY_NAMES[rar] || ''), document.createTextNode(goodsName(d)));
-  if (hasIssued(it)) sub.appendChild(h('span', 'icard-tag', it.issued ? '支給品' : '支給品入り'));
+  if (hasIssued(it)) sub.appendChild(h('span', 'icard-tag', issuedName(it) || '支給品入り'));
   if (!it.issued && isHotItem(G.profile, it.id)) sub.appendChild(h('span', 'icard-tag', '特需'));
   if (raid && s.raid.player.jams && s.raid.player.jams.has(it)) sub.appendChild(h('span', 'icard-tag bad', '弾詰まり'));
   if (raid && s.raid.player.aidChoice === it) sub.appendChild(h('span', 'icard-tag', '手当てで優先'));

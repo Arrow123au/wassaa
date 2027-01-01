@@ -15,7 +15,7 @@ import { App } from '../core/app.js';
 import { UI, lay, rectOf } from '../core/scale.js';
 import { healSoundOf, itemSoundOf } from '../core/samples.js';
 import { charmOf, def, gearEffects, newItem, itemSize, itemValue, itemWeight, magOf, wear } from '../game/itemutil.js';
-import { fieldPouch } from '../game/pouch.js';
+import { fieldPouch, liningOf, liningUsed } from '../game/pouch.js';
 import { canPlace, place, rotateItem, findSpace, stacksWith, mergeStack, splitStack, sortGrid, allowedIn, cellOwner, usedCells, pouchRefuses, addRounds, countItem, loadRounds, removeItem, unloadRounds } from '../game/inventory.js';
 import { SLOTS, SLOT_NAMES, slotAccepts, fixBagKind, sell, sellEach, sellPrice, hasIssued, handoverWarning, packedLoot, stowLoot } from '../game/profile.js';
 import { FIELD_SLOTS, fitPart, partFits, pouchFitIssue, stripPart } from '../game/gun.js';
@@ -36,6 +36,7 @@ import { ITEMS, RARITY_NAMES } from '../data/items.js';
 import { TRADERS } from '../data/traders.js';
 import { gunsFor } from './itemfacts.js';
 import { tx } from './dialog.js';
+import { openLetter } from './jobsui.js';
 import { signed } from './padglyph.js';
 import {
   GridView, ListView, SCALE_X, button, cellBadge, cellLabel, fmtKg, fmtN, fmtShort, drawAhead, gridSig, h, iconCellFor, iconSrc, idOf, itemEl, itemSig, paintItem, ready, setIcon, svg, whenReady,
@@ -84,7 +85,7 @@ function refusal(g, it) {
   if (!g || allowedIn(g, it)) return '';
   if (g.k === 'pouch' && pouchRefuses(it)) return pouchReason(it);
   if (it.g) return it.g.items.length ? FULL_BAG : 'リグとバッグは、バックパックにだけ入る';
-  if (fieldPouch(g)) return fieldPouch(it) === g ? '拾った弾や部品を外してからセーフポーチに入れる' : '戦利品はセーフポーチに入らない。脱出して持ち帰る';
+  if (fieldPouch(g)) return fieldPouch(it) === g ? '拾った弾や部品を外してからセーフポーチに入れる' : liningOf(g) ? (liningUsed(g, it) ? '二重底はもう使っている。入るのは1点だけ' : '二重底に入るのは2マスまでの品を1点だけ') : '戦利品はセーフポーチに入らない。脱出して持ち帰る';
   return '';
 }
 const gridOk = (g) => !!(g && typeof g === 'object' && (g.items || (g.items = [])) && Array.isArray(g.items));
@@ -976,6 +977,7 @@ class Session {
   /** 「読む」 in the hub: a handbook teaches its skill and is gone. A dear one, and one that a job asks for, only after a question. */
   async read(it) {
     const d = def(it), p = G.profile, note = handoverWarning(p, it);
+    if (this.mode === 'hub' && d.slip === 'bounty') { this.letter(it); return; }
     if (this.mode !== 'hub' || !d.teach || !this.locate(it)) return;
     if ((itemValue(it) >= CONFIRM_SELL || note) && !await App.confirm(d.name + ' を読みますか？\n読んだ本は残りません（売値 ' + fmtN(sellPrice(it, p)) + ' CR）。' + (note ? '\n' + note : ''), '読む', 'やめる')) return;
     const loc = this.locate(it);   // the profile may have changed while the dialog was open
@@ -986,6 +988,16 @@ class Session {
     App.sfx('search', { kind: 'paper' });
     this.msg(r.msg, 'good', 3.2);
     this.closeCard();
+    this.changed();
+  }
+
+  /** A letter with a price on something: its words and what it pays, then it hangs on the board (jobsui.js, board.js). */
+  async letter(it) {
+    const loc = this.locate(it);
+    if (loc?.kind !== 'grid') return;
+    this.closeCard();
+    if (!await openLetter(null, it, loc.grid)) return;
+    this.touched.add(loc.grid);
     this.changed();
   }
 
@@ -1582,7 +1594,7 @@ class Session {
     c.pouch.setGrid(inv && gridOk(inv.pouch) ? inv.pouch : null);
     const limited = !!fieldPouch(c.pouch.grid);
     this.pouchNote.hidden = !limited;
-    c.pouch.el.title = (limited ? '持ち込んだ物だけ。戦利品は脱出して持ち帰る。' : '') + '倒れても残る。秘宝級・メイン武器・アーマーは入らない';
+    c.pouch.el.title = (!limited ? '' : liningOf(c.pouch.grid) ? '持ち込んだ物と、拾った2マスまでの品を1点。ほかは脱出して持ち帰る。' : '持ち込んだ物だけ。戦利品は脱出して持ち帰る。') + '倒れても残る。秘宝級・メイン武器・アーマーは入らない';
     c.pouch.gridEl.setAttribute('aria-label', limited ? 'セーフポーチ、持ち込み専用' : SLOT_NAMES.pouch);
     c.rig.setGrid(inv && inv.rig && gridOk(inv.rig.g) ? inv.rig.g : null);
     c.bp.setGrid(inv && inv.backpack && gridOk(inv.backpack.g) ? inv.backpack.g : null);

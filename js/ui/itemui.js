@@ -7,7 +7,9 @@ import { openSalvage } from './salvageui.js';
 import { App } from '../core/app.js';
 import { esc, fmt } from '../core/util.js';
 import { def, itemWeight } from '../game/itemutil.js';
-import { handoverList, ownedItems } from '../game/profile.js';
+import { handoverGrids, handoverList, ownedItems, taskState } from '../game/profile.js';
+import { countItem } from '../game/inventory.js';
+import { openWork } from '../game/board.js';
 import { isMarked, setMarked, setStates } from '../game/dex.js';
 import { findTags } from '../game/shop.js';
 import { levelData, MODULE_IDS, moduleLevel } from '../game/hideout.js';
@@ -25,7 +27,7 @@ import { slipPlaces } from '../raid/slipfind.js';
 import { GIFTS } from '../game/pages.js';
 import { BROKER, TRADERS, TRADER_IDS, TRUST } from '../data/traders.js';
 import { BARTER } from '../data/barter.js';
-import { ALL_TASKS } from '../data/tasks.js';
+import { ALL_TASKS, zoneName } from '../data/tasks.js';
 import { SETS } from '../data/sets.js';
 import { NET_TABLES, RECIPES } from '../data/hideout.js';
 import { factRows, fitsText, goodsName, gunBars, gunsFor, hands, usesOf } from './itemfacts.js';
@@ -49,7 +51,15 @@ export function ownedCount(p, id) {
  */
 export function wantsOf(p) {
   const task = new Map(), set = new Map(), up = new Map();
-  for (const t of ALL_TASKS) if (t.goal.type === 'handover' && p.tasks[t.id]?.state === 'active') for (const id of t.goal.item ? [t.goal.item] : handoverList(p, t)) task.set(id, t.name);
+  for (const t of openWork(p)) if (t.goal.type === 'handover') {
+    // a notice that takes any kind holds back no more than it still needs, the cheapest first: there are always three of them
+    let left = t.kind && !t.goal.item ? (t.goal.n || 1) - (taskState(p, t.id)?.progress || 0) : Infinity;
+    for (const id of t.goal.item ? [t.goal.item] : handoverList(p, t)) {
+      if (left <= 0) break;
+      if (!t.kind || !task.has(id)) task.set(id, t.name);
+      left -= countItem(handoverGrids(p), id);
+    }
+  }
   for (const st of setStates(p)) if (!st.done) for (const i of st.items) if (!i.given && !set.has(i.id)) set.set(i.id, st.set.name);
   for (const m of MODULE_IDS) for (const [id] of levelData(m, moduleLevel(p, m) + 1)?.items || []) up.set(id, m);
   return { task, set, up, marked: (id) => isMarked(p, id) };
@@ -126,6 +136,7 @@ export function sourcesOf(id, p = null) {
   if (Object.values(NET_TABLES).some((l) => l.some((r) => r[0] === id))) out.push({ kind: 'net', text: '漂着網にかかる' });
   for (const t of ALL_TASKS) if ((t.reward.items || []).some((r) => r[0] === id)) out.push({ kind: 'task', id: t.id, text: '依頼「' + t.name + '」の報酬' });
   for (const g of GIFTS) if (g.ids.includes(id)) out.push({ kind: 'pages', text: '灯台守の日誌を' + g.at + '頁読むと手に入る' });
+  if (p) for (const t of openWork(p)) if (t.goal.place && t.goal.item === id) out.push({ kind: 'task', id: t.id, text: '依頼「' + t.name + '」のあいだ、' + zoneName(t.goal.map, t.goal.place) + 'の箱にある' });
   for (const s of SETS) if ((s.reward.items || []).some((r) => r[0] === id)) out.push({ kind: 'set', id: s.id, text: '収集「' + s.name + '」の報酬' });
   return out;
 }

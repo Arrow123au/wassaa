@@ -288,6 +288,7 @@ try {
       const strip = (g) => { g.items = g.items.filter((e) => !J.includes(e.it.id)); for (const e of g.items) if (e.it.g) strip(e.it.g); };
       strip(F.G.profile.stash);
       F.G.profile.hideout.store = 1;   // the first 倉庫の棚 would want all of the bolts and wires for itself
+      F.G.profile.board.slots.forEach((e, i) => { e.id = 'nt.' + ['anyone', 'steps', 'hush'][i] + '.port.3.a'; });   // no notice wants the wires
       for (const [id, n] of [['j_bolts', 3], ['j_wires', 4], ['j_tape', 2]]) F.give(id, n);
     });
     await page.tap('.hub-tab[data-tab="trade"]');

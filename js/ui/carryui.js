@@ -3,7 +3,7 @@
 import { G } from '../core/state.js';
 import { App } from '../core/app.js';
 import { carrySelection, carryGrids } from '../game/carry.js';
-import { def } from '../game/itemutil.js';
+import { def, issuedName } from '../game/itemutil.js';
 import { ListView, button, h, setIcon, svg } from './invgrid.js';
 import { nm, tx } from './dialog.js';
 
@@ -34,7 +34,7 @@ export function carryPane(s) {
     const { it, d, where } = r, qty = it.n > 1 ? ' ×' + it.n : '';
     setIcon(b._im, d, it.r || 0, 40);
     b._title.innerHTML = nm(d.name);
-    b._where.textContent = where + qty + (it.issued ? ' ・支給品' : '');
+    b._where.textContent = where + qty + (it.issued ? ' ・' + issuedName(it) : '');
     mark(b);
   });
   list.scroller = box;

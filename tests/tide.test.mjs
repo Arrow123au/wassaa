@@ -7,6 +7,7 @@ import { makeRng } from '../js/core/util.js';
 import { TIDE } from '../js/data/tide.js';
 import CAPE from '../js/data/cat/capedive.js';
 import { TREK } from '../js/data/trek.js';
+import { DAYBREAK } from '../js/data/dawn.js';
 import { ITEMS } from '../js/data/items.js';
 import { PAGES } from '../js/data/dexpages.js';
 import { BARTER } from '../js/data/barter.js';
@@ -17,7 +18,6 @@ import { RARES, parseTag, pickTag, rollRare, tagged } from '../js/data/pools.js'
 import { wantedWeight } from '../js/data/wanted.js';
 import { TRAITS } from '../js/data/traits.js';
 import { def, newItem, itemValue } from '../js/game/itemutil.js';
-import { DAYBREAK } from '../js/data/dawn.js';
 import { attach, detach, gunDef, partFits } from '../js/game/gun.js';
 import { autoPlace, makeGrid, loadRounds } from '../js/game/inventory.js';
 import { newProfile, migrate, applyRaidResult, beginRaid } from '../js/game/profile.js';

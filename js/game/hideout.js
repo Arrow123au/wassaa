@@ -9,6 +9,7 @@ import { DEED, skillOf, train } from './skills.js';
 import { def, newItem } from './itemutil.js';
 import { makeGrid, autoPlace } from './inventory.js';
 import { dexNote } from './dex.js';
+import { storyPerk } from './campaign.js';
 import { MODULES, MODULE_IDS, HIDEOUT_MAX, RECIPES, NET_TABLES, NET_MIN_RAID_TIME } from '../data/hideout.js';
 
 export { MODULES, MODULE_IDS, HIDEOUT_MAX, RECIPES, NET_TABLES, NET_MIN_RAID_TIME };
@@ -214,7 +215,7 @@ export function unlockedRecipes(p) {
 }
 
 /** What the bench asks this player for a recipe, in CR. */
-export const craftFee = (p, r) => Math.round((r.fee || 0) * (1 + skillOf(p, 'craft', 'fee')));
+export const craftFee = (p, r) => Math.round((r.fee || 0) * (1 + skillOf(p, 'craft', 'fee')) * (1 - storyPerk(p, 'fee') / 100));
 
 /** Can recipe `rid` be crafted now? Returns { ok, code: 'ok'|'locked'|'short'|'none', msg, rows }. */
 export function craftCheck(p, rid) {
@@ -315,10 +316,17 @@ export function raidPerks(p) {
   return { hpBonus: (L && L.hpBonus) || 0, healMul: (L && L.healMul) || 1, bleedMul: (L && L.bleedMul) || 1 };
 }
 
-/** Safe pouch size [w, h] for the current 金庫 level. */
-export function pouchSize(p) {
-  const L = levelData('safe', moduleLevel(p, 'safe'));
-  return L ? L.pouch.slice() : GRIDS.pouch.slice();
+/** How the safe pouch grows: a step for every level of the 金庫 and for each of the two the main story gives (js/data/campaign.js). */
+export const POUCHES = [[2, 2], [3, 2], [3, 3], [4, 3], [4, 4], [5, 4]];
+/** Safe pouch size [w, h] of a profile; lv: as if the 金庫 had that level. */
+export function pouchSize(p, lv = moduleLevel(p, 'safe')) {
+  return POUCHES[Math.min(POUCHES.length - 1, lv + storyPerk(p, 'pouch'))].slice();
+}
+/** What a level of a module does, in words. The story moves the sizes along, so the two that hold things are counted, not written down. */
+export function effectText(p, id, lv) {
+  if (id === 'safe') return 'セーフポーチ ' + pouchSize(p, lv).join('×');
+  if (id === 'store') return '倉庫 ' + stashRows(p, lv) + '段（+' + (stashRows(p, lv) - stashRows(p, 0)) + '段）';
+  return levelData(id, lv)?.effect || '';
 }
 
 /** Grow p.loadout.pouch in place to the 金庫 size (keeps items where they are; never shrinks). Returns true if it grew. */
@@ -333,8 +341,8 @@ export function growPouch(p) {
   return grew;
 }
 
-/** Rows of the stash with the shelves of the 倉庫. */
-export function stashRows(p) { const L = levelData('store', moduleLevel(p, 'store')); return L ? L.rows : GRIDS.stash[1]; }
+/** Rows of the stash with the shelves of the 倉庫 and those Kanna has built in (story). */
+export function stashRows(p, lv = moduleLevel(p, 'store')) { return (levelData('store', lv)?.rows ?? GRIDS.stash[1]) + storyPerk(p, 'rows'); }
 
 /** Grow p.stash in place to that height (never shrinks). Returns true if it grew. */
 export function growStash(p) {

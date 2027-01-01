@@ -19,6 +19,8 @@ import { DESTINATIONS, MAPS } from '../data/maps.js';
 import { SETS } from '../data/sets.js';
 import { RECORDINGS } from '../data/signals.js';
 import { TASK_BY_ID } from '../data/tasks.js';
+import { BOARD, noticeDef } from '../game/board.js';
+import { POUCHES } from '../game/hideout.js';
 import { TRADERS, TRUST } from '../data/traders.js';
 import { BARTER } from '../data/barter.js';
 import { WEAR_MAX, durOf, itemSize, newItem } from '../game/itemutil.js';
@@ -76,12 +78,15 @@ const SETTINGS = {
   controlScale: num(0.85, 1.25), controlOpacity: num(0.3, 1), uiScale: num(OWN_MIN, OWN_MAX), padDead: num(0.05, 0.35),
   padMap: orNull((v) => (isObj(v) ? cleanMap(v) : undefined)), keyMap: orNull((v) => (isObj(v) ? cleanKeyMap(v) : undefined)),
 };
+/** A request of the traders or of the story, or a notice: nothing but its id, and that has to make sense. */
+const noticeId = (v) => (typeof v === 'string' && v.length <= 48 && noticeDef(v) ? v : undefined), jobId = (v) => (has(TASK_BY_ID, v) ? v : noticeId(v));
+const pinned = rec({ id: noticeId, at: N, state: one('active', 'done', 'claimed', 'torn'), progress: num(0, 1e9) });
 const parcelIds = PARCELS.map((x) => x.id);
 const FLAGS = {
   marks: text(/^[\w!~-]{0,40000}$/),
   relay: rec({ id: orNull(one(...parcelIds)), done: each(parcelIds, parcelIds.length) }),
   ...all(yes, 'tutorial', 'trackSignal', 'ins', 'insTold'), ...all(N, 'demand', 'outs'), freeKitAt: int(-1, 1e9), shop: int(0, 0x7fffffff), map: one(...Object.keys(DESTINATIONS)),
-  recordings: each(RECORDINGS.map((r) => r.id), 100), callsign: (v) => (typeof v === 'string' ? cleanName(v) : undefined), news: text(/^[\w.-]{1,16}$/),
+  recordings: each(RECORDINGS.map((r) => r.id), 100), track: jobId, callsign: (v) => (typeof v === 'string' ? cleanName(v) : undefined), news: text(/^[\w.-]{1,16}$/),
   tips: dict((k) => /^\w{1,16}$/.test(k), (v) => (v ? 1 : undefined), 200), dive: rec({ id: orNull(one(...Object.keys(DIVE_BY_ID))), pages: dict((k) => has(DIVE_BY_ID, k), int(0, 99)) }),
 };
 const STATS = {
@@ -93,6 +98,7 @@ const PLAIN = {
   v: N, savedAt: past, resetAt: past, credits: MONEY, xp: N, level: int(1, 99), fresh: yes,
   stats: rec(STATS), settings: rec(SETTINGS), flags: rec(FLAGS),
   tasks: dict((k) => has(TASK_BY_ID, k), rec({ state: one('locked', 'active', 'done', 'claimed'), progress: num(0, 1e9) })),
+  board: rec({ stamp: text(/^\d{0,9}\.?\d{0,9}$/), n: N, done: N, slots: some(pinned, BOARD.slots + 1), special: some(pinned, BOARD.special) }),
   trust: dict((k) => has(TRADERS, k), int(0, 1e12)),
   shop: rec({ round: N, sold: dict(sellable, N, 2000), lv: dict((k) => has(TRADERS, k), (v) => (Array.isArray(v) && v.length === 2 ? [int(1, TRUST.length)(v[0]) ?? 1, int(1, 99)(v[1]) ?? 1] : undefined)) }),
   body: orNull(rec({ hp: rec(all(SHARE, ...PARTS)), frac: each(PARTS, 20), w: PERCENT, e: PERCENT, fr: num(0, 1e6), at: past })),
@@ -160,7 +166,7 @@ export function clean(raw) {
     if (it) spare.push(it);
     return null;
   };
-  const pouch = MODULES.safe.levels.at(-1).pouch, goods = some(item, 1000);
+  const pouch = POUCHES.at(-1), goods = some(item, 1000);
   const p = rec({
     ...PLAIN,
     stash: (v) => grid(isObj(v) ? { ...v, w: GRIDS.stash[0] } : v, GRIDS.stash[0], 400),      // it grows downwards only

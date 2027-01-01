@@ -34,13 +34,15 @@ import { surveyPins, drawPins } from './surveypins.js';
 import { cardBrief, cardRows, crossSpots, digRows, inkCross } from './slipmarks.js';
 import { LOCK_BY_ID } from '../data/locks.js';
 import { allItems } from '../game/inventory.js';
-import { handoverHave, killsFor } from '../game/profile.js';
+import { handoverHave, killsFor, taskState } from '../game/profile.js';
+import { followed, openWork } from '../game/board.js';
+import { errandNote, errandZones } from '../raid/errand.js';
 import { iconURL } from '../render/plates.js';
 import { liveFigure } from './bodyview.js';
 import { MapView, mapGestures } from './mapview.js';
 import { barAt, besideMark, inArea, layNames } from './chartnames.js';
 import { InvUI } from './invui.js';
-import { factionName, deathText, exitParticle, ALL_TASKS, goalText } from '../data/tasks.js';
+import { factionName, deathText, exitParticle, goalText } from '../data/tasks.js';
 import { esc, fmt, fmtTime, clamp, angleDiff, TAU } from '../core/util.js';
 import { tx as textHTML, ph as phrase, nm as nameHTML } from './dialog.js';
 import { sign, signed } from './padglyph.js';
@@ -2508,8 +2510,8 @@ const keepClear = (x, y, hw, hh, soft = 0) => mapBox.push([x - hw, y - hh, x + h
 const C_KEY = '#9fd4e4', C_RUMOR = '#e6a9c2';
 
 /* What the player knows about this place: where his keys fit, the rumour, his jobs. Rebuilt a few times a second while the map is open. */
-const know = { keys: [], survey: [], other: 0, master: false, rumor: null, jobs: [], sw: new Set(), ex: new Set(), sig: '' };
-const RAID_GOALS = ['kill', 'unlock', 'switch', 'extract', 'extract_via', 'loot_value', 'handover'];
+const know = { keys: [], survey: [], other: 0, master: false, rumor: null, jobs: [], sw: new Set(), ex: new Set(), areas: new Set(), sig: '' };
+const RAID_GOALS = ['kill', 'unlock', 'switch', 'extract', 'extract_via', 'loot_value', 'handover', 'visit', 'wanted'];
 const JOBS_SHOWN = 8;
 function learn(raid) {
   const p = raid.player, prof = raid.profile || G.profile, id = raid.map.id, seen = new Set();
@@ -2542,9 +2544,10 @@ function learn(raid) {
     if (c && isLocked(c)) know.rumor = { name: def(ru.id).name, zone: at.zone, box: at.box };
   }
   if (prof && prof.tasks) {
-    for (const t of ALL_TASKS) {
-      const st = prof.tasks[t.id], g = t.goal;
-      if (!st || st.state !== 'active' || !RAID_GOALS.includes(g.type) || (g.map !== 'any' && (g.map || 'port') !== id)) continue;
+    const first = followed(prof)?.id;
+    for (const t of openWork(prof)) {
+      const st = taskState(prof, t.id), g = t.goal, any = g.map === 'any' || (g.type === 'handover' && !g.map);   // goods are found on every shore
+      if (!RAID_GOALS.includes(g.type) || (!any && (g.map || 'port') !== id)) continue;
       if (raid.stations && g.type === 'unlock') continue;   // no locked boxes here
       let now = st.progress || 0;
       const of = g.n || 1, s = raid.stats;
@@ -2554,12 +2557,16 @@ function learn(raid) {
       else if (g.type === 'handover') now += handoverHave(prof, t);
       else if (g.type === 'loot_value') now = raid.foundLoot().value;   // what he carries now: it counts when he gets out with it
       else if (g.type === 'extract_via') know.ex.add(g.extract);
-      know.jobs.push({ here: g.map !== 'any', text: goalText(g), now: Math.min(of, now), of });
+      else if (g.type === 'wanted' && raid.errands?.marks.some((m) => m.id === t.id && m.a.dead)) now++;
+      const done = now >= of, note = errandNote(raid, t.id);
+      if (any && done && g.type === 'handover') continue;           // he has them: nothing to look for
+      know.jobs.push({ here: !any, lead: t.id === first, text: goalText(g), now: Math.min(of, now), of, note, off: !!raid.errands?.away.includes(t.id) });
     }
-    know.jobs.sort((a, b) => b.here - a.here || (a.now >= a.of) - (b.now >= b.of));
+    know.jobs.sort((a, b) => b.lead - a.lead || a.off - b.off || b.here - a.here || (a.now >= a.of) - (b.now >= b.of));
+    know.areas = errandZones(raid);
   }
   know.survey = surveyMarks(raid, carried, know.keys);
-  know.sig = know.survey.map((q) => q.n + q.x + '/' + q.y).join() + '|' + know.keys.map((k) => k.name + k.box).join() + '|' + (know.rumor ? know.rumor.zone : '') + '|' + [...know.sw, ...know.ex].join();
+  know.sig = know.survey.map((q) => q.n + q.x + '/' + q.y).join() + '|' + know.keys.map((k) => k.name + k.box).join() + '|' + (know.rumor ? know.rumor.zone : '') + '|' + [...know.sw, ...know.ex, ...know.areas].join();
 }
 
 /** Mark with a number: the box a key fits. The same number stands in the list. */
@@ -2611,14 +2618,14 @@ function chartWords(raid, c, s, cw, ch, bare) {
   const areas = [];
   for (const z of raid.map.zones || []) {
     if (!z.rect || !z.name) continue;
-    const [x, y, w, h] = z.rect, told = !!know.rumor && z.name === know.rumor.zone;
+    const [x, y, w, h] = z.rect, told = !!know.rumor && z.name === know.rumor.zone, job = know.areas.has(z.id);
     // On a phone the whole atoll fits into less than one pixel per metre. Show the signs at the four heads
     // and the current district, then the other buildings as soon as the chart is enlarged.
-    if (raid.stations && s < 1.25 && z !== zone && !told && !raid.stations.some(q => q.id === z.id)) continue;
-    areas.push({ z, told, rank: z === zone ? 9 : told ? 8 : z.tier || 1, off: Math.hypot((x + w / 2) * s - fx, (y + h / 2) * s - fy) });
+    if (raid.stations && s < 1.25 && z !== zone && !told && !job && !raid.stations.some(q => q.id === z.id)) continue;
+    areas.push({ z, told, job, rank: z === zone ? 9 : told || job ? 8 : z.tier || 1, off: Math.hypot((x + w / 2) * s - fx, (y + h / 2) * s - fy) });
   }
   areas.sort((a, b) => b.rank - a.rank || a.off - b.off);
-  for (const { z, told, rank } of areas) add('area', (told && !bare ? '噂・' : '') + z.name, zf, told ? C_RUMOR : 'rgba(200,214,208,0.78)', { rect: z.rect.map((v) => v * s), id: z.name, soft: true, must: rank > 2, worth: 1 + rank / 5 });
+  for (const { z, told, job, rank } of areas) add('area', (bare ? '' : told ? '噂・' : job ? '依頼・' : '') + z.name, zf, told ? C_RUMOR : job ? C_OCHRE : 'rgba(200,214,208,0.78)', { rect: z.rect.map((v) => v * s), id: z.name, soft: true, must: rank > 2, worth: 1 + rank / 5 });
   return list;
 }
 
@@ -2716,6 +2723,12 @@ function composeMap(raid) {
     c.beginPath(); for (let i = -zh; i < zw; i += 9) { c.moveTo(zx + i, zy + zh); c.lineTo(zx + i + zh, zy); }
     c.lineWidth = 1; c.strokeStyle = 'rgba(230,169,194,0.26)'; c.stroke(); c.restore();
     c.setLineDash([5, 4]); c.lineWidth = 1.6; c.strokeStyle = C_RUMOR; c.strokeRect(zx + 1, zy + 1, zw - 2, zh - 2); c.setLineDash([]);
+  }
+  // where a request sends him: an edge in the colour of the requests
+  for (const z of m.zones || []) if (z.rect && know.areas.has(z.id)) {
+    const [zx, zy, zw, zh] = z.rect.map((v) => v * s);
+    c.fillStyle = 'rgba(214,181,108,0.09)'; c.fillRect(zx, zy, zw, zh);
+    c.setLineDash([5, 4]); c.lineWidth = 1.6; c.strokeStyle = C_OCHRE; c.strokeRect(zx + 1, zy + 1, zw - 2, zh - 2); c.setLineDash([]);
   }
   const keyAt = know.keys.map((q) => [q, clamp(q.x * k, 10, cw - 10), clamp(q.y * k, 10, ch - 10)]);
   for (const [, x, y] of keyAt) keepClear(x, y, 9, 9);
@@ -2881,7 +2894,7 @@ function updateMapList(raid) {
   if (know.rumor) h += '<h4 class="hm-h r">噂</h4><p class="hm-p"><b>' + esc(know.rumor.name) + '</b>' + phrase(know.rumor.zone + 'の|' + '鍵のかかった|' + know.rumor.box + 'の中らしい') + '</p>';
   if (know.jobs.length) {
     h += '<h4 class="hm-h j">依頼</h4>';
-    for (const j of know.jobs.slice(0, JOBS_SHOWN)) h += '<div class="hm-job' + (j.now >= j.of ? ' done' : '') + '"><span>' + textHTML(j.text) + '</span>' + (j.of > 1 ? '<span class="ml-d num">' + fmt(j.now) + '/' + fmt(j.of) + '</span>' : '') + '</div>';
+    for (const j of know.jobs.slice(0, JOBS_SHOWN)) h += '<div class="hm-job' + (j.now >= j.of ? ' done' : '') + (j.lead ? ' lead' : '') + (j.off ? ' off' : '') + '"><span>' + (j.lead ? '<i>次の目標</i>' : '') + textHTML(j.text) + (j.note ? '<small>' + textHTML(j.note) + '</small>' : '') + '</span>' + (j.of > 1 ? '<span class="ml-d num">' + fmt(j.now) + '/' + fmt(j.of) + '</span>' : '') + '</div>';
     if (know.jobs.length > JOBS_SHOWN) h += '<p class="hm-p">ほか' + (know.jobs.length - JOBS_SHOWN) + '件</p>';
   }
   // last: without a key they are only worth knowing about, and the jobs have to be in sight
