@@ -85,7 +85,7 @@ export function playEnding(p, after) {
   cinema({ shots: ENDING, onEnd: () => {
     modal('<div class="st-tell end">' + lensSVG([1, 1, 1, 1, 1], true) + '<h3>' + ph('霧が晴れる日') + '</h3><p class="st-words">' + ph('称号「' + STORY_TITLE + '」を得た。|記録の戦績に残る') + '</p>' +
       '<p class="st-words">' + ph('セーフポーチは ' + pouchSize(p).join('×') + '。|暁の羅針は倉庫にある') + '</p>' +
-      '<p class="st-glass">' + ph('霧の奥には、|まだ暁のかけらが散っている。|十個ずつ集めれば、|カンナとヨイチが|形にしてくれる') + '</p></div>', [{ label: '拠点へ戻る', value: true, primary: true }]).then(() => after?.());
+      '<p class="st-glass">' + ph('霧の奥には、|まだ暁のかけらが散っている。|十点ずつ集めれば、|カンナとヨイチが|形にしてくれる') + '</p></div>', [{ label: '拠点へ戻る', value: true, primary: true }]).then(() => after?.());
   } });
 }
 export const isFinal = (id) => TASK_BY_ID[id]?.ch === 6 && id === 'dw_dawn';
