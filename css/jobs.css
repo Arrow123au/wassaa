@@ -57,6 +57,7 @@
 .tk-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 12px; margin-top: auto; }
 .tk-foot:empty { display: none; }
 .tk-then { flex: 1 1 100%; min-width: 0; margin: 0; color: var(--mist); font-size: 12px; line-height: 1.5; }
+.tk.st-done .tk-then { flex-basis: 150px; }        /* only one button beside it */
 .tk-act .btn { min-width: 132px; }
 .tk-lock { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--mist); font-size: 12px; line-height: 1.45; }
 #scr-hub .tk-lock .ic { flex: none; width: 16px; height: 16px; }
@@ -208,6 +209,7 @@
 .st-next b { color: var(--warn); font: 400 16px/1.4 var(--f-head); }
 
 @media (orientation: landscape) and (max-height: 440px) {
+  .tk.st-done .tk-desc { display: none; }          /* read long ago; so the button for the reward is in sight at once */
   .tks { gap: 8px; }
   .tk-top { flex-direction: row; align-items: stretch; gap: 10px; }
   .tk-top > * { flex: 1 1 50%; min-width: 0; }
