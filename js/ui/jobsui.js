@@ -23,7 +23,7 @@ import { svg, itemImg, setHTML, safe, sheet, foldHTML, toggleFold, hintHTML, hin
 import { itemCard, wantsOf } from './itemui.js';
 import { levelNotice } from './mapui.js';
 import { face } from './faceui.js';
-import { trustNews } from './shopui.js';
+import { ringLevel, trustNews } from './shopui.js';
 import { chaptersHTML, isFinal, perksHTML, playEnding, storyHead, tellStep } from './storyui.js';
 
 const folds = Object.create(null);   // folded groups the player opened (trader id or 'claimed'), for this session
@@ -300,7 +300,8 @@ function go(to, t, ctx) {
 function claim(p, id, ctx) {
   const t = taskDef(id), lvBefore = p.level, glass = lensPieces(p), begun = new Set(chapters(p).filter((c) => c.open).map((c) => c.id)), r = safe(() => claimTask(p, id), { ok: false, msg: '' });
   if (r.ok) {
-    App.sfx(t.ch ? 'quest.done' : 'ui_task');
+    const dawn = !isFinal(id) && (t.reward.items || []).some(([i]) => def(i)?.rarity === 8);      // 暁級 has a sound of its own, wherever it is found
+    App.sfx(dawn ? 'dawn.find' : t.ch ? 'quest.done' : 'ui_task');
     App.save();
     const news = [], ready = [];
     fresh.clear();
@@ -312,8 +313,9 @@ function claim(p, id, ctx) {
     }
     const tell = () => {
       if (!t?.tale) App.toast('「' + (t?.name || '') + '」の報酬を受け取った', 'good');
-      if (r.levelUps > 0 || p.level > lvBefore) {
-        setTimeout(() => App.sfx('levelup'), 380);
+      const up = r.levelUps > 0 || p.level > lvBefore;
+      if (up || r.trust) ringLevel(t.ch && !isFinal(id) ? 2600 : 380);        // not into the brass of a chapter
+      if (up) {
         const note = safe(() => levelNotice(lvBefore, p.level), '') || '';
         App.toast('レベル ' + p.level + ' に上がった' + (note ? '。' + note : ''), 'good');
       }
