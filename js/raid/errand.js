@@ -4,16 +4,12 @@
 import { TILE } from '../config.js';
 import { emit } from '../core/events.js';
 import { makeRng } from '../core/util.js';
-import { ALL_TASKS, zoneName } from '../data/tasks.js';
-import { openNotices } from '../game/board.js';
+import { openWork } from '../game/board.js';
 import { autoPlace, countItem } from '../game/inventory.js';
 import { def, newItem } from '../game/itemutil.js';
 
 const hash = (s) => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193); return h >>> 0; };
 const inRect = (r, x, y) => x >= r[0] && y >= r[1] && x < r[0] + r[2] && y < r[1] + r[3];
-
-/** The open requests and notices: [{ id, goal }] */
-const openWork = (p) => [...ALL_TASKS.filter((t) => p.tasks?.[t.id]?.state === 'active'), ...openNotices(p)];
 
 /** Does he have it already, at home or with him? Then nothing more is laid out. */
 function owns(p, id, n) {
@@ -61,11 +57,11 @@ export function createErrands(raid) {
     if (off) { e.away.push(t.id); continue; }
     if (g.type === 'handover' && g.place && !owns(p, g.item, 1) && !e.things.some((q) => q.item === g.item)) {
       const zone = raid.map.zones.find((z) => z.id === g.place), box = zone && layOut(raid, g.item, zone, rng);
-      if (box) e.things.push({ id: t.id, item: g.item, zone: zone.name, box });
+      if (box) e.things.push({ id: t.id, item: g.item, zone, box });
     }
     if (g.type === 'wanted') {
       const a = single(raid, g, t.id);
-      if (a) e.marks.push({ id: t.id, a, name: g.name, zone: raid.map.zoneAt(Math.floor(a.x / TILE), Math.floor(a.y / TILE))?.name || zoneName(g.map, g.zone) });
+      if (a) e.marks.push({ id: t.id, a, name: g.name, zone: raid.map.zoneAt(Math.floor(a.x / TILE), Math.floor(a.y / TILE)) || raid.map.zones.find((z) => z.id === g.zone) });
     }
     if (g.type === 'visit') e.visits.push({ id: t.id, zones: g.zones, stay: g.stay || 0, calls: [g.stay, 30, 10, 0].filter((n, i) => !i || n < g.stay), home: !!g.home, seen: new Set() });
   }
@@ -104,15 +100,26 @@ export const errandReport = (raid) => {
   return e ? { zones: { ...e.zones }, marks: e.marks.filter((m) => m.a.dead && m.a.slayer?.kind === 'player').map((m) => m.id) } : null;
 };
 
+const held = (raid, q) => countItem(raid.playerGrids(), q.item) > 0;
+/** The districts something is still to be done in, for the chart: a Set of their ids. */
+export function errandZones(raid) {
+  const e = raid.errands, out = new Set();
+  if (!e) return out;
+  for (const q of e.things) if (!held(raid, q)) out.add(q.zone.id);
+  for (const m of e.marks) if (!m.a.dead) out.add(m.zone.id);
+  for (const v of e.visits) for (const z of v.zones) if ((e.zones[z] || 0) < (v.stay || 0.5)) out.add(z);
+  return out;
+}
+
 /** What the chart adds to the line of a request, or ''. */
 export function errandNote(raid, id) {
   const e = raid.errands;
   if (!e) return '';
   if (e.away.includes(id)) return '今日は' + (raid.cond.label || 'この天気') + 'なので果たせない';
   const q = e.things.find((t) => t.id === id);
-  if (q) return raid.carried?.has(q.item) ? '手に入れた。持ち帰る' : q.zone + 'の' + q.box.name;
+  if (q) return held(raid, q) ? '手に入れた。持ち帰る' : q.zone.name + 'の' + q.box.name;
   const m = e.marks.find((t) => t.id === id);
-  if (m) return m.a.dead ? '倒した' : m.zone + 'のあたり';
+  if (m) return m.a.dead ? '倒した' : m.zone.name + 'のあたり';
   const v = e.visits.find((t) => t.id === id);
   if (v?.stay) return 'あと' + Math.max(0, Math.ceil(v.stay - (e.zones[v.zones[0]] || 0))) + '秒';
   return v && v.seen.size ? (v.seen.size === v.zones.length ? '着いた' : '残り' + (v.zones.length - v.seen.size) + 'か所') : '';

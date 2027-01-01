@@ -33,7 +33,7 @@ export function chapters(p) {
 /** The steps he can work on or collect now, in the order of the story. */
 export const storySteps = (p) => CAMPAIGN_TASKS.filter((t) => ['active', 'done'].includes(stateOf(p, t)));
 
-/** What is next: what has been chosen to follow (p.flags.track) as long as it is open, else the first step of the story, else null. */
+/** 次の目標: a step that can be collected, else the first that is open, else null. What he has chosen himself goes first (followed() in board.js). */
 export function nextStep(p) {
   const steps = storySteps(p);
   return steps.find((t) => stateOf(p, t) === 'done') || steps[0] || null;

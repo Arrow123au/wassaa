@@ -7,9 +7,10 @@
 import { NOTICES } from '../data/notices.js';
 import { LETTERS, letterNotice } from '../data/letters.js';
 import { MAPS } from '../data/maps.js';
+import { ALL_TASKS, TASK_BY_ID } from '../data/tasks.js';
 import { makeRng } from '../core/util.js';
 import { raidProgress } from './goals.js';
-import { storyPerk } from './campaign.js';
+import { nextStep, storyPerk } from './campaign.js';
 
 export const BOARD = { slots: 3, special: 3, stay: 6 };      // notices up at a time, letters under way at a time, rounds an untouched notice stays
 const TEMPLATE = Object.fromEntries(NOTICES.map((t) => [t.id, t]));
@@ -63,6 +64,14 @@ export const noticeState = (p, id) => all(p).find((s) => s.id === id);
 export const notices = (p) => all(p).filter((s) => s.state !== 'claimed' && s.state !== 'torn').map((s) => ({ def: noticeDef(s.id), state: s })).filter((e) => e.def);
 /** Those that are worked on. */
 export const openNotices = (p) => notices(p).filter((e) => e.state.state === 'active').map((e) => e.def);
+
+/** Everything he works on, requests and notices alike. */
+export const openWork = (p) => [...ALL_TASKS.filter((t) => p?.tasks?.[t.id]?.state === 'active'), ...openNotices(p)];
+/** What he follows: his own choice (p.flags.track) as long as it is open, else the next step of the story; null when nothing is open. */
+export function followed(p) {
+  const id = p?.flags?.track, st = id && (Object.hasOwn(TASK_BY_ID, id) ? p.tasks?.[id] : noticeState(p, id));
+  return st && (st.state === 'active' || st.state === 'done') ? TASK_BY_ID[id] || noticeDef(id) : nextStep(p);
+}
 
 /** How many ordinary notices hang at a time. */
 export const boardSlots = (p) => BOARD.slots + storyPerk(p, 'board');

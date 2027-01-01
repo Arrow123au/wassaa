@@ -15,6 +15,8 @@ import { MARKET_GROUPS, marketGroup } from '../game/coastshop.js';
 import { WARD } from '../game/atoll.js';
 import { TRADERS } from '../data/traders.js';
 import { ALL_TASKS } from '../data/tasks.js';
+import { taskState } from '../game/profile.js';
+import { openWork } from '../game/board.js';
 import { LAMP, TILE } from '../config.js';
 import { def, gearEffects, goodsOf, magOf, wear } from '../game/itemutil.js';
 import { gunDef, partFits } from '../game/gun.js';
@@ -255,10 +257,10 @@ export function fitsText(d) {
 /** What somebody wants the item for now, the most useful first: [{ kind, id, text, n (units that are still asked for, of a swap or a recipe the units for one) }] */
 export function usesOf(p, id) {
   const out = [], d = def(id);
-  for (const t of ALL_TASKS) {
-    const g = t.goal, st = p.tasks && p.tasks[t.id];
-    if (g.type !== 'handover' || !st || st.state !== 'active') continue;
-    if (g.item === id || (g.cat && g.cat === goodsOf(d))) out.push({ kind: 'task', id: t.id, text: '依頼「' + t.name + '」の品', n: Math.max(1, (g.n || 1) - (st.progress || 0)) });
+  for (const t of openWork(p)) {
+    const g = t.goal, st = taskState(p, t.id);
+    if (g.type !== 'handover') continue;
+    if (g.item === id || (g.cat && g.cat === goodsOf(d))) out.push({ kind: 'task', id: t.id, text: (t.kind ? '張り紙「' : '依頼「') + t.name + '」の品', n: Math.max(1, (g.n || 1) - (st.progress || 0)) });
   }
   if (d.parcel) out.push({ kind: 'find', text: '倉庫で開封すると中身をすべて取り出せる' });
   if (d.points || d.survey) out.push({ kind: 'map', text: '持ち歩くと地図に水色の目印が付く' });

@@ -21,7 +21,7 @@ import { CAT_NAMES, ITEMS } from '../data/items.js';
 import { PASS } from '../data/cat/atoll.js';
 import { kitOnly, releasePouch } from './pouch.js';
 import { killsFor, raidProgress } from './goals.js';
-import { boardAfterRaid, mendBoard, newBoard, noticeClaimed, noticeDef, noticeState, renewBoard } from './board.js';
+import { boardAfterRaid, mendBoard, newBoard, noticeClaimed, noticeDef, noticeState, openNotices, renewBoard } from './board.js';
 import { storyPerk } from './campaign.js';
 
 export { killsFor };
@@ -319,9 +319,9 @@ export function handoverWarning(p, it) {
   const contents = it.g ? allItems([it.g]) : null;
   const waiting = ALL_TASKS.reduce((xp, t) => xp + (p.tasks?.[t.id]?.state === 'done' ? t.reward?.xp || 0 : 0), 0);
   const level = Math.max(p.level, levelFor((p.xp || 0) + waiting));   // the rewards may bring the level the job asks for
-  for (const t of ALL_TASKS) {
+  for (const t of [...ALL_TASKS, ...openNotices(p)]) {
     if (t.goal.type !== 'handover') continue;
-    const state = p.tasks?.[t.id]?.state;
+    const state = p.tasks?.[t.id]?.state ?? 'active';                 // an open notice has no place in p.tasks
     const next = state === 'locked' && level >= (t.minLevel || 1) && t.requires?.length &&
       t.requires.every((id) => ['done', 'claimed'].includes(p.tasks[id]?.state));
     if (!next && state !== 'active') continue;

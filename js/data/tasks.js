@@ -387,7 +387,7 @@ export function goalText(goal, names) {
       if (goal.stay) return `${whenText(goal)}${howText(goal)}${at}で${goal.stay}秒持ちこたえ、生きて帰る`;
       return whenText(goal) + howText(goal) + at + (goal.home ? (many ? 'を一度に回って' : 'まで行って') + '、生きて帰る' : many ? 'を一度に回る' : 'まで行く');
     }
-    case 'wanted': return `${whenText(goal)}${killText(goal)}${zoneName(map, goal.zone)}の「${goal.name}」${goal.head ? 'の頭を撃って' : 'を'}倒す`;
+    case 'wanted': { const way = killText(goal); return `${whenText(goal)}${zoneName(map, goal.zone)}の「${goal.name}」${goal.head ? (way ? `を、${way}頭を狙って` : 'の頭を撃って') : `を${way}`}倒す`; }
     case 'switch': return `${swName(goal.switch)}を起動する`;
     case 'extract_via': return `${whenText(goal)}${howText(goal)}${exName(goal.extract)}${exitParticle(map, goal.extract)}脱出する` + (n > 1 ? `（${n}回）` : '');
     case 'loot_value': return `1回の出撃で${fmt(n)} CR分の戦利品を持ち帰る`;

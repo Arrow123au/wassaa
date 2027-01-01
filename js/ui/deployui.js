@@ -10,14 +10,15 @@ import { def, gearEffects, itemValue, itemWeight, magOf, wear } from '../game/it
 import { allItems } from '../game/inventory.js';
 import { kitOnly } from '../game/pouch.js';
 import { storyPerk } from '../game/campaign.js';
-import { SLOTS, SLOT_NAMES, freeKitState, claimFreeKit, deployWarning, deployNotes, quickResupply, hotDemand, hotCat, stowLoot } from '../game/profile.js';
+import { SLOTS, SLOT_NAMES, taskState, freeKitState, claimFreeKit, deployWarning, deployNotes, quickResupply, hotDemand, hotCat, stowLoot } from '../game/profile.js';
 import { LOW, bodyReport, clinicOffer, treat, insurable, insuranceCost, returnsReady, collectReturns } from '../game/care.js';
 import { shopRound } from '../game/shop.js';
 import { commsIntel } from '../game/intel.js';
 import { inDex, setPerk } from '../game/dex.js';
 import { skillOf, skillSet } from '../game/skills.js';
 import { loadEffect } from '../raid/actor.js';
-import { ALL_TASKS } from '../data/tasks.js';
+import { countText, goalPlace, goalText } from '../data/tasks.js';
+import { followed, openWork } from '../game/board.js';
 import { LOCK_BY_ID } from '../data/locks.js';
 import { CALIBER_NAMES, CAT_NAMES } from '../data/items.js';
 import { MAPS, mapById } from '../data/maps.js';
@@ -118,6 +119,17 @@ function backHTML(p) {
   const back = safe(() => returnsReady(p).items, []);
   return back.length ? '<section class="panel dp-news dp-back">' + newsRow('fetch', 'good', svg('shield'), ph('保険で戻った装備'), nms(back.slice(0, 2).map((it) => def(it).name)) + (back.length > 2 ? ph('|ほか' + (back.length - 2) + '点') : ''), '<span class="nw-go">受け取る</span>') + '</section>' : '';
 }
+/** 次の目標: the request he follows, and whether the place above is the right one for it. */
+function nextHTML(p, map) {
+  const t = p.stats.raids && safe(() => followed(p));
+  if (!t) return '';
+  const s = taskState(p, t.id), g = t.goal, n = g.n || 1, done = s.state === 'done', off = !done && g.map && g.map !== map.id;
+  const place = done ? '' : goalPlace(t), sky = !done && !off && g.when && safe(() => commsIntel(p, map.id));
+  const note = off ? '行き先がちがう' : sky ? (sky.weathers.some((w) => g.when.includes(w)) ? sky.confirmed ? '予報どおりなら進む' : '予報では、天気が合うかもしれない' : '今回の天気では進まない') : '';
+  return '<section class="panel dp-news dp-next">' + newsRow('follow', done ? 'good' : '', svg(done ? 'check' : 'pin'), ph((done ? '報酬あり：' : '次の目標：') + '|' + t.name),
+    (place ? ph(place) + '　' : '') + ph(goalText(g)) + (!done && n > 1 ? '　<b class="num">' + countText(g, Math.min(n, s.progress || 0)) + '</b>' : '') + (note ? '<br>' + ph(note) : '')) + '</section>';
+}
+
 function newsHTML(p) {
   if (!p.stats.raids) return '';
   const back = safe(() => returnsReady(p), { items: [], waiting: 0 }), ru = safe(() => rumorNow(p));
@@ -168,7 +180,7 @@ const danger = (id) => { const n = (AREA[id] || AREA.port).danger; return '<i cl
 
 function mapCardHTML(p, m) {
   const ru = safe(() => rumorNow(p));
-  const jobs = (id) => ALL_TASKS.filter((t) => t.goal.map === id && p.tasks[t.id] && p.tasks[t.id].state === 'active').length;
+  const work = openWork(p), jobs = (id) => work.filter((t) => t.goal.map === id).length;
   const choices = Object.values(MAPS).map((dest) => {
     const locked = p.level < (dest.minLevel ?? 1), n = locked ? 0 : jobs(dest.id), rumor = !locked && ru && ru.l.map === dest.id;
     const selected = dest === m;
@@ -386,7 +398,7 @@ export const Deploy = {
           '<footer class="lo-sum"><span>持ち込み総額 <b class="num">' + fmt(tot.v) + '</b> CR</span><span class="' + (tot.w > hard ? 'over' : tot.w > soft ? 'much' : '') + '">重量 <b class="num">' + tot.w.toFixed(1) + '</b> kg' +
             (tot.w > hard ? '・走れない' : tot.w > soft ? '・足が重い' : '') + '</span></footer>' +
           '</section>' + (hurt ? radio : '') + (file ? '' : banner) + '</div>' +
-        '<div class="dp-right scroll" data-sk="dp-r">' + (raids === 0 && p.level === 1 ? tips + card : card + newsHTML(p) + tips) + '</div>' +
+        '<div class="dp-right scroll" data-sk="dp-r">' + (raids === 0 && p.level === 1 ? tips + card : card + nextHTML(p, map) + newsHTML(p) + tips) + '</div>' +
         '<div class="dp-side scroll" data-sk="dp-s"></div>' +
       '</div>' +
       '<button type="button" class="dp-down" data-act="down" aria-label="続きを見る"></button>' + coop +
@@ -431,6 +443,7 @@ export const Deploy = {
     if (act === 'bigmap') { if (!deploying) openMap(mapById(p.flags.map, p.level)); return; }
     if (act === 'clinic') { ctx.goTab('trade', { trader: 'nagi', view: 'service' }); return; }
     if (act === 'insure') { ctx.goTab('trade', { trader: 'minato', view: 'service' }); return; }
+    if (act === 'follow') { const t = followed(p); ctx.goTab('tasks', { task: t?.id }); return; }
     if (act === 'hot') { ctx.goTab('trade', { mode: 'sell' }); return; }
     if (act === 'shop') { const [trader, kind] = btn.dataset.v.split(':'); ctx.goTab('trade', { trader, view: 'goods', kind }); return; }
     if (act === 'atollitem') { App.sfx('ui_click'); itemCard(btn.dataset.id, ctx); return; }
