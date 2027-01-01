@@ -4,6 +4,7 @@ import { emit } from '../core/events.js';
 import { dist2, makeRng, rowOf } from '../core/util.js';
 import { leaveSplinter } from './dawn.js';
 import { counts, stillIn } from './party.js';
+import { wornInstead } from './remains.js';
 import { PASS } from '../data/cat/atoll.js';
 import { LOCKED_RATE, PASS_RATE, RELIC_RATE } from '../game/atoll.js';
 import { autoPlace } from '../game/inventory.js';
@@ -91,6 +92,7 @@ function strip(raid, site, grid) {
     const id = pickTag(rng, SPARE[def(e.it).type](def(e.it)), { tier: 2, map: raid.map.id }), it = newItem(id), full = it.d ?? WEAR_MAX;
     it.d = Math.ceil(full * rng.range(.3, .6)); it.m = Math.ceil(full * rng.range(.7, .9));
     grid.items.splice(grid.items.indexOf(e), 1);
+    wornInstead(grid, e.it, it);
     if (!autoPlace(grid, it)) { grid.h += Math.max(def(it).w, def(it).h); autoPlace(grid, it); }
   }
 }

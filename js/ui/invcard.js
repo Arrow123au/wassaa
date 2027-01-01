@@ -1,6 +1,7 @@
 // The card of an item: what it is worth, who wants it, how it compares with what is worn, and what can be done with it, the
 // most likely first. actionsOf() is pure logic; buildCard() makes the element, invui.js places it and carries the actions out.
 import { G } from '../core/state.js';
+import { bodyOf, cargo } from '../raid/frisk.js';
 import { def, issuedName, itemSize, itemValue, itemWeight, wear } from '../game/itemutil.js';
 import { FIELD_SLOTS, partsOf, sockets } from '../game/gun.js';
 import { isMarked } from '../game/dex.js';
@@ -81,7 +82,7 @@ export function actionsOf(s, it, loc) {
   if (d.type === 'weapon' && it.ld && it.ld.n > 0 && it.ld.a) add('unload', '弾を抜く');
   if (d.type === 'weapon' && (!raid || slot)) add('reserve', '対応弾');
   if (d.stack && (it.n || 1) > 1) add('split', '分割');
-  if (!slot && d.w !== d.h) add('rotate', '回転');
+  if (!slot && d.w !== d.h && !(loot && bodyOf(s.lootGrid))) add('rotate', '回転');
   if (raid && !loot) add('drop', '捨てる');
   if (!raid) {
     if (!it.issued && !d.issue && !d.missing) {
@@ -187,7 +188,7 @@ export function buildCard(s, it, loc, big = 0) {
   const want = wantLines(it.id, 3);
   if (want) left.appendChild(want);
   const inv = s.inv, worn = wornLike(inv, it);
-  const facts = factRows(it, hands()).filter((r) => !r.side), own = facts.find((r) => r.say);
+  const facts = factRows(it, hands()).filter((r) => !r.side && !(r.k === '中身' && s.lootGrid && cargo(s.lootGrid, it))), own = facts.find((r) => r.say);
   if (d.type === 'weapon') {
     if (own) {
       const e = h('p', 'icard-own'), q = h('span'); q.innerHTML = tx(own.say);

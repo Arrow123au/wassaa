@@ -63,6 +63,14 @@ async function visit(browser, size) {
       for (const it of [newItem('v_ring'), newItem('pistol_hound'), newItem('v_docs')]) autoPlace(backpack.g, it);
       const grid = remains({ primary: newItem('br_vulture'), secondary: newItem('pistol_hound'), helmet: newItem('helm_combat'), armor: newItem('vest_plate'), aux: null, rig, backpack, pockets });
       window.T = { G, r, p, inv, grid, body: bodyOf(grid), spotOf, itemSize, newItem, makeGrid, autoPlace };
+      window.T.next = (goods) => {          // another one: nothing on him but his bags
+        const rig = newItem('rig_chest'), backpack = newItem('bp_day'), pockets = makeGrid(4, 1, 'pockets');
+        fixBagKind('rig', rig); fixBagKind('backpack', backpack);
+        autoPlace(pockets, newItem('bandage')); for (const id of goods) autoPlace(backpack.g, newItem(id));
+        const g = remains({ primary: null, secondary: null, helmet: newItem('helm_combat'), armor: null, aux: null, rig, backpack, pockets });
+        Object.assign(window.T, { grid: g, body: bodyOf(g) });
+        r.openLoot({ type: 'corpse', grid: g, obj: { x: p.x, y: p.y, loot: g }, name: '見張りの遺体' });
+      };
       r.updateLooting = () => {};          // the clock of the search is turned by hand here
       r.onInventoryChanged();
       r.openLoot({ type: 'corpse', grid, obj: { x: p.x, y: p.y, loot: grid }, name: '見張りの遺体' });
@@ -141,6 +149,36 @@ async function visit(browser, size) {
     await page.waitForTimeout(150);
     await shot('left');
     sound(await look(), 'after すべて取る');
+    // from one body to the next: nothing of the first stays on the screen
+    const shutNow = () => page.evaluate(() => [...document.querySelectorAll('.inv-loot .iq')].filter(e => e.getClientRects().length).length);
+    const quiet = async tag => assert.ok(!errors.length && !await page.evaluate(() => document.body.innerText.includes('uncaught')), size + ' ' + tag + ' ' + errors);
+    await page.evaluate(() => { T.inv.backpack = null; T.r.onInventoryChanged(); T.next(['v_ring', 'pistol_hound', 'v_docs']); });
+    await tap('.fa-lid[data-k="backpack"]');
+    await steps(2);
+    await page.waitForFunction(() => document.querySelectorAll('.inv-loot .iq:not([hidden])').length === 2);
+    await page.evaluate(() => T.next(['v_ring', 'pistol_hound', 'v_docs']));
+    await page.waitForFunction(() => document.querySelectorAll('.fa-lid').length === 3);
+    assert.equal(await shutNow(), 0, size + ': the cells of the one before');
+    // his last bag goes onto the back while the hands are in it: what nobody had seen yet comes along, and the search is over
+    await steps(5);
+    await page.waitForFunction(() => document.querySelectorAll('.inv-loot .iq:not([hidden])').length === 2 && !document.querySelector('.fa-lid'));
+    if (!touch) {      // a mouse holds it in the middle and lets go in the middle
+      const mid = (e) => { const b = e.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; };
+      const from = await page.evaluate(`(${mid})([...document.querySelectorAll('.fa-w')].find(e => e._it.id === 'bp_day'))`), to = await page.evaluate(`(${mid})([...document.querySelectorAll('.inv-slots > *')].find(e => e._slot === 'backpack'))`);
+      await page.mouse.move(...from); await page.mouse.down(); await page.mouse.move(from[0] + 12, from[1] + 9); await page.mouse.move(...to, { steps: 6 }); await page.waitForTimeout(120); await page.mouse.up();
+    } else await tapIt('bp_day');
+    await page.waitForFunction(() => T.inv.backpack?.g.items.length === 3 && !document.querySelector('.inv-loot .iq:not([hidden])'));
+    await quiet('his last bag');
+    await steps(1);
+    assert.match(await page.evaluate(() => document.querySelector('.il-st').textContent), /^\d+点$/);
+    // the list knows when the search is over, though the last bag holds nothing
+    await page.evaluate(() => { T.inv.backpack = null; T.r.onInventoryChanged(); });
+    await tap('.inv-loot [data-a="lootview"]');
+    await page.evaluate(() => T.next([]));
+    await steps(9);
+    await page.waitForFunction(() => T.body.searched && /^\d+点$/.test(document.querySelector('.il-st').textContent) && !document.querySelector('.il-prog').getClientRects().length);
+    await tap('.inv-loot [data-a="lootview"]');
+    await quiet('the list');
     // a box: its cells, every thing shut at first
     await page.evaluate(() => {
       const g = T.makeGrid(5, 3); for (const it of [T.newItem('v_ring'), T.newItem('medkit'), T.newItem('j_bolts')]) T.autoPlace(g, it);

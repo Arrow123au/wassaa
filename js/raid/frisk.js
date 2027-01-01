@@ -18,7 +18,7 @@ export const bodyOf = (grid) => (grid && bodies.get(grid)) || null;
 // ------------------------------------------------------------------ where everything is
 function rest(b, bag, it, x, y) {
   const [w, h] = itemSize(it);
-  b.spots.set(it, { bag: bag.key, x, y });
+  b.spots.set(it, { bag: bag.key, x, y, r: it.r ? 1 : 0 });
   for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) bag.used[j * bag.w + i] = 1;
   bag.h = Math.max(bag.h, y + h);
 }
@@ -74,13 +74,17 @@ export function lay(b, grid) {
 export function hide(grid, it) {
   const b = bodyOf(grid);
   if (!b) return;
-  if (!b.spots.has(it)) tuck(b, it);
-  if (!b.searched) b.orig.add(it.u);
+  if (!Object.values(b.worn).includes(it)) {      // (what he wears is in sight at once)
+    if (!b.spots.has(it)) tuck(b, it);
+    if (!b.searched) b.orig.add(it.u);
+  }
   b.tick++;
   arrange(b);
 }
 /** The cell of a thing. Whatever the player has put there since gets one beside the bags. */
 export function spotOf(b, it) {
+  const was = b.spots.get(it);
+  if (was && was.r !== (it.r ? 1 : 0)) { b.spots.delete(it); if (was.bag === LOOSE) pack(b); }      // turned since: it no longer fits where it lay
   if (!b.spots.has(it)) {
     const d = def(it), r = it.r, bag = b.bags.at(-1), [w, h] = itemSize(it);
     const at = (w <= bag.w && gap(bag, w, h, bag.h + h)) || [0, bag.h];
@@ -93,10 +97,14 @@ export function spotOf(b, it) {
 export function leaves(b, it) {
   const s = b.spots.get(it);
   if (!s || s.bag !== LOOSE || b.orig.has(it.u)) return;
-  const bag = b.bags.at(-1);
   b.spots.delete(it);
+  pack(b);
+}
+/** The cells beside the bags, counted anew. */
+function pack(b) {
+  const bag = b.bags.at(-1);
   bag.used.fill(0); bag.h = 0;
-  for (const [o, q] of [...b.spots]) if (q.bag === LOOSE) rest(b, bag, o, q.x, q.y);
+  for (const [o, q] of [...b.spots]) if (q.bag === LOOSE) { const { r } = q; rest(b, bag, o, q.x, q.y); b.spots.get(o).r = r; }
 }
 
 // ------------------------------------------------------------------ what has been found
@@ -145,7 +153,7 @@ export function progress(b) {
 export function friskFirst(b, key) {
   if (b.searched || b.now === key) return false;
   const bag = b.bags.find((q) => q.key === key);
-  if (!bag || !todo(b, bag)) return false;
+  if (!bag || !todo(b, bag) || current(b) === bag) return false;      // (the hands are there already: what they have begun goes on)
   b.now = key; b.searchT = 0; b.tick++;
   arrange(b);
   return true;
@@ -184,10 +192,11 @@ export function cargo(grid, it) {
   const b = bodyOf(grid), bag = b && b.bags.find((q) => q.it && q.it === it);
   return bag ? grid.items.filter((e) => e.it !== it && b.spots.get(e.it)?.bag === bag.key).map((e) => ({ it: e.it, ...b.spots.get(e.it) })) : null;
 }
-/** These went with their bag. */
-export function carriedOff(raid, grid, its) {
+/** This bag went, and these with it. */
+export function carriedOff(raid, grid, its, off = null) {
   const b = bodyOf(grid);
   if (!b) return;
+  for (const q of b.bags) if (off && q.it === off) q.open = true;      // nobody opens it here any more
   for (const it of its) { if (shut(b, it)) raid.meet(it.id); b.seen.add(it.u); }
   b.tick++;
   arrange(b);

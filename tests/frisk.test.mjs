@@ -6,8 +6,8 @@ import { clearAll, on } from '../js/core/events.js';
 import { autoPlace, makeGrid } from '../js/game/inventory.js';
 import { itemSize, itemValue, newItem } from '../js/game/itemutil.js';
 import { fixBagKind, newProfile } from '../js/game/profile.js';
-import { bodyOf, cargo, carriedOff, current, frisk, friskFirst, knownOf, progress, spotOf, stepTime } from '../js/raid/frisk.js';
-import { remains } from '../js/raid/remains.js';
+import { bodyOf, cargo, carriedOff, current, frisk, friskFirst, hide, knownOf, progress, spotOf, stepTime } from '../js/raid/frisk.js';
+import { remains, wasWorn, wornInstead } from '../js/raid/remains.js';
 import { Raid } from '../js/raid/raid.js';
 import { DESTINATIONS, MAPS } from '../js/data/maps.js';
 
@@ -115,4 +115,38 @@ test('in a raid: an enemy falls, the player opens his bags, and with the last le
     assert.ok(b.searched && first.length === all.length, first.length + ' of ' + all.length);
     if (top) assert.equal(itemValue(first[0]), Math.max(...all.map(itemValue)));
   }
+});
+
+test('a piece in the place of one that he wore is worn, in sight, and covers nothing', () => {
+  const d = dead(), old = d.inv.primary, it = newItem('ar_kestrel'), had = new Map(d.b.spots);
+  d.grid.items.splice(d.grid.items.findIndex((e) => e.it === old), 1);
+  wornInstead(d.grid, old, it);
+  assert.ok(autoPlace(d.grid, it) || d.grid.h++ && autoPlace(d.grid, it));
+  hide(d.grid, it);
+  assert.ok(wasWorn(d.grid, it) && d.b.worn.primary === it && known(d).includes(it) && !d.b.spots.has(it) && !d.b.orig.has(it.u));
+  for (const [k, v] of had) assert.deepEqual(d.b.spots.get(k), v);
+});
+
+test('a thing that was turned since does not go back to where it lay, for it would cover its neighbours', () => {
+  const d = dead(), r = raidOf();
+  while (!d.b.searched) frisk(r, d.b, { x: 0, y: 0 }, 9);
+  const e = d.grid.items.find((q) => q.it.id === 'pistol_hound'), was = spotOf(d.b, e.it).bag;
+  if (e.it.r) delete e.it.r; else e.it.r = 1;
+  const r0 = e.it.r, s = spotOf(d.b, e.it);
+  assert.deepEqual([was, s.bag, e.it.r], ['backpack', 'loose', r0]);
+  if (e.it.r) delete e.it.r; else e.it.r = 1;
+  assert.deepEqual([spotOf(d.b, e.it).bag, d.b.bags.at(-1).used.filter(Boolean).length], ['loose', 2], 'and its first place beside the bags is free again');
+});
+
+test('a bag that is gone is not opened any more, and a lid under the hands is not begun anew', () => {
+  const d = dead(), r = raidOf(), bag = d.inv.backpack, load = cargo(d.grid, bag);
+  frisk(r, d.b, { x: 0, y: 0 }, SEARCH.bag.pockets * 0.8);
+  const t = d.b.searchT;
+  assert.ok(t > 0 && !friskFirst(d.b, 'pockets') && d.b.searchT === t);
+  d.grid.items = d.grid.items.filter((e) => e.it !== bag && !load.some((q) => q.it === e.it));
+  carriedOff(r, d.grid, load.map((q) => q.it), bag);
+  const opened = []; clearAll(); const off = on('frisk', (e) => { if (!e.it) opened.push(e.bag.key); });
+  for (let i = 0; i < 60 && !d.b.searched; i++) frisk(r, d.b, { x: 0, y: 0 }, 9);
+  off();
+  assert.deepEqual([d.b.searched, opened], [true, ['pockets', 'rig']]);
 });

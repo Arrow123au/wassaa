@@ -4,7 +4,7 @@ import { GRIDS } from '../config.js';
 import { ammoFor } from '../data/loot.js';
 import { def, itemSize, magOf, newItem } from '../game/itemutil.js';
 import { allItems, canPlace, makeGrid, place, removeItem } from '../game/inventory.js';
-import { hide, lay, measure, settleAll } from './frisk.js';
+import { bodyOf, hide, lay, measure, settleAll } from './frisk.js';
 
 // Two reloads for the main weapon (including a lone sidearm), one for the
 // backup. Limit the floor to one common stack per caliber, and to eight
@@ -86,6 +86,12 @@ export function matchStock(a, word) {
 const wore = new WeakMap();
 /** Did the dead man wear this? null: nobody knows whose grid it is. */
 export const wasWorn = (grid, it) => wore.get(grid)?.has(it) ?? null;
+/** Another piece takes the place of one that he wore (a station's own gear comes to pieces, atoll.js). */
+export function wornInstead(grid, old, it) {
+  const b = bodyOf(grid);
+  wore.get(grid)?.add(it);
+  if (b) for (const k of Object.keys(b.worn)) if (b.worn[k] === old) b.worn[k] = it;
+}
 
 export function remains(inv) {
   const grid = makeGrid(...GRIDS.corpse, 'loot');

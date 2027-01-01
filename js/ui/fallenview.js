@@ -14,7 +14,6 @@ const GAP = 6, HEAD = 21, WIDE = 116, SIGN = 140;      // px; from WIDE on a slo
 const SHORT = { helmet: '頭', aux: '補助', armor: '胴', primary: 'メイン', secondary: 'サブ' };
 const LABEL = { helmet: SLOT_NAMES.helmet, aux: SLOT_NAMES.aux, armor: SLOT_NAMES.armor, primary: SLOT_NAMES.primary, secondary: SLOT_NAMES.secondary };
 const BAG = { pockets: 'ポケット', rig: 'リグ', backpack: 'バッグ', [LOOSE]: 'そのほか' };
-export const bagName = (bag) => BAG[bag.key];
 
 export class FallenView extends LootView {
   /** sil: slot -> id of the thing whose outline fills the empty slot. */
@@ -27,6 +26,7 @@ export class FallenView extends LootView {
   setBody(g, b) {
     this.turnTo('fallen');
     if (this.real !== g || !this.back) {
+      for (const q of this.cells) q.remove();
       for (const [, el] of this.map) el.remove();
       this.map.clear(); this.spare = []; this.cells = []; this.backSig = '';
       if (!this.back) { this.back = h('div', 'fa-back'); this.gridEl.prepend(this.back); }
@@ -38,10 +38,10 @@ export class FallenView extends LootView {
   turnTo(list) { if (this.listing !== list) { this.back = null; this.backSig = ''; this.cells = []; this.body = null; } super.turnTo(list); }
 
   /** Has the search gone on since the last picture? (a bag was opened, the hands went to another one) */
-  stale(c) { return this.listing === 'fallen' ? this.tickSeen !== c.tick : false; }
+  stale(c) { return c.kind === 'fallen' && this.tickSeen !== c.tick; }
 
   render() {
-    if (this.listing !== 'fallen' || !this.real) { super.render(); return; }
+    if (this.listing !== 'fallen' || !this.real) { const c = this.real && this.s.containerOf(this.real); if (c?.kind === 'fallen') this.tickSeen = c.tick; super.render(); return; }
     const g = this.real, b = this.body;
     this.vis = Math.min(this.s.visibleCount(g), g.items.length);
     this.tickSeen = b.tick;
@@ -126,7 +126,7 @@ export class FallenView extends LootView {
     for (const q of plan.slots) t += '<div class="fa-slot' + (q.it ? ' full' : '') + '" ' + px(q) + '>' + (q.it ? '' : '<img alt="" draggable="false" data-k="' + q.k + '"><span>' + (q.w < 96 ? SHORT : LABEL)[q.k] + '</span>') + '</div>';
     for (const e of plan.bags) {
       if (e.none) { t += '<div class="fa-h none" style="left:' + e.x + 'px;top:' + e.y + 'px;width:' + e.w + 'px"><b>' + BAG[e.none] + '</b><span>なし</span></div>'; continue; }
-      const { bag } = e, state = e.closed ? (e.now ? '開けている' : '未調査') : e.now ? '調査中' : e.n ? e.n + '点' : '空';
+      const { bag } = e, state = e.closed ? (!e.now ? '未調査' : bag.key === 'pockets' ? '調査中' : '開けている') : e.now ? '調査中' : e.left ? '途中' : e.n ? e.n + '点' : '空';
       if (bag.key === 'pockets') t += '<div class="fa-p" style="left:' + e.x + 'px;top:' + e.gy + 'px;width:' + e.side + 'px;height:' + Math.max(e.h, 30) + 'px"><b>ポケット</b><span>' + (e.closed && !e.now ? '' : state) + '</span></div>';
       else {
         const d = bag.it && def(bag.it), wide = Math.max(e.side + GAP + e.w + 2, 150), room = wide - widthOf(state, 12) - 16;
@@ -136,14 +136,14 @@ export class FallenView extends LootView {
       }
       if (e.closed) {
         const word = e.now ? '開けている…' : e.w < 190 ? '先に調べる' : 'ここを先に調べる';
-        t += '<button type="button" class="fa-lid' + (e.now ? ' cur' : '') + '" data-a="frisk" data-k="' + bag.key + '" aria-label="' + BAG[bag.key] + 'を先に調べる" style="left:' + e.gx + 'px;top:' + e.gy + 'px;width:' + (e.w + 2) + 'px;height:' + (e.h + 2) + 'px"><i class="iq-sw"></i><span>' + svg('search') + word + '</span></button>';
+        t += '<button type="button" class="fa-lid' + (e.now ? ' cur' : '') + '" data-a="frisk" data-k="' + bag.key + '" aria-label="' + BAG[bag.key] + 'を先に調べる" style="left:' + e.gx + 'px;top:' + e.gy + 'px;width:' + (e.w + 2) + 'px;height:' + (e.h + 2) + 'px"><i class="iq-sw"></i><span>' + (e.w < 120 ? '' : svg('search')) + word + '</span></button>';
       } else t += '<div class="fa-g" style="left:' + e.gx + 'px;top:' + e.gy + 'px;width:' + e.w + 'px;height:' + e.h + 'px;background-size:' + e.c + 'px ' + e.c + 'px"></div>';
     }
     if (t !== this.backSig) {
       const had = document.activeElement, k = this.back.contains(had) ? had.dataset.k : '';
       this.backSig = t; this.back.innerHTML = t;
       for (const img of this.back.querySelectorAll('img[data-k]')) setIcon(img, def(this.sil[img.dataset.k]), 0, this.s.iconCell);
-      if (k) { const q = this.back.querySelector('[data-k="' + k + '"].fa-lid') || this.back.querySelector('.fa-lid'); if (q) q.focus({ preventScroll: true }); }
+      if (k) { const q = this.back.querySelector('[data-k="' + k + '"].fa-lid'); if (q) q.focus({ preventScroll: true }); }
     }
     const lid = this.back.querySelector('.fa-lid.cur');
     this.searchEl = lid; this.sweepQ = -1;

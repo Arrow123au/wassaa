@@ -54,7 +54,7 @@ import { ModPane } from './modui.js';
 import { factLine, gradeBadge } from './itemfacts.js';
 import { Inspector } from './invins.js';
 import { dearOnes, fittingRounds, hasRoom } from './lootview.js';
-import { FallenView, bagName } from './fallenview.js';
+import { FallenView } from './fallenview.js';
 
 // ------------------------------------------------------------------ constants
 const LONG_MS = 300;          // long-press to lift an item (touch / pen)
@@ -513,7 +513,7 @@ class Session {
     if (loc.kind === 'grid' && it.g && loc.grid === it.g) return false;
     const old = inv[slot] || null, load = !old && loc.grid && loc.grid === this.lootGrid ? cargo(loc.grid, it) : null;
     this.detach(loc, it);
-    if (!old) { this.attachSlot(slot, it); if (load && load.length) this.bringAlong(it, loc.grid, load); this.putOn(it); return true; }
+    if (!old) { this.attachSlot(slot, it); if (load) this.bringAlong(it, loc.grid, load); this.putOn(it); return true; }
     inv[slot] = null;
     this.slotsTouched = true;
     // bag for bag: the new one goes on first and takes over the old one's contents (as much as fits), so a
@@ -554,7 +554,7 @@ class Session {
       place(bag.g, it, at.x, at.y, at.r);
       went.push(it);
     }
-    carriedOff(this.raid, from, went);
+    carriedOff(this.raid, from, went, bag);
     this.touched.add(from); this.touched.add(bag.g);
     if (went.length) this.msg(def(bag).name + 'を中身ごと身につけた（' + went.length + '点）', 'good', 3);
   }
@@ -593,7 +593,7 @@ class Session {
   /** A tap on the card also works with only one finger. Never reinsert an item in a box being searched. */
   turnItem(it) {
     const loc = this.locate(it);
-    if (loc?.kind !== 'grid' || this.lockedWhy(it)) return false;
+    if (loc?.kind !== 'grid' || this.lockedWhy(it) || loc.grid === this.lootGrid && bodyOf(loc.grid)) return false;
     const g = loc.grid;
     if (loc.index >= this.visibleCount(g) || g.items[loc.index]?.it !== it) return false;
     if (!rotateItem(g, it)) {
@@ -632,6 +632,7 @@ class Session {
 
   bagAccepts(bag, it) {
     if (!bag || bag === it || !gridOk(bag.g) || this.bagStowed(bag)) return false;
+    if (this.lootGrid && cargo(this.lootGrid, bag)) return false;      // his bag lies open beside it: dropped there, it lands among his things
     if (!bag.g.k) bag.g.k = def(bag).type === 'rig' ? 'rig' : 'bp';
     if (!allowedIn(bag.g, it)) return false;
     const d = def(it);
@@ -786,13 +787,15 @@ class Session {
     let list = g.items.slice(0, vis).map((e) => e.it);
     if (onlyValuable) list = dearOnes(list, this.loot?.type === 'corpse');
     if (!list.length) { this.msg(onlyValuable ? '貴重品は見当たらない' : '取れる物がない', 'info'); return; }
-    let moved = 0, left = 0, why = null;
-    for (const it of sortItems(list, 'cell')) {   // the dearest per cell first: when the bags are full, the least is left behind
+    let why = null;
+    const bag = (it) => /^(rig|backpack)$/.test(def(it).type) && !this.inv[def(it).type] ? 0 : 1;
+    for (const it of sortItems(list, 'cell').sort((a, b) => bag(a) - bag(b))) {   // what makes room first, then the dearest per cell: when the bags are full, the least is left behind
       const loc = this.locate(it);
       if (!loc || this.ownerOf(loc) !== 'loot') continue;
       const r = this.takeToPlayer(it, loc);
-      if (r === 'all') moved++; else { left++; why = this.sameWhy(why, it); }
+      if (r !== 'all') why = this.sameWhy(why, it);
     }
+    const left = list.filter((it) => this.isLoot(it)).length, moved = list.length - left;      // counted at the end: a bag may have brought along what had found no room
     if (moved) { this.moveSound(list[0]); if (moved > 1) App.sfx('pickup', { kind: 'cloth', delay: 0.12 }); } else App.sfx('ui_error');
     if (left) this.msg(moved ? moved + '点回収。入りきらない品がある' : why || '入りきらない', 'warn');
     else this.msg(moved + '点回収した', 'good');
@@ -1714,7 +1717,7 @@ class Session {
     if (!l || !g) return;
     const c = this.containerOf(l.grid), vis = this.visibleCount(l.grid), n = l.grid.items.length;
     let st, word = '', prog = -1;
-    if (c && c.kind === 'fallen' && !c.searched) { st = bagName(current(c)); word = '調査中… '; prog = progress(c); }
+    if (c && c.kind === 'fallen' && !c.searched && current(c)) { st = '調査中'; prog = progress(c); }      // (which bag: the signs beside them say so)
     else if (c && vis < n) { st = vis + ' / ' + n; word = '調査中… '; prog = n ? vis / n : 1; }
     else if (!n) st = '空';
     else st = n + '点';
@@ -2657,6 +2660,10 @@ function startDrag() {
   p.el.classList.add('drag-src');
   s.root.classList.add('dragging');
   paintGhost();
+  if (p.type === 'mouse' && p.el._tx && r.width && r.height) {      // lifted from a slot, where the picture has another size: held at the same spot of it
+    drag.offX = Math.max(6, Math.min(drag.W - 6, (p.x0 - r.left) / r.width * drag.W));
+    drag.offY = Math.max(6, Math.min(drag.H - 6, (p.y0 - r.top) / r.height * drag.H));
+  }
   s.collectTargets(it);
   const left = !!(G.profile && G.profile.settings && G.profile.settings.leftHanded);
   rotBtn.classList.toggle('right', left);
