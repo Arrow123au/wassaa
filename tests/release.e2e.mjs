@@ -88,7 +88,7 @@ async function play(width, height) {
       await img.decode();
       return img.currentSrc.split('/').pop();
     }, { items: ['g_t_tool_awl', 'g_t_hard_spring', 'g_t_chem_wax', ...morning.items], xp: XP.levels[4] });
-    assert.equal(art, width / height <= 0.8 ? 'stars-upright.webp' : 'stars.webp');
+    assert.equal(art, width / height <= 0.8 ? 'key-tall.webp' : 'key-wide.webp');
     await check('.ti-start');
     await shot('title');
     await press('.ti-start');

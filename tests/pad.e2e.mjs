@@ -551,6 +551,8 @@ const SCENES = [
   ['記録: 鴎崎の調査', 'records', T(5), '[data-act="shore"][data-v="cape"]'],
   ['?記録: 調査の中身', 'records', T(5), '[data-act="file"]'],
   ['設定', 'settings'], ['設定: ボタンの割り当て', 'settings', '.st-bind summary'], ['?設定: キーの割り当て', 'settings', '.st-keys summary'], ['設定: 回線を確かめる', 'settings', '[data-st="line"]'],
+  ['タイトル', 'deploy', { show: 'title' }], ['オープニング', 'settings', '[data-st="opening"]', { until: '.cinema .ci-t' }],
+  ['結末', 'records', { film: 'assets/title/scene-dawn.webp' }, { until: '.cinema.dawn .ci-t' }],
   ['設定: 引き継ぎコードを作る', 'settings', '[data-st="copy"]'], ['設定: 引き継ぎコードを使う', 'settings', '[data-st="paste"]'],
 ];
 async function reach(P) {
@@ -559,7 +561,7 @@ async function reach(P) {
   await ev(inBrowser());                                         // a line to other people's pages, for 仲間と出撃 (the room itself: tests/coop.e2e.mjs)
   for (const [title, tab, ...thens] of SCENES) {
     const may = title[0] === '?', name = title.slice(may ? 1 : 0);
-    await ev((t) => { const m = document.getElementById('modal'); m.classList.remove('on'); m.innerHTML = ''; window.__fog.Screens.show('hub', {}); document.querySelector('.hub-tab[data-tab="' + t + '"]').click(); }, tab);
+    await ev((t) => { const m = document.getElementById('modal'); m.classList.remove('on'); m.innerHTML = ''; if (window.__fog.G.screen !== 'hub') window.__fog.App.show('hub'); window.__fog.Screens.show('hub', {}); document.querySelector('.hub-tab[data-tab="' + t + '"]').click(); }, tab);
     await wait(90); await P.quiet();
     let miss = null;
     for (const then of thens) {
@@ -570,6 +572,8 @@ async function reach(P) {
         if (await P.press(then.pad, 330)) continue;
         miss = then; break;
       }
+      if (then.show) { await ev((s) => window.__fog.App.show(s), then.show); await wait(330); await P.quiet(); continue; }
+      if (then.film) { await ev(async (img) => { (await import('/js/ui/cinema.js')).cinema({ shots: [{ img, text: ['霧が晴れた。', '港は、まだそこにある。'], ms: 60000 }] }); }, then.film); continue; }
       if (then.sheet) { await ev(async ([f, fn]) => { (await import('./js/ui/' + f + '.js'))[fn](); }, then.sheet); await wait(330); continue; }
       const ok = await ev((q) => {
         const pane = document.querySelector('.hub-pane:not([hidden])');
