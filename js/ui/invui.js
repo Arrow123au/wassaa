@@ -46,7 +46,7 @@ import { codeOf, converting } from '../core/keys.js';
 import { ModPane } from './modui.js';
 import { factLine } from './itemfacts.js';
 import { Inspector } from './invins.js';
-import { fittingRounds, LootView } from './lootview.js';
+import { LootView, dearOnes, fittingRounds, hasRoom } from './lootview.js';
 
 // ------------------------------------------------------------------ constants
 const LONG_MS = 300;          // long-press to lift an item (touch / pen)
@@ -655,6 +655,18 @@ class Session {
     return false;
   }
 
+  /** Does it lie in the open box? */
+  isLoot(it) { const g = this.lootGrid; return !!g && g.items.some((e) => e.it === it); }
+  /** Its card, or the column at the right where there is one. */
+  details(it, el) { App.sfx('ui_click'); if (this.ins.on) this.ins.choose(it); else this.openCard(it, el && el.isConnected ? el : null); }
+  /** One tap in the box takes the thing. Gear that finds no place opens its card: there it can change places with what is worn. */
+  takeOne(it, el) {
+    const full = !hasRoom(this, it);
+    if (this.quickMove(it)) { try { App.haptic(8); } catch (e) { /* ignore */ } } else if (full && isGear(def(it)) && !this.cardEl) this.details(it, el);
+  }
+  /** Px of height a box may fill without scrolling. */
+  lootRoom() { return this.layout === 'port' ? (this.viewH || 600) * 0.5 - 84 : this.lootScroll.clientHeight || 260; }
+
   /** The bags are full and yet a stack of the same goods has room in it: what was brought along and what was found stay apart. */
   apartWhy(it) {
     const d = def(it), open = (o) => o.id === it.id && !o.issued === !it.issued && (o.n || 1) < d.stack && fieldPouch(o) !== fieldPouch(it);
@@ -715,10 +727,10 @@ class Session {
    * stacks. The pouch, loaded weapons and the original item flags stay alone. */
   takeRounds() {
     const l = this.raid?.looting;
-    if (!l || l !== this.loot || l.type !== 'corpse') return;
+    if (!l || l !== this.loot || !this.lootGrid) return;
     const dest = this.carriedGrids(false);
     let took = 0, left = 0, why = null;
-    for (const it of fittingRounds(this.inv, l.grid)) {
+    for (const it of fittingRounds(this.inv, l.grid, this.visibleCount(l.grid))) {
       const loc = this.locate(it);
       if (loc?.grid !== l.grid) continue;
       const before = it.n;
@@ -742,11 +754,8 @@ class Session {
     const g = this.lootGrid;
     if (!g) return;
     const vis = this.visibleCount(g);
-    const list = [];
-    for (let i = 0; i < g.items.length && i < vis; i++) {
-      const it = g.items[i] && g.items[i].it;
-      if (it && (!onlyValuable || (isValuable(it) && !(it.issued && this.loot?.type === 'corpse')))) list.push(it);
-    }
+    let list = g.items.slice(0, vis).map((e) => e.it);
+    if (onlyValuable) list = dearOnes(list, this.loot?.type === 'corpse');
     if (!list.length) { this.msg(onlyValuable ? '貴重品は見当たらない' : '取れる物がない', 'info'); return; }
     let moved = 0, left = 0, why = null;
     for (const it of sortItems(list, 'cell')) {   // the dearest per cell first: when the bags are full, the least is left behind
@@ -1113,7 +1122,7 @@ class Session {
       try { App.save(); } catch (e) { /* storage may throw */ }
     }
     if (!this.root) { this.touched.clear(); this.slotsTouched = false; return; }
-    const slots = this.slotsTouched, st = this.stash && this.touched.has(this.stash), loot = this.lootGrid && (slots || this.touched.has(this.lootGrid));
+    const slots = this.slotsTouched, st = this.stash && this.touched.has(this.stash), loot = !!this.lootGrid;
     this.slotsTouched = false;
     if (slots) { this.renderSlots(); this.syncCarried(); }
     for (const v of this.views) if (v.grid && v !== this.lootView && v !== this.stashView && (this.touched.has(v.grid) || slots)) v.render();
@@ -1230,24 +1239,20 @@ class Session {
     const row = h('div', 'il-row');
     this.lootName = h('h3', 'il-name', '');
     this.lootSt = h('span', 'il-st', '');   // data-w: a word before the number, dropped where the head is narrow (inv.css)
-    this.btnView = button('btn il-view ghost', 'マス', 'lootview');
-    this.btnView.hidden = true;
-    row.append(this.lootName, this.lootSt, this.btnView);
+    this.lootSum = h('span', 'il-sum');
+    row.append(this.lootName, this.lootSt, this.lootSum);
     this.lootProg = h('div', 'il-prog');
     this.lootBar = h('i', '');
     this.lootProg.appendChild(this.lootBar);
-    const btns = h('div', 'il-btns');
-    this.btnAll = button('btn il-b', '全回収', 'takeall');
-    this.btnVal = button('btn il-b', '貴重品', 'takeval');
-    this.bestEl = button('il-best', '', 'best');
-    this.bestEl.hidden = true;
+    // one slim bar that never scrolls away: rounds for the guns in hand, what is worth most, everything
+    const btns = h('div', 'il-btns'), act = (cls, word, a) => { const b = button('btn il-b ' + cls, '', a); b._n = h('span', 'num'); b.append(h('b', '', word), b._n); return b; };
+    this.btnAmmo = act('il-ammo', '弾', 'takeammo');
+    this.btnVal = act('il-dear', '貴重品', 'takeval');
+    this.btnAll = act('il-all', 'すべて取る', 'takeall');
     this.btnSort = button('btn il-b ghost', '整理', 'sortloot');
-    this.btnAmmo = button('btn il-b il-ammo', '', 'takeammo');
-    this.btnAmmo.hidden = true;
-    this.ammoN = h('span', '');
-    this.btnAmmo.append(h('b', '', '対応弾'), this.ammoN);
-    btns.append(this.btnAmmo, this.btnAll, this.btnVal, this.btnSort);
-    lh.append(row, this.lootProg, btns, this.bestEl);
+    this.btnView = button('btn il-view ghost', '', 'lootview');
+    btns.append(this.btnAmmo, this.btnVal, this.btnAll, this.btnSort, this.btnView);
+    lh.append(row, btns, this.lootProg);
     this.lootScroll = h('div', 'il-scroll');
     this.lootView = new LootView(this);
     this.lootView.head.hidden = true;
@@ -1378,7 +1383,7 @@ class Session {
     const bpW = inv && inv.backpack && gridOk(inv.backpack.g) ? inv.backpack.g.w : 0;
     const rigW = inv && inv.rig && gridOk(inv.rig.g) ? inv.rig.g.w : 0;
     const carriedCols = Math.max(6, bpW, rigW);
-    let layout, cell, maxCell = W >= 1500 && H >= 740 ? 64 : W >= 960 && H >= 520 ? 56 : 48, insW = 0;
+    let layout, cell, beside = false, mini = false, maxCell = W >= 1500 && H >= 740 ? 64 : W >= 960 && H >= 520 ? 56 : 48, insW = 0;
     // px left for the inspector (invins.js) beside `n` columns of cells; a bigger bag makes the cells smaller, but does not drive it away
     const tall = W >= 600 && H >= 700 && W < H * 1.05 && !(this.mode === 'hub' && W >= 1020 && W >= H);   // a tablet upright
     const least = Math.max(38, INS_CELL / (UI.z || 1));   // on a large window the page is drawn z times as large, and its cells with it
@@ -1391,15 +1396,22 @@ class Session {
       return insW >= INS_MIN - 24 ? c : (insW = 0);
     };
     if (this.mode === 'raid') {
-      const lg = this.lootGrid;
-      const lootCols = lg ? Math.max(4, Math.min(LOOT_COLS, lg.w)) : 5;
-      if ((cell = withIns(116, 3 + LOOT_COLS))) layout = 'land';
+      const lg = this.lootGrid || (drag && drag.s === this && drag.lostLoot);   // nothing moves while a finger still holds something
+      const lootCols = 5;
+      cell = withIns(116, 3 + LOOT_COLS);
+      if (lg && W >= 560 && W >= H * 1.05) {
+        // a box is open: what is worn lies above the bags, and the box gets three fifths of the width
+        layout = 'land'; beside = mini = true;
+        maxCell = W >= 1500 && H >= 740 ? 60 : W >= 960 && H >= 520 ? 50 : 46;
+        cell = Math.floor(((W - insW - 20) * 0.39 - 18) / carriedCols);
+      } else if (cell) layout = 'land';
       else if (W >= 560 && W >= H * 1.05) {
         layout = 'land';
         // slots column ≈ 3 cells, carried, loot; fixed px: paddings, gaps, borders
         cell = Math.floor((W - (H <= LOW ? 84 : 90)) / (3 + carriedCols + lootCols));   // the paddings of .low are smaller
       } else {
         layout = 'port';
+        mini = !!lg && !tall;
         cell = Math.floor((W - 32) / Math.max(carriedCols, lootCols));
         if (tall) { maxCell = 64; cell = Math.min(cell, Math.floor((W - 232) / 8)); }   // beside the box its name and buttons, beside the bags what is worn
       }
@@ -1427,11 +1439,16 @@ class Session {
     if (tall && layout === 'port') tile = Math.max(52, Math.min(112, Math.floor((H * (this.mode === 'hub' ? 0.48 : 0.5) - (this.mode === 'hub' ? 134 : 60)) / 4.6)));   // the same beside the bags, in the upper half
     if (insW && this.mode === 'hub') tile = Math.max(72, tile);
     root.classList.toggle('tall', tall && layout === 'port');
+    root.classList.toggle('beside', beside);
+    root.classList.toggle('mini', mini);
+    root.classList.toggle('thin', beside && cell * carriedCols < 236);
+    if (mini) tile = Math.max(36, Math.min(50, Math.floor(((beside ? cell * carriedCols : W - 20) - 25) / 6)));
     root.classList.toggle('roomy', layout !== 'port' && W >= 960 && H >= 520);
     if (this.ins.on && !insW && this.cardEl) this.closeCard();
     this.ins.set(insW);
     if (insW) root.style.setProperty('--ins', insW + 'px');
-    const changed = layout !== this.layout || cell !== this.cell || tile !== this.tile;
+    const changed = layout !== this.layout || cell !== this.cell || tile !== this.tile || beside !== !!this.beside || insW !== this.insW;
+    this.beside = beside; this.insW = insW;
     if (layout !== this.layout) {
       root.classList.remove('land', 'port', 'wide');
       root.classList.add(layout);
@@ -1457,7 +1474,7 @@ class Session {
   computeScrollers() {
     const out = [];
     if (this.mode === 'raid') {
-      if (this.layout === 'port') out.push(this.selfEl, this.lootScroll);
+      if (this.layout === 'port' || this.beside) out.push(this.selfEl, this.lootScroll);
       else out.push(this.slotCol, this.carriedCol, this.lootScroll);
     } else {
       if (this.layout === 'wide') out.push(this.slotCol, this.carriedCol, this.stashScroll);
@@ -1566,6 +1583,7 @@ class Session {
     }
     if (l !== this.loot) {
       this.pile = null;
+      this.lootView.fresh();
       this.lootScroll.scrollTop = 0;
     }
     this.loot = l;
@@ -1583,7 +1601,7 @@ class Session {
     const g = this.lootGrid, v = this.lootView;
     this.best = null;
     if (g) {
-      if (this.loot?.type === 'corpse' && !this.squareLoot) v.setList(g, Math.min(g.w, LOOT_COLS));
+      if (!this.squareLoot) v.setList(g, this.loot?.type === 'corpse');
       else if (g.w > LOOT_COLS) {
         const its = g.items.map((e) => e.it), seen = new Set(this.pile ? this.pile.items.map((e) => e.it) : []);
         if (!this.pile || its.some((it) => !seen.has(it))) this.pile = layOut(sortItems(its, 'cell'), LOOT_COLS, 4);
@@ -1611,54 +1629,36 @@ class Session {
     if (this.mode !== 'raid' || !this.lootHead) return;
     const l = this.raid ? this.raid.looting : null;
     const v0 = this.lootView, g = v0.grid;
-    if (!l || !g) { this.bestShown = undefined; return; }
-    const c = this.containerOf(g);
-    const vis = this.visibleCount(g);
-    const n = g.items.length;
+    if (!l || !g) return;
+    const c = this.containerOf(l.grid), vis = this.visibleCount(l.grid), n = l.grid.items.length;
     let st, word = '', prog = -1;
     if (c && vis < n) { st = vis + ' / ' + n; word = '調査中… '; prog = n ? vis / n : 1; }
     else if (!n) st = '空';
     else st = n + '点';
-    const corpse = l.type === 'corpse';
-    const ammo = corpse ? fittingRounds(this.inv, l.grid).reduce((n, it) => n + it.n, 0) : 0;
-    const key = [l.name, l.type, st, ammo, this.squareLoot].join('|');
-    if (key !== this.lootHeadKey) {
-      this.lootHeadKey = key;
-      this.lootName.textContent = l.name || (l.type === 'ground' ? '地面' : '');
-      this.lootSt.textContent = st;
-      this.lootSt.dataset.w = word;
-      this.lootProg.hidden = prog < 0;
-      if (prog >= 0) this.lootBar.style.transform = 'scaleX(' + prog.toFixed(3) + ')';
-      this.lootCol.classList.toggle('fallen', corpse);
-      this.btnAmmo.hidden = this.btnView.hidden = !corpse;
-      if (corpse) {
-        this.btnView.textContent = this.squareLoot ? '一覧' : 'マス';
-        this.btnView.classList.toggle('rows', !!this.squareLoot);
-        this.btnView.setAttribute('aria-label', this.squareLoot ? '一覧で見る' : 'マスで見る');
-        this.btnAmmo.disabled = !ammo;
-        this.ammoN.textContent = ammo ? ammo + '発取る' : 'なし';
-        this.btnAmmo.setAttribute('aria-label', ammo ? '装備中の銃に合う予備弾を' + ammo + '発取る' : '装備中の銃に合う予備弾はない');
-      }
-      const any = n > 0 && vis > 0;
-      this.btnAll.disabled = !any;
-      this.btnVal.disabled = !any;
-      this.btnSort.hidden = corpse || !!v0.real;
-      this.btnSort.disabled = !n || !!v0.real || (!!c && vis < n);
-    }
-    const b = this.best;
-    if (b !== this.bestShown || (b && this.bestSig !== itemSig(b))) {
-      this.bestShown = b;
-      this.bestSig = b && itemSig(b);
-      this.bestEl.hidden = !b;
-      if (b) {
-        const d = def(b), cells = (d.w || 1) * (d.h || 1), worth = h('span', 'il-bv num', fmtN(itemValue(b)));
-        worth.appendChild(h('i', '', ' CR'));
-        if (cells > 1) worth.appendChild(h('small', '', '1マス ' + fmtN(perCell(b))));
-        this.bestEl.className = 'il-best r' + rarOf(d);
-        this.bestEl.replaceChildren(h('b', 'il-bn', d.name), worth, h('span', 'il-bt', '取る'));
-        this.bestEl.setAttribute('aria-label', d.name + 'を取る');
-      }
-    }
+    const corpse = l.type === 'corpse', known = l.grid.items.slice(0, vis).map((e) => e.it);
+    const ammo = fittingRounds(this.inv, l.grid, vis).reduce((n, it) => n + it.n, 0), dear = dearOnes(known, corpse).length;
+    const sum = known.reduce((n, it) => n + (it.issued ? 0 : itemValue(it)), 0);
+    const key = [l.name, l.type, st, ammo, dear, sum, this.squareLoot].join('|');
+    if (key === this.lootHeadKey) return;
+    this.lootHeadKey = key;
+    this.lootName.textContent = l.name || (l.type === 'ground' ? '地面' : '');
+    this.lootSt.textContent = st;
+    this.lootSt.dataset.w = word;
+    this.lootSum.innerHTML = sum ? '<small>合計</small>' + fmtN(sum) + '<small>CR</small>' : '';
+    this.lootProg.hidden = prog < 0;
+    if (prog >= 0) this.lootBar.style.transform = 'scaleX(' + prog.toFixed(3) + ')';
+    this.lootCol.classList.toggle('fallen', corpse);
+    this.btnView.innerHTML = svg(this.squareLoot ? 'list' : 'grid');
+    this.btnView.setAttribute('aria-label', this.squareLoot ? '一覧で見る' : 'マスで見る');
+    this.btnAmmo.disabled = !ammo;
+    this.btnAmmo._n.textContent = ammo ? ammo + '発' : 'なし';
+    this.btnAmmo.setAttribute('aria-label', ammo ? '装備中の銃に合う予備弾を' + ammo + '発取る' : '装備中の銃に合う予備弾はない');
+    this.btnVal.disabled = !dear;
+    this.btnVal._n.textContent = dear ? dear + '点' : 'なし';
+    this.btnVal.setAttribute('aria-label', dear ? '貴重品を' + dear + '点取る' : '貴重品はない');
+    this.btnAll.disabled = !known.length;
+    this.btnSort.hidden = corpse || !this.squareLoot || !!v0.real;
+    this.btnSort.disabled = !n || (!!c && vis < n);
   }
 
   /** Weight and value of what is carried. */
@@ -1855,16 +1855,16 @@ class Session {
     if (raid.looting !== this.loot) this.setLoot(raid.looting);
     const v = this.lootView;
     if (this.loot && this.loot.type === 'container' && v.grid) {
-      const c = this.loot.obj;
+      const c = this.loot.obj, g = v.real || v.grid;
       if (c && !c.searched) {
-        if (this.visibleCount(v.grid) !== v.vis) this.renderLoot();
+        if (this.visibleCount(g) !== v.vis) this.renderLoot();
         const el = v.searchEl;
         if (el) {
           let q = Math.round(((c.searchT || 0) / (v.need || 1)) * 50);
           q = q < 0 ? 0 : q > 50 ? 50 : q;
           if (q !== v.sweepQ) { v.sweepQ = q; el._sw.style.transform = SCALE_X[q]; }
         }
-      } else if (v.searchEl || v.vis !== Infinity && v.vis < v.grid.items.length) this.renderLoot();
+      } else if (v.searchEl || v.vis !== Infinity && v.vis < g.items.length) this.renderLoot();
     }
     const ht = p.hurtT;
     if (ht < this.lastHurt) { this.flash(); this.hitBanner(p); }
@@ -1887,7 +1887,7 @@ class Session {
       const g = v.grid;
       if (v === this.lootView) {
         const dirty = v.real ? gridSig(v.real, Infinity) !== v.sourceSig : g && gridSig(g, this.visibleCount(g)) !== v.sig;
-        if (dirty || (slotsChanged && this.loot?.type === 'corpse')) { this.renderLoot(); any = true; }
+        if (dirty || any) { this.renderLoot(); any = true; }   // the bags come first: what fits in them is marked
         continue;
       }
       if (!g || v.el.hidden) continue;
@@ -1981,7 +1981,7 @@ class Session {
       InvUI.close();
       return;
     }
-    if (a === 'lootview' && this.loot?.type === 'corpse') {
+    if (a === 'lootview' && this.loot) {
       this.squareLoot = !this.squareLoot;
       this.pile = null;
       this.lootScroll.scrollTop = 0;
@@ -1992,7 +1992,6 @@ class Session {
     if (a === 'takeall') { this.takeMany(false); return; }
     if (a === 'takeval') { this.takeMany(true); return; }
     if (a === 'sortloot') { this.sortLoot(); return; }
-    if (a === 'best') { if (this.best) this.quickMove(this.best); return; }
     if (a === 'load') { this.closeCard(); this.showPane(loadPane(this)); App.sfx('ui.tab'); return; }
     if (a === 'body') { this.showBody(); return; }
     if (a === 'bench') { const g = this.guns()[0]; if (g) this.openBench(g); else { App.sfx('ui_error'); this.msg('改造できる銃が手元にない', 'warn'); } return; }
@@ -2357,7 +2356,7 @@ function onDown(s, e) {
     if (shut) s.msg(s.slotShut(shut._slot), 'info', 3.2);
     return;
   }
-  press = { s, pid: e.pointerId, type: e.pointerType || 'mouse', x0: lay(e.clientX), y0: lay(e.clientY), x: lay(e.clientX), y: lay(e.clientY), it: el._it, el, timer: 0, quick: e.shiftKey, wear: e.altKey };
+  press = { s, info: !!t.closest('.il-i'), pid: e.pointerId, type: e.pointerType || 'mouse', x0: lay(e.clientX), y0: lay(e.clientY), x: lay(e.clientX), y: lay(e.clientY), it: el._it, el, timer: 0, quick: e.shiftKey, wear: e.altKey };
   if (press.type !== 'mouse') press.timer = setTimeout(onLongPress, LONG_MS);
   else e.preventDefault();
 }
@@ -2437,6 +2436,7 @@ function onMenu(e) {
 function onTap(p) {
   const now = performance.now();
   if (p.quick || p.wear) { shortcut(p); return; }
+  if (p.s.isLoot(p.it)) { if (lastTap) { clearTimeout(lastTap.timer); lastTap = null; } if (p.info) p.s.details(p.it, p.el); else p.s.takeOne(p.it, p.el); return; }
   if (lastTap && lastTap.it === p.it && lastTap.s === p.s && now - lastTap.t < DBL_MS + 60) {
     clearTimeout(lastTap.timer);
     lastTap = null;
@@ -2543,7 +2543,7 @@ function startDrag() {
   drag = {
     s, pid: p.pid, type: p.type, it, loc, el: p.el, rot: it.r ? 1 : 0,
     x: p.x, y: p.y, left: 0, top: 0, W: 0, H: 0,
-    offX: p.x0 - r.left, offY: p.y0 - r.top, fromSlot: loc.kind === 'slot',
+    offX: p.x0 - r.left, offY: p.y0 - r.top, still: p.type !== 'mouse', x0: p.x0, y0: p.y0, fromSlot: loc.kind === 'slot',
     target: null, hlView: null, hlSlot: null, raf: 0, bagCache: new Map(), d, edge: null, topY: -1e9,
   };
   try {
@@ -2598,6 +2598,7 @@ function rotateDrag() {
 function moveDrag() {
   const d = drag;
   if (!d) return;
+  if (d.still && Math.hypot(d.x - d.x0, d.y - d.y0) > TOUCH_SLOP) d.still = false;
   let gx, gy;
   if (d.type === 'mouse') { gx = d.x - d.offX; gy = d.y - d.offY; }
   else {
@@ -2658,14 +2659,14 @@ function hitTest(d) {
   d.hlView = v;
   // cell under the ghost centre: stack merge or a bag to drop into
   const ccx = Math.floor((cx - tg.gl) / c), ccy = Math.floor((cy - tg.gt) / c);
-  const own = g.sections ? v.rowAt(cy - tg.gt) : ccx >= 0 && ccy >= 0 && ccx < g.w && ccy < g.h ? cellOwner(g, ccx, ccy) : null;
+  const own = g.sections ? v.tileAt(cx - tg.gl, cy - tg.gt) : ccx >= 0 && ccy >= 0 && ccx < g.w && ccy < g.h ? cellOwner(g, ccx, ccy) : null;
   let mixed = '';   // same goods, different origin
   if (own && own.it !== it) {
     const idx = g.items.indexOf(own);
     const hidden = idx >= v.vis;
     if (!hidden) {
       const mark = (ok = true) => {
-        if (g.sections) v.markRow(own, ok);
+        if (g.sections) v.markTile(own, ok);
         else v.showHl(own.x, own.y, ...itemSize(own.it), ok);
       };
       if (stacksWith(own.it, it) && allowedIn(v.real || g, it) && (own.it.n || 1) < dd.stack) {
@@ -2783,6 +2784,8 @@ function endDrag(commit) {
   const s = d.s;
   if (s.mode === 'raid' && s.loot !== s.raid.looting) commit = false;   // closed between the last frame and pointerup
   rotBtn.classList.remove('on');
+  const look = commit && d.still && s.isLoot(d.it);      // held, and let go where it lay: not a drag, a closer look
+  if (look) commit = false;
   let ok = false;
   if (commit && d.target) {
     if (d.target.ok) {
@@ -2799,6 +2802,7 @@ function endDrag(commit) {
   if (s.root) {
     for (const v of s.views) if (v.grid && v.map.has(d.it)) { const el = v.map.get(d.it); el._cls = null; }
     if (!ok) s.renderSlots();
+    if (look) s.details(d.it, d.el);
   }
 }
 

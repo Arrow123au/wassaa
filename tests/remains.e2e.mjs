@@ -1,5 +1,5 @@
 // node tests/remains.e2e.mjs [--port=9026] [--size=390x844] [--shots]
-// A corpse, two carried guns and spare rounds. Touch, mouse and narrow screens.
+// A corpse, two carried guns and spare rounds: cards, tiles, what one press, the small i and the bar above do. Touch, mouse and narrow screens.
 // Controller navigation also runs as part of pad.e2e.mjs (play).
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -69,37 +69,43 @@ async function visit(browser, size) {
         r.openLoot({ type, grid, obj: { x: p.x, y: p.y, grid }, name: type === 'corpse' ? '見張りの遺体' : '地面' });
       };
       const list = items => items.map(({ it }) => [it.id, it.n, !!it.issued]);
-      window.lootTest = { inv, g, show, makeGrid, autoPlace, newItem, list, r };
+      const { def } = await import('/js/game/itemutil.js');
+      window.lootTest = { inv, g, show, makeGrid, autoPlace, newItem, list, r, def };
       show(g);
     });
     await page.waitForSelector('.il-list .ii.fits');
     await page.evaluate(() => document.fonts.ready);
-    const checkRows = async () => page.evaluate(() => {
+    const checkTiles = async () => page.evaluate(() => {
       const q = s => [...document.querySelectorAll('.inv-loot ' + s)].filter(el => el.getClientRects().length);
-      const rect = e => e.getBoundingClientRect();
-      const rows = q('.ii').sort((a, b) => rect(a).top - rect(b).top);
-      const labels = q('.il-section').map(e => e.firstChild.textContent);
-      const pane = rect(document.querySelector('.il-scroll'));
-      const fits = q('button').every(b => rect(b).left >= -1 && rect(b).right <= innerWidth + 1 && rect(b).top >= 0 &&
-        rect(b).bottom <= innerHeight + 1 && rect(b).height >= 32 && b.scrollWidth <= b.clientWidth + 1);
-      return { labels, fits, quantity: q('.il-ammo span')[0].textContent,
-        match: rows.filter(e => e.classList.contains('fits')).map(e => e._it.id),
-        rows: rows.every((row, i) => rect(row).left >= pane.left - 1 && rect(row).right <= pane.right + 1 &&
-          rect(row).height >= 44 && (!i || rect(rows[i - 1]).bottom <= rect(row).top + 1)),
-        meta: q('.il-qty').every(el => el.scrollWidth <= el.clientWidth + 1 && rect(el).right <= pane.right + 1) };
+      const rect = e => e.getBoundingClientRect(), tiles = q('.ii'), pane = rect(document.querySelector('.il-scroll'));
+      const over = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
+      const cut = (e, box) => rect(e).right > rect(box).right + 1 || rect(e).bottom > rect(box).bottom + 1;
+      const type = e => window.lootTest.def(e._it).type;
+      return { labels: q('.il-section').map(e => e.firstChild.textContent), cards: q('.il-c').map(type), rest: q('.il-t').map(type),
+        bar: q('button').every(b => rect(b).left >= -1 && rect(b).right <= innerWidth + 1 && rect(b).top >= 0 &&
+          rect(b).bottom <= innerHeight + 1 && rect(b).height >= 32 && b.scrollWidth <= b.clientWidth + 1),
+        quantity: q('.il-ammo span')[0].textContent,
+        match: tiles.filter(e => e.classList.contains('fits')).map(e => e._it.id),
+        inside: tiles.every(e => rect(e).left >= pane.left - 1 && rect(e).right <= pane.right + 1 && rect(e).height >= 44 && rect(e).width >= 130),
+        apart: tiles.every((a, i) => tiles.every((b, k) => k <= i || !over(rect(a), rect(b)))),
+        read: q('.ii .il-n, .ii .il-l > *').filter(e => cut(e, e.closest('.ii')) || parseFloat(getComputedStyle(e).fontSize) < 11).map(e => e.textContent),
+        whole: tiles.filter(e => !e.querySelector('.il-v')?.textContent).map(e => e._it.id),
+        used: Math.max(...tiles.map(e => rect(e).right)) - Math.min(...tiles.map(e => rect(e).left)) >= (pane.right - pane.left) * 0.94 };
     });
-    const state = await checkRows();
+    const state = await checkTiles();
     assert.deepEqual(state.match, ['a556_tr', 'a556_fmj', 'a9_fmj'], size);
-    assert.equal(state.quantity, '76発取る');
-    assert.equal(state.labels[0], '装備中の銃に合う弾');
-    assert.ok(state.labels.includes('ほかの弾薬') && state.fits && state.rows && state.meta, size + JSON.stringify(state));
+    assert.equal(state.quantity, '76発');
+    assert.deepEqual(state.labels, ['身につけていた物', '持っていた物']);
+    assert.ok(state.cards.length >= 3 && ['weapon', 'weapon', 'rig'].every((t, i) => state.cards[i] === t) && !state.cards.includes('ammo'), size + ' ' + state.cards);
+    assert.ok(state.bar && state.inside && state.apart && state.used, size + JSON.stringify(state));
+    assert.deepEqual([state.read, state.whole], [[], []], size + ' cut, too small or without its worth');
     await shot('list');
     await press('lootview');
     await page.waitForSelector('.inv-loot .ig:not(.il-list) .ii');
-    assert.equal(await page.locator('.inv-loot .il-meta:visible').count(), 0);
+    assert.equal(await page.locator('.inv-loot .il-tx:visible').count(), 0);
     await shot('grid');
     await press('lootview');
-    assert.deepEqual((await checkRows()).match, state.match);
+    assert.deepEqual((await checkTiles()).match, state.match);
     await press('takeammo');
     await page.waitForSelector('.il-ammo:disabled');
     await shot('taken');
@@ -119,12 +125,12 @@ async function visit(browser, size) {
       inv.primary = newItem('br_vulture');
       r.onInventoryChanged();
     });
-    await page.waitForFunction(() => document.querySelector('.il-ammo span')?.textContent === '11発取る');
+    await page.waitForFunction(() => document.querySelector('.il-ammo span')?.textContent === '11発');
     await page.evaluate(() => {
       const { g, newItem } = window.lootTest;
       g.items.find(e => e.it.id === 'a762_fmj').it = newItem('a9_fmj', { n: 8 });
     });
-    await page.waitForFunction(() => document.querySelector('.il-ammo span')?.textContent === '8発取る');
+    await page.waitForFunction(() => document.querySelector('.il-ammo span')?.textContent === '8発');
     await page.evaluate(() => {
       const { inv, show, makeGrid, autoPlace, newItem } = window.lootTest;
       inv.rig = inv.backpack = null;
@@ -136,9 +142,9 @@ async function visit(browser, size) {
       autoPlace(grid, newItem('a9_fmj', { n: 4, issued: true }));
       show(grid);
     });
-    await page.waitForFunction(() => document.querySelector('.il-ammo span')?.textContent === '9発取る');
+    await page.waitForFunction(() => document.querySelector('.il-ammo span')?.textContent === '9発');
     await press('takeammo');
-    await page.waitForFunction(() => document.querySelector('.il-ammo span')?.textContent === '7発取る');
+    await page.waitForFunction(() => document.querySelector('.il-ammo span')?.textContent === '7発');
     const partial = () => page.evaluate(() => {
       const { inv, r, list } = window.lootTest;
       return [inv.pockets.items[0].it.n, inv.pouch.items.length, list(r.looting.grid.items)];
@@ -157,7 +163,7 @@ async function visit(browser, size) {
         autoPlace(grid, newItem('bp_day'));
         show(grid);
       });
-      await page.waitForFunction(() => document.querySelector('.il-ammo span')?.textContent === '10発取る');
+      await page.waitForFunction(() => document.querySelector('.il-ammo span')?.textContent === '10発');
       const from = page.locator('.il-list .ii.fits:visible'), to = page.locator('.igw-pockets .ig:visible');
       const drag = async (a, b, x) => {
         await a.scrollIntoViewIfNeeded();
@@ -176,13 +182,38 @@ async function visit(browser, size) {
         return !inv.pockets.items.length && r.looting.grid.items[0].it.g?.items[0]?.it.n === 10;
       }));
     }
+    // One press takes; the small i, or a long press, shows the card; where nothing is free the tile says so.
     await page.evaluate(() => {
-      const { show, makeGrid, autoPlace, newItem } = window.lootTest, ground = makeGrid(6, 4, 'ground');
-      autoPlace(ground, newItem('a9_fmj', { n: 4 }));
+      const { inv, show, makeGrid, autoPlace, newItem } = window.lootTest, ground = makeGrid(6, 4, 'ground');
+      inv.pockets.items.length = 0; inv.pouch.items.length = 0;
+      for (const it of [newItem('a9_fmj', { n: 4 }), newItem('v_watch'), newItem('bandage')]) autoPlace(ground, it);
       show(ground, 'ground');
     });
-    await page.waitForSelector('.inv-loot:not(.fallen) .ii:visible');
-    assert.equal(await page.locator('.il-ammo:visible,.il-view:visible,.il-list:visible').count(), 0);
+    await page.waitForFunction(() => document.querySelectorAll('.inv-loot .il-list .ii:not([hidden])').length === 3);
+    const tile = id => page.evaluateHandle(id => [...document.querySelectorAll('.il-list .ii:not([hidden])')].find(e => e._it.id === id), id);
+    const tap = async (id, part = '.il-tx') => {
+      const at = await (await tile(id)).evaluate((e, part) => { const r = e.querySelector(part).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, part);
+      if (touch) await page.touchscreen.tap(...at); else await page.mouse.click(...at);
+    };
+    const held = () => page.evaluate(() => [window.lootTest.inv.pockets.items.map(e => e.it.id), window.lootTest.r.looting.grid.items.map(e => e.it.id).sort()]);
+    await tap('v_watch', '.il-i');
+    await page.waitForFunction(() => document.querySelector('.icard')?.textContent.includes('古い腕時計'));
+    assert.deepEqual((await held())[1], ['a9_fmj', 'bandage', 'v_watch'], 'the sign only shows it');
+    await shot('card');
+    if (!await page.evaluate(() => !!document.querySelector('.has-ins'))) { await page.keyboard.press('Escape'); await page.waitForSelector('.icard', { state: 'detached' }); }
+    await tap('v_watch');
+    await page.waitForFunction(() => window.lootTest.inv.pockets.items.length === 1);
+    assert.deepEqual(await held(), [['v_watch'], ['a9_fmj', 'bandage']]);
+    // its place stays empty for a moment: nothing else slides under the finger
+    assert.equal(await page.locator('.il-gap:visible').count(), 1);
+    await page.waitForFunction(() => !document.querySelector('.il-gap:not([hidden])'));
+    await page.evaluate(() => {
+      const { inv, autoPlace, newItem, r } = window.lootTest;
+      for (const g of [inv.pockets, inv.pouch]) while (autoPlace(g, newItem('j_bolts')));
+      r.onInventoryChanged();
+    });
+    await page.waitForSelector('.il-list .ii.full');
+    await shot('full');
     assert.deepEqual(errors, []);
     console.log('PASS ' + size + ' ' + (touch ? 'touch' : 'mouse, drag and bag') + ', list/grid, compatibility, partial, pouch and ground');
   } catch (e) {
