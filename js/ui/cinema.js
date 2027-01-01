@@ -6,17 +6,21 @@
 //             pos, to,                  what the camera looks at, '30% 60%' or [0.3, 0.6, zoom], and where it goes; tall: { img, pos, to } for a phone held upright
 //             logo,                     the name of the game under the words
 //             roll,                     the words run up the screen like credits; more than six lines do so by themselves
-//             sound }]                  a name of js/core/audio.js
+//             lamp,                     [0.59, 0.19]: here in the picture a light is lit, and its beam goes round; [0.59, 0.19, 'out']: it burns, and goes out
+//             sound }]                  a name of js/core/audio.js, or several: [[name, ms after the picture, volume], …]
 //   kind: 'dawn' (light instead of night, slower; what scene-dawn is in takes it by itself) or ''.
 // A tap, a key or a button of the pad goes on; 「とばす」 ends it. onEnd is called once, however it ends, and what it shows comes out from behind the last picture.
+// Nobody waits for a slow line: the words come without the picture, over a bank of fog, and the picture when it is there.
 import { App } from '../core/app.js';
 import { G } from '../core/state.js';
 import { Pad } from '../core/pad.js';
 import { ph, modalOpen } from './dialog.js';
-import { nameHTML } from './titleui.js';
+import { nameHTML, ray } from './titleui.js';
 
 const TWICE = 420;           // ms in which the second half of a double tap does nothing
 const FADE = 1100;           // from one picture to the next
+const LATE = 600;            // ms after which the words do not wait for their picture any longer
+const LEFT = 3500;           // … and so long it stays at least, once it has come
 const quiet = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
@@ -29,7 +33,7 @@ const pictures = new Map();
 export function picture(src) {
   if (!pictures.has(src)) {
     const img = new Image(); img.decoding = 'async'; img.src = src;
-    pictures.set(src, Promise.race([img.decode().then(() => img, () => null), new Promise((r) => setTimeout(r, 9000, null))]).then((i) => { if (!i) pictures.delete(src); return i; }));
+    pictures.set(src, Promise.race([img.decode().then(() => img, () => null), new Promise((r) => setTimeout(r, 30000, null))]).then((i) => { if (!i) pictures.delete(src); return i; }));
   }
   return pictures.get(src);
 }
@@ -45,7 +49,7 @@ export function cinema({ shots, onEnd, kind, label = '物語' }) {
   if (open) open.close();
   const dawn = (kind ?? (shots.some((s) => /scene-dawn/.test(s.img)) ? 'dawn' : '')) === 'dawn', slow = dawn ? 1.3 : 1, calm = quiet();
   const el = document.createElement('div');
-  let i = -1, over = false, went = 0, since = performance.now(), last = since, coming = false, frame = null;
+  let i = -1, over = false, went = 0, since = performance.now(), last = since, coming = false, frame = null, cues = [];
   el.className = 'cinema' + (dawn ? ' dawn' : '') + (calm ? ' calm' : '');
   el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', label); el.tabIndex = -1;
   el.innerHTML = '<div class="ci-pic" aria-hidden="true"></div><div class="ci-dim" aria-hidden="true"></div><i class="ci-bar top" aria-hidden="true"></i><i class="ci-bar low" aria-hidden="true"></i>' +
@@ -63,13 +67,13 @@ export function cinema({ shots, onEnd, kind, label = '物語' }) {
 
   /** The camera goes over the picture from one place to another, and no edge of it ever shows. */
   function pan(f, k = 0) {
-    const { img, s, ms } = f, W = stage.offsetWidth, H = stage.offsetHeight, iw = img.naturalWidth, ih = img.naturalHeight;
+    const { cam, img, s, ms } = f, W = stage.offsetWidth, H = stage.offsetHeight, iw = img.naturalWidth, ih = img.naturalHeight;
     if (!W || !iw) return;
     const o = own(s), from = spot(o.pos, 1.03), to = spot(o.to ?? o.pos, 1.13);
     const pose = ([x, y, z]) => { const c = Math.max(W / iw, H / ih) * z, w = iw * c, h = ih * c; return 'translate3d(' + clamp(W / 2 - x * w, W - w, 0).toFixed(1) + 'px,' + clamp(H / 2 - y * h, H - h, 0).toFixed(1) + 'px,0) scale(' + c.toFixed(5) + ')'; };
     if (f.run) { k = f.run.currentTime || 0; f.run.cancel(); f.run = null; }
-    img.style.transform = pose(calm ? to : from);
-    if (!calm && img.animate) { f.run = img.animate([{ transform: pose(from) }, { transform: pose(to) }], { duration: ms + FADE + 600, easing: 'cubic-bezier(.3,.2,.5,.95)', fill: 'both' }); f.run.currentTime = k; }
+    cam.style.transform = pose(calm ? to : from);
+    if (!calm && cam.animate) { f.run = cam.animate([{ transform: pose(from) }, { transform: pose(to) }], { duration: ms + FADE + 600, easing: 'cubic-bezier(.3,.2,.5,.95)', fill: 'both' }); f.run.currentTime = k; }
   }
   const turned = () => { if (frame) pan(frame); };
 
@@ -79,6 +83,26 @@ export function cinema({ shots, onEnd, kind, label = '物語' }) {
     words.innerHTML = '<div class="ci-t' + (roll ? ' roll' : '') + '" style="--ms:' + shotMs(s, slow) + 'ms">' + list + (s.logo ? '<div class="ci-logo">' + nameHTML('b', 0.5 + (s.text || []).length * 1.05) + '</div>' : '') + '</div>';
   }
 
+  /** A picture comes up over the one before. */
+  function put(src, s, ms) {
+    const box = document.createElement('div'), cam = document.createElement('div'), img = src.isConnected ? src.cloneNode() : src, old = frame, o = own(s);
+    box.className = 'ci-f'; cam.className = 'ci-cam'; img.alt = ''; img.draggable = false; cam.style.width = src.naturalWidth + 'px'; cam.style.height = src.naturalHeight + 'px';
+    cam.append(img); box.append(cam); stage.append(box);
+    if (o.lamp) cam.append(light(o.lamp));
+    frame = { box, cam, img, s, ms, run: null };
+    pan(frame);
+    void box.offsetWidth; box.classList.add('on');
+    if (old) setTimeout(() => { old.run?.cancel(); old.box.remove(); }, calm ? 0 : dawn ? FADE * 1.7 : FADE + 80);
+  }
+  /** What the lamp of a lighthouse throws: two beams, opposite each other, and a glow about it. Only css moves them. */
+  function light([x, y, out]) {
+    const e = document.createElement('div'), a = ray();
+    e.className = 'ci-lamp' + (out ? ' out' : ''); e.style.left = x * 100 + '%'; e.style.top = y * 100 + '%';
+    const b = a.cloneNode(); b.getContext('2d').drawImage(a, 0, 0);
+    e.append(document.createElement('i'), a, b, document.createElement('b'));
+    return e;
+  }
+
   async function next() {
     if (over || coming) return;
     const s = shots[++i];
@@ -86,28 +110,23 @@ export function cinema({ shots, onEnd, kind, label = '物語' }) {
     coming = true;
     words.firstElementChild?.classList.add('gone');
     steps.forEach((d, n) => d.classList.toggle('on', n <= i));
-    const was = i, src = await picture(own(s).img), ms = shotMs(s, slow);
-    if (over || i !== was) return;
+    const was = i, here = () => !over && i === was, ms = shotMs(s, slow), come = picture(own(s).img);
+    const src = await Promise.race([come, new Promise((r) => setTimeout(r, LATE))]);      // undefined: it is still on its way
+    if (!here()) return;
     coming = false; went = 0; since = last = performance.now();
-    if (src) {
-      const box = document.createElement('div'), img = src.isConnected ? src.cloneNode() : src, old = frame;
-      box.className = 'ci-f'; img.alt = ''; img.draggable = false; img.style.width = src.naturalWidth + 'px'; img.style.height = src.naturalHeight + 'px';
-      box.append(img); stage.append(box);
-      frame = { box, img, s, ms, run: null };
-      pan(frame);
-      void box.offsetWidth; box.classList.add('on');
-      if (old) setTimeout(() => { old.run?.cancel(); old.box.remove(); }, calm ? 0 : FADE + 80);
-    }
+    if (src) put(src, s, ms);
+    else come.then((p) => { if (p && here()) { put(p, s, ms); went = Math.min(went, Math.max(0, ms - LEFT)); } });
+    come.then(() => { if (here() && shots[i + 1]) picture(own(shots[i + 1]).img); });      // the one after this is on its way, no other
     say(s);
     el.classList.toggle('end', i === shots.length - 1);
-    if (s.sound) App.sfx(s.sound, s.vol ? { vol: s.vol } : undefined);
-    if (shots[i + 1]) picture(own(shots[i + 1]).img);                // the one after this is on its way, no other
+    cues.forEach(clearTimeout);
+    cues = (Array.isArray(s.sound) ? s.sound : s.sound ? [[s.sound, 0, s.vol]] : []).map(([name, at = 0, vol]) => setTimeout(() => App.sfx(name, vol ? { vol } : undefined), at));
   }
 
   function close() {
     if (over) return;
     over = true; open = null;
-    clearInterval(clock);
+    clearInterval(clock); cues.forEach(clearTimeout);
     removeEventListener('resize', turned); removeEventListener('keydown', tabs, true);
     for (const s of screens) s.inert = false;
     el.classList.add('out');
@@ -164,11 +183,11 @@ export const cinemaPlace = {
 // ------------------------------------------------------------------ the opening
 const ART = 'assets/title/';
 export const OPENING = [
-  { img: ART + 'scene-fog.webp', pos: [0.6, 0.32, 1.02], to: [0.58, 0.3, 1.2], tall: { pos: [0.3, 0.4, 1.02], to: [0.6, 0.36, 1.1] }, sound: 'amb_foghorn',
+  { img: ART + 'scene-fog.webp', pos: [0.6, 0.32, 1.02], to: [0.58, 0.3, 1.2], tall: { pos: [0.72, 0.36, 1.04], to: [0.6, 0.36, 1.12] }, lamp: [0.5895, 0.187, 'out'], sound: 'amb_foghorn',
     text: ['あの夜、|灯台の灯が消えた。', '白い潮が、|ひと晩で港をのみこんだ。'] },
   { img: ART + 'scene-guards.webp', pos: [0.5, 0.5, 1.16], to: [0.5, 0.44, 1.02], tall: { pos: [0.36, 0.5, 1.08], to: [0.62, 0.46, 1.02] }, sound: 'amb_clank',
     text: ['人の去った霧浜を、|いまも銃を持つ者が|歩いている。', '明かりを見せれば、|先に撃たれる。'] },
-  { img: ART + 'scene-fog.webp', pos: [0.44, 0.72, 1.5], to: [0.5, 0.64, 1.32], tall: { pos: [0.4, 0.9, 1.5], to: [0.52, 0.8, 1.3] }, sound: 'amb_bell',
+  { img: ART + 'scene-fog.webp', pos: [0.36, 0.86, 1.56], to: [0.42, 0.74, 1.3], tall: { pos: [0.4, 0.86, 1.5], to: [0.5, 0.7, 1.24] }, sound: 'amb_bell',
     text: ['それでも、|霧の中へ漕ぎだす者がいる。', '帰る者も、|帰らない者もいる。'] },
   { img: ART + 'scene-pack.webp', pos: [0.3, 0.56, 1.14], to: [0.56, 0.5, 1.04], tall: { pos: [0.18, 0.5, 1.06], to: [0.5, 0.46, 1.02] },
     text: ['薬。食べもの。|だれかの思い出。', '持って帰れた分だけが、|あしたになる。'] },

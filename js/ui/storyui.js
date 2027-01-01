@@ -6,9 +6,14 @@ import { pouchSize } from '../game/hideout.js';
 import { TASK_BY_ID } from '../data/tasks.js';
 import { cinema } from './cinema.js';
 import { modal, ph, tx } from './dialog.js';
-import { esc } from '../core/util.js';
+import { esc, fmt } from '../core/util.js';
+import { Audio } from '../core/audio.js';
+import { HUB_TUNES } from '../core/music.js';
+import { TRADERS, TRADER_IDS } from '../data/traders.js';
+import { cleanName } from '../net/codec.js';
 import { foldHTML, svg } from './kitui.js';
 
+const NAME = '霧が晴れる日';
 const NO = ['', '一', '二', '三', '四', '五', '六'];
 export const chapterName = (c) => (NO[c.id] ? '第' + NO[c.id] + '章　' : '') + c.name;
 
@@ -26,7 +31,7 @@ export function lensSVG(got, lit = false, was = null) {
 export function storyHead(p) {
   const got = lensPieces(p), n = got.filter(Boolean).length, done = storyDone(p), list = chapters(p).filter((c) => c.id <= 6), have = list.reduce((s, c) => s + c.have, 0);
   const now = list.find((c) => c.have < c.of) || list.at(-1);
-  return '<section class="panel st-head">' + lensSVG(got, done) + '<div class="st-head-t"><h3>霧が晴れる日</h3>' +
+  return '<section class="panel st-head">' + lensSVG(got, done) + '<div class="st-head-t"><h3>' + NAME + '</h3>' +
     '<p>' + ph(done ? '鴎崎の灯は、今夜も燃えている。' : n ? 'レンズの硝子 ' + n + '/5。|' + chapterName(now) : '消えた灯台の灯を、|もう一度ともす') + '</p></div>' +
     '<span class="st-n"><b class="num">' + have + '</b><small class="num">/' + STORY_TASKS.length + '</small></span></section>';
 }
@@ -80,12 +85,28 @@ export function tellStep(p, t, before, chapter) {
     (chapter ? '<div class="st-next"><small>次の章</small><b>' + ph(chapterName(chapter)) + '</b><p>' + tx(chapter.lead) + '</p></div>' : '') + '</div>');
 }
 
+/** Those who were there, and what he has done himself: they run up the picture before the last one. */
+function names(p) {
+  const s = p.stats || {}, h = (s.time || 0) / 3600, mine = cleanName(p.flags?.callsign);
+  return { ...ENDING.at(-1), sound: null, logo: false, roll: true, ms: 19000, pos: [0.5, 0.5, 1.02], to: [0.5, 0.44, 1.16], tall: { pos: [0.4, 0.5, 1.02], to: [0.46, 0.46, 1.14] }, text: [NAME, '',
+    ...TRADER_IDS.map((id) => TRADERS[id]).map((t) => [t.title, t.name]), '',
+    ['出撃', fmt(s.raids || 0) + '回'], ['生還', fmt(s.survived || 0) + '回'], ...(h >= 1 ? [['霧の中にいた時間', fmt(Math.floor(h)) + '時間']] : []), ['稼いだ額', fmt(s.totalEarned || 0) + ' CR'], '',
+    [STORY_TITLE, mine || 'あなた']] };
+}
+/** The pictures of the ending, from the request that lit the lamp or again from 設定. The music goes over to the song of the light of the cape for it. */
+export function showEnding(p, onEnd) {
+  Audio.setTune('capehorn');
+  return cinema({ shots: [...ENDING.slice(0, -1), names(p), ENDING.at(-1)], label: '結末', onEnd });
+}
+/** The music he has chosen himself. */
+export const endTune = (p) => Audio.setTune(p?.settings?.tune || HUB_TUNES[0]);
+
 /** The ending, once the last request has been paid; afterwards what it has left behind. */
 export function playEnding(p, after) {
-  cinema({ shots: ENDING, onEnd: () => {
-    modal('<div class="st-tell end">' + lensSVG([1, 1, 1, 1, 1], true) + '<h3>' + ph('霧が晴れる日') + '</h3><p class="st-words">' + ph('称号「' + STORY_TITLE + '」を得た。|記録の戦績に残る') + '</p>' +
+  showEnding(p, () => {
+    modal('<div class="st-tell end">' + lensSVG([1, 1, 1, 1, 1], true) + '<h3>' + ph(NAME) + '</h3><p class="st-words">' + ph('称号「' + STORY_TITLE + '」を得た。|記録の戦績に残る') + '</p>' +
       '<p class="st-words">' + ph('セーフポーチは ' + pouchSize(p).join('×') + '。|暁の羅針は倉庫にある') + '</p>' +
-      '<p class="st-glass">' + ph('霧の奥には、|まだ暁のかけらが散っている。|十個ずつ集めれば、|カンナとヨイチが|形にしてくれる') + '</p></div>', [{ label: '拠点へ戻る', value: true, primary: true }]).then(() => after?.());
-  } });
+      '<p class="st-glass">' + ph('霧の奥には、|まだ暁のかけらが散っている。|十個ずつ集めれば、|カンナとヨイチが|形にしてくれる') + '</p></div>', [{ label: '拠点へ戻る', value: true, primary: true }]).then(() => { endTune(p); after?.(); });
+  });
 }
 export const isFinal = (id) => TASK_BY_ID[id]?.ch === 6 && id === 'dw_dawn';

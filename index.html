@@ -21,6 +21,10 @@
 <link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png">
 <link rel="apple-touch-icon" sizes="192x192" href="assets/icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
+<!-- first of all, before hundreds of files are in the queue: the picture that is looked at while they come, and the script that shows it (nothing of the page is seen before it has run) -->
+<link rel="preload" as="image" type="image/webp" href="assets/title/key-tall.webp" media="(max-aspect-ratio: 4/5)" fetchpriority="high">
+<link rel="preload" as="image" type="image/webp" href="assets/title/key-wide.webp" media="(min-aspect-ratio: 801/1000)" fetchpriority="high">
+<script src="js/boot-guard.js"></script>
 <link rel="stylesheet" href="css/game.css">
 <link rel="stylesheet" href="css/input.css">
 <link rel="stylesheet" href="css/pad.css">
@@ -353,7 +357,6 @@
 <link rel="modulepreload" href="js/ui/kana.js">
 <link rel="modulepreload" href="js/ui/bay.js">
 <!-- /modules -->
-<script src="js/boot-guard.js"></script>
 <script type="module" src="js/main.js"></script>
 </head>
 <body data-screen="boot">
