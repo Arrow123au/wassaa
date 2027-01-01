@@ -117,7 +117,7 @@ async function open(w, h, part) {
     },
     async press(sel, after = 120) { const ok = await P.to(sel); if (ok) await P.hit('cross', after); return ok; },
   };
-  await page.goto(base);
+  await page.goto(base, { timeout: 30000 });                    // three pages load at once
   await P.until(() => window.__fog && window.__fog.G.screen === 'title', null, 20000);
   await P.quiet();
   return P;
@@ -584,7 +584,8 @@ async function reach(P) {
       if (then.until) { if (await P.until((q) => !!document.querySelector(q), then.until)) continue; miss = then; break; }
       if (then.pad) {
         // Open the ledger with the controller too. A DOM click would make it an unsolicited dialog.
-        await P.frames(3);
+        // On a busy machine the card needs longer than some frames: wait until the ring could go there, then it has to get there itself.
+        await P.frames(3); await P.until((q) => { const all = window.__fog.PadNav.things(); return [...document.querySelectorAll(q)].some((e) => all.includes(e)); }, then.pad);
         if (await P.press(then.pad, 330)) continue;
         miss = then; break;
       }
