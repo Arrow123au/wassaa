@@ -354,7 +354,7 @@ export class LootView extends GridView {
   choose(tags, px, worth) {
     const out = [];
     const fits = (w, t) => w + (t[0] === 'full' ? 0 : worth) <= px && (px -= w, out.push(t));
-    for (const t of tags) if (!fits(widthOf(t[1], this.wide ? 12 : 11.5) + 12, t) && t[0] === 'fit') fits(20, ['fit', '', t[2]]);   // the word goes, the sign stays
+    for (const t of tags) if (!fits(widthOf(t[1], 12) + 12, t) && t[0] === 'fit') fits(20, ['fit', '', t[2]]);   // the word goes, the sign stays
     return [out, px];
   }
 

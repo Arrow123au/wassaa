@@ -1579,7 +1579,7 @@ img:not([src]) { visibility: hidden; }   /* a picture still being drawn: browser
 .il-q { font: 700 15px/1 var(--f-num), var(--f-jp); color: var(--bone); }
 .il-v { margin-left: auto; font: 600 14px/1 var(--f-num), var(--f-jp); color: #f0e2b4; font-variant-numeric: tabular-nums; }
 .il-v.free { color: var(--mist); font: 500 12px/1 var(--f-jp); }
-.il-g { flex: none; padding: 0 4px; border-radius: 3px; font: 700 11.5px/15px var(--f-jp); }
+.il-g { flex: none; padding: 0 4px; border-radius: 3px; font: 700 12px/15px var(--f-jp); }
 .il-g.fit { background: #9fdcae; color: #10231a; }
 .il-g:has(svg) { display: inline-flex; align-items: center; font-size: 12px; }
 .il-g svg { width: 11px; height: 11px; margin: 0 -1px 0 2px; stroke-width: 3.4; }

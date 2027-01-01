@@ -1442,7 +1442,7 @@ class Session {
     root.classList.toggle('beside', beside);
     root.classList.toggle('mini', mini);
     root.classList.toggle('thin', beside && cell * carriedCols < 236);
-    if (mini) tile = Math.max(36, Math.min(50, Math.floor(((beside ? cell * carriedCols : W - 20) - 25) / 6)));
+    if (mini) tile = Math.max(H < 500 ? 36 : 44, Math.min(50, Math.floor(((beside ? cell * carriedCols : W - 20) - 25) / 6)));
     root.classList.toggle('roomy', layout !== 'port' && W >= 960 && H >= 520);
     if (this.ins.on && !insW && this.cardEl) this.closeCard();
     this.ins.set(insW);
