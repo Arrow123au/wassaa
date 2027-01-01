@@ -25,7 +25,7 @@ export const PERKS = {
   fast:   { kind: 'fast', v: 1, name: '早い船', text: '保険で戻る荷が、次の出撃を待たずに届く' },
   board:  { kind: 'board', v: 1, name: '掲示板の顔', text: '張り紙が4枚まで貼り出される' },
   fee:    { kind: 'fee', v: 20, name: '職人の手間賃', text: '作業台の費用と修理代が20%安くなる' },
-  rumor:  { kind: 'rumor', v: 4, name: '噂の集まる耳', text: '幻の品の噂が、二倍ほど届きやすくなる' },   // each rumour is a 幻 for certain: RUMOR in js/game/dex.js
+  rumor:  { kind: 'rumor', v: 30, name: '噂の集まる耳', text: '幻の品の噂が、3割ほど届きやすくなる' },   // a share, not points: rumorChance in js/game/dex.js (each rumour is a 幻 for certain)
   keep:   { kind: 'keep', v: 2, name: '二重底', text: '霧浜の外でも、拾った2マスまでの品を1点だけセーフポーチに入れられる' },
   pouch2: { kind: 'pouch', v: 1, name: '灯の縫い取り', text: 'セーフポーチがもう一回り大きくなる' },
 };

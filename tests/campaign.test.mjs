@@ -310,11 +310,11 @@ test('perks: what each of them changes', () => {
   }
 });
 
-test('perks: 噂の集まる耳 brings about twice as many rumours, not a 幻 for certain every few raids', () => {
-  const heard = (p) => { let n = 0; const rng = makeRng(5); for (let i = 0; i < 6000; i++) { p.flags.demand = i; const was = p.rumor, now = rollRumor(p, rng); if (now && now !== was) n++; } return n; };
+test('perks: 噂の集まる耳 brings about a third more rumours, not a 幻 for certain every few raids', () => {
+  const heard = (p) => { let n = 0; const rng = makeRng(5); for (let i = 0; i < 40000; i++) { p.flags.demand = i; const was = p.rumor, now = rollRumor(p, rng); if (now && now !== was) n++; } return n; };
   const without = heard(level(newProfile(), 14)), having = heard(story(level(newProfile(), 14)));
-  assert.ok(having > without * 1.5 && having < without * 2.3, without + ' → ' + having);
-  assert.ok(6000 / having > 12, 'one in ' + (6000 / having).toFixed(1) + ' raids');
+  assert.ok(having > without * 1.12 && having < without * 1.45, without + ' → ' + having);
+  assert.ok(40000 / having > 12, 'one in ' + (40000 / having).toFixed(1) + ' raids');
 });
 
 test('perks: 二重底 lets one small find into the pouch outside 霧浜, never a rank 7 or 8, never a second one', () => {
@@ -523,7 +523,7 @@ test('errands: districts are noted, somebody has a name, and the result says it'
   clearAll();
   const said = [], rung = []; on('toast', (e) => said.push(e.msg)); on('errand', (e) => rung.push(e.msg));
   const r = new Raid({ mapDef: visit.goal.map, inv: p.loadout, profile: p, seed: 9, fog: visit.goal.when?.[0] }), m = r.errands.marks[0];
-  assert.ok(m && m.a.mark === head.id && m.a.name === head.goal.name);
+  assert.ok(m && m.a.wanted === head.id && m.a.name === head.goal.name);
   assert.ok(errandZones(r).has(m.zone.id));
   r.state = 'play';
   for (const id of visit.goal.zones) {
