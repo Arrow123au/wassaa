@@ -67,15 +67,19 @@ function scrollerOf(el, x = false) {
   return null;
 }
 export const boxOf = (el) => { const b = rectOf(el); return { l: b.left, t: b.top, r: b.right, b: b.bottom }; };
+/** The buttons that stand at the foot of a card while the rest of it scrolls away behind them (in the inspector of a large window they stand above it: no foot). */
+const footOf = (sc) => { const f = sc && sc.lastElementChild; return f && f.matches('.icard-act, .icard-split') && getComputedStyle(f).position === 'sticky' ? f : null; };
+/** Where the rest of such a box ends. */
+const floorOf = (sc, f = footOf(sc)) => (f ? Math.min(rectOf(sc).bottom, rectOf(f).top) : rectOf(sc).bottom);
 /** What the boxes around an element leave of its rectangle; null when nothing is left. */
 function seen(el) {
   const r = boxOf(el);
   for (let e = el.parentElement; e && e !== document.body; e = e.parentElement) {
     const o = getComputedStyle(e);
     if (o.display !== 'contents' && (o.overflowX !== 'visible' || o.overflowY !== 'visible')) {
-      const q = rectOf(e);
+      const q = rectOf(e), f = footOf(e);
       if (o.overflowX !== 'visible') { r.l = Math.max(r.l, q.left); r.r = Math.min(r.r, q.right); }
-      if (o.overflowY !== 'visible') { r.t = Math.max(r.t, q.top); r.b = Math.min(r.b, q.bottom); }
+      if (o.overflowY !== 'visible') { r.t = Math.max(r.t, q.top); r.b = Math.min(r.b, f && !f.contains(el) ? floorOf(e, f) : q.bottom); }
     }
     if (o.position === 'fixed') break;
   }
@@ -140,15 +144,17 @@ function next(from, d, at = cur, ln = lane) {
     const m = sc ? boxOf(sc) : from, o = q ? boxOf(q) : b;
     return o.r <= m.l + 2 || o.l >= m.r - 2;
   };
+  // the foot of a card comes after all that is above it, also what is behind it now
+  const foot = ver ? footOf(sc) : null, rest = foot ? sc.scrollHeight - sc.clientHeight - sc.scrollTop : 0, sunk = (el, b) => (foot && foot.contains(el) ? { ...b, t: b.t + rest, b: b.b + rest } : b), home = at ? sunk(at, from) : from;
   let best = null, low = Infinity;
   for (const el of all) {
     if (el === at || (at && (el.contains(at) || at.contains(el))) || (line && line.contains(el))) continue;
     const mine = !!((sc && sc.contains(el)) || (sx && sx.contains(el)));
-    let b = mine ? boxOf(el) : seen(el), far = 0;                                   // elsewhere what can be seen counts …
+    let b = mine ? sunk(el, boxOf(el)) : seen(el), far = 0;                                   // elsewhere what can be seen counts …
     if (!b) { b = atEdge(el); if (!b || !(b.r > b.l)) continue; far = (ver ? 40 : 9000) + Math.min(900, Math.max(0, b.far)) * 0.05; }   // … before what is scrolled away
     if (mine && ver) { const l = lineOf(el); if (l) b = boxOf(l); }
     if (mine && !ver && (b.t >= from.b || b.b <= from.t) && !seen(el)) continue;    // sideways never to something far up or down the list
-    let c = cost(from, b, d, grid && grid === gridOf(el) ? on : undefined) + far;
+    let c = cost(mine ? home : from, b, d, grid && grid === gridOf(el) ? on : undefined) + far;
     if (c === Infinity) continue;
     if ((sc || sx) && !mine) c += ver && sc ? 5000 : 60;                            // rather stay in the list: up and down to its very end
     if (c < low && !(ver && at && !mine && aside(el, b))) { low = c; best = el; }
@@ -200,8 +206,8 @@ function bring(el) {
   for (const x of [false, true]) {
     const sc = scrollerOf(el, x);
     if (!sc || sticks(el, sc)) continue;
-    const a = rectOf(el), q = rectOf(sc);
-    const lo = x ? a.left - q.left : a.top - q.top, hi = x ? a.right - q.right : a.bottom - q.bottom, size = x ? q.width : q.height, own = x ? a.width : a.height;
+    const a = rectOf(el), q = rectOf(sc), end = x ? q.right : floorOf(sc);
+    const lo = x ? a.left - q.left : a.top - q.top, hi = (x ? a.right : a.bottom) - end, size = x ? q.width : end - q.top, own = x ? a.width : a.height;
     const m = Math.min(Math.max(EDGE, Math.min(own * 0.6, 46)), Math.max(0, (size - own) / 2));
     const by = lo < m ? lo - m : hi > -m ? Math.min(hi + m, lo - m) : 0;
     if (by) { if (x) sc.scrollLeft += by; else sc.scrollTop += by; }
@@ -324,7 +330,7 @@ function step(d) {
   let from = here || boxOf(cur);
   if (!here) {                                                     // scrolled away with the stick: go on with what can be seen
     const sc = scrollerOf(cur), q = sc && boxOf(sc);
-    if (q) { const above = from.b < q.t + 3, y = above ? q.t : q.b; d = above ? 'down' : 'up'; from = { l: from.l, r: from.r, t: above ? y - 2 : y + 1, b: above ? y - 1 : y + 2 }; }
+    if (q) { const above = from.b < q.t + 3, y = above ? q.t : floorOf(sc); d = above ? 'down' : 'up'; from = { l: from.l, r: from.r, t: above ? y - 2 : y + 1, b: above ? y - 1 : y + 2 }; }
   }
   const el = ahead(from, d);
   if (el) { go(el, d); return; }

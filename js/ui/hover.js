@@ -8,8 +8,9 @@ import { G } from '../core/state.js';
 import { BARTER } from '../data/barter.js';
 import { RARITY_NAMES, TYPE_NAMES } from '../data/items.js';
 import { def, itemValue } from '../game/itemutil.js';
-import { usesOf, factRows, gunBars, hands } from './itemfacts.js';
-import { barRow, isGear, wornLike } from './invcard.js';
+import { usesOf, factRows, hands } from './itemfacts.js';
+import { briefHTML, dress } from './gunface.js';
+import { isGear, wornLike } from './invcard.js';
 import { kindName } from './itemui.js';
 import { fmtN, h } from './invgrid.js';
 import { nm, tx } from './dialog.js';
@@ -44,7 +45,7 @@ function diffOf(r, was) {
   return h('small', (d > 0) !== less ? 'good' : 'bad', (d > 0 ? '+' : '−') + Math.abs(d));
 }
 /** Of what a card would say, these come first. */
-const FIRST = { armor: ['防護等級', '耐久', '守る所'], helmet: ['防護等級', '耐久', '聞こえ'], rig: ['容量', '防護等級'], backpack: ['容量'], ammo: ['威力', '貫通力', '対装甲'], throw: ['ダメージ', '毎秒のダメージ', '範囲', '聞こえる範囲', '続く時間'], med: ['回復', '止血', '骨折', '手術', '痛み止め'], food: ['水分', '栄養', '回復'], tool: ['直る量', '解錠', '残り'], key: ['開く場所', '残り'], weapon: ['口径', '装弾数', '連射'] };
+const FIRST = { armor: ['防護等級', '耐久', '守る所'], helmet: ['防護等級', '耐久', '聞こえ'], rig: ['容量', '防護等級'], backpack: ['容量'], ammo: ['威力', '抜ける防具', '貫通力'], throw: ['ダメージ', '毎秒のダメージ', '範囲', '聞こえる範囲', '続く時間'], med: ['回復', '止血', '骨折', '手術', '痛み止め'], food: ['水分', '栄養', '回復'], tool: ['直る量', '解錠', '残り'], key: ['開く場所', '残り'], weapon: ['口径', '装弾数', '連射'] };
 
 function fill({ it }) {
   const d = def(it), rar = rarOf(d), inv = G.raid && G.raid.player ? G.raid.player.inv : G.profile && G.profile.loadout, worn = isGear(d) ? wornLike(inv, it) : null;
@@ -55,8 +56,7 @@ function fill({ it }) {
   const worth = h('span', 'hv-v'); worth.append(h('b', 'num', fmtN(itemValue(it))), ' CR'); sub.append(worth);
   const kids = [name, sub];
   if (d.type === 'weapon') {
-    const bars = h('div', 'gbs'), a = gunBars(it), b = worn ? gunBars(worn) : null;
-    for (const i of [0, 1, 3]) bars.append(barRow(a[i].k, a[i].p, b ? b[i].p : a[i].base));
+    const bars = h('div', ''); bars.innerHTML = briefHTML(it, worn); dress(bars);
     kids.push(bars);
   }
   const all = factRows(it, hands()).filter((r) => !r.say), was = new Map((worn ? factRows(worn) : []).map((r) => [r.k, r])), first = (FIRST[d.type] || []).map((k) => all.find((r) => r.k === k)).filter(Boolean);

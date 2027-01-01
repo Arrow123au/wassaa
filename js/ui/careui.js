@@ -16,6 +16,7 @@ import { MAPS } from '../data/maps.js';
 import { RARITY_NAMES } from '../data/items.js';
 import { TRADERS } from '../data/traders.js';
 import { bodyFigure, partsOfReport } from './bodyview.js';
+import { gradeBadge } from './itemfacts.js';
 import { itemCard } from './itemui.js';
 import { ph } from './dialog.js';
 import { foldHTML, hintHTML, itemImg, itemName, safe, svg } from './kitui.js';
@@ -44,7 +45,7 @@ function wearBar(it, to) {
 const wearText = (it, to, lost) => '<span class="sv-dur num">' + Math.ceil(wear(it)[0]) + '<i>→</i><b>' + Math.floor(to) + '</b></span>' + (lost >= 0.5 ? '<span class="sv-loss">最大 −' + Math.max(1, Math.round(lost)) + '</span>' : '');
 const row = (it, act, meta, right, cls = '') => {
   const d = def(it);
-  return '<div class="of sv r' + d.rarity + (cls ? ' ' + cls : '') + '" data-item="' + esc(d.id) + '"><button class="of-open" type="button" data-act="' + act + '" data-u="' + esc(it.u) + '"><span class="of-ic">' + itemImg(d) + '</span><span class="of-tx"><span class="of-name">' + itemName(d) +
+  return '<div class="of sv r' + d.rarity + (cls ? ' ' + cls : '') + '" data-item="' + esc(d.id) + '"><button class="of-open" type="button" data-act="' + act + '" data-u="' + esc(it.u) + '"><span class="of-ic">' + itemImg(d) + gradeBadge(it) + '</span><span class="of-tx"><span class="of-name">' + itemName(d) +
     '</span>' + meta + '</span></button>' + right + '</div>';
 };
 const price = (cr, p, act, label, u, name) => '<button class="btn of-buy" type="button" data-act="' + act + '"' + (u ? ' data-u="' + esc(u) + '"' : '') + (cr > p.credits ? ' aria-disabled="true"' : '') + (name ? ' aria-label="' + esc(name) + 'を ' + fmt(cr) + ' CR で' + label + '"' : '') +

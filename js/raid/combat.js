@@ -2,7 +2,7 @@
 import { COMBAT, PX_PER_M } from '../config.js';
 import { emit } from '../core/events.js';
 import { counts } from './party.js';
-import { bounce, graze, leave, meet, pass } from './traits.js';
+import { bounce, graze, leave, meet, over, pass } from './traits.js';
 
 /** Segment p0->p1 vs circle: smallest t in [0,1] where the segment enters the circle, or -1. */
 export function segCircle(x0, y0, x1, y1, cx, cy, r) {
@@ -68,7 +68,7 @@ export function updateBullets(raid, dt) {
     const nx = b.x + b.vx * dt, ny = b.y + b.vy * dt;
     b.life -= dt;
     // walls / cover
-    const hit = map.rayBullet(b.x, b.y, nx, ny, b.ox, b.oy, b.tr === 'bore');
+    const hit = map.rayBullet(b.x, b.y, nx, ny, b.ox, b.oy, over(b));
     const wallHit = hit.hit;
     const tWall = wallHit ? hit.t : 1;
     const hx = hit.x, hy = hit.y, htx = hit.tx, hty = hit.ty, hnx = hit.nx, hny = hit.ny, hblock = hit.block;

@@ -11,8 +11,8 @@ import { laidCard } from '../game/slips.js';
 import { pageRead } from '../game/pages.js';
 import { RARITY_NAMES } from '../data/items.js';
 import { TRADERS } from '../data/traders.js';
-import { traitOf } from '../data/traits.js';
-import { factRows, fitsText, goodsName, gunBars, gunsFor, hands, usesOf } from './itemfacts.js';
+import { factRows, fitsText, goodsName, gunsFor, hands, usesOf } from './itemfacts.js';
+import { verdictEl } from './gunface.js';
 import { rarOf } from './invlist.js';
 import { button, fmtKg, fmtN, h, iconSrc, setIcon, svg } from './invgrid.js';
 import { nm, tx } from './dialog.js';
@@ -101,23 +101,6 @@ function wantLines(id, max) {
   return box;
 }
 
-/** The bars of a gun: against the gun `than`, or against itself without its parts. */
-export function barsEl(it, than, note) {
-  const box = h('div', 'gbs'), a = gunBars(it), b = than ? gunBars(than) : null;
-  if (note) { const t = h('div', 'gbs-t'); t.innerHTML = tx(note); box.appendChild(t); }
-  a.forEach((r, i) => box.appendChild(barRow(r.k, r.p, b ? b[i].p : r.base)));
-  return box;
-}
-/** One bar: how good (0..1), a line where it was before, and the difference in points of a hundred. */
-export function barRow(k, p, was) {
-  const el = h('div', 'gb'), diff = Math.round((p - was) * 100), bar = h('i', 'gb-b');
-  bar.style.setProperty('--p', p.toFixed(3));
-  bar.style.setProperty('--c', was.toFixed(3));
-  if (diff) bar.classList.add(diff > 0 ? 'up' : 'dn');
-  el.append(h('span', 'gb-k', k), bar, h('b', 'gb-d' + (diff > 0 ? ' good' : diff < 0 ? ' bad' : ''), diff ? (diff > 0 ? '+' : '−') + Math.abs(diff) : ''));
-  return el;
-}
-
 /** Parts on a gun as small pictures, an empty frame for every free socket. */
 function socketsEl(it) {
   const have = Object.fromEntries(partsOf(it)), all = Object.keys(sockets(it)), box = h('div', 'icard-so');
@@ -187,25 +170,24 @@ export function buildCard(s, it, loc, big = 0) {
   // ---- what there is to know
   const body = h('div', 'icard-bd'), left = h('div', 'icard-l'), right = h('div', 'icard-r');
   const why = s.lockedWhy(it) || s.idleWhy(it, loc);
-  if (why) { const q = h('p', 'icard-why'); q.innerHTML = svg('lock') + '<span>' + tx(why) + '</span>'; left.appendChild(q); }
+  const face = d.type === 'weapon' ? verdictEl(it, { than: wornLike(s.inv, it), word: '装備中の' }) : null;   // how strong a gun is, and against the one he carries
+  if (why) { const q = h('p', 'icard-why'); q.innerHTML = svg('lock') + '<span>' + tx(why) + '</span>'; (face ? body : left).appendChild(q); }
   if (d.slip === 'card') left.appendChild(h('p', 'icard-sl')).innerHTML = sidesHTML(d);      // what it does stands first
   const want = wantLines(it.id, 3);
   if (want) left.appendChild(want);
   const inv = s.inv, worn = wornLike(inv, it);
   const facts = factRows(it, hands()).filter((r) => !r.side), own = facts.find((r) => r.say);
   if (d.type === 'weapon') {
-    if (own) {   // what makes it another gun than the rest stands first: on a phone the card is cut below the bars
+    if (own) {
       const e = h('p', 'icard-own'), q = h('span'); q.innerHTML = tx(own.say);
       e.append(h('i', '', own.k), h('b', '', own.v), q); left.appendChild(e);
     }
-    const his = worn && traitOf(def(worn));
-    left.appendChild(barsEl(it, worn, worn ? '装備中の' + def(worn).name + (his ? '（' + his.name + '）' : '') + 'と比べて' : it.p ? '部品を付ける前と比べて' : ''));
     const so = socketsEl(it);
     if (so) left.appendChild(so);
   }
   const dl = h('dl', 'icard-st'), wornFacts = worn && d.type !== 'weapon' ? factRows(worn) : [], wornRows = new Map(wornFacts.map((r) => [r.k, r.v]));
   const row = (r) => {
-    const e = h('div', (r.wide ? 'wide ' : '') + (r.tone || '')), dd = h('dd', '', r.v), old = r.k !== '中身' ? wornRows.get(r.k) : undefined;
+    const e = h('div', (r.wide ? 'wide ' : '') + (r.tone || '')), dd = h('dd', '', r.v), old = r.k !== '中身' && !r.list ? wornRows.get(r.k) : undefined;
     if (old !== undefined && old !== r.v) { dd.appendChild(h('small', '', '（今 ' + old + '）')); e.classList.add('wide'); }
     e.append(h('dt', '', r.k), dd);
     if (r.p !== undefined) { const b = h('i', 'icard-bar'); b.style.setProperty('--p', Math.max(0, Math.min(1, r.p)).toFixed(3)); b.style.setProperty('--m', (r.m ?? 1).toFixed(3)); e.appendChild(b); }
@@ -229,6 +211,7 @@ export function buildCard(s, it, loc, big = 0) {
   if (luck && luck.why) { const q = h('p', 'icard-luck'); q.innerHTML = tx(luck.why); left.appendChild(q); }
   if (d.desc) { const q = h('p', 'icard-d'); q.innerHTML = tx(d.desc); left.appendChild(q); }
   if (d.crew) { const q = h('div', 'icard-crew'); q.innerHTML = crewHTML(d, s.inv); (s.low ? left : right).appendChild(q); }
+  if (face) body.appendChild(face);
   body.append(left, right);
   card.append(x, top, body);
   // ---- actions

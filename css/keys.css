@@ -38,7 +38,6 @@ body.hudkeys #fps { right: auto; left: calc((var(--safe-l) + 12px) * var(--z, 1)
 .hv-r:empty { display: none; }
 .hv-v { margin-left: auto; padding-left: 12px; color: var(--bone-2); }
 .hv-v b { font: 700 15px/1 var(--f-num); color: var(--bone); }
-#hover .gbs { margin-top: 7px; }
 .hv-f { display: grid; gap: 2px; margin: 7px 0 0; padding-top: 6px; border-top: 1px solid rgba(159, 179, 171, .14); }
 .hv-f > div { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; }
 .hv-f dt { color: var(--mist); white-space: nowrap; }

@@ -7,6 +7,7 @@ import { COOP, TILE } from '../js/config.js';
 import { on } from '../js/core/events.js';
 import { makeRng } from '../js/core/util.js';
 import { ITEMS } from '../js/data/items.js';
+import { TRAITS } from '../js/data/traits.js';
 import { autoPlace } from '../js/game/inventory.js';
 import { def, newItem } from '../js/game/itemutil.js';
 import { DEED } from '../js/game/skills.js';
@@ -505,6 +506,22 @@ test('an enemy turns on a mate who hits him as on me, and a round that staggers,
     v.run(3, (p) => { if (p.me) return; had.shove = Math.max(had.shove, e.stun); had.slow = Math.max(had.slow, e.slowT); had.pin = Math.max(had.pin, e.pinT); });
     for (const k of Object.keys(had)) assert.equal(had[k] > 0, k === tr, `${d.id} (${tr}): ${JSON.stringify(had)}`);
   }
+});
+
+test('夜明け in a party: over low cover a mate\'s rounds hurt him where the enemies think, only the shooter\'s page sees him glow, and no other gun does it', () => {
+  const shot = (id, ammo) => {
+    const w = pages(2, { map: 'refinery', calm: true, kit: gun(id, ammo, 20) }), i = target(w, { hp: 4000, armor: null, m: 7 }), [h, g] = w.pages, me = g.raid.player;
+    const wall = Math.floor(me.x / T) + 4, row = Math.floor(me.y / T);
+    for (const q of w.pages) for (let y = row - 2; y <= row + 2; y++) q.raid.map.tiles[y * q.raid.map.w + wall] = 'c'.charCodeAt(0);
+    const [there, here] = w.pages.map((q) => q.raid.enemies[i]); let glow = 0, his = 0;      // s that he still glows, here and where the enemies think
+    w.run(1); g.bot = shoots((r) => r.enemies[i]); w.run(2, () => { glow = Math.max(glow, here.markT - g.raid.t); his = Math.max(his, there.markT - h.raid.t); });
+    g.bot = null; g.input.state.fire = false; w.run(1);
+    return { lost: there.maxHp - there.hp, off: Math.abs(there.hp - here.hp), glow, his, shots: g.raid.stats.shots };
+  };
+  const d = shot('dawn_gun', 'a68_fmj'), k = shot('ar_kestrel', 'a556_fmj');
+  assert.ok(d.lost > 0 && d.off < d.lost * 0.02, 'one and the same enemy, but for what he bleeds meanwhile: ' + JSON.stringify(d));
+  assert.ok(Math.abs(d.glow - TRAITS.dawn.s) < 0.1 && d.his === 0, JSON.stringify(d));
+  assert.ok(k.shots > 0 && k.lost === 0 && k.glow === 0, JSON.stringify(k));
 });
 
 test('nothing of this happens in a trial walk', () => {

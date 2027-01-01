@@ -50,7 +50,7 @@ import { focusIn, leaveTo, trapTab } from './invkeys.js';
 import { Hover } from './hover.js';
 import { codeOf, converting } from '../core/keys.js';
 import { ModPane } from './modui.js';
-import { factLine } from './itemfacts.js';
+import { factLine, gradeBadge } from './itemfacts.js';
 import { Inspector } from './invins.js';
 import { LootView, dearOnes, fittingRounds, hasRoom } from './lootview.js';
 
@@ -814,7 +814,7 @@ class Session {
     if (this.plain()) {
       if (!this.sortSafe(g, mode)) { App.sfx('ui_error'); this.msg('整理できなかった', 'warn'); return; }
       App.sfx('pickup', { kind: 'cloth' });
-      this.msg('倉庫を「' + SORTS[mode] + '」の順に並べた', 'good');
+      this.msg(mode === 'strong' ? '倉庫を強い順に並べた' : '倉庫を「' + SORTS[mode] + '」の順に並べた', 'good');
       this.changed();
     } else { App.sfx('ui.tab'); this.syncStash(); }
     if (this.stashScroll) this.stashScroll.scrollTop = 0;
@@ -1802,7 +1802,7 @@ class Session {
   /** The row of filters: everything, what is needed, and the types there are. */
   renderChips(f) {
     const rows = [['all', 'すべて', f.all], ...(f.want ? [['want', '必要な品', f.want]] : []), ...f.types.filter((r) => r[2])];
-    if (look.filter[0] === 'c' ) rows.splice(1, 0, f.cats.find((r) => r[0] === look.filter) || [look.filter, filterName(look.filter), 0]);
+    if (look.filter[0] === 'c' || look.filter[0] === 'g') rows.splice(1, 0, (look.filter[0] === 'g' ? f.guns() : f.cats).find((r) => r[0] === look.filter) || [look.filter, filterName(look.filter), 0]);
     const key = rows.join('|') + look.filter;
     if (key === this.chipKey) return;
     this.chipKey = key;
@@ -1842,15 +1842,17 @@ class Session {
   makeRow() {
     const el = h('div', 'lr'); el.tabIndex = -1; el.setAttribute('role', 'button');
     const ic = h('span', 'lr-i'), img = h('img', ''), t = h('span', 'lr-t'), n = h('b', 'lr-n'), f = h('small', 'lr-f'), v = h('span', 'lr-v'), c = h('b', 'num'), k = h('small', 'num');
+    const g = h('span', 'gr-at');   // how strong a gun is
     img.alt = ''; img.draggable = false;
-    ic.appendChild(img); t.append(n, f); v.append(c, k); el.append(ic, t, v);
-    Object.assign(el, { _img: img, _n: n, _f: f, _c: c, _k: k });
+    ic.append(img, g); t.append(n, f); v.append(c, k); el.append(ic, t, v);
+    Object.assign(el, { _img: img, _g: g, _n: n, _f: f, _c: c, _k: k });
     return el;
   }
   paintRow(el, r) {
     el._it = r.its[0];
     el.className = 'lr r' + rarOf(r.d) + (drag && r.its.includes(drag.it) ? ' drag-src' : '') + (this.ins.chosen(r.its[0]) ? ' sel' : '');
     setIcon(el._img, r.d, 0, 40);
+    el._g.innerHTML = gradeBadge(r.its[0]);
     el._n.innerHTML = '';
     el._n.append(r.d.name, ...(r.n > 1 ? [h('span', 'num', '×' + r.n)] : []));
     if (this.wanted(r.id)) el._n.insertAdjacentHTML('beforeend', svg('star'));

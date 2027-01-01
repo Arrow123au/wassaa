@@ -71,11 +71,12 @@ export function filterPane(s, look) {
   };
   block('', [['all', 'すべて', f.all], ['want', '必要な品', f.want]]);
   block('種類', f.types);
+  if (f.types.some((r) => r[0] === 't:weapon' && r[2])) block('銃の強さ', f.guns());
   block('品物の分野', f.cats);
   const p = h('p', 'fp-n'); p.innerHTML = tx('「必要な品」には印を付けた品と、依頼・収集・隠れ家の強化に使う物が並ぶ'); el.appendChild(p);
   return { kind: 'filter', title: '絞り込み', el, act: (a, b) => { if (a === 'set') s.setFilter(b.dataset.f); } };
 }
-const SORT_SAY = { kind: '銃、弾、部品の順。同じ口径や部位を隣に', value: '高い物から', rarity: '珍しい物から', cell: '場所のわりに高い物から' };
+const SORT_SAY = { kind: '銃、弾、部品の順。同じ口径や部位を隣に', strong: '銃は総合の点、弾と防具は性能の高い物から', value: '高い物から', rarity: '珍しい物から', cell: '場所のわりに高い物から' };
 export function orderPane(s, look) {
   const el = h('div', 'op');
   const move = button('op-b op-move', '', 'p-carry');

@@ -434,13 +434,13 @@ export class Actor {
       if (!this.god) {
         const sure = d.tr === 'sure';
         w.d = Math.max(0, (w.d ?? WEAR_MAX) - shotWear(w) * (sure ? TRAITS.sure.wear : 1));
-        if (w.ld.n > 0 && !sure && raid.rng() < jamChance(w, ammo) * (1 + this.sk.load.jam) * (1 - (this.worn.jam || 0) / 100) * (this === raid.player ? raid.damp : 1)) {
+        if (w.ld.n > 0 && !sure && d.tr !== 'dawn' && raid.rng() < jamChance(w, ammo) * (1 + this.sk.load.jam) * (1 - (this.worn.jam || 0) / 100) * (this === raid.player ? raid.damp : 1)) {
           this.jams.add(w);
           emit('jam', { a: this, w });
         }
       }
     }
-    emit('shot', { a: this, x: mx, y: my, ang: this.aim, wclass: d.wclass, kick: (d.kick || 0.2) * recoil * Math.sqrt(tr.bloom), set: d.snd || d.caliber, sup: !!d.sup, flash: !!d.flash });
+    emit('shot', { a: this, x: mx, y: my, ang: this.aim, wclass: d.wclass, kick: (d.kick || 0.2) * recoil * Math.sqrt(tr.bloom), set: d.snd || d.caliber, sup: !!d.sup, flash: !!d.flash, dawn: d.tr === 'dawn' });
     if (w.ld.n <= 0) this.wantReload = true;
     return true;
   }

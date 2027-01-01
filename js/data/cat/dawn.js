@@ -5,7 +5,7 @@ import { table } from './row.js';
 export const SHARD = 'dawn_shard';
 export const DAWN = [
   ...table('weapon', `
-    dawn_gun | 黎明の灯台守 | 灯台守 | dw_gun #d9c9a4 #e8924f | 4800000 | 8 | 灯台の部品で組んだ一挺。撃つたびに銃口から朝が漏れ、当たった者は霧の中でも隠れられない。 | 5x2 kg=3.9 cls=rifle cal=68 fam=kes mag=40 rpm=720 auto=1 acc=1.7 ctl=1.7 han=1.15 dmg=1.5 rng=1.5 rel=1.6 noi=0.9 tr=dawn nv=25
+    dawn_gun | 黎明の灯台守 | 灯台守 | dw_gun #d9c9a4 #e8924f | 4800000 | 8 | 灯台の部品で組んだ一挺。薄明かりを集める照準を載せ、撃つたびに銃口から朝が漏れる。当たった者は霧の中でも隠れられない。 | 5x2 kg=3.9 cls=rifle cal=68 fam=kes mag=40 rpm=720 auto=1 acc=1.7 ctl=1.7 han=1.15 dmg=1.5 rng=1.5 rel=1.6 noi=0.9 tr=dawn nv=25
   `),
   ...table('charm', `
     dawn_lamp | 暁の羅針 | 暁羅針 | dw_lamp #e9c27c #f2876b | 4200000 | 8 | 針は北を指さない。持ち主が帰る方角だけを、沈む間際まで照らし続ける。 | 1x1 kg=0.2 once=rise fx=aim:10,hear:12,fog:18

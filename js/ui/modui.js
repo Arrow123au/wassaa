@@ -7,7 +7,8 @@ import { def, itemWeight, magOf, wear } from '../game/itemutil.js';
 import { FIELD_SLOTS, gunDef, partFits, pouchFitIssue, sockets } from '../game/gun.js';
 import { factLine, factRows, gunBars, metres } from './itemfacts.js';
 import { rarOf } from './invlist.js';
-import { barRow } from './invcard.js';
+import { gunScore } from '../game/gunscore.js';
+import { stepHTML, verdictEl } from './gunface.js';
 import { button, fmtKg, h, iconSrc, setIcon, svg } from './invgrid.js';
 import { nm, tx } from './dialog.js';
 
@@ -19,10 +20,10 @@ export function withPart(gun, slot, id) {
   if (id) p[slot] = id; else delete p[slot];
   return { ...gun, p };
 }
-/** How much better the bars of `b` are than those of `a`, a larger magazine included: the order of the list. */
+/** How much better `b` is than `a`, in strength, in its finer figures and with a larger magazine: the order of the list. */
 export function gain(a, b) {
   const x = gunBars(a), y = gunBars(b);
-  return y.reduce((s, r, i) => s + r.p - x[i].p, 0) + 0.3 * (magOf(b) / Math.max(1, magOf(a)) - 1) + (gunDef(b).zoom ? 0.05 : 0) - (gunDef(a).zoom ? 0.05 : 0);
+  return y.reduce((s, r, i) => s + r.p - x[i].p, 0) + 0.06 * (gunScore(b).n - gunScore(a).n) + 0.3 * (magOf(b) / Math.max(1, magOf(a)) - 1) + (gunDef(b).zoom ? 0.05 : 0) - (gunDef(a).zoom ? 0.05 : 0);
 }
 /** Can this socket be worked on here? '' or the reason why not. */
 export const socketWhy = (slot, raid) => (raid && !FIELD_SLOTS.includes(slot) ? FIELD_NO : '');
@@ -121,8 +122,8 @@ export class ModPane {
       b.append(lab, im, n);
       b._img = im; b._n = n; st.appendChild(b); this.tiles[k] = b;
     });
-    this.bars = h('div', 'mod-b gbs'); this.nums = h('div', 'mod-v');
-    l.append(this.head, st, this.bars, this.nums);
+    this.face = h('div', 'mod-b'); this.nums = h('div', 'mod-v');
+    l.append(this.head, st, this.face, this.nums);
     const r = h('section', 'mod-r');
     const rh = h('div', 'mod-h');
     const sp = button('mod-nav', '', 'm-step'); sp.dataset.d = '-1'; sp.innerHTML = svg('back'); sp.setAttribute('aria-label', '前の取付位置');
@@ -196,8 +197,8 @@ export class ModPane {
     }
     if (this.pulse) { const b = this.tiles[this.pulse]; this.pulse = null; if (b.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) b.animate([{ boxShadow: '0 0 0 0 rgba(140,196,154,.9)' }, { boxShadow: '0 0 0 12px rgba(140,196,154,0)' }], { duration: 480, easing: 'ease-out' }); }
     // before and after
-    const c = compare(gun, pick ? withPart(gun, this.slot, pick.id) : gun), bare = pick ? null : compare(withPart2(gun), gun);
-    this.bars.replaceChildren(...c.bars.map((r, i) => (pick ? barRow(r.k, r.then, r.now) : barRow(r.k, r.now, bare.bars[i].now))));
+    const then = pick ? withPart(gun, this.slot, pick.id) : gun, c = compare(gun, then);
+    this.face.replaceChildren(verdictEl(then, { than: pick ? gun : bareGun(gun), plain: true }));
     this.nums.replaceChildren(...c.nums.map((r) => {
       const e = h('span', '', r.k + ' ');
       e.append(h('b', 'num', r.now));
@@ -222,7 +223,8 @@ export class ModPane {
     const e = h('div', 'mr r' + rarOf(d) + (o ? '' : ' fit') + (o && this.pick === o.id ? ' sel' : '')), ic = h('div', 'mr-i'), im = h('img', '');
     im.alt = ''; im.draggable = false; ic.appendChild(im); setIcon(im, d, 0, 40);
     const t = h('div', 'mr-t'), n = h('div', 'mr-n');
-    n.innerHTML = nm(d.name) + (o && o.n > 1 ? '<b class="num"> ×' + o.n + '</b>' : '');
+    const without = withPart(this.gun, this.slot, null), step = gunScore(o ? withPart(this.gun, this.slot, o.id) : this.gun).n - gunScore(without).n;
+    n.innerHTML = nm(d.name) + (o && o.n > 1 ? '<b class="num"> ×' + o.n + '</b>' : '') + (step ? ' ' + stepHTML(step) : '');
     const fx = h('div', 'mr-f');
     const all = factRows(d).slice(1), few = o && this.pick !== o.id && all.length > 3;
     for (const r of few ? all.slice(0, 3) : all) fx.appendChild(h('span', r.tone || '', r.k + (r.v === 'あり' ? '' : ' ' + r.v)));
@@ -256,4 +258,4 @@ export class ModPane {
   destroy() { this.el.remove(); }
 }
 /** The gun without any part: what the marks on the bars stand for while nothing is looked at. */
-const withPart2 = (gun) => ({ ...gun, p: undefined });
+const bareGun = (gun) => ({ ...gun, p: undefined });

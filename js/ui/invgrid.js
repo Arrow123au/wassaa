@@ -5,6 +5,7 @@ import { UI, rectOf } from '../core/scale.js';
 import { def, itemSize, magOf, wear } from '../game/itemutil.js';
 import { gunDef, partsOf } from '../game/gun.js';
 import { usedCells } from '../game/inventory.js';
+import { gradeBadge } from './itemfacts.js';
 import { rarOf } from './invlist.js';
 import { fmt as fmtN } from '../core/util.js';
 
@@ -167,6 +168,7 @@ export function itemSig(it) {
   if (it.q != null) s = (s * 31 + (it.q | 0)) | 0;
   if (it.d != null) s = (s * 31 + Math.ceil(it.d)) | 0;
   if (it.m != null) s = (s * 31 + Math.ceil(it.m)) | 0;
+  if (it.ld && it.ld.a) s = (s * 31 + it.ld.a.length * 7 + it.ld.a.charCodeAt(it.ld.a.length - 1)) | 0;   // another round makes it another gun
   if (it.p) for (const k in it.p) { const v = it.p[k]; for (let i = 0; i < v.length; i++) s = (s * 31 + v.charCodeAt(i)) | 0; }
   return s;
 }
@@ -226,12 +228,12 @@ export function cellBar(it, d = def(it)) {
   if (max) return d.type === 'weapon' && now >= max ? null : [now / max, top / max];
   return d.uses > 1 ? [(it.q ?? d.uses) / d.uses, 1] : null;
 }
-/** Marks of a modified gun as HTML: silencer, scope with its power, number of other parts. */
+/** Marks of a gun as HTML: how strong it is, silencer, scope with its power, number of other parts. */
 export function gunMarks(it, d = def(it)) {
   if (d.type !== 'weapon') return '';
   const g = gunDef(it), zoom = g.zoom > 1.2 ? g.zoom : 0;
   const more = partsOf(it).filter(([, p]) => !p.sup && !(p.zoom > 1.2)).length;
-  return (g.sup ? svg('sup') : '') + (zoom ? svg('scope') + '<b>' + zoom + '</b>' : '') + (more ? '<b>+' + more + '</b>' : '');
+  return gradeBadge(it) + (g.sup ? svg('sup') : '') + (zoom ? svg('scope') + '<b>' + zoom + '</b>' : '') + (more ? '<b>+' + more + '</b>' : '');
 }
 
 /** Write a text or HTML into an optional child of an item element, which is made the first time. */
@@ -270,7 +272,8 @@ export function paintItem(el, it, s, wCells, o = {}) {
   }
   extra(el, '_mk', 'ii-m', '_mt', gunMarks(it, d));
   extra(el, '_fl', 'ii-f', '_ft', o.flags || '');
-  const cls = 'ii r' + rarOf(d) + (el._hasIcon ? '' : ' noic') + (bar ? ' wb' : '') + (o.cls || '');
+  const flat = d.type === 'weapon' && s.cell < 46 && (rot ? d.w : d.h) === 1;   // a pistol in a small cell: name and badge above each other, in a tiny one only the name
+  const cls = 'ii r' + rarOf(d) + (flat ? (s.cell < 33 ? ' flat tiny' : ' flat') : '') + (el._hasIcon ? '' : ' noic') + (bar ? ' wb' : '') + (o.cls || '');
   if (el._cls !== cls) { el._cls = cls; el.className = cls; }
   const al = d.name + '|' + b;
   if (el._al !== al) {
