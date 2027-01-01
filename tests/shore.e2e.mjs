@@ -74,7 +74,7 @@ async function visit(map, seed, width, height, kana) {
     await page.waitForSelector(cell);
     const image = await page.locator(cell).evaluate(e => getComputedStyle(e, '::after').backgroundImage);
     assert.match(image, /gradient/);
-    await click(cell); await page.waitForSelector('.icard.r7 [data-a="c-quick"]');
+    await click(cell + ' .il-i'); await page.waitForSelector('.icard.r7 [data-a="c-quick"]');
     const details = await page.locator('.icard.r7').first().textContent();
     assert.ok(details.includes(d.name) && details.includes('秘宝級')); assert.doesNotMatch(details, /環礁の敵/);
     await shot('loot');

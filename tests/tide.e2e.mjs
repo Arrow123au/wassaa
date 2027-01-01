@@ -112,7 +112,7 @@ async function exercise(width, height, id, lock, kana) {
     const cells = page.locator('#inv-overlay .ii');
     await has((id) => [...document.querySelectorAll('#inv-overlay .ii')].some((el) => el._it?.id === id), id);
     const index = await cells.evaluateAll((els, id) => els.findIndex((el) => el._it?.id === id), id);
-    await press(cells.nth(index));
+    await press(cells.nth(index).locator('.il-i'));
     await page.waitForSelector('.icard [data-a="c-quick"]');
     assert.deepEqual(await page.locator('.icard-st dd').evaluateAll((list) =>
       list.filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.textContent)), []);

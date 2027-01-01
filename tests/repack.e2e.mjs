@@ -87,8 +87,7 @@ async function play(width, height) {
       const r = window.__fog.G.raid;
       return { bag: r.player.inv.backpack.g, pouch: r.player.inv.pouch, loot: r.dive.box.grid.items.length };
     });
-    if (width === 390 || width === 1280) await press('#inv-overlay [data-a="best"]');
-    else await press(cells.nth(at));
+    await press(cells.nth(at));   // one press takes: where only packing makes room, it offers that
     const button = '.icard [data-a="c-repack"]';
     await page.waitForSelector(button);
     await shot('offer');

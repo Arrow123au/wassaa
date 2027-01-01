@@ -96,7 +96,7 @@ test('16 illustrated cape finds with unique names, readings, effects and clues; 
   }
 });
 
-test('幻 by map: 36 common plus 16 local; the cape\'s own finds only in locked boxes', () => {
+test('幻 by map: 36 common (and those of the product version) plus 16 local; the cape\'s own finds only in locked boxes', () => {
   const found = {};
   for (const map of Object.keys(MAPS)) {
     const r = start(map), got = new Set(), open = new Set();

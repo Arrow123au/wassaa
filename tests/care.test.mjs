@@ -194,9 +194,9 @@ test('tools mend a little at a time, each on its own kind of thing', () => {
   for (const d of tools) {
     const tool = newItem(d.id);
     assert.ok(autoPlace(p.stash, tool));
-    // The original tools share their targets as before. The extra plates eventually wear
-    // a vest down to less than a point of headroom. Prove that one is spent before replacing it.
-    if (d.plate && wear(vest)[1] - wear(vest)[0] < 1) {
+    // All tools share one gun and one vest. So many repairs eventually wear a vest down
+    // to less than a point of headroom. Prove that one is spent before replacing it.
+    if (d.fix === 'armor' && wear(vest)[1] - wear(vest)[0] < 1) {
       const before = clone([vest, tool, p.stash]);
       assert.equal(toolFits(tool, vest), false, d.id);
       assert.equal(mendWith(tool, vest, p.stash).ok, false, d.id);

@@ -28,7 +28,7 @@ const BASIC = new Set(['tap', 'inv', 'bleed', 'lowhp', 'body', 'hurt', 'tide', '
 // these are the situational ones it does not cover.
 export const TIPS = {
   tap: '照準側をタップすると、視界内の敵を自動で狙って1発撃つ',
-  inv: '品物をドラッグ。指なら先に長押し。セーフポーチの中身は倒れても残る',
+  inv: '箱や遺体の品はタップで取る。長押しで詳しく見られる。セーフポーチの中身は倒れても残る',
   bleed: '出血している。「出血」のボタンで止血しろ',
   heavy: '大出血は自然には止まらない。止血帯か圧迫包帯がいる',
   lowhp: '頭か胸のHPが尽きると死ぬ。物陰で手当てしろ',
@@ -61,7 +61,7 @@ export const TIPS_PAD = {
 };
 /** … where the mouse does it another way. */
 export const TIPS_KEYS = {
-  inv: '品物をドラッグ。{ShiftLeft}を押してクリックすれば、すぐに移せる。セーフポーチの中身は倒れても残る',
+  inv: '箱や遺体の品はクリックで取る。ドラッグすれば好きな所へ運べる。セーフポーチの中身は倒れても残る',
   throw: '{do:throw}を押したまま{mouse}で狙える。離すと投げる',
 };
 const words = (id) => {
