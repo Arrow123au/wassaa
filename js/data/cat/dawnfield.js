@@ -263,7 +263,7 @@ export default [
     food_d_s_kimchi | 非番の辛味噌鍋 | 辛味噌鍋 | df_nabe.2 #4a3a36 #b53a2a *flame | 2450 | 3 | 非番の夜は、全員が赤い顔で黙って食べる。3回に分けられる。 | 2x1 e=30 w=8 t=4.6 n=3 kg=1.1 b=stam:14:240 a=thirst:-10:240
     food_d_s_liver | 溶鉄色のレバー串 | 肝串 | df_stick.3 #7a3a30 #a86a4a | 1450 | 3 | 血が足りない顔の者には黙って二本出てくる。2回食べられる。 | 2x1 e=24 w=-2 t=2.2 n=2 kg=0.2 b=reg:5:180
     food_d_s_kyuri | 夜勤明けの冷やし胡瓜 | 冷やし瓜 | df_stick.4 #5a8a4a #c9b04a | 260 | 1 | 割り箸に刺した一本。噛むたびに頭の熱が引く。 | 2x1 e=5 w=19 t=1.7 kg=0.16
-    food_d_s_milk | 精製場の練乳珈琲 | 練乳珈琲 | df_mug.2 #c9bfa8 #5a3a28 *moon | 2450 | 3 | 甘さで角が立つほど濃い。三十分は誰より耳がさえる。 | drink=1 w=16 e=20 t=2.4 kg=0.25 b=hear:10:300,search:8:300
+    food_d_s_milk | 精製場の練乳珈琲 | 練乳珈琲 | df_mug.2 #c9bfa8 #5a3a28 *moon | 2450 | 3 | 甘さで角が立つほど濃い。しばらくは誰より耳がさえる。 | drink=1 w=16 e=20 t=2.4 kg=0.25 b=hear:10:300,search:8:300
     food_d_s_lunch | 煙突登りの吊るし弁当 | 吊し弁当 | df_bento.3 #7a8288 #c98d4a *tower | 1400 | 3 | 綱で上げ下げするので汁気は一切ない。2回に分けて食べる。 | 2x1 e=32 w=-5 t=3.4 n=2 kg=0.6 b=carry:4:360
     food_d_s_gyu | 操業記念の牛すじ煮 | 牛すじ煮 | df_nabe.1 #3d4a54 #d8893a *star | 5000 | 4 | 無事故千日の日にだけ鍋が出た。箸で切れる。3回食べられる。 | 2x1 e=53 w=9 t=4.4 n=3 kg=1.36 b=res:4:330
     food_d_s_flame | 火の番の焼き酒粕 | 焼き酒粕 | df_cake #d9cba8 #8a5a34 | 970 | 3 | あぶると甘く香る。体は温まるが指は少し笑う。 | e=40 w=8 t=3 kg=0.15 b=res:4:300 a=aim:-5:120

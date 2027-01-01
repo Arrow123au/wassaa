@@ -705,7 +705,7 @@ export default [
     dg_shiosai_x4 | 手妻師の白手袋 | 手妻手 | dgx_glove | 11300 | 4 | 右を見せて左で替える。 | sight=-3 fx=swap:23,mist:17,quiet:11 1x1 kg=0.34
     dg_shiosai_x5 | 舞台監督の口管耳 | 口管耳当 | dgx_ear.1 | 8600 | 3 | 小声で百人を動かした耳当て。 | hear=+21 fx=swap:8,mist:12,stam:-9 2x1 kg=0.26
     @ crew=kazami
-    dg_kazami_x1 | 風向きの腕盤 | 風向盤 | dgx_wrist.1 | 1750 | 1 | 針は風上を指す。足音の届く向きが分かる。 | fx=rain:21 1x1 kg=0.07
+    dg_kazami_x1 | 風向きの腕盤 | 風向盤 | dgx_wrist.1 | 1750 | 1 | 針は風上を指す。雨の来る向きも分かる。 | fx=rain:21 1x1 kg=0.07
     dg_kazami_x2 | 雷聞きの大耳筒 | 雷聞き | dgx_horn | 2900 | 2 | 光って鳴るまでを数える。人の声も遠くまで。 | hear=+13 flash=-16 1x1 kg=0.12
     dg_kazami_x3 | 晴れ待ちの水色庇 | 晴れ待ち | dgx_visor | 8600 | 3 | 雨粒が硝子につかない油を引いてある。 | sight=+13 fx=rain:16 2x1 kg=0.27
     dg_kazami_x4 | 風見塾の卒業首巻き | 卒業首巻 | dgx_scarf | 31500 | 4 | 端の房で風を見る。免状の代わりだ。 | aim=+14 fx=rain:20,stam:12 1x1 kg=0.16

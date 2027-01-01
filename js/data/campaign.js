@@ -14,7 +14,7 @@ export const PERKS = {
   aid:    { kind: 'aid', v: 70, name: '出発前の手当て', text: '出撃のたびに、傷んだ部位を7割まで治し、水分と空腹も7割まで満たす' },
   rows1:  { kind: 'rows', v: 10, name: '棚板の継ぎ足し', text: '倉庫が10段ふえる' },
   ins:    { kind: 'ins', v: 20, name: '保険屋の判', text: '保険料が20%安くなる' },
-  sell:   { kind: 'sell', v: 3, name: '目利きの札', text: 'どの仲介人にも3%高く売れる' },
+  sell:   { kind: 'sell', v: 3, name: '目利きの札', text: 'どの商人にも3%高く売れる' },
   pouch1: { kind: 'pouch', v: 1, name: '縫い足したポーチ', text: 'セーフポーチが一回り大きくなる' },
   care:   { kind: 'care', v: 20, name: '診療所の顔なじみ', text: '診療所の治療費が20%安くなる' },
   buy:    { kind: 'buy', v: 3, name: '武器庫の鍵仲間', text: '仕入れ値が3%安くなる' },

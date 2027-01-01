@@ -1240,8 +1240,8 @@ async function run(width, height, how) {
   await rules('記録 図鑑');
   const dex = await look(() => { const M = window.__T.M, p = window.__fog.G.profile; const n = M.dexCount(p); return { sum: document.querySelector('.dx-sum').textContent.replace(/[^\d/]/g, ''), want: n.have + '/' + n.of, all: Object.keys(M.ITEMS).length, cells: document.querySelectorAll('.dx-c').length, leak: [...document.querySelectorAll('.dx-c.dark')].filter((e) => !/？/.test(e.textContent) || e.textContent.trim().length > 1).length, shown: window.__T.shown('.dx-c') }; });
   check(D + '図鑑: counts every item there is, builds only what is near, keeps the unknown dark', dex.sum === dex.want && dex.all >= 7940 && dex.want.endsWith('/' + dex.all) && dex.cells > 5 && dex.cells < 140 && !dex.leak && dex.shown, dex);
-  const chips = await look(() => { const box = document.querySelector('.dx-rar'), r = [...box.children].map((e) => e.getBoundingClientRect()); return { w: box.clientWidth, n: r.length, low: Math.min(...r.map((q) => Math.min(q.width, q.height))), rows: Object.values(Object.groupBy(r, (q) => Math.round(q.top))).map((l) => l.length).join() }; });
-  check(D + '図鑑: the eight rarities stand in one row, or four above four, never one alone', chips.n === 8 && chips.low >= 43.9 && chips.rows === (chips.w >= 366 ? '8' : '4,4'), chips);
+  const rar8 = await look(() => { const box = document.querySelector('.dx-rar'), r = [...box.children].map((e) => e.getBoundingClientRect()); return { w: box.clientWidth, n: r.length, low: Math.min(...r.map((q) => Math.min(q.width, q.height))), rows: Object.values(Object.groupBy(r, (q) => Math.round(q.top))).map((l) => l.length).join() }; });
+  check(D + '図鑑: the eight rarities stand in one row, or four above four, never one alone', rar8.n === 8 && rar8.low >= 43.9 && rar8.rows === (rar8.w >= 366 ? '8' : '4,4'), rar8);
   await look(() => { document.querySelector('.dx-wall').scrollTop = 6000; });
   await settle();
   // points that miss the gaps whatever the number of columns: ten of them have a gap at .2, .5 and .8
@@ -1267,14 +1267,14 @@ async function run(width, height, how) {
     await press('#modal .dx-k[data-k="weapon"]'); await press('#modal .dx-k[data-k="weapon"][data-v="smg"]');
   } else { await press('.dx-k[data-k="weapon"]'); await press('.dx-k[data-k="weapon"][data-v="smg"]'); }
   // a chapter has the rarities it has: with 暁級 chosen, one without any shows its things and not 0/0
-  const kinds = async (ch) => {
-    if (await look(() => !!document.querySelector('.dx-open')?.checkVisibility())) { await press('.dx-open'); await page.waitForTimeout(320); await press('#modal .dx-k[data-k="' + ch + '"] >> nth=0'); await press('#modal .dx-k[data-k="' + ch + '"] >> nth=0'); } else await press('.dx-k[data-k="' + ch + '"] >> nth=0');
+  const chapter = async (ch) => {
+    if (await look(() => !!document.querySelector('.dx-open')?.checkVisibility())) { await press('.dx-open'); await page.waitForTimeout(320); const row = '#modal .dx-k[data-k="' + ch + '"] >> nth=0'; await press(row); if (await look(() => !!document.querySelector('#modal.on .dx-dlg'))) await press(row); } else await press('.dx-k[data-k="' + ch + '"] >> nth=0');
     await settle();
     return look(() => [document.querySelector('.dx-rar .r8')?.textContent ?? '-', document.querySelectorAll('.dx-c').length > 5, document.querySelector('.dx-say').textContent.replace(/^.*?([\d,]+ \/ [\d,]+)$/, '$1')]);
   };
   await press('.dx-r.r8');
-  const near = [await kinds('dawn'), await press('.dx-r.r8'), await kinds('dawn')].filter(Boolean), far = [await press('.dx-r.r8'), await kinds('market')].filter(Boolean);
-  check(D + '図鑑: 霧が晴れる日 counts its 3,060 things and its three of the 暁級; 沿岸市 has none and drops the filter', near[0][2].endsWith(' / 3') && near[1][2].endsWith(' / 3,060') && near[1][0].endsWith('/3') && far[0][0] === '-' && far[0][1], { near, far });
+  const inDawn = [await chapter('dawn'), await press('.dx-r.r8'), await chapter('dawn')].filter(Boolean), inCoast = [await press('.dx-r.r8'), await chapter('market')].filter(Boolean);
+  check(D + '図鑑: 霧が晴れる日 counts its 3,060 things and its three of the 暁級; 沿岸市 has none and drops the filter', inDawn[0][2].endsWith(' / 3') && inDawn[1][2].endsWith(' / 3,060') && inDawn[1][0].endsWith('/3') && inCoast[0][0] === '-' && inCoast[0][1], { inDawn, inCoast });
   if (await look(() => !!document.querySelector('.dx-open')?.checkVisibility())) { await press('.dx-open'); await page.waitForTimeout(320); await press('#modal .dx-k[data-k="weapon"] >> nth=0'); await press('#modal .dx-k[data-k="weapon"][data-v="smg"]'); } else { await press('.dx-k[data-k="weapon"] >> nth=0'); await press('.dx-k[data-k="weapon"][data-v="smg"]'); }
   await settle();
   check(D + '図鑑: a class of guns', await look(() => { const M = window.__T.M; return /短機関銃/.test(document.querySelector('.dx-say').textContent) && [...document.querySelectorAll('.dx-c')].every((e) => M.ITEMS[e.dataset.id].wclass === 'smg'); }));
@@ -1298,6 +1298,22 @@ async function run(width, height, how) {
   await settle();
   check(D + '収集: a link opens the group of the complete ones', await look(() => document.querySelector('[data-pane="records"] .tk-fold').open));
   await rules('収集 完了');
+
+  // ------------------------------------------------------------------ the safe pouch in every size it can have (金庫 and 本筋, up to 5×4)
+  const pouches = await look(async () => {
+    const { POUCHES } = await import('/js/game/hideout.js'), F = window.__fog, bad = [], frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    for (const [w, h] of POUCHES) for (const [tab, q] of [['stash', '.hub-stash .igw-pouch .ig'], ['deploy', '[data-pane="deploy"] .mg.pouch']]) {
+      const p = window.__T.fresh(12); Object.assign(p.loadout.pouch, { w, h });
+      F.App.show('hub', { tab }); await frame(); await new Promise((r) => setTimeout(r, 120));
+      const g = document.querySelector(q); g?.scrollIntoView({ block: 'center' }); await frame();
+      const r = g?.getBoundingClientRect(), cell = r && r.width / w, lab = tab === 'stash' && document.querySelector('.hub-stash .igw-pouch .igw-l');
+      let cut = '';
+      for (let a = g?.parentElement; a && a !== document.body; a = a.parentElement) { const s = getComputedStyle(a), o = a.getBoundingClientRect(); if (s.overflowX !== 'visible' && s.display !== 'contents' && (r.left < o.left - 1 || r.right > o.right + 1)) cut = a.className; }
+      if (!r || cut || cell < 26 || Math.abs(r.height / h - cell) > 2 || (lab && lab.scrollWidth > lab.clientWidth + 1)) bad.push([tab, w + '×' + h, Math.round(cell), cut]);
+    }
+    return { n: POUCHES.length, last: POUCHES.at(-1).join(), bad };
+  });
+  check(D + '倉庫, 出撃: a safe pouch of every size, 2×2 to 5×4, lies whole in its place', pouches.n === 6 && pouches.last === '5,4' && !pouches.bad.length, pouches);
 
   // ------------------------------------------------------------------ 設定
   await look(() => { window.__fog.App.show('hub', 'settings'); });
