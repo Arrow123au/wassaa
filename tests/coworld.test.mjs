@@ -194,8 +194,9 @@ test('two pages that have led apart for a while agree again: the dead, the newco
     const g = party(3, map, { seed }), [h, q, r] = g.pages, hr = h.raid, qr = q.raid, spots = hr.map.spawnTiles.filter(([x, y]) => Math.hypot(x * T - hr.start[0], y * T - hr.start[1]) > 400);
     g.run(1); h.room.cut(true, true); g.run(13);                 // nobody hears him any more, and he does not know. For 10 s they would still believe him who has died
     assert.ok(h.link.seat.leads && q.link.seat.leads);
-    const [a, b] = hr.enemies.filter((o) => !o.dead && o.faction === 'stray').map((o) => o.n - 1);
+    const [a, b] = hr.enemies.filter((o) => !o.dead && !qr.enemies[o.n - 1].dead && o.faction === 'stray').map((o) => o.n - 1);
     hr.kill(hr.enemies[a], null); qr.kill(qr.enemies[b], null);
+    qr.enemies[a].god = true;                                    // (they think on both pages, and come to blows with the wardens: that is not to settle this)
     const body = hr.enemies[a].loot, had = body.items.length, taken = body.items.pop().it.id;
     hr.player.x = hr.enemies[a].x; hr.player.y = hr.enemies[a].y; hr.openLoot({ type: 'corpse', obj: hr.enemies[a], grid: body, name: '' });
     land(hr, ...spots[0]); land(qr, ...spots[1]); const gone = hr.supplyDrop.container.grid.items.pop().it.id;

@@ -5,6 +5,7 @@
 import { TRAITS } from '../data/traits.js';
 import { TILE } from '../config.js';
 import { GUN_SKILL, gunSkill } from '../game/skills.js';
+import { gunDef } from '../game/gun.js';
 
 const R = TRAITS;
 const AMMO_MARK = 3;                    // s: a hit with a tracer (lit=1)
@@ -47,7 +48,7 @@ export function shotTrait(raid, a, w, d) {
     case 'thrift': { const n = (COUNT.get(w) || 0) + 1; COUNT.set(w, n); o.free = n % q.every === 0; break; }
     case 'snap': if (t - a.drawnT < q.s) { o.spread = o.move = q.spread; a.drawnT = -99; } break;
     case 'steady': o.calm = true; break;
-    default: break;
+    default: fresh(raid, a, w, id, q, o); break;
   }
   o.move *= steadyFeet(a, d);
   if (gunSkill(a, d).top) {              // the special effects of the guns; the others: arm() below and Raid.kill
@@ -58,7 +59,7 @@ export function shotTrait(raid, a, w, d) {
 }
 
 /** Marks the round b, fresh out of the barrel: only these ids do something on the way or at the end of it. shove: it staggers whom it hits, whatever it is. */
-const ON_WAY = new Set(['ambush', 'shove', 'slow', 'shred', 'gash', 'trace', 'bore', 'rico', 'near', 'far', 'pin']);
+const ON_WAY = new Set(['ambush', 'shove', 'slow', 'shred', 'gash', 'trace', 'bore', 'rico', 'near', 'far', 'pin', 'chain', 'whole', 'finish']);
 export function arm(b, id, ammo, shove = false) {
   b.tr = ON_WAY.has(id) ? id : '';
   b.lit = !!ammo.lit; b.stop = !!ammo.stop || shove;
@@ -83,7 +84,7 @@ export function meet(b, a, h) {
     case 'far': if (h.m >= q.m) { h.dmg *= q.k; h.own = 1; } break;
     case 'shred': h.armorDmg *= q.k; break;
     case 'gash': h.frag += q.frag; break;
-    default: break;
+    default: if (q) worth(b, a, h, q); break;
   }
 }
 
@@ -144,3 +145,44 @@ export function pass(b, a, x, y) {
   b.x = x; b.y = y;
   return true;
 }
+
+// ------------------------------------------------------------------ the eight of 霧が晴れる日
+/** What they change about the shot that is about to leave (shotTrait). */
+function fresh(raid, a, w, id, q, o) {
+  switch (id) {
+    case 'beat': { const n = (COUNT.get(w) || 0) + 1; COUNT.set(w, n); if (n % q.every === 0) o.dmg = q.k; break; }
+    case 'grudge': if (a.hurtT < q.s) o.dmg = q.k; break;
+    case 'gloom': if (raid.cond && raid.cond.fog !== 'light') o.spread = o.move = o.bloom = q.k; break;
+    case 'crouch': if (a.sneaking) o.spread = o.move = o.bloom = q.k; break;
+    default: break;
+  }
+}
+
+/** What the round b is worth to a (meet). The pellets of one shell count as one shot, whatever the first of them has done to him. */
+function worth(b, a, h, q) {
+  let k = 1;
+  if (b.tr === 'chain') {                                         // who it was, how many shots in a row, and the last of them
+    const run = b.owner.chain || (b.owner.chain = { on: null, n: 0, shot: null });
+    if (run.on !== a) { run.on = a; run.n = 0; } else if (b.shot == null || run.shot !== b.shot) run.n++;
+    run.shot = b.shot;
+    k = 1 + Math.min(q.max, q.step * run.n);
+  } else if (b.tr === 'whole') {
+    if (a.hp >= a.maxHp) a.wholeT = b.shot;
+    if (a.hp >= a.maxHp || (b.shot != null && a.wholeT === b.shot)) k = q.k;
+  } else if (b.tr === 'finish' && a.hp < a.maxHp * q.part) k = a.faction === 'boss' ? 1 + (q.k - 1) * BOSS : q.k;
+  if (k > 1) { h.dmg *= k; h.own = 1; }
+}
+
+/** The runner has brought down a: a gun with 分捕り gets some rounds back. They are as much his own as the ones he came with. */
+export function regain(raid, me, a) {
+  const w = me.activeWeapon(), d = w && gunDef(w);
+  if (!d || handTrait(me, d) !== 'spoil' || !w.ld?.a || a.lastHit?.cls !== d.wclass) return;
+  const n = Math.min(d.mag - w.ld.n, Math.ceil(d.mag * R.spoil.part));
+  if (!(n > 0)) return;
+  w.ld.n += n; me.wantReload = false;
+  raid.carried?.set(w.ld.a, (raid.carried.get(w.ld.a) || 0) + n);
+}
+
+const HITS = ['ambush', 'near', 'far', 'last', 'whole', 'finish', 'beat', 'grudge'];
+/** The most a 持ち味 makes of one round: what the page of a mate believes of a hit at most (js/net/coworld.js). */
+export const topMul = (id) => (HITS.includes(id) ? R[id].k : id === 'chain' ? 1 + R.chain.max : 1);

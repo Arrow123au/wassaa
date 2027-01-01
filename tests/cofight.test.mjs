@@ -343,7 +343,9 @@ function inTurn({ n = 2, first = 0, net = { latency: 60 }, away: [s1, s2, s3] = 
 }
 
 test('two put their phones away in turn: whoever has died meanwhile is dead for both of them, whichever comes back first; nobody stands up, and each kill counts once', () => {
-  const bad = { latency: 400, jitter: 120, loss: 0.2 }, mark = { zone: 'torso', cls: 'rifle', m: 6 }, some = (p) => p.raid.enemies.filter((e) => !e.dead && ['stray', 'warden'].includes(e.faction));
+  const bad = { latency: 400, jitter: 120, loss: 0.2 }, mark = { zone: 'torso', cls: 'rifle', m: 6 }, 
+    // (far from everybody: who was near by would have a part in it, and where they stand changes with the catalogue)
+    some = (p) => p.raid.enemies.filter((e) => !e.dead && ['stray', 'warden'].includes(e.faction) && p.raid.party.every((q) => Math.hypot(q.x - e.x, q.y - e.y) > (COOP.metres + 1) * TILE));
   const fell = (from, lie) => (p) => some(p).slice(from, from + 3).forEach((e) => { e.lastHit = { ...mark }; p.raid.kill(e, p.raid.player); lie.push([p, e.n - 1, e, p.raid.t]); });
   for (const o of [{}, { first: 1 }, { net: bad }, { first: 1, net: bad }, { n: 3, first: 1, away: [30, 40, 70] }, { n: 3, away: [30, 40, 70] }]) {
     const say = JSON.stringify(o), lie = [], { w, a, b } = inTurn(o, fell(0, lie), fell(3, lie)), before = w.log.length; let up = 0; assert.equal(new Set(lie.map((l) => l[1])).size, 6, say);
@@ -374,13 +376,15 @@ test('a new man comes in at both of two hosts under the same number: that the on
 test('whoever has slept says of the men who came and died meanwhile only what is so by the clock of the raid, not by his own that has stood still', () => {
   const sleep = (w, p) => { w.page = p; p.co.hide(true); w.page = null; w.run(0.1); p.on = false; p.room.cut(true, true); w.bus.post({ room: '', peer: 'peer' + p.me, guest: false, kind: 'viewer', k: 'bye' }); }, wake = (w, p) => { p.room.cut(false); p.on = true; w.page = p; p.co.hide(false); w.page = null; };
   const come = (w, p) => { w.page = p; const { x, y } = p.raid.player, q = p.raid.spawnAI('stray', x + 90, y, { role: 'patrol', reinforcement: true }); w.page = null; return q; }, kill = (w, p, i) => { w.page = p; const e = p.raid.enemies[i]; e.lastHit = { zone: 'torso', cls: 'rifle', m: 6 }; p.raid.kill(e, p.raid.player); w.page = null; };
+  // (the men who come in think and shoot: nobody is to die of that here, whatever gun they have been given)
+  const three = (latency) => { const w = pages(3, { map: 'refinery', calm: true, net: { latency } }); for (const p of w.pages) p.raid.player.god = true; return w; };
   for (const latency of [40, 100]) {
     // a man comes in and dies at a; at b, who has slept since before that, another one under the same number; c sees that one when he wakes up, and it is he who hears of the first
-    let w = pages(3, { map: 'refinery', calm: true, net: { latency } }), [a, b, c] = w.pages; w.run(3); sleep(w, b); w.run(1); sleep(w, c); w.run(6); const i = come(w, a).n - 1; w.run(5); kill(w, a, i); w.run(2); sleep(w, a); w.run(8);
+    let w = three(latency), [a, b, c] = w.pages; w.run(3); sleep(w, b); w.run(1); sleep(w, c); w.run(6); const i = come(w, a).n - 1; w.run(5); kill(w, a, i); w.run(2); sleep(w, a); w.run(8);
     wake(w, b); w.run(6); const y = come(w, b); assert.equal(y.n - 1, i); w.run(4); wake(w, c); w.run(6); assert.ok(c.raid.enemies[i].cameAt > y.cameAt - 0.1, `${latency} ms: ${c.raid.enemies[i].cameAt}`);
     sleep(w, b); w.run(6); assert.equal(c.raid.world, 'own'); wake(w, a); let fell = 0; w.run(12, (p) => { if (p === c && c.raid.enemies[i].dead) fell++; }); assert.deepEqual([fell, a.raid.enemies[i].dead], [0, false], latency + ' ms');
     // he has died while c slept, and b, who has slept since then, leads on with him alive: c knows it, and says it as it was
-    w = pages(3, { map: 'refinery', calm: true, net: { latency } }); [a, b, c] = w.pages; w.run(3); sleep(w, c); w.run(17); const x = come(w, a), k = x.n - 1; w.run(3); sleep(w, b); w.run(10); kill(w, a, k); const { diedAt } = x; w.run(15); wake(w, c); w.run(8);
+    w = three(latency); [a, b, c] = w.pages; w.run(3); sleep(w, c); w.run(17); const x = come(w, a), k = x.n - 1; w.run(3); sleep(w, b); w.run(10); kill(w, a, k); const { diedAt } = x; w.run(15); wake(w, c); w.run(8);
     const lies = c.raid.enemies[k]; assert.ok(lies.dead && lies.diedAt > diedAt - 1, `${latency} ms: ${lies.diedAt}, not ${diedAt}`); sleep(w, a); w.run(5); sleep(w, c); w.run(4); wake(w, b); w.run(6); assert.deepEqual([b.raid.world, b.raid.enemies[k].dead], ['own', false]);
     wake(w, c); let up = 0; w.run(14, (p) => { if (p === c && c.raid.enemies[k] !== lies) up++; }); assert.deepEqual([up, b.raid.enemies[k].dead], [0, true], latency + ' ms');
   }

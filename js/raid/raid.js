@@ -12,6 +12,7 @@ import { CONTAINERS, CHAR_TO_KIND, rollContainer, rollGoods, rollGround, rollLoa
 import { Actor } from './actor.js';
 import { dead as bodyDead, hurtAll, saveBody } from './body.js';
 import { updateBullets } from './combat.js';
+import { regain } from './traits.js';
 import { updatePlayer } from './player.js';
 import { aiInit, aiUpdate } from './ai.js';
 import { HOSTILE } from '../config.js';
@@ -1030,7 +1031,9 @@ export class Raid {
   credit(a, killer, helped, quiet) {
     a.slayer = killer;                                        // (said once more where a mate may not have heard it: js/net/coworld.js bodies)
     if (this.isMe(killer) && a.kind !== 'player') {
-      if (this.score(a) && quiet) emit('kill', { a, killer });
+      const mine = this.score(a);
+      if (mine && quiet) emit('kill', { a, killer });
+      if (mine) regain(this, killer, a);
       if (killer.sk.rifle.top && GUN_SKILL[a.lastHit?.cls] === 'rifle') killer.bloom = 0;
     } else if (this.co && a.kind !== 'player' && killer?.kind === 'player') this.share(a, helped ?? partOf(a, this.seat), quiet);
   }
