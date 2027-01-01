@@ -16,6 +16,7 @@ import { applyRaidResult, beginRaid, handover, migrate, newProfile, taskDef } fr
 import { autoPlace } from '../js/game/inventory.js';
 import { dexAdd, dexCount, SETS } from '../js/game/dex.js';
 import { CAT_NAMES, ITEMS, TYPE_NAMES } from '../js/data/items.js';
+import { DAYBREAK } from '../js/data/dawn.js';
 import { MAPS } from '../js/data/maps.js';
 import { def, newItem } from '../js/game/itemutil.js';
 import { clinicOffer, insuranceCost, repairOffer } from '../js/game/care.js';
@@ -165,7 +166,7 @@ test('図鑑: the counters add up, and the search never names what the player ha
   assert.equal(rows({}).length, t.of);
   assert.deepEqual(rows({ own: 'yes' }).map((o) => o.d.id).sort(), ['ar_kestrel', 'v_drive', 'x_bell']);
   assert.equal(rows({ own: 'no' }).length, t.of - 3);
-  assert.equal(rows({ rar: 6 }).length, 102); // 36 common, 16 per shore, a crossing card and the first of the letters (懸賞状)
+  assert.equal(rows({ rar: 6 }).length, 101 + DAYBREAK.filter((d) => d.rarity === 6).length); // 36 common, 16 per shore, a crossing card, and those of 霧が晴れる日
   assert.equal(rows({ rar: 7 }).filter(o => !o.d.shore).length, 4);   // one piece of gear from each sector of the atoll
   assert.equal(rows({ rar: 7 }).length, 34);
   assert.ok(rows({ type: 'weapon', sub: 'smg' }).every((o) => o.d.wclass === 'smg'));
