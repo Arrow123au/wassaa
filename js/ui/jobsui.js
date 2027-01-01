@@ -46,7 +46,7 @@ function lockText(p, t) {
 }
 
 /** 「3 / 5」, money in short: 「60,000」 is told by the goal itself. */
-const countText = (goal, prog) => (goal.type === 'loot_value' ? '' : prog + '/' + (goal.n || 1));
+export const countText = (goal, prog) => (goal.type === 'loot_value' ? '' : prog + '/' + (goal.n || 1));
 const goalHTML = (t) => (goalPlace(t.goal) ? '<small>' + esc(goalPlace(t.goal)) + '</small><wbr>' : '') +
   ph(goalText(t.goal).replace(/(出撃で|CR分の|分の|から敵を|撃って|銃で|拳銃で|箱を|図鑑に|収集品を|信頼を|記録を|回続けて|以内に|一度に|離れて|撃たずに|倒さずに|にある|を)(?=.)/g, '$1|'));
 

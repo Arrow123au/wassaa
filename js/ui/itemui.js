@@ -22,7 +22,7 @@ import { PASS_HINT } from '../game/atoll.js';
 import { parseTag, tagged } from '../data/pools.js';
 import { BROKER, TRADERS, TRADER_IDS, TRUST } from '../data/traders.js';
 import { BARTER } from '../data/barter.js';
-import { ALL_TASKS } from '../data/tasks.js';
+import { ALL_TASKS, zoneName } from '../data/tasks.js';
 import { SETS } from '../data/sets.js';
 import { NET_TABLES, RECIPES } from '../data/hideout.js';
 import { factRows, fitsText, goodsName, gunBars, gunsFor, hands, usesOf } from './itemfacts.js';
@@ -117,6 +117,7 @@ export function sourcesOf(id, p = null) {
   for (const r of RECIPES) if (r.out[0] === id) out.push({ kind: 'craft', id: r.id, text: '作業台で作る（Lv ' + r.bench + ' から）' });
   if (Object.values(NET_TABLES).some((l) => l.some((r) => r[0] === id))) out.push({ kind: 'net', text: '漂着網にかかる' });
   for (const t of ALL_TASKS) if ((t.reward.items || []).some((r) => r[0] === id)) out.push({ kind: 'task', id: t.id, text: '依頼「' + t.name + '」の報酬' });
+  if (p) for (const t of openWork(p)) if (t.goal.place && t.goal.item === id) out.push({ kind: 'task', id: t.id, text: '依頼「' + t.name + '」のあいだ、' + zoneName(t.goal.map, t.goal.place) + 'の箱にある' });
   for (const s of SETS) if ((s.reward.items || []).some((r) => r[0] === id)) out.push({ kind: 'set', id: s.id, text: '収集「' + s.name + '」の報酬' });
   return out;
 }

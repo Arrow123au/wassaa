@@ -14,7 +14,7 @@ import { contentsOf } from '../game/unseal.js';
 import { MARKET_GROUPS, marketGroup } from '../game/coastshop.js';
 import { WARD } from '../game/atoll.js';
 import { TRADERS } from '../data/traders.js';
-import { ALL_TASKS } from '../data/tasks.js';
+import { ALL_TASKS, goalPlace, goalText } from '../data/tasks.js';
 import { taskState } from '../game/profile.js';
 import { openWork } from '../game/board.js';
 import { LAMP, TILE } from '../config.js';
@@ -176,6 +176,7 @@ export const goodsName = (d) => (d.parcel ? MARKET_GROUPS[marketGroup(d)] : CAT_
 const goodsRows = (it, d) => [
   ...contentsOf(d).map((name, i) => row('中身 ' + (i + 1), name, { wide: true })),
   ...(d.points ? siteRows(d.points) : []),
+  ...(d.bounty ? [row('懸賞', goalPlace(d.bounty.goal) + '。' + goalText(d.bounty.goal), { wide: true }), row('差出人', d.bounty.by, { wide: true })] : []),
   ...(d.teach ? teachRows(d.teach) : []), ...(CAT_NAMES[d.cat] ? [row('種類', goodsName(d))] : []), ...(d.map ? [row('出る場所', MAPS[d.map].name)] : [])];
 
 /**

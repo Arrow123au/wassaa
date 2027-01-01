@@ -180,6 +180,18 @@
     linear-gradient(180deg, rgba(8, 13, 12, 0.2) 0%, rgba(8, 13, 12, 0.75) 100%);
 }
 .hub-brand, .hub-head, .hub-tabs, .hub-main { position: relative; z-index: 1; }
+/* the lighthouse burns: the I of the name, and its beam over the picture */
+.hub-beam { display: none; }
+.hub-light { font-style: normal; }
+.lit .hub-light { position: relative; color: #ffe2a0; text-shadow: 0 0 9px rgba(255, 205, 120, .85); }
+.lit .hub-light::before { content: ''; position: absolute; left: calc(50% - .15em); top: -.24em; width: .3em; height: .3em; border-radius: 50%; background: #fff6dc; box-shadow: 0 0 .5em .22em rgba(255, 214, 140, .8); }
+.lit .hub-beam {
+  display: block; position: absolute; left: 3em; top: calc(1.4em - 21vmax); width: 130vmax; height: 42vmax; pointer-events: none; transform-origin: 0 50%; transform: rotate(24deg);
+  background: conic-gradient(from 82deg at 0 50%, transparent, rgba(255, 220, 150, .2) 8deg, transparent 16deg);
+  -webkit-mask-image: linear-gradient(90deg, #000, transparent 85%); mask-image: linear-gradient(90deg, #000, transparent 85%);
+}
+@media (prefers-reduced-motion: no-preference) { .lit .hub-beam { animation: hub-beam 18s ease-in-out infinite alternate; } }
+@keyframes hub-beam { from { transform: rotate(3deg); } to { transform: rotate(74deg); } }
 .hub-brand {
   grid-area: brand; display: flex; align-items: center; justify-content: center;
   padding: var(--safe-t) 0 0 var(--safe-l); background: rgba(8, 13, 12, 0.6); border-right: 1px solid var(--line);

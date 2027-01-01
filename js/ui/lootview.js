@@ -1,7 +1,7 @@
 // A readable view of the same inventory used for clicks, drags and gamepad
 // actions. Only presentation order changes. The physical grid stays intact.
 import { CALIBER_NAMES, TYPE_NAMES } from '../data/items.js';
-import { def, itemValue, magOf } from '../game/itemutil.js';
+import { def, issuedName, itemValue, magOf } from '../game/itemutil.js';
 import { GridView, fmtN, gridSig, h, paintItem, posItem } from './invgrid.js';
 import { sortItems } from './invlist.js';
 
@@ -110,7 +110,7 @@ export class LootView extends GridView {
       el.appendChild(meta);
     }
     el._line.textContent = detail(s.inv, it, d, compact);
-    el._qty.textContent = d.type === 'ammo' ? it.n + '発' : it.issued ? '支給品' : fmtN(itemValue(it)) + ' CR';
+    el._qty.textContent = d.type === 'ammo' ? it.n + '発' : issuedName(it) || fmtN(itemValue(it)) + ' CR';
     el.setAttribute('aria-description', el._line.textContent + '、' + el._qty.textContent);
     el._al = null; // restore the cell description if this row becomes a grid item
   }

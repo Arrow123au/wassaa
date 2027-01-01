@@ -18,6 +18,7 @@ import { Panes, resetHubState } from './hubparts.js';
 import { svg, post, safe, isIOS, isTouch } from './kitui.js';
 import { settingsHTML, bindSettings, flushSettingsSave, updateSettingsCloud } from './settingsui.js';
 import { claimableCount } from './jobsui.js';
+import { storyDone } from '../game/campaign.js';
 import { Result } from './resultui.js';
 import { newsDue, showNews } from './news.js';
 import { hideoutBadge } from './hideoutui.js';
@@ -125,12 +126,15 @@ function startFromTitle() {
 }
 
 // ------------------------------------------------------------------ hub shell
+/** After the last request the I of the name is the lighthouse of 鴎崎, and its beam goes over the picture behind everything (.hub.lit). */
+const LOGO = 'FOGL<i class="hub-light">I</i>NE';
+
 function buildHub(root) {
   root.innerHTML = '<div class="hub">' +
-    '<img class="hub-bg" src="assets/keyart-960.jpg" alt="" decoding="async" draggable="false"><div class="hub-shade"></div>' +
-    '<div class="hub-brand"><span class="hub-logo num">FOGLINE</span></div>' +
+    '<img class="hub-bg" src="assets/keyart-960.jpg" alt="" decoding="async" draggable="false"><div class="hub-shade"></div><i class="hub-beam"></i>' +
+    '<div class="hub-brand"><span class="hub-logo num">' + LOGO + '</span></div>' +
     '<header class="hub-head">' +
-      '<span class="hub-logo hub-logo-in num">FOGLINE</span>' +
+      '<span class="hub-logo hub-logo-in num">' + LOGO + '</span>' +
       '<button class="hub-back" type="button" hidden>' + svg('back') + '<span></span></button>' +
       '<h2 class="hub-title"></h2>' +
       '<div class="hub-lv"><b class="hub-lvn num"></b><span class="hub-xpbar"><i></i></span><span class="hub-xp num"></span></div>' +
@@ -264,6 +268,8 @@ function updateHeader() {
   if (crs !== hdr.cr) { hdr.cr = crs; hub.cr.textContent = crs; }
   const fp = Math.round(frac * 1000) / 1000;
   if (fp !== hdr.p) { hdr.p = fp; hub.bar.style.setProperty('--p', String(fp)); }
+  const lit = safe(() => storyDone(p), false);
+  if (lit !== hdr.lit) { hdr.lit = lit; hub.root.firstElementChild.classList.toggle('lit', lit); }
   const n = claimableCount(p);
   if (n !== hdr.badge) { hdr.badge = n; hub.badge.hidden = n <= 0; hub.badge.textContent = n > 0 ? String(n) : ''; }
   const h = safe(() => hideoutBadge(p), 0) || 0;   // tray items + modules ready to build

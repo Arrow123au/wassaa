@@ -3,7 +3,7 @@
 import { App } from '../core/app.js';
 import { G } from '../core/state.js';
 import { esc, fmt } from '../core/util.js';
-import { def, goodsOf } from '../game/itemutil.js';
+import { def, goodsOf, issuedName } from '../game/itemutil.js';
 import { buy, buyerOf, handoverWarning, hasIssued, hotCat, hotDemand, hotLeft, isHotItem, ownedItems, packedLoot, sell, sellEach, sellPrice, shopOffers, stowLoot } from '../game/profile.js';
 import { hasMarked, isMarked } from '../game/dex.js';
 import { barter, barterOf, nextTrust, trustLevel } from '../game/shop.js';
@@ -187,7 +187,7 @@ function sellRow(r, p, W, slim) {
   if (r.hot) tags.push('<span class="tag red">特需</span>');
   if (W.task.has(d.id)) tags.push('<span class="tag good">依頼の品</span>');
   if (W.set.has(d.id)) tags.push('<span class="tag set">収集</span>');
-  if (it.issued) tags.push('<span class="tag">支給品</span>'); else if (hasIssued(it)) tags.push('<span class="tag">支給品入り</span>');
+  if (it.issued) tags.push('<span class="tag">' + issuedName(it) + '</span>'); else if (hasIssued(it)) tags.push('<span class="tag">支給品入り</span>');
   if (it.g && it.g.items.length) tags.push('<span class="tag">中身あり</span>');
   if (r.kept) tags.push('<span class="tag">隠れ家用</span>');
   const open = '<span class="of-ic">' + itemImg(d) + '</span><span class="of-tx"><span class="of-name">' + itemName(d) + (n > 1 ? ' <span class="of-n num">×' + n + '</span>' : '') + '</span><span class="of-meta">' +
@@ -409,7 +409,7 @@ function showHot(p, id, ctx) {
 async function lookAt(p, it, ctx) {
   App.sfx('ui_click');
   const price = sellPrice(it, p), who = buyerOf(it, p);
-  const r = await itemCard(it, ctx, { note: it.issued ? '<p>' + ph('支給品には値がつかない') + '</p>' : '<p>' + ph(TRADERS[who].name + 'がいちばん高く買う' + (isHotItem(p, it.id) ? '（特需 ' + HOT_BONUS + '）' : '')) + '</p>', acts: [{ act: 'sell', label: it.issued ? '手放す' : '売る' }], total: () => '<b class="num">' + fmt(price) + '</b> CR' });
+  const r = await itemCard(it, ctx, { note: it.issued ? '<p>' + ph(issuedName(it) + 'には値がつかない') + '</p>' : '<p>' + ph(TRADERS[who].name + 'がいちばん高く買う' + (isHotItem(p, it.id) ? '（特需 ' + HOT_BONUS + '）' : '')) + '</p>', acts: [{ act: 'sell', label: it.issued ? '手放す' : '売る' }], total: () => '<b class="num">' + fmt(price) + '</b> CR' });
   if (r && r.act === 'sell' && G.profile === p) sellOne(p, it.u, ctx);
 }
 
@@ -466,7 +466,7 @@ async function sellOne(p, u, ctx) {
   const marked = hasMarked(p, it);
   if (marked || price >= 5000 || (d.rarity || 1) >= 4 || full || task || set || hasIssued(it)) {
     App.sfx('ui_click');
-    let msg = it.issued ? 'ミナトは支給品を買い取りません。\n' + d.name + ' を ' + fmt(price) + ' CR で手放しますか？'
+    let msg = it.issued ? 'ミナトは' + issuedName(it) + 'を買い取りません。\n' + d.name + ' を ' + fmt(price) + ' CR で手放しますか？'
       : d.name + (n > 1 ? ' ×' + n : '') + ' を ' + fmt(price) + ' CR で売りますか？';
     if (!it.issued && hasIssued(it)) msg += '\n中の支給品は買い取られません。';
     if (full) msg += '\n中に入っている物もまとめて売却されます。';

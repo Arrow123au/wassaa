@@ -89,4 +89,3 @@ export function playEnding(p, after) {
   } });
 }
 export const isFinal = (id) => TASK_BY_ID[id]?.ch === 6 && id === 'dw_dawn';
-export const moneyLine = (r) => [r.cr ? fmt(r.cr) + ' CR' : '', r.xp ? fmt(r.xp) + ' XP' : ''].filter(Boolean).join('・');

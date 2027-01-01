@@ -31,6 +31,7 @@ import { ITEMS, RARITY_NAMES } from '../data/items.js';
 import { TRADERS } from '../data/traders.js';
 import { gunsFor } from './itemfacts.js';
 import { tx } from './dialog.js';
+import { openLetter } from './jobsui.js';
 import { signed } from './padglyph.js';
 import {
   GridView, ListView, SCALE_X, button, cellBadge, cellLabel, fmtKg, fmtN, fmtShort, drawAhead, gridSig, h, iconCellFor, iconSrc, idOf, itemEl, itemSig, paintItem, ready, setIcon, svg, whenReady,
@@ -932,6 +933,7 @@ class Session {
   /** 「読む」 in the hub: a handbook teaches its skill and is gone. A dear one, and one that a job asks for, only after a question. */
   async read(it) {
     const d = def(it), p = G.profile, note = handoverWarning(p, it);
+    if (this.mode === 'hub' && d.slip === 'bounty') { this.letter(it); return; }
     if (this.mode !== 'hub' || !d.teach || !this.locate(it)) return;
     if ((itemValue(it) >= CONFIRM_SELL || note) && !await App.confirm(d.name + ' を読みますか？\n読んだ本は残りません（売値 ' + fmtN(sellPrice(it, p)) + ' CR）。' + (note ? '\n' + note : ''), '読む', 'やめる')) return;
     const loc = this.locate(it);   // the profile may have changed while the dialog was open
@@ -942,6 +944,16 @@ class Session {
     App.sfx('search', { kind: 'paper' });
     this.msg(r.msg, 'good', 3.2);
     this.closeCard();
+    this.changed();
+  }
+
+  /** A letter with a price on something: its words and what it pays, then it hangs on the board (jobsui.js, board.js). */
+  async letter(it) {
+    const loc = this.locate(it);
+    if (loc?.kind !== 'grid') return;
+    this.closeCard();
+    if (!await openLetter(null, it, loc.grid)) return;
+    this.touched.add(loc.grid);
     this.changed();
   }
 

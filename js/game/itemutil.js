@@ -78,6 +78,9 @@ export function itemValue(it) {
   return v;
 }
 
+/** What stands on a thing that is not his to sell: 預かり品 was entrusted to him by a request (js/raid/errand.js), 支給品 by Minato; '' for his own. */
+export const issuedName = (it) => (it.issued ? (def(it).story ? '預かり品' : '支給品') : '');
+
 /**
  * Free-issue rounds in a gun's magazine. ld.i counts them; a magazine without the count goes with its gun: all of them
  * in an issued gun, none in any other. Shots only lower ld.n (the ordinary rounds are fired first), so it is capped here.
