@@ -166,8 +166,8 @@ export const STORY_TASKS = [
   },
   {
     id: 'dw_eye', ch: 3, name: '目利きの札', giver: 'yura',
-    desc: '灯台を直すには、お金もいるでしょう。宝飾を二つ、見せて。高く買う人たちに、あなたの名前を伝えておくから。',
-    goal: { type: 'handover', cat: 'jewel', n: 2 },
+    desc: '灯台を直すには、お金もいるでしょう。高く買う人たちに、あなたの名前を伝えたいの。だから先に、目利きを見せて。いい品が出たら、私のところへ。',
+    goal: { type: 'trust', trader: 'yura', n: 2 },
     reward: { cr: 8000, xp: 1000, items: [], perk: 'sell' }, requires: ['dw_frame'], minLevel: 5,
     tale: '札の裏に、ユラは細い字で書き足した。「この人の品は、傷も値打ちのうち」。',
   },
@@ -268,8 +268,8 @@ export const STORY_TASKS = [
   },
   {
     id: 'dw_oil2', ch: 5, name: '三晩ぶんの油', giver: 'toji',
-    desc: '一晩じゃ足りねえ。霧が晴れるまで、何晩でも焚く。薬品か燃料を六つだ。匂いのきつい奴は、別の箱に入れて持ってこい。',
-    goal: { type: 'handover', cat: 'chem', n: 6 },
+    desc: '一晩じゃ足りねえ。霧が晴れるまで、何晩でも焚く。だが油屋は、帰ってこねえ客には売らねえとさ。続けて帰って、顔を覚えさせてこい。',
+    goal: { type: 'streak', n: 3 },
     reward: { cr: 15000, xp: 1600, items: [['v_tools', 1]] }, requires: ['dw_notes'], minLevel: 9,
     tale: '町の人が持ち寄った缶も並んだ。数えたら、三晩どころか七晩ぶんある。',
   },
@@ -289,8 +289,8 @@ export const STORY_TASKS = [
   },
   {
     id: 'dw_motor', ch: 5, name: '回る仕掛け', giver: 'toji',
-    desc: '灯はな、回らなきゃただの明かりだ。制御基板を三枚くれ。昔の歯車は俺が直すが、頭のほうは新しいのがいる。',
-    goal: { type: 'handover', item: 'v_board', n: 3 },
+    desc: '灯はな、回らなきゃただの明かりだ。棟梁の仕掛けは、ドックの水門と同じ、水の力で回る。黒崎の制御盤を起動して、回る音を聞いてこい。',
+    goal: { map: 'shipyard', type: 'switch', switch: 'sw_flood', n: 1 },
     reward: { cr: 18000, xp: 2000, items: [], perk: 'fee' }, requires: ['dw_oil2'], minLevel: 10,
     tale: '台の上で、空の枠がゆっくり一回りした。十二秒。昔の鴎崎と同じ速さだ。',
   },
