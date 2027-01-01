@@ -182,6 +182,15 @@ test('healing goes where it is needed most, and not a point is lost', () => {
   near(mend(b, 500), 300 - before - 20, 1e-3);
 });
 
+test('a fast screen heals as well as a slow one: rest and clothes, at 30 to 144 pictures a second', () => {
+  for (const [water, reg, gain] of [[100, 0, WOUND.rest * 60], [50, 1, 1], [50, 2, 2]]) for (const fps of [30, 60, 90, 120, 144]) {
+    const a = someone(); a.body.gear = { reg }; for (const k of PARTS) a.body.hp[k] *= 0.6;
+    const sum = () => PARTS.reduce((s, k) => s + a.body.hp[k], 0), before = sum();
+    for (let i = 0; i < 60 * fps; i++) { a.body.water = a.body.energy = water; tickBody(a, 1 / fps); }
+    near(sum() - before, gain, 0.05);
+  }
+});
+
 test('what the quick button takes: the worst first, the cheapest thing that helps, nothing when all is well', () => {
   const r = mkRaid(['bandage', 'medkit', 'hemostat', 'surgkit']), p = r.player, b = p.body;
   assert.equal(healPick(p), null);
