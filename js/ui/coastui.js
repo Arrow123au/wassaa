@@ -6,17 +6,17 @@ import { COAST } from '../data/coast.js';
 import { ITEMS, TYPE_NAMES } from '../data/items.js';
 import { ph, tx } from './dialog.js';
 import { MARKET_GROUPS, marketOffer, marketGroup, marketLevel, fitsOwned } from '../game/coastshop.js';
-import { finder, readAhead, sortItems } from './invlist.js';
+import { finder, readAhead } from './invlist.js';
 import { reads } from './kana.js';
 import { hintHTML, longList, itemImg, itemName } from './kitui.js';
-import { factLine, gradeBadge } from './itemfacts.js';
+import { factLine } from './itemfacts.js';
 
 const winter = new Set(WINTER);
 const groups = [['all', '全種類'], ['winter', '冬の船便'], ...Object.entries(MARKET_GROUPS)];
-const query = { text: '', group: 'all', ready: false, fit: false, strong: false };
+const query = { text: '', group: 'all', ready: false, fit: false };
 export function resetCoast(id) {
   const place = id && COAST.find(d => d.id === id);
-  Object.assign(query, { text: place?.name || '', group: 'all', ready: false, fit: false, strong: false });
+  Object.assign(query, { text: place?.name || '', group: 'all', ready: false, fit: false });
 }
 
 // On the smallest shelf a long kit name needs two lines. Keep a single line
@@ -42,7 +42,7 @@ const row = (p, d) => {
   const o = marketOffer(p, d.id);
   const right = o.locked ? 'Lv ' + o.minLevel + ' で解放' : fmt(o.price) + ' CR';
   return '<button class="cm-row r' + d.rarity + '" type="button" data-act="coastoffer" data-k="' + d.id + '">' +
-    '<span class="of-ic">' + itemImg(d) + gradeBadge(d) + '</span><span class="cm-data"><span class="cm-name">' + itemName(d) + (o.n > 1 ? ' ×' + o.n : '') + '</span>' +
+    '<span class="of-ic">' + itemImg(d) + '</span><span class="cm-data"><span class="cm-name">' + itemName(d) + (o.n > 1 ? ' ×' + o.n : '') + '</span>' +
     '<span class="cm-fact">' + (d.parcel
       ? '<span class="cm-short">' + ph(parcelSummary(d)) + '</span><span class="cm-wide">' + ph(factLine(d)) + '</span>'
       : marketFacts(d)) + '</span></span>' +
@@ -72,8 +72,7 @@ function selection(p, guns) {
     const rank = match ? match(d) : 1;
     if (rank > 0) ranked[rank].push(d);
   }
-  const list = ranked.reverse().flat();
-  return query.strong ? sortItems(list.map((d) => ({ id: d.id })), 'strong').map((it) => ITEMS[it.id]) : list;
+  return ranked.reverse().flat();
 }
 
 export function coastHTML(p, guns) {
@@ -84,7 +83,7 @@ export function coastHTML(p, guns) {
   const main = '<div class="cm-search">' +
     '<input type="search" aria-label="沿岸市で探す" enterkeyhint="search" placeholder="品名・口径・効果" maxlength="48" value="' + esc(query.text) + '">' +
     '<select aria-label="品の種類">' + groups.map(option).join('') + '</select></div>' +
-    '<div class="cm-filters">' + toggle('ready', '買える品') + toggle('fit', ph('手持ちの|銃に合う')) + toggle('strong', '強い順') + '<span aria-live="polite"></span></div>' +
+    '<div class="cm-filters">' + toggle('ready', '買える品') + toggle('fit', ph('手持ちの|銃に合う')) + '<span aria-live="polite"></span></div>' +
     '<div class="tr-list scroll cm-list" data-sk="coast">' + hint + '<div class="tr-win"></div><p class="empty" hidden>' + ph('合う品がない。|条件を減らしてみよう') + '</p></div>';
   const side = '<div class="cm-side"><b>沿岸市</b><span>港に届く ' + fmt(COAST.length) +
     ' 点</span><p>' + tx('品を選んで注文すると倉庫に届く。箱は倉庫で中身を確かめてから開けよう。') + '</p></div>';

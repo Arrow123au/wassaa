@@ -214,6 +214,10 @@ test('夜明け, the gun of the lighthouse: seen through fog and dark for four s
   const e = foe(q.raid, 8, { face: Math.PI }); e.inv.primary = newItem('t_gun', { ld: { a: 'a556_fmj', n: 2 } }); e.wi = 0; e.syncFromInv();
   const n = q.raid.bullets.length; assert.ok(e.tryFire(q.raid)); assert.ok(!q.raid.bullets[n].tr, 'an enemy marks nobody');
   assert.deepEqual(seen, [[true, true], [false, true]], 'the light is part of the gun, whoever holds it');
+  // low cover does not hold its rounds, a wall does, and the first body ends their way
+  const low = (tr, ch = 'c') => { const { raid, a } = mk('ar_kestrel', { tr }, [[12, 10, ch]]), e = foe(raid, 14), hp = e.hp; step(raid, 0.5); raid.rng = Object.assign(() => 0.5, worst); assert.ok(a.tryFire(raid)); step(raid, 0.5); return hp - e.hp; };
+  assert.equal(low('trace'), 0); assert.ok(low('dawn') > 0); assert.equal(low('dawn', '#'), 0);
+  const two = mk('dmr_shear', { tr: 'dawn' }); foe(two.raid, 5); foe(two.raid, 8); let n2 = 0; on('hit', () => n2++); shoot(two.raid, two.a, 1); step(two.raid, 0.5); assert.equal(n2, 1);
   // only one gun has it, and it is the one the card promises it for
   assert.deepEqual(Object.values(ITEMS).filter((d) => d.tr === 'dawn' && d.id !== 't_gun').map((d) => d.id), ['dawn_gun']);
 });

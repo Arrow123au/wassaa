@@ -138,6 +138,8 @@ export function bounce(b, x, y, nx, ny) {
   return true;
 }
 
+/** These rounds do not stop at low cover. */
+export const over = (b) => b.tr === 'bore' || b.tr === 'dawn';
 /** Through the first body and on: true if the round lives on. */
 export function pass(b, a, x, y) {
   if (b.tr !== 'bore' || b.thru) return false;

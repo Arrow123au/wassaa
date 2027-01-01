@@ -194,7 +194,7 @@ function plates(nine, a) {
 function sayOf([a, b, c], n, arm, out) {
   const hi = Math.max(a, b, c), lo = Math.min(a, b, c), best = hi === a ? 0 : hi === b ? 1 : 2, all = hi - lo < 14;
   const size = hi >= 70 ? 0 : hi >= 45 ? 1 : 2;
-  const first = all ? (n >= 80 ? 'どの距離でも頼れる' : n >= 60 ? '近くも遠くもそつなくこなす' : n >= 38 ? 'どの距離でもそこそこ戦える' : 'どの距離でも力不足')
+  const first = all ? (n >= 80 ? 'どの距離でも頼れる' : n >= 60 ? 'どの距離でもよく戦える' : n >= 38 ? 'どの距離でもそこそこ戦える' : 'どの距離でも力不足')
     : [['曲がり角や室内で強い', '近くの撃ち合いなら戦える', '近づいてから撃ちたい'], ['広場の撃ち合いに強い', 'ほどよく離れて撃つ銃', '中ほどの距離でなんとか戦える'], ['遠くの敵を先に倒せる', '離れて狙う銃', '離れて1発ずつ狙う銃']][best][size];
   const far = !all && best < 2 && (out || c < hi - 18), near = !all && best > 0 && a < hi - 18, weak = arm.id === 'weak';
   const then = far ? (weak ? '遠くと防具の敵には弱い' : out ? '遠くには弾が届かない' : '遠くは苦手') : near ? (weak ? '近くと防具の敵には弱い' : '近くで出くわすと不利')
@@ -213,6 +213,7 @@ function notes(g, jam, man, out) {
   if (g.auto && g.bloom >= 1.05) bad('kick', '撃ち続けると弾が散らばる');
   if (g.noise >= 1290) bad('loud', '銃声が' + Math.round(g.noise / 32) + ' m 先まで届く');
   if (jam >= 0.0026 && jam < 0.012 && g.tr !== 'sure' && g.tr !== 'dawn') bad('dirt', '汚れに弱く、詰まりやすい');
+  if (g.tr === 'sure' || g.tr === 'dawn') good('clean', '弾がまったく詰まらない');
   if (g.noise <= 480) good('hush', '銃声が' + Math.round(g.noise / 32) + ' m しか届かない');
   if (man >= 9) good('deep', '弾倉ひとつで' + Math.min(20, Math.floor(man)) + '人分');
   if (g.reload <= 1.65) good('quick', '装填が速い');
