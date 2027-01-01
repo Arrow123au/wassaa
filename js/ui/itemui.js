@@ -99,6 +99,7 @@ export function sourcesOf(id, p = null) {
     const l = d.slip || d.casket ? slipPlaces(d) : placesOf(d);
     if (WORN.has(d.type) || (d.type === 'ammo' && d.rarity < 5)) l.push('倒した敵');
     if (l.length) out.push({ kind: 'find', text: l.join('・') });
+    else if (d.slip || d.casket) out.push({ kind: 'find', text: '各地の頭目がまれに持っている' });
   }
   if (where && DESTINATIONS[where]) out.push({ kind: 'map', text: DESTINATIONS[where].name + 'だけで見つかる' });
   for (const t of TRADER_IDS) {

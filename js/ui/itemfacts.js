@@ -283,7 +283,7 @@ export function usesOf(p, id) {
   if (d.casket) out.push({ kind: 'find', text: '拠点で開けるまで中身は分からない' });
   if (d.slip === 'card') out.push({ kind: 'find', text: '1人の出撃の前に1枚だけ置く。出撃で使い切る。' });
   if (d.slip === 'chart') out.push({ kind: 'map', text: '持つか倉庫に置いて1人で出撃し、×の場所で掘る。' });
-  if (d.slip === 'page' && !pageRead(p, d.page)) out.push({ kind: 'read', text: '拠点で読むと日誌に綴じられる' });
+  if (d.slip === 'page' && !pageRead(p, d.page)) out.push({ kind: 'read', text: '拠点で読むと日誌に綴じられる', n: 1 });
   if (d.points || d.survey) out.push({ kind: 'map', text: '持ち歩くと地図に水色の目印が付く' });
   if (d.blade) out.push({ kind: 'find', text: '近くの敵に向き、調べるボタンで攻撃' });
   if (d.plate) out.push({ kind: 'find', text: 'リグに入れて使うか、拠点で防具の補修に使う' });

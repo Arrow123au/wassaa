@@ -203,15 +203,16 @@ export function keepCount(p, id) {
   for (const u of usesOf(p, id)) if (STRONG[u.kind]) sum += u.n || 1; else most = Math.max(most, u.n || 0);
   return sum + most;
 }
+const toUse = (d) => !!d.casket || (d.slip && d.slip !== 'page');
 /**
- * Split items into what a bulk sale takes and what stays: free-issue goods, filled bags, 幻 and 秘宝級 things and goods of a newer version always stay, and of every
+ * Split items into what a bulk sale takes and what stays: free-issue goods, filled bags, what is laid, dug for or opened (霧札, 宝の地図, 封じ箱), 幻 and 秘宝級 things and goods of a newer version always stay, and of every
  * kind as many units as somebody wants (whole stacks, the best ones). Returns { sell: [items], keep: [items], cr, n (units), top (the dearest item sold) }.
  */
 export function bulkSale(p, items) {
   const out = { sell: [], keep: [], cr: 0, n: 0, top: null }, left = new Map();
   let dear = -1;
   for (const it of sortItems(items, 'value')) {
-    if (hasMarked(p, it) || hasIssued(it) || (it.g && it.g.items.length) || rarOf(def(it)) >= 6 || def(it).missing) { out.keep.push(it); continue; }
+    if (hasMarked(p, it) || hasIssued(it) || (it.g && it.g.items.length) || rarOf(def(it)) >= 6 || def(it).missing || toUse(def(it))) { out.keep.push(it); continue; }
     if (!left.has(it.id)) left.set(it.id, keepCount(p, it.id));
     const want = left.get(it.id);
     if (want > 0) { left.set(it.id, want - (it.n || 1)); out.keep.push(it); continue; }

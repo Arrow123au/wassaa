@@ -1,6 +1,8 @@
 // Where 霧札, 宝の地図, 封じ箱 and the sheets of the 日誌 lie: once the boxes of the map are packed, each has a small chance of one thing more. One
 // generator of its own (rows by tile), so that nothing else of the raid moves; with others everybody packs the same. Who is alone finds sheets he has not
-// read yet three times out of four.
+// read yet three times out of four. The fifth rank never lies there: such a thing comes out of the draw of a red district (fieldstock.js) or from a
+// chief, who seldom has one of them about him.
+import { TILE } from '../config.js';
 import { makeRng, rowOf } from '../core/util.js';
 import { ITEMS } from '../data/items.js';
 import { CONTAINERS } from '../data/loot.js';
@@ -18,16 +20,21 @@ const SUITS = {
   casket: { safe: 1.8, crate: 1, locker: 1, tool: .8, med: .8, weapon: .7 },
 };
 const KINDS = Object.keys(SUITS);
-/** Weight of the ranks 1–5: green, yellow, red ground, behind a lock. A sheet does not care where it lies. */
-const RANKS = [[46, 32, 16, 5.4, .6], [34, 34, 21, 9.4, 1.6], [20, 31, 29, 16.5, 3.5], [10, 26, 33, 24, 7]];
-const SHEETS = [36, 30, 17, 12, 5];
+/** Weight of the ranks 1–4: green, yellow, red ground, behind a lock. A sheet does not care where it lies. */
+const RANKS = [[46, 32, 16, 6], [34, 34, 21, 11], [20, 31, 29, 20], [10, 26, 33, 31]];
+const SHEETS = [37, 30, 18, 15];
+/** What a chief may have about him, and how likely: one alone on his coast, one of the four of the atoll */
+const CHIEF = [['page', 30], ['card', 30], ['chart', 30], ['casket', 10]];
+export const CHIEF_RATE = [.3, .12];
 const GROUND = [0, .6, 1, 1.5];        // by tier
 const LOCKED = 1.8;
+/** Tiles around the landing where only the two lowest ranks lie, and nothing worth 5,000 (like the rest of the goods: fieldstock.js) */
+const LANDING = 22;
 /** Kinds of caskets that lie in such a box, when not any kind does */
 const OWN = { med: ['med', 'supply'], weapon: ['arms'], tool: ['work', 'curio'] };
 
 /** Names of the boxes such a thing lies in most (the card of the item says so) */
-export const slipPlaces = (d) => { const s = SUITS[d.casket ? 'casket' : d.slip]; return s ? Object.keys(s).filter((k) => !(d.casket && OWN[k] && !OWN[k].includes(d.casket.in))).sort((a, b) => s[b] - s[a]).slice(0, 3).map((k) => CONTAINERS[k].name) : []; };
+export const slipPlaces = (d) => { const s = d.rarity < 5 && SUITS[d.casket ? 'casket' : d.slip]; return s ? Object.keys(s).filter((k) => !(d.casket && OWN[k] && !OWN[k].includes(d.casket.in))).sort((a, b) => s[b] - s[a]).slice(0, 3).map((k) => CONTAINERS[k].name) : []; };
 
 const lists = {};
 /** Definitions of a kind by rank 1–5 */
@@ -38,7 +45,9 @@ function ranked(kind) {
 
 function draw(raid, kind, c, R) {
   const w = kind === 'page' ? SHEETS : RANKS[c.lock ? 3 : Math.min(3, Math.max(1, c.tier)) - 1];
-  let l = ranked(kind)[R.weighted(w.map((v, i) => [i, v]))];
+  const poor = c.kind && !c.lock && Math.hypot(c.x - raid.start[0], c.y - raid.start[1]) < LANDING * TILE;
+  let l = ranked(kind)[c.kind ? R.weighted((poor ? w.slice(0, 2) : w).map((v, i) => [i, v])) : 4];
+  if (poor) l = l.filter((d) => d.value < 5000);
   if (kind === 'casket' && OWN[c.kind]) { const own = l.filter((d) => OWN[c.kind].includes(d.casket.in)); if (own.length) l = own; }
   if (kind === 'chart') {      // mostly of this coast, else of another; the atoll keeps its own to itself
     const here = R.chance(.6), id = raid.map.id, some = l.filter((d) => (here || id === 'atoll' ? d.chart.map === id : d.chart.map !== id && d.chart.map !== 'atoll'));
@@ -77,5 +86,11 @@ export function leaveSlips(raid, seed) {
     const l = c.grid.items, e = l.pop(), all = l.filter((q) => !mine(q.it)), at = own.int(0, all.length);
     l.splice(at < all.length ? l.indexOf(all[at]) : l.length, 0, e);
     c.orig.add(it.u); c.total = l.length; c.searched = false;
+  }
+  for (const a of raid.actors) if (a.faction === 'boss') {
+    const own = rowOf(seed ^ SALT, a.n), kind = own.weighted(CHIEF), id = draw(raid, kind, {}, own);
+    if (!own.chance(CHIEF_RATE[a.info?.post ? 1 : 0]) || !id) continue;
+    const it = newItem(id);
+    if (!autoPlace(a.inv.pockets, it)) a.inv.carry.push(it);
   }
 }
