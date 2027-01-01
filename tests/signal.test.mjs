@@ -165,6 +165,7 @@ for (const map of Object.keys(STATIONS)) {
     assert.equal(warning, '次の依頼「' + tasks[1].name + '」に必要な品です。');
     const bagWarning = handoverWarning(p, { g: { items: [{ it: item }] } });
     assert.equal(bagWarning, '次の依頼「' + tasks[1].name + '」に' + ITEMS[st.cargo].name + 'が必要です。');
+    p.board.slots = [];      // (a notice of the day may ask for that very thing)
     assert.equal(handoverWarning(p, newItem(st.find)), '', 'ordinary valuables need no warning');
     assert.equal(claimTask(p, first).ok, true);
     assert.match(handoverWarning(p, item), /^依頼/);

@@ -680,7 +680,7 @@ Integration facts (core, already implemented):
   `css/card.css` (item card), `css/trade.css` (取引), `css/jobs.css` (依頼), `css/deploy.css` (出撃), `css/dex.css` (図鑑), `css/dive.css` (調査), `css/result.css`
   (result), `css/skills.css` (腕前), `css/pad.css` (controller). Use the variables from game.css (`--ink`, `--bone`, `--mist`, `--slate-0..3`, `--red`,
   `--good`, `--warn`, `--f-num`, `--f-jp`, `--f-head`, `--safe-t/r/b/l`).
-- `js/boot-guard.js` (a classic script, so it runs even when no module does) watches the loading screen: after 12 s it asks for
+- `js/boot-guard.js` and the two preloads of the title picture stand in `index.html` before the style sheets and the list of modules: the picture is there while the rest still loads. It (a classic script, so it runs even when no module does) watches the loading screen: after 12 s it asks for
   patience; a missing file, a broken script or 30 s without a new file ask the player to open the page again.
 - `main.js` owns: boot, the rAF loop, screen switching (`App.show`), raid lifecycle, pause menu, the global action
   routing (`pause`, `inventory`, `map` from `Input.pressed`), settings application, saving. UI modules never import

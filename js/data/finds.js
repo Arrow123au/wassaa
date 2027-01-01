@@ -9,7 +9,7 @@ export const ROUTE = { red: 6, plain: 8 };
  * boxes but keeps to ordinary ground. Every box has a draw of its own, by its tile. So it pays neither to look twice nor to start again.
  */
 export const TOP_EVERY = {
-  port: { red: 60, plain: 260 }, refinery: { red: 40, plain: 230 }, shipyard: { red: 28, plain: 200 }, cape: { red: 22, plain: 170 }, atoll: { red: 20, plain: 150 },
+  port: { red: 30, plain: 260 }, refinery: { red: 28, plain: 230 }, shipyard: { red: 25, plain: 200 }, cape: { red: 22, plain: 170 }, atoll: { red: 20, plain: 150 },
 };
 /** A 伝説級 (rank 5) lies in a box so many times as often as a 幻. */
 export const LEGEND = 2;

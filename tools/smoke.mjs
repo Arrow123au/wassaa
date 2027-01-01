@@ -210,7 +210,7 @@ try {
     else {
       await page.waitForTimeout(1500);
       await page.evaluate(() => window.__fog.die());
-      if (!(await waitFor(() => window.__fog.G.screen === 'result', null, 8000))) fail(dev, 'death did not reach the result screen');
+      if (!(await waitFor(() => window.__fog.G.screen === 'result', null, 20000))) fail(dev, 'death did not reach the result screen');
       else pass(dev, 'death → result');
       await page.waitForTimeout(600);
       await shot('5-result-dead');

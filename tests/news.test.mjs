@@ -46,12 +46,12 @@ test('the numbers on the card are those of the game', () => {
   const want = [CHAPTERS.length + '章' + STORY_TASKS.length + '件の物語', Object.keys(PERKS).length + 'の特典', n(DAYBREAK.length) + '点。', guns + '挺を1挺ずつ', '銃、お守り、大袋の' + top.length + '点しかない'];
   for (const w of want) assert.ok(text.includes(w), w);
   assert.deepEqual(top.map((d) => d.type).sort(), ['backpack', 'charm', 'weapon']);
-  // once in 20 to 60 raids through the red districts: the odds the 出撃 screen shows
+  // once in 20 to 30 raids through the red districts: the odds the 出撃 screen shows
   const odds = Object.keys(DESTINATIONS).map((m) => topOdds(m).red);
-  assert.ok(text.includes('赤い地区を回って、20回から60回に1回ほど') && Math.min(...odds) >= 19 && Math.max(...odds) <= 61, odds.join(' '));
+  assert.ok(text.includes('赤い地区を回って、20回から30回に1回ほど') && Math.min(...odds) >= 19 && Math.max(...odds) <= 31, odds.join(' '));
   assert.ok(NEWS.web[1].includes('2人から' + MOST + '人で出撃できる'), MOST + ' people');
   // and no other number stands on it that nobody checks
-  const known = ['1', '2', '20', '60', String(MOST), String(CHAPTERS.length), String(STORY_TASKS.length), String(Object.keys(PERKS).length), n(DAYBREAK.length), String(guns), String(top.length)];
+  const known = ['1', '2', '20', '30', String(MOST), String(CHAPTERS.length), String(STORY_TASKS.length), String(Object.keys(PERKS).length), n(DAYBREAK.length), String(guns), String(top.length)];
   for (const m of (NEWS.lead + text + NEWS.web[1]).match(/\d[\d,]*/g)) assert.ok(known.includes(m), m + ' is nobody\'s number');
 });
 

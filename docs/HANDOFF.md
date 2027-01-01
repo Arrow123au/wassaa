@@ -156,7 +156,7 @@
 
 | 追加 | 中身 | 主なファイル |
 |---|---|---|
-| 渋い箱 | 幻級以上は、赤い地区を回って20〜60回に1回、ふつうの箱だけなら160〜250回に1回。割合は1つのファイルにまとまっている | `js/data/finds.js`、`js/raid/fieldstock.js`、`js/raid/dawn.js` |
+| 渋い箱 | 幻級以上は、赤い地区を回って20〜30回に1回、ふつうの箱だけなら160〜250回に1回。割合は1つのファイルにまとまっている | `js/data/finds.js`、`js/raid/fieldstock.js`、`js/raid/dawn.js` |
 | 暁級 | 秘宝級の上。銃・お守り・大袋の3点だけ | `js/data/cat/dawn.js`、`js/raid/charm.js` |
 | 倒した敵 | 装備欄と、ポケット・リグ・バッグのマス目。かばんを1つずつ開け、中身が1点ずつ見えていく。先に調べるかばんを選べる。かばんは中身ごと取れる | `js/raid/frisk.js`、`js/ui/fallenview.js`、`js/ui/lootview.js`（一覧） |
 | 本筋と張り紙 | 6章43件と結末、14の特典（ポーチの拡大、保険料、倉庫の段など）、くり返しの張り紙、懸賞状120通 | `js/data/campaign.js`、`js/game/campaign.js`、`js/game/board.js`、`js/ui/storyui.js` |

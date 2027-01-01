@@ -15,7 +15,7 @@ export const TRAITS = {
   last:   { name: '残り火',   say: '弾倉の最後の2割は、威力が1.5倍', part: 0.2, k: 1.5 },
   thrift: { name: '弾惜しみ', say: '4発に1発は、弾が減らない', every: 4 },
   shove:  { name: '押し返し', say: '当てた敵がよろめき、狙いを乱す', s: 0.45, every: 1.2 },
-  slow:   { name: '足止め',   say: '当てた敵の足が、2.5秒鈍る', s: 2.5, k: 0.55 },
+  slow:   { name: '足止め',   say: '当てた敵の足が、2.5秒鈍る（頭目は半分）', s: 2.5, k: 0.55 },
   shred:  { name: '防具崩し', say: '敵の防具が、2倍早く傷む', k: 2 },
   gash:   { name: '深い傷',   say: '当てた敵が、出血しやすい', frag: 30 },
   trace:  { name: '曳き火',   say: '当てた敵が4秒間、霧や煙ごしに見える', s: 4 },
@@ -35,7 +35,7 @@ export const TRAITS = {
   // the guns of 霧が晴れる日 (js/data/cat/dawnguns.js)
   chain:  { name: '重ね当て', say: '同じ敵に当て続けるほど、威力が上がる', step: 0.07, max: 0.42 },
   whole:  { name: '出ばな',   say: '無傷の敵への最初の1発は、威力が1.5倍', k: 1.5 },
-  finish: { name: 'とどめ',   say: 'HPが3割を切った敵には、威力が1.6倍', part: 0.3, k: 1.6 },
+  finish: { name: 'とどめ',   say: 'HPが3割を切った敵には、威力が1.6倍（頭目は1.3倍）', part: 0.3, k: 1.6 },
   beat:   { name: '拍子打ち', say: '4発に1発は、威力が1.7倍', every: 4, k: 1.7 },
   grudge: { name: '仕返し',   say: '撃たれてから4秒間、威力が1.35倍', s: 4, k: 1.35 },
   gloom:  { name: '霧慣れ',   say: '濃い霧と雨と夜は、散りも反動も6割', k: 0.6 },
