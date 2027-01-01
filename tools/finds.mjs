@@ -11,6 +11,7 @@
 //   the shore  SHORE_RATE (js/raid/shore.js), rank 7, one draw for a raid; the daybreak: DAWN_EVERY (js/data/finds.js, js/raid/dawn.js), rank 8
 //   the pass   PASS_RATE, LOCKED_RATE (js/game/atoll.js): a card for the crossing. Counted apart: it is a ticket, not a treasure
 //   rumours    RUMOR (js/game/dex.js) lays one 幻 behind a lock that somebody has heard of; an investigation (js/raid/dive.js) the piece it was about
+// The card of the vault, which every leader has on him, is of rank 5 and a key as well: it is left out of the counts.
 // Vaults, supply crates, the radio case, shipments and the ground hold nothing above rank 5.
 import { pathToFileURL } from 'node:url';
 
@@ -24,7 +25,7 @@ const { prizes } = await get('js/raid/fieldstock.js'), { lockAt } = await get('j
 const finds = await maybe('js/data/finds.js'), { clearAll } = await get('js/core/events.js');
 const ROUTE = finds.ROUTE || { red: 6, plain: 8 }, BOXES = ROUTE.red + ROUTE.plain;
 
-const PASS = 'key_atoll', grade = (it) => def(it).story ? 0 : def(it).rarity;
+const PASS = 'key_atoll', grade = (it) => def(it).story || def(it).id === 'key_vault' ? 0 : def(it).rarity;
 const parts = (it) => it.p ? Object.values(it.p).map((id) => ({ id })) : [];
 /** The ranks in a list of things, with what is fitted to the guns: [.., r5, r6, r7, r8] and the cards and splinters apart. */
 function count(into, items) {

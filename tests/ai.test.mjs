@@ -353,6 +353,7 @@ function noStuck(MAP, limit) {
         if (s === 'patrol' && lead && lead !== a && (lead.brain.waitT > 0 || lead.brain.state === 'suspicious')) k.t0 += DT;   // the first of his squad holds a post or listens: whoever stays beside him has nowhere to go
         if (!calmState || Math.hypot(a.x - k.ax, a.y - k.ay) > T) { k.ax = a.x; k.ay = a.y; k.t0 = raid.t; k.w = undefined; }
         else if (a.brain.stimKind === 'ambush' && s === 'investigate' || a.brain.rphase === 'watch') { k.w ??= raid.t; wait = Math.max(wait, raid.t - k.w); k.t0 = raid.t; }   // lies in wait, on purpose
+        else if (raid.t < 40) k.t0 = raid.t;   // (ENTRY_T of ai.js: until then nobody walks past the place where the runner came in, and a warden whose only way leads past it waits; who hangs is still there afterwards)
         else { k.w = undefined; if (raid.t - k.t0 > worst) { worst = raid.t - k.t0; worstWho = '#' + a.id + ' ' + a.brain.kind + ' ' + s + ' @' + tileOf(a).join(','); } }
       }
     }
