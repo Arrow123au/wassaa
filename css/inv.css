@@ -1530,7 +1530,7 @@ img:not([src]) { visibility: hidden; }   /* a picture still being drawn: browser
 .inv-raid.mini .is-load { align-items: center; justify-content: center; padding: 0 3px !important; gap: 4px; }
 .inv-raid.mini .is-load .ld-n { position: static; }
 .inv-raid.mini .ld-n b { font-size: 15px; }
-.inv-raid.mini .ld-n small { font-size: 11px; }
+.inv-raid.mini .ld-n small { font-size: 11.5px; }
 .inv-raid.mini .ld-b { width: 100%; }
 .inv-raid.mini.thin .ld-n small { display: none; }
 .inv-raid.beside .inv-self {
