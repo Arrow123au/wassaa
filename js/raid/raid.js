@@ -33,6 +33,7 @@ import { Deeds } from './deeds.js';
 import { goDown, helpTarget, startHelp, updateDown } from './down.js';
 import { busy, counts, entryPlaces, partOf, stillIn } from './party.js';
 import { leaveTreasure } from './shore.js';
+import { leaveDawn, setChest } from './dawn.js';
 import { stockQuay } from './vault.js';
 import { vaultLabel } from '../data/vaults.js';
 import { armChief, leaveCards, moreWatch, remaining, spoils, standWatch, updateStations } from './atoll.js';
@@ -185,6 +186,7 @@ export class Raid {
     // One entry for everybody. What is placed by it (the enemies below, the receiver) is measured from the entry itself and never
     // from somebody's own place: every page has to build the same world.
     this.start = this.map.nearestFree(best[0], best[1], 4) || best;
+    setChest(this);
     stockDistrict(this);
     placeFind(this, this.profile?.rumor);
     const sk = skillSet(this.profile);                        // 腕前 and finished collections hang on the runner, not on the raid
@@ -249,6 +251,7 @@ export class Raid {
     scheduleSupply(this, !this.stations && o.supply !== false);
     leaveCards(this, o.cardSeed ?? this.seed);
     leaveTreasure(this, o.cardSeed ?? this.seed);
+    leaveDawn(this, this.seed);
     stockQuay(this, this.seed);
     leaveShipment(this);
   }

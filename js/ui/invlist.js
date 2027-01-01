@@ -5,6 +5,7 @@ import { traitOf } from '../data/traits.js';
 import { CAT_NAMES, RARITY_NAMES, TYPE_NAMES } from '../data/items.js';
 import { VAULT_BY_ID } from '../data/vaults.js';
 import { LOCK_BY_ID } from '../data/locks.js';
+import { SHARD } from '../data/cat/dawn.js';
 import { DESTINATIONS } from '../data/maps.js';
 import { def, goodsOf, itemSize, itemValue, wear } from '../game/itemutil.js';
 import { autoPlace } from '../game/inventory.js';
@@ -202,14 +203,14 @@ export function keepCount(p, id) {
   return sum + most;
 }
 /**
- * Split items into what a bulk sale takes and what stays: free-issue goods, filled bags, 幻 and 秘宝級 things and goods of a newer version always stay, and of every
+ * Split items into what a bulk sale takes and what stays: free-issue goods, filled bags, 幻 and 秘宝級 things, splinters of the lamp and goods of a newer version always stay, and of every
  * kind as many units as somebody wants (whole stacks, the best ones). Returns { sell: [items], keep: [items], cr, n (units), top (the dearest item sold) }.
  */
 export function bulkSale(p, items) {
   const out = { sell: [], keep: [], cr: 0, n: 0, top: null }, left = new Map();
   let dear = -1;
   for (const it of sortItems(items, 'value')) {
-    if (hasMarked(p, it) || hasIssued(it) || (it.g && it.g.items.length) || rarOf(def(it)) >= 6 || def(it).missing) { out.keep.push(it); continue; }
+    if (hasMarked(p, it) || hasIssued(it) || (it.g && it.g.items.length) || rarOf(def(it)) >= 6 || it.id === SHARD || def(it).missing) { out.keep.push(it); continue; }
     if (!left.has(it.id)) left.set(it.id, keepCount(p, it.id));
     const want = left.get(it.id);
     if (want > 0) { left.set(it.id, want - (it.n || 1)); out.keep.push(it); continue; }

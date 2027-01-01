@@ -4,7 +4,7 @@ import { TILE } from '../config.js';
 import { dist2, makeRng, rowOf } from '../core/util.js';
 import { RECIPES } from '../data/hideout.js';
 import { ITEMS } from '../data/items.js';
-import { ammoFor, GUN_TAGS, TAG_TABLES } from '../data/loot.js';
+import { ammoFor, GUN_TAGS, slipIn, TAG_TABLES } from '../data/loot.js';
 import { LEGEND, topChance } from '../data/finds.js';
 import { pickTag, rollRare } from '../data/pools.js';
 import { BROKER } from '../data/traders.js';
@@ -24,9 +24,9 @@ import { autoPlace } from '../game/inventory.js';
 const COAST = {
   port: { id: 1, fill: 0.43, step: 0.15, cargo: [2, 2, 0.02], local: ['house', 'house', 'coll', 'souv'], also: ['toy', 'cloth', 'sport'], keep: [0.003, 0.018, 0.08, 0.13], deep: 0.05, fine: [0.03, 0.2, 0.08] },
   refinery: { id: 2, fill: 0.45, step: 0.18, cargo: [2, 2, 0.06], local: ['chem', 'medsup', 'ind'], also: ['hard', 'build'], keep: [0.005, 0.026, 0.10, 0.15], deep: 0.1, fine: [0.08, 0.45, 0.22] },
-  shipyard: { id: 3, fill: 0.55, step: 0.24, cargo: [2, 3, 0.12], local: ['sea', 'art', 'jewel'], also: ['coll', 'hard'], keep: [0.007, 0.036, 0.13, 0.24], deep: 0.16, fine: [0.1, 0.55, 0.28] },
-  atoll: { id: 5, fill: 0.80, step: 0.45, cargo: [3, 4, 0.3], local: ['ind', 'elec', 'sea'], also: ['chem', 'medsup'], keep: [0.009, 0.048, 0.30, 0.59], deep: 0.6, fine: [0.5, 1.2, 0.6] },
-  cape: { id: 4, fill: 0.65, step: 0.3, cargo: [3, 4, 0.06], local: ['elec', 'tool', 'office'], also: ['doc', 'medsup'], keep: [0.009, 0.048, 0.17, 0.35], deep: 0.22, fine: [0.14, 0.8, 0.4] },
+  shipyard: { id: 3, fill: 0.48, step: 0.18, cargo: [2, 3, 0.08], local: ['sea', 'art', 'jewel'], also: ['coll', 'hard'], keep: [0.007, 0.036, 0.13, 0.24], deep: 0.16, fine: [0.13, 0.6, 0.3] },
+  atoll: { id: 5, fill: 1, step: 0.75, cargo: [4, 4, 0.6], local: ['ind', 'elec', 'sea'], also: ['chem', 'medsup'], keep: [0.014, 0.07, 0.5, 0.65], deep: 0.6, fine: [1.0, 1.8, 0.8] },
+  cape: { id: 4, fill: 0.7, step: 0.45, cargo: [3, 4, 0.18], local: ['elec', 'tool', 'office'], also: ['doc', 'medsup'], keep: [0.009, 0.048, 0.24, 0.38], deep: 0.22, fine: [0.24, 0.9, 0.45] },
 };
 const OWN = { med: ['med', 'medsup'], weapon: ['part'] };
 const salt = (map, seed) => seed ^ Math.imul(COAST[map.id].id, 0x69f5d3ad);
@@ -232,6 +232,9 @@ function stockBox(raid, c, rank, reserved, seed, heaps) {
       if ((lock || rng.chance(base + tier * 0.11)) && !lay(heaps.mid)) break;
     }
   }
+  // Charms, cards, charts: beside the rest, never instead of it, from a row of their own.
+  const extra = slipIn(kind, tier, rowOf(seed ^ 0x2b9d5f31, c.tx + c.ty * raid.map.w), { map: raid.map.id, locked: !!lock, near: near(raid, c), fit: [grid.w, grid.h + 1] });
+  if (extra && !autoPlace(grid, extra)) { grid.h += Math.min(def(extra).w, def(extra).h); autoPlace(grid, extra); }
   if (!grid.items.length) autoPlace(grid, newItem(rng.pick(BASICS[kind])));
   rng.shuffle(grid.items);
   c.orig = new Set(grid.items.map(e => e.it.u));
@@ -252,7 +255,7 @@ export function looseFind(raid, site, it, rng) {
 }
 
 // Run once after the shared entry is known, before rumours, special deliveries
-// or cards are placed. Do not touch simulation RNG or the atoll.
+// or cards are placed. Do not touch simulation RNG.
 export function stockDistrict(raid) {
   if (!COAST[raid.map.id]) return;
   const won = prizes(raid.map, raid.containers, raid.seed), reserved = samples(raid);

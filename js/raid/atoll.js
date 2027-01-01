@@ -2,6 +2,7 @@
 import { COOP, TILE as T } from '../config.js';
 import { emit } from '../core/events.js';
 import { dist2, makeRng, rowOf } from '../core/util.js';
+import { leaveSplinter } from './dawn.js';
 import { counts, stillIn } from './party.js';
 import { PASS } from '../data/cat/atoll.js';
 import { LOCKED_RATE, PASS_RATE, RELIC_RATE } from '../game/atoll.js';
@@ -100,6 +101,7 @@ export function spoils(raid, a, grid) {
   const site = raid.stations.find(s => s.n === a.n);
   if (!site) return;
   strip(raid, site, grid);
+  leaveSplinter(raid, site, grid);
   if (raid.trial) return;
   if (!rowOf(raid.seed, 10001 + site.i * 4 + raid.seat).chance(RELIC_RATE)) return;
   const it = newItem('relic_' + site.id);

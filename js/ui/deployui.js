@@ -22,7 +22,7 @@ import { CALIBER_NAMES, CAT_NAMES } from '../data/items.js';
 import { MAPS, mapById } from '../data/maps.js';
 import { ATOLL, passage } from '../game/atoll.js';
 import { PASS } from '../data/cat/atoll.js';
-import { atollBrief, crossing } from './atollui.js';
+import { atollBrief, crossing, topRow } from './atollui.js';
 import { diveBanner } from './diveui.js';
 import { activeDive } from '../game/dive.js';
 import { signalBanner } from './signals.js';
@@ -192,7 +192,7 @@ function mapCardHTML(p, m) {
         (ci.commsLv >= 2 && ci.dropAt != null ? '、|物資箱は残り' + ci.dropLeftText + '頃' : '') +
         (ci.commsLv >= 3 && ci.chanceExtracts.length ? '、|' + ci.chanceExtracts.map((e) => e.name + (e.open ? 'は開放' : 'は閉鎖')).join('、|') : '')) + '</dd></div>' : '';
       return '<dl class="dp-facts"><div><dt>危険</dt><dd class="nb">' + danger(m.id) + AREA[m.id].word + '</dd></div><div><dt>よく出る品</dt><dd>' + ph(AREA[m.id].loot) + '</dd></div>' +
-        '<div><dt>制限</dt><dd><b class="num">' + fmtTime(raidTime(m)) + '</b></dd></div><div><dt>天候</dt><dd>' + wText + '</dd></div>' + intel + '</dl>';
+        '<div><dt>制限</dt><dd><b class="num">' + fmtTime(raidTime(m)) + '</b></dd></div><div><dt>天候</dt><dd>' + wText + '</dd></div>' + topRow(m.id) + intel + '</dl>';
     })() + '</div>' +
     '<div class="dp-zwrap" role="group" aria-label="区域と危険度"><div class="dp-sub" aria-hidden="true">区域と危険度</div>' + zonesHTML(m) + '</div></div>' +
     '</section>';

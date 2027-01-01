@@ -302,6 +302,43 @@ export const TAG_TABLES = {
 /** Guns of a weapon case, beside the table above. */
 export const GUN_TAGS = [['@pistol', 12, 8, 4], ['@smg', 24, 22, 16], ['@shotgun', 24, 14, 8], ['@rifle', 24, 34, 38], ['@dmr', 4, 9, 13], ['@sniper', 3, 7, 11], ['@lmg', 1, 4, 8]];
 
+/**
+ * What changes the next raid instead of filling the purse: charms, cards for the weather, charts, warrants, sealed caskets, torn pages.
+ * They lie beside everything else, drawn from a row of their own (slipIn), so that no world of an older seed moves by them. chance: in
+ * a box of danger 1, 2, 3; rows: what it is then. Somebody on a whole route (js/data/finds.js) meets about one of them.
+ */
+export const SLIP_CHANCE = [0.05, 0.07, 0.1];
+export const SLIP_TAGS = {
+  crate: [['@casket', 4], ['@charm', 2], ['@card', 2], ['@chart', 1], ['@page', 1]],
+  weapon: [['@charm', 3], ['@bounty', 3], ['@casket', 1]],
+  med: [['@card', 3], ['@charm', 2], ['@page', 2]],
+  file: [['@page', 4], ['@chart', 3], ['@bounty', 3], ['@card', 2]],
+  tool: [['@casket', 3], ['@charm', 2], ['@card', 2], ['@chart', 1]],
+  safe: [['@casket', 4], ['@charm', 3], ['@chart', 3], ['@page', 2], ['@bounty', 1]],
+  locker: [['@charm', 4], ['@card', 3], ['@bounty', 2], ['@casket', 1], ['@page', 1]],
+  body: [['@charm', 3], ['@bounty', 3], ['@card', 2], ['@chart', 1], ['@page', 1]],
+};
+/** What people carry of it: [chance, rows]. Whoever leads knows where something lies and who is looked for. */
+export const SLIP_CARRIED = {
+  stray: [0.02, [['@card:1-2', 2], ['@charm:1-2', 1], ['@page:1-2', 1]]],
+  warden: [0.03, [['@card:1-3', 2], ['@bounty:1-3', 2], ['@charm:1-2', 1]]],
+  guard: [0.05, [['@charm:1-3', 2], ['@card:1-3', 1], ['@bounty:1-3', 1]]],
+  rival: [0.12, [['@charm:1-4', 3], ['@chart:1-4', 2], ['@bounty:1-4', 2], ['@card:1-4', 2], ['@page:1-4', 1]]],
+  boss: [0.35, [['@chart:3-5', 3], ['@charm:3-5', 3], ['@bounty:3-5', 2], ['@casket:3-4', 2], ['@page:3-5', 1]]],
+};
+/**
+ * One of them for a box, or null: also when the catalogue has nothing of the kind that was drawn. The fine ones (rank 4 and 5) belong to
+ * dangerous ground and behind locks, and at the landing (near) there are only the plain ones.
+ * @param {string} kind container kind @param {number} tier 1..3 @param {Function} R a generator of its own
+ * @param {{ map?: string, locked?: boolean, near?: boolean, fit?: [number, number] }} [o]
+ */
+export function slipIn(kind, tier, R, o = {}) {
+  const rows = own(SLIP_TAGS, kind) ? SLIP_TAGS[kind] : null;
+  if (!rows || !R.chance(SLIP_CHANCE[tier - 1] * (o.locked ? 2 : 1))) return null;
+  const id = pickTag(R, R.weighted(rows) + (o.locked || tier === 3 ? ':1-5' : o.near ? ':1-2' : ':1-3'), { tier, map: o.map, locked: o.locked, lies: true, fit: o.fit });
+  return id && newItem(id);
+}
+
 /** Loose ground loot (≤ 2×2 items only). `none` = chance of rolling nothing, per tier. */
 export const GROUND_TABLE = {
   none: [0.1, 0.07, 0.05],
@@ -514,22 +551,22 @@ export const SUPPLY_CRATE = { name: '封鎖物資箱', grid: [5, 4] };
 
 /**
  * What the blockade sends, by the level a map asks for (port 1, refinery 3, shipyard 5, cape 7). The crate is marked on everybody's
- * map, so its worth follows the stage: about 26,000 / 38,000 / 55,000 / 72,000 CR including the flare case (a tier-3 container holds
+ * map, so its worth follows the stage: about 26,000 / 38,000 / 50,000 / 62,000 CR including the flare case (a tier-3 container holds
  * about 15,500). No AP rounds, no battle rifle and no vault key for beginners.
  * load / spare: ammo kind in the gun and beside it (spare: min..max magazines); meds / vals: number of picks and pool.
  */
 export const SUPPLY_STAGES = [
   {
-    level: 7, worth: 72000, load: 'ap', spare: ['ap', 1.2, 1.8],
-    guns: [['dmr_heron', 26], ['br_vulture', 24], ['@rifle:4', 20], ['@dmr:3-4', 18], ['sr_mimizuku', 6], ['sr_waki', 6]],   // named: a tag picks guns of up to 4×2, no sniper rifle is so short
-    meds: [1, [['surgkit', 5], ['antidote', 5], ['adrenaline', 3], ['@med:3-4', 6]]],
-    vals: [1, [['v_goldbar', 2.5], ['v_fogvial', 3], ['v_catalyst', 2.5], ['v_docs', 2], ['key_vault', 0.9]]],
+    level: 7, worth: 62000, load: 'ap', spare: ['ap', 0.8, 1.2],
+    guns: [['dmr_heron', 32], ['br_vulture', 34], ['@rifle:3', 20], ['@dmr:3', 8], ['sr_mimizuku', 3], ['sr_waki', 3]],   // named: a tag picks guns of up to 4×2, no sniper rifle is so short
+    meds: [1, [['surgkit', 6], ['antidote', 3], ['adrenaline', 5], ['@med:3', 6]]],
+    vals: [1, [['v_goldbar', 0.3], ['v_fogvial', 3], ['v_catalyst', 3], ['v_docs', 3], ['v_ampoule', 1.5], ['key_vault', 0.3]]],
   },
   {
-    level: 5, worth: 54000, load: 'ap', spare: ['ap', 1, 1.5],
-    guns: [['ar_kestrel', 26], ['br_vulture', 24], ['dmr_heron', 15], ['smg_wasp', 10], ['@rifle:2-3', 17], ['@dmr:2-3', 8]],
-    meds: [1, [['surgkit', 4], ['antidote', 4], ['adrenaline', 3], ['hemostat', 2], ['@med:3', 6]]],
-    vals: [1, [['v_catalyst', 3], ['v_fogvial', 2.5], ['v_docs', 2.5], ['v_ampoule', 2.5], ['v_manifest', 2.5], ['v_goldbar', 1], ['key_vault', 0.5]]],
+    level: 5, worth: 50000, load: 'ap', spare: ['ap', 0.7, 1.1],
+    guns: [['ar_kestrel', 34], ['br_vulture', 17], ['dmr_heron', 10], ['smg_wasp', 14], ['@rifle:2-3', 20], ['@dmr:2-3', 5]],
+    meds: [1, [['surgkit', 4], ['antidote', 1.5], ['adrenaline', 4], ['medkit', 4], ['@med:2-3', 6]]],
+    vals: [1, [['v_catalyst', 2], ['v_fogvial', 1.5], ['v_docs', 2.5], ['v_ampoule', 3], ['v_manifest', 3.5], ['v_goldbar', 0.2], ['key_vault', 0.2]]],
   },
   {
     level: 3, worth: 38000, load: 'fmj', spare: ['ap', 0.5, 1],
@@ -682,7 +719,8 @@ LOADOUTS.warden_cape = {
   cond: [0.6, 0.94], dur: [0.5, 0.95],
 };
 
-// A closed perimeter. Every patrol at the atoll answers to the same watch.
+// A closed perimeter. Every patrol at the atoll answers to the same watch. What is precious on a chief is the business of js/raid/atoll.js.
+LOADOUTS.boss_atoll = { ...BOSS, rare: 0 };
 LOADOUTS.warden_atoll = { ...LOADOUTS.warden_cape, armor: [['@armor:3-4', 1]], ammo: [3, 4] };
 LOADOUTS.guard_atoll = { ...LOADOUTS.guard, armor: [['@armor:4', 1]], ammo: [3, 4] };
 
@@ -747,6 +785,10 @@ export function rollLoadout(faction, rng, o = {}) {
   for (const [id, p] of L.meds) if (R.chance(p)) { const m = id[0] === '@' ? pickTag(R, id, pick) : id; if (m) carry.push(lootInstance(m, 2, R)); }
   const ne = R.int(L.extra.n[0], L.extra.n[1]);
   for (let i = 0; i < ne; i++) { const id = pickRow(L.extra.pool, R, { ...pick, fit: [2, 2] }); if (id) carry.push(newItem(id)); }
+
+  // from a place of its own in the row: what comes after it (the way he faces) stays as it was
+  const slips = SLIP_CARRIED[faction], back = slips && R.checkpoint?.();
+  if (back) { const id = R.chance(slips[0]) ? pickTag(R, R.weighted(slips[1]), { ...pick, fit: [2, 2] }) : null; if (id) carry.push(newItem(id)); back(); }
 
   // keep the corpse tidy: merge stacks, drop whatever cannot fit a body grid (never the always-items)
   const merged = mergeStacks(carry.filter(Boolean));

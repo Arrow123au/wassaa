@@ -42,7 +42,7 @@ const cr = (v) => Math.round(v).toLocaleString('en');
 
 /** The dearest 30 cells and 8 kg out of a heap, sold at home, 幻 and better left out. Greedy by price for room and weight, for several shares of the two. */
 export function bag(items, cells = 30, kg = 8) {
-  const all = items.filter((it) => def(it).rarity < 6).map((it) => ({ v: sellPrice({ ...it, g: undefined }), c: def(it).w * def(it).h, w: itemWeight(it) })).filter((e) => e.v > 0);
+  const all = items.filter((it) => def(it).rarity < 6 && def(it).id !== 'dawn_shard').map((it) => ({ v: sellPrice({ ...it, g: undefined }), c: def(it).w * def(it).h, w: itemWeight(it) })).filter((e) => e.v > 0);
   let best = 0;
   for (const k of [0, 0.25, 0.5, 0.75, 1]) {
     let c = cells, w = kg, v = 0;

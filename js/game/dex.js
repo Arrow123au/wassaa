@@ -140,7 +140,7 @@ export function setPerk(p, perk) {
 export const perksOf = (p) => Object.fromEntries(Object.keys(PERKS).map((k) => [k, setPerk(p, k)]).filter(([, v]) => v));
 
 // ------------------------------------------------------------------ rumours of 幻 items
-const RUMOR = { chance: 0.16, rounds: 3 };
+const RUMOR = { chance: 0.04, rounds: 3 };   // whoever follows one has a 幻 for certain: no oftener than the boxes of red ground give one (js/data/finds.js)
 /**
  * After a raid: an old rumour ends (the item was brought home, or its time is up), a new one may go round. It names a map the
  * player can go to and one of its locked containers, of tier 2 or 3, and is true (raid.js places the item there).

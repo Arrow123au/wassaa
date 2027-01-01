@@ -7,6 +7,8 @@ import { platePoint } from '../js/render/atollfx.js';
 import { COOP, RAID, TILE as T, WEATHER } from '../js/config.js';
 import { MAPS, DESTINATIONS, mapById } from '../js/data/maps.js';
 import { PASS, RELICS } from '../js/data/cat/atoll.js';
+import { SHARD } from '../js/data/cat/dawn.js';
+import { CHIEF_SHARD } from '../js/data/finds.js';
 import { ITEMS, RARITY_NAMES } from '../js/data/items.js';
 import { RARES, TAGS, tagged } from '../js/data/pools.js';
 import { ATOLL, passCount, passage, takePass, LOCKED_RATE, PASS_RATE, RELIC_RATE, ward, WARD } from '../js/game/atoll.js';
@@ -20,6 +22,7 @@ import { applyRaidResult, emptyLoadout, migrate, newProfile, noteOwned, recoverI
 import { on, clearAll } from '../js/core/events.js';
 import { WATCH, leaveCards, inside, mark, warning, spoils, remaining, updateStations } from '../js/raid/atoll.js';
 import { searchable } from '../js/raid/container.js';
+import { CHEST } from '../js/raid/dawn.js';
 import { opens } from '../js/raid/lock.js';
 import { AI_DEBUG, aiUpdate } from '../js/raid/ai.js';
 import { Raid } from '../js/raid/raid.js';
@@ -352,7 +355,7 @@ test('each guard has his own chief. All four guns take their actual rounds, with
       assert.ok(r.stations.every(t => !r.hostile(a, t.chief)));
     }
     assert.ok(!r.signal && !r.dive && !Number.isFinite(r.supplyDropAt));
-    assert.equal(r.locks.length, 0);
+    assert.deepEqual(r.locks.map(c => c.lock.id), [CHEST.lock]);      // the chest on the central pier and nothing else
     assert.ok(!r.containers.some(c => allItems([c.grid]).some(it => all.includes(it.id))));
   }
 });
@@ -388,24 +391,29 @@ test('only a fresh muzzle flash reveals a player beyond normal sight in all four
 
 test('each boss has an independent personal draw, once only on the body and never in a trial or on a guard', () => {
   const r = make(90, { party: 4 }), s = r.stations[1];
-  const got = [0, 0, 0, 0], n = 5000, sets = new Set();
-  let seed = 0;
+  const got = [0, 0, 0, 0], n = 20000, sets = new Set();
+  let seed = 0, shards = 0;
   for (let i = 1; i <= n; i++) {
     r.seed = i;
-    let bits = 0;
+    let bits = 0, first = null;
     for (let seat = 0; seat < 4; seat++) {
       r.seat = seat;
       const g = makeGrid(6, 6);
       spoils(r, s.chief, g);
-      if (!g.items.length) continue;
+      const shard = countItem([g], SHARD), relic = g.items.filter(e => e.it.id !== SHARD);
+      if (!seat) shards += shard;
+      assert.equal(shard, countItem([first ||= g], SHARD), 'the splinter is the same on every page');
+      if (!relic.length) continue;
       got[seat]++; bits |= 1 << seat;
-      assert.equal(g.items.length, 1); assert.equal(g.items[0].it.id, 'relic_glass');
+      assert.equal(relic.length, 1); assert.equal(relic[0].it.id, 'relic_glass');
       if (!seat) seed = i;
     }
     sets.add(bits);
   }
-  for (const g of got) assert.ok(Math.abs(g / n - RELIC_RATE) < .025);
-  assert.ok(sets.size >= 12);
+  for (const g of got) assert.ok(Math.abs(g / n - RELIC_RATE) < .004, got.join());
+  assert.ok(Math.abs(1 / (1 - (1 - RELIC_RATE) ** 2) - 25) < 1, 'two chiefs: once in 25 raids');
+  assert.ok(Math.abs(shards / n - CHIEF_SHARD) < .02, shards + ' splinters');
+  assert.ok(sets.size >= 11, 'nobody, one of the four, any two of them: ' + sets.size);
   r.seat = 0; r.seed = seed;
   const grid = makeGrid(6, 6);
   r.trial = true; spoils(r, s.chief, grid);

@@ -18,7 +18,6 @@ import { MAPS } from '../js/data/maps.js';
 import SOUNDINGS from '../js/data/cat/soundings.js';
 import { DESTINATIONS } from '../js/data/maps.js';
 import { kitOnly } from '../js/game/pouch.js';
-import { LEGEND_CHANCE } from '../js/raid/fieldstock.js';
 import { remains } from '../js/raid/remains.js';
 import { Raid } from '../js/raid/raid.js';
 import { clearAll } from '../js/core/events.js';
@@ -41,7 +40,7 @@ test('a newcomer never sees the news, a returning player once', () => {
 });
 
 test('the numbers on the card are those of the game', () => {
-  const guns = SOUNDINGS.filter((d) => d.type === 'weapon').length, gear = SOUNDINGS.length - guns, odds = 1 / LEGEND_CHANCE;
+  const guns = SOUNDINGS.filter((d) => d.type === 'weapon').length, gear = SOUNDINGS.length - guns, odds = 40;   // as it was in 1.8, the version this card speaks of (since then: js/data/finds.js)
   assert.ok(text.includes('「海図の余白」の' + SOUNDINGS.length + '点。銃が' + guns + '挺、防具とヘルメットとリグが' + gear + '点'), guns + ' guns, ' + gear + ' pieces of gear');
   assert.deepEqual([...new Set(SOUNDINGS.map((d) => d.type))].sort(), ['armor', 'helmet', 'rig', 'weapon']);
   assert.ok(text.includes('ふつうの箱の伝説級は、赤い区域ごとに' + odds + '回に1回ほど'), 'a legendary find in ' + odds);

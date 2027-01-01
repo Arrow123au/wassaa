@@ -5,54 +5,62 @@ import { TILE } from '../js/config.js';
 import { makeRng } from '../js/core/util.js';
 import { clearAll } from '../js/core/events.js';
 import { ITEMS } from '../js/data/items.js';
-import { MAPS } from '../js/data/maps.js';
+import { LEGEND, ROUTE, TOP_EVERY, topOdds } from '../js/data/finds.js';
+import { DESTINATIONS, MAPS } from '../js/data/maps.js';
 import { GameMap } from '../js/world/map.js';
 import { applyRaidResult, beginRaid, newProfile, sellPrice } from '../js/game/profile.js';
 import { autoPlace, canPlace, makeGrid, removeItem } from '../js/game/inventory.js';
 import { def, itemValue, newItem } from '../js/game/itemutil.js';
 import { kitOnly } from '../js/game/pouch.js';
-import { LEGEND_CHANCE, looseFind, prizes, stockDistrict } from '../js/raid/fieldstock.js';
+import { looseFind, prizes, stockDistrict } from '../js/raid/fieldstock.js';
+import { lockAt } from '../js/raid/lock.js';
 import { Raid } from '../js/raid/raid.js';
 
 const maps = ['port', 'refinery', 'shipyard', 'cape'];
-const zone = (map, c) => map.zoneAt(c.tx, c.ty);
 const regular = it => !def(it).story;
 const legendary = it => def(it).rarity === 5 && regular(it);
 const contents = c => c.grid.items.map(e => e.it);
+const slip = it => !!def(it).slip || !!def(it).casket || def(it).type === 'charm';   // laid beside the rest, from a draw of its own
 
-for (const id of maps) {
-  test(id + ': one independent draw per red district, never per site or search', t => {
+for (const id of [...maps, 'atoll']) {
+  test(id + ': one independent draw per box, as often as the departure screen says', t => {
     t.after(clearAll);
-    const map = new GameMap(MAPS[id]), boxes = map.containers.filter(c => !c.vault);
-    const red = map.zones.filter(z => z.tier === 3);
-    assert.ok(red.length);
-    const counts = new Map(red.map(z => [z, 0])), samples = new Map();
-    const n = 20000;
+    const mapDef = DESTINATIONS[id], map = new GameMap(mapDef), lockOf = c => lockAt(id, c.tx, c.ty);
+    const boxes = map.containers.filter(c => !c.vault).map(c => ({ ...c, tier: map.tierAt(c.tx, c.ty), lock: lockOf(c) }));
+    const kind = c => (c.tier === 3 ? 'red' : 'plain') + (c.lock ? ' locked' : ''), share = {}, samples = new Map(), n = 12000;
+    for (const c of boxes) (share[kind(c)] ||= { n: 0, 6: 0, 5: 0 }).n += n;
+    let pairs = 0;
     for (let seed = 1; seed <= n; seed++) {
-      const sites = prizes(map, boxes, seed);
-      const districts = new Set();
-      for (const c of sites) {
-        const z = zone(map, c);
-        assert.equal(z.tier, 3);
-        assert.ok(!districts.has(z));
-        districts.add(z);
-        counts.set(z, counts.get(z) + 1);
-        if (!samples.has(z)) samples.set(z, seed);
+      const won = prizes(map, boxes, seed);
+      for (const [c, rank] of won) {
+        assert.ok(rank === 5 || rank === 6);
+        share[kind(c)][rank]++;
+        if (!samples.has(kind(c) + rank)) samples.set(kind(c) + rank, seed);
       }
+      pairs += won.size > 1;
     }
-    assert.equal(LEGEND_CHANCE, 1 / 40);
-    for (const [z, hits] of counts) assert.ok(hits / n >= 1 / 50 && hits / n <= 1 / 30, z.name + ' ' + hits);
+    assert.ok(pairs > 0, 'one find does not rule out the next');
+    assert.deepEqual([...prizes(map, boxes, 7)].map(([c, r]) => [c.tx, c.ty, r]), [...prizes(map, [...boxes].reverse(), 7)].reverse().map(([c, r]) => [c.tx, c.ty, r]), 'by its tile, whatever the order');
+    // somebody who opens six boxes on red ground and eight others; somebody who keeps to ordinary ground
+    const p = (k, r) => share[k][r] / share[k].n, way = (red, plain) => 1 / (1 - (1 - p('red', 6)) ** red * (1 - p('plain', 6)) ** plain);
+    const odds = topOdds(id), all = ROUTE.red + ROUTE.plain;
+    assert.deepEqual(odds, TOP_EVERY[id]);
+    assert.ok(Math.abs(way(ROUTE.red, ROUTE.plain) / odds.red - 1) < 0.1, id + ' red ' + way(ROUTE.red, ROUTE.plain));
+    assert.ok(Math.abs(way(0, all) / odds.plain - 1) < 0.25, id + ' ordinary ' + way(0, all));
+    assert.ok(Math.abs(p('red', 5) / p('red', 6) / LEGEND - 1) < 0.15, 'twice as many of rank 5');
+    for (const k of ['red', 'plain']) if (share[k + ' locked']) assert.ok(p(k + ' locked', 6) > p(k, 6) * 1.5, 'a lock is worth its tool');
 
     // Check the actual winners in live raids, including cases where the original box was full.
-    for (const seed of [1, ...samples.values()]) {
-      const r = new Raid({ mapDef: MAPS[id], seed });
+    for (const seed of new Set([1, ...samples.values()])) {
+      const r = new Raid({ mapDef, seed });
       const fixed = r.containers.slice(0, boxes.length);
       const won = prizes(r.map, fixed, seed);
       for (const c of fixed) {
         const its = contents(c);
         assert.ok(its.length && !c.searched && c.total === its.length);
         assert.deepEqual(c.orig, new Set(its.map(it => it.u)));
-        assert.equal(its.filter(legendary).length, Number(won.has(c)));
+        assert.equal(its.filter(legendary).length, Number(won.get(c) === 5));
+        assert.equal(its.filter(it => def(it).rarity === 6 && !def(it).entry).length, Number(won.get(c) === 6));   // the card for the crossing is a ticket, drawn apart
         for (const { it, x, y } of c.grid.items) {
           assert.ok(canPlace(c.grid, it, x, y, it));
           assert.ok(!it.p || Object.values(it.p).every(k => def(k).rarity < 5));
@@ -64,7 +72,7 @@ for (const id of maps) {
         }
         if (!c.lock && c.tier < 3 && ['crate', 'tool', 'file'].includes(c.kind)
             && Math.hypot(c.x - r.start[0], c.y - r.start[1]) < 22 * TILE) {
-          for (const it of its.filter(regular)) assert.ok(def(it).rarity <= 2 && itemValue(it) < 5000, it.id);
+          for (const it of its.filter(regular)) assert.ok(won.has(c) || slip(it) || (def(it).rarity <= 2 && itemValue(it) < 5000), it.id);
         }
       }
       assert.ok(!r.ground.flatMap(contents).some(legendary));
@@ -72,7 +80,7 @@ for (const id of maps) {
   });
 }
 
-test('a loose find, a second search or a fitted part cannot bypass the district draw', () => {
+test('a loose find, a second search or a fitted part cannot bypass the draw of the box', () => {
   const raid = { map: { id: 'cape' }, start: [0, 0] }, rng = makeRng(127);
   for (const tier of [1, 2, 3]) {
     const c = { kind: 'crate', x: 88 * TILE, y: 70 * TILE, tier };
@@ -85,12 +93,12 @@ test('a loose find, a second search or a fitted part cannot bypass the district 
 });
 
 test('an inland box can pay for a return trip with ordinary cargo, never at the landing or by replacing a find', () => {
-  const share = [];
+  const share = [], n = 400;
   for (const id of maps) {
     const map = { id, def: {}, w: 125, zoneAt: () => null };
     let inland = 0, locked = 0;
     const precious = {};
-    for (let seed = 1; seed <= 128; seed++) {
+    for (let seed = 1; seed <= n; seed++) {
       const site = (tx, lock = null, kind = 'crate') => {
         const grid = makeGrid(5, 3);
         const old = newItem('j_bolts');
@@ -98,12 +106,14 @@ test('an inland box can pay for a return trip with ordinary cargo, never at the 
         return { grid, lock, kind, tx, ty: 5, x: tx * TILE, y: 5 * TILE, tier: 1, old };
       };
       const sites = [site(12), site(37), site(38), site(25, { id: 'lock' }), site(51, null, 'med')];
+      const won = prizes(map, sites, seed);
       stockDistrict({ seed, map, containers: sites, start: [0, 5 * TILE], ground: [] });
       for (const c of sites) {
+        if (won.has(c)) continue;                                                       // a 幻 or 伝説級 of its own draw is another matter
         const items = contents(c);
         assert.ok(items.includes(c.old));
         assert.equal(new Set(items.map(it => it.id)).size, items.length);
-        const additions = items.filter(it => it !== c.old);
+        const additions = items.filter(it => it !== c.old && !slip(it));
         if (c.lock) locked += additions.length;
         else if (c.tx === 38) inland += additions.length;
         else assert.equal(additions.length, 0);
@@ -118,9 +128,9 @@ test('an inland box can pay for a return trip with ordinary cargo, never at the 
         }
       }
     }
-    assert.ok(inland >= 64 && inland <= 128 * 5, id);
-    assert.ok(locked >= 128 && locked <= 128 * 5, id);
-    share.push(precious[38] / 128);
+    assert.ok(inland >= n * 0.15 && inland <= n * 5, id + ' ' + inland);
+    assert.ok(locked >= n && locked <= n * 5, id);
+    share.push(precious[38] / n);
     assert.ok(!precious[12] && !precious[51], id);                                         // none at the landing, none among the medicines
   }
   assert.ok(share[0] < share[1] && share[1] < share[2] && share[2] < share[3], share.join());     // the more, the harder the shore
@@ -135,7 +145,7 @@ test('the way inland pays, the more the harder the shore; the landing and the dr
       const r = new Raid({ mapDef: MAPS[id], seed }), boxes = r.containers.slice(0, count), won = prizes(r.map, boxes, seed);
       for (const c of boxes) {
         const its = contents(c), away = Math.hypot(c.x - r.start[0], c.y - r.start[1]) / TILE;
-        assert.equal(its.filter(legendary).length, Number(won.has(c)), id + ' ' + seed);        // however far away, a legendary piece comes from the draw alone
+        assert.equal(its.filter(legendary).length, Number(won.get(c) === 5), id + ' ' + seed);        // however far away, a legendary piece comes from the draw alone
         if (c.lock || c.tier === 3 || won.has(c) || ['weapon', 'med', 'body'].includes(c.kind)) continue;
         const at = away < 22 ? 'near' : away >= 38 ? 'deep' : 'mid';
         sum[at] += its.filter(regular).reduce((v, it) => v + itemValue(it), 0); n[at]++;
@@ -144,8 +154,11 @@ test('the way inland pays, the more the harder the shore; the landing and the dr
     per[id] = Object.fromEntries(Object.keys(sum).map(k => [k, sum[k] / n[k]]));
   }
   for (const id of maps) assert.ok(per[id].near < 3500 && per[id].deep > per[id].mid && per[id].mid > per[id].near, id + ' ' + JSON.stringify(per[id]));
-  assert.ok(per.refinery.deep > per.port.deep * 1.4, 'the refinery');
-  for (const id of ['shipyard', 'cape']) assert.ok(per[id].deep > per.refinery.deep * 1.15 && per[id].deep > per.port.deep * 2, id + ' ' + JSON.stringify(per));
+  // the best bag is to be worth about 38,000, 46,000, 60,000 and 68,000 on the four shores (tools/finds.mjs)
+  const told = JSON.stringify(per);
+  assert.ok(per.refinery.deep > per.port.deep * 1.15, told);
+  assert.ok(per.shipyard.deep > per.refinery.deep * 1.1 && per.shipyard.deep > per.port.deep * 1.35, told);
+  assert.ok(per.cape.deep > per.shipyard.deep * 1.1 && per.cape.deep < per.port.deep * 3, told);
 });
 
 test('inland, neighbouring boxes differ: no single good fills a shore, and the goods come round only after all the others', t => {
@@ -188,27 +201,25 @@ test('a lock inland is worth its tool: precious things, in a gun case and a medi
   }
 });
 
-test('a 幻 find that stays in a box has its room there, whatever else lies in it', t => {
+test('a 幻 that a box has drawn has its room there, whatever else lies in it', t => {
   t.after(clearAll);
-  const r = new Raid({ mapDef: MAPS.cape, seed: 3 }), far = c => !c.door && Math.hypot(c.x - r.start[0], c.y - r.start[1]) >= 40 * TILE;
-  const myths = Object.values(ITEMS).filter(d => d.rarity === 6 && !d.story && d.map !== 'atoll').sort((a, b) => b.w * b.h - a.w * a.h);
-  let tried = 0;
-  for (const kind of ['crate', 'tool', 'med', 'file', 'safe', 'locker', 'weapon', 'body']) for (const lock of [true, false]) {
-    const c = r.containers.find(b => far(b) && b.kind === kind), was = c.lock, { w, h } = c.grid;
-    for (const d of myths.filter(d => Math.max(d.w, d.h) <= Math.max(w, h) && Math.min(d.w, d.h) <= Math.min(w, h) && (kind === 'weapon' || d.type !== 'weapon')).slice(0, 4)) {
-      const it = newItem(d.id), g = makeGrid(w, h, 'loot');
-      assert.ok(autoPlace(g, it));
-      const small = ['g_defib', 'g_vital', 'g_dish', 'j_bolts', 'bandage', 'v_lighter', 'j_tape', 'v_canned'];
-      for (const id of small) autoPlace(g, newItem(id));
-      c.grid.items = [...g.items.slice(1), g.items[0]];      // in the order it is searched, it comes last
-      c.lock = lock ? was || r.containers.find(b => b.lock && !b.door).lock : null;
-      stockDistrict(Object.assign(Object.create(r), { containers: [c], ground: [] }));
-      assert.ok(contents(c).includes(it), kind + (lock ? ' locked ' : ' open ') + d.id + ' ' + contents(c).map(x => x.id));
-      tried++;
-    }
-    c.lock = was;
+  const r = new Raid({ mapDef: MAPS.cape, seed: 3 }), boxes = r.containers.filter(c => !c.door), sizes = new Map(boxes.map(c => [c, [c.grid.w, c.grid.h]]));
+  const tried = {}, found = new Set();
+  for (let seed = 1; seed <= 6000; seed++) for (const [c, rank] of prizes(r.map, boxes, seed)) {
+    const k = c.kind + (c.lock ? ' locked' : '');
+    if (rank !== 6 || (tried[k] || 0) >= 12) continue;
+    const g = makeGrid(...sizes.get(c), 'loot');
+    for (const id of ['v_logbook', 'g_defib', 'g_vital', 'g_dish', 'j_bolts', 'bandage', 'v_lighter', 'j_tape', 'v_canned']) autoPlace(g, newItem(id));
+    c.grid = g;
+    stockDistrict(Object.assign(Object.create(r), { seed, containers: [c], ground: [] }));
+    const got = contents(c).filter(it => def(it).rarity === 6);
+    assert.equal(got.length, 1, k + ' ' + seed + ' ' + contents(c).map(x => x.id));
+    assert.ok(c.grid.items.every(e => canPlace(c.grid, e.it, e.x, e.y, e.it)) && contents(c).filter(it => def(it).id === 'v_logbook').length <= 1);
+    found.add(got[0].id);
+    tried[k] = (tried[k] || 0) + 1;
   }
-  assert.ok(tried > 30, tried + ' tried');
+  for (const k of ['crate', 'tool', 'med', 'file', 'safe', 'locker', 'weapon']) assert.ok(tried[k] >= 3, k + ' ' + JSON.stringify(tried));
+  assert.ok(found.size > 20, found.size + ' kinds of it');
 });
 
 test('a hidden find in a box inland is of the kind this box may hold, not scrap', () => {
@@ -217,9 +228,9 @@ test('a hidden find in a box inland is of the kind this box may hold, not scrap'
   assert.ok(mean(60) > mean(12) * 3, mean(60) + ' ' + mean(12));
 });
 
-test('the landing policy does not touch the atoll or consume the raid stream', () => {
+test('the landing policy does not touch a map it does not know, nor consume the raid stream', () => {
   const it = newItem('v_goldbar'), rng = makeRng(561);
-  const raid = { map: { id: 'atoll' }, rng };
+  const raid = { map: { id: 'yard' }, rng };
   stockDistrict(raid);
   assert.equal(looseFind(raid, {}, it, rng), it);
   assert.equal(rng(), makeRng(561)());

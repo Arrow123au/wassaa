@@ -15,7 +15,7 @@ export const perkText = (perk) => Object.entries(perk || {}).map(([k, v]) => (PE
 export const SETS = [
   // ---- ユラ
   { id: 'letters', name: '届かなかった手紙', by: 'yura', desc: '封鎖の夜から、行き先のない手紙や写真ばかり集まるの。せめて一か所に。',
-    items: ['g_dc_unsent', 'g_dc_bundle', 'g_dc_bottle', 'g_dc_sealed', 'g_dc_torn', 'g_dc_station'], reward: { cr: 16000, items: [['key_port_26', 1]], trust: 6000, perk: { rumor: 6 } } },
+    items: ['g_dc_unsent', 'g_dc_bundle', 'g_dc_bottle', 'g_dc_sealed', 'g_dc_torn', 'g_dc_station'], reward: { cr: 16000, items: [['key_port_26', 1]], trust: 6000, perk: { rumor: 2 } } },
   { id: 'souvenir', name: '三港めぐり', by: 'yura', desc: '三つの港がまだ観光地だったころの、おみやげ。すべて並べてみたい。',
     items: ['g_sv_globe', 'g_sv_flare', 'g_sv_kurosaki', 'g_sv_shiomi', 'g_sv_pennant', 'g_sv_crane', 'g_sv_postcard'], reward: { cr: 9000, items: [['food_bento', 2]], trust: 4000, perk: { xp: 3 } } },
   { id: 'games', name: '畳の上の勝負', by: 'yura', desc: 'うちの二階で、昔は毎晩だれかが負けてたんだって。',
@@ -80,7 +80,7 @@ export const SETS = [
   { id: 'tide_rainband', name: '雨天の時刻表', by: 'yura', desc: '最終便の放送を雨音と重ねるとね、次の船を知らせる声が入ってるの。',
     items: ['g_t_house_radio', 'g_t_doc_bell', 'g_t_coll_coupon', 'g_t_coll_disc', 'g_t_doc_cassette'], reward: { cr: 15300, items: [['aux_t_whale', 1]], trust: 6400, perk: { hear: 3 } } },
   { id: 'tide_two17', name: '午前二時十七分', by: 'yura', desc: '港で星が増え、潮見で白潮が湧き、黒崎で船が動いた。同じ時刻に赤い光を見た人を、ずっと探しているの。',
-    items: ['x_t_comet', 'x_t_droplet', 'x_t_heart', 'x_t_crimson'], reward: { cr: 2350000, items: [['aux_t_sea', 1]], trust: 350000, perk: { rumor: 3, xp: 4 } } },
+    items: ['x_t_comet', 'x_t_droplet', 'x_t_heart', 'x_t_crimson'], reward: { cr: 2350000, items: [['aux_t_sea', 1]], trust: 350000, perk: { rumor: 1, xp: 4 } } },
   { id: 'tide_waiting', name: '待合室の船長', by: 'nagi', desc: '診察のとき、あの子は必ず誰かを船長にする。今日は誰を乗せていくのかな。',
     items: ['g_t_toy_bag', 'g_t_toy_disc', 'g_t_toy_cards', 'g_t_toy_block', 'g_t_doc_medical', 'g_t_medsup_heart'], reward: { cr: 9900, items: [['md_t_dock', 1]], trust: 4100, perk: { care: 3 } } },
   { id: 'tide_visits', name: '診療所の小舟', by: 'nagi', desc: '橋が落ちた向こうにも患者はいる。検査の道具を一式、舟に積んでおきたい。',

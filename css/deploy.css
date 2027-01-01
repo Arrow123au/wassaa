@@ -372,7 +372,7 @@
 .dp-facts > div { display: contents; }
 .dp-facts dt { color: var(--mist-2); font-weight: 700; white-space: nowrap; }
 .dp-facts dd { margin: 0; }
-.dp-facts > div:nth-child(5) dd { grid-column: 2 / -1; }   /* what the radio knows is long: the whole row */
+.dp-facts > div:nth-child(n+5) dd { grid-column: 2 / -1; }   /* how seldom the finest things are, and what the radio knows: the whole row */
 .dp-facts dd .num { color: var(--bone); font-size: 15px; }
 .dp-facts .dg { margin-right: 7px; vertical-align: 2px; }
 
