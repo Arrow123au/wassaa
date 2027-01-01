@@ -2433,10 +2433,16 @@ function onMenu(e) {
   s.openCard(it, at);
 }
 
+/** A card that a tap opens may lie under the finger at once: the click that still belongs to this tap must not press its ×. */
+function ownClick() {
+  const off = () => window.removeEventListener('click', eat, true), eat = (e) => { off(); if (e.target.closest && e.target.closest('.icard')) { e.stopPropagation(); e.preventDefault(); } };
+  window.addEventListener('click', eat, true); setTimeout(off, 350);
+}
+
 function onTap(p) {
   const now = performance.now();
   if (p.quick || p.wear) { shortcut(p); return; }
-  if (p.s.isLoot(p.it)) { if (lastTap) { clearTimeout(lastTap.timer); lastTap = null; } if (p.info) p.s.details(p.it, p.el); else p.s.takeOne(p.it, p.el); return; }
+  if (p.s.isLoot(p.it)) { if (lastTap) { clearTimeout(lastTap.timer); lastTap = null; } ownClick(); if (p.info) p.s.details(p.it, p.el); else p.s.takeOne(p.it, p.el); return; }
   if (lastTap && lastTap.it === p.it && lastTap.s === p.s && now - lastTap.t < DBL_MS + 60) {
     clearTimeout(lastTap.timer);
     lastTap = null;

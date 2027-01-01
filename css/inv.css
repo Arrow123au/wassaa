@@ -1518,7 +1518,7 @@ img:not([src]) { visibility: hidden; }   /* a picture still being drawn: browser
 
 /* ---------------------------------------------------------------- a box is open (invui.js applyLayout, lootview.js)
    .mini: what is worn is two guns in a row and six small tiles below them. .beside: it stands above the bags, the box beside both. */
-.inv-raid.mini .inv-slots { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; }
+.inv-raid.mini .inv-slots { grid-template-columns: repeat(5, minmax(0, 1fr)) minmax(40px, 1fr); gap: 5px; }   /* the weight is a button */
 .inv-raid.mini .is { height: var(--tile); grid-column: auto; }
 .inv-raid.mini :is(.is-primary, .is-secondary) { grid-column: span 3; height: calc(var(--tile) + 2px); }
 .inv-raid.mini .is-l, .inv-raid.mini .ld-w { display: none; }

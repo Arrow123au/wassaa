@@ -198,7 +198,7 @@ async function play(width, height, id) {
         const cells = page.locator('#inv-overlay .ii');
         await has((id) => [...document.querySelectorAll('#inv-overlay .ii')].some((el) => el._it?.id === id), id);
         const at = await cells.evaluateAll((els, id) => els.findIndex((el) => el._it?.id === id), id);
-        await press(cells.nth(at));
+        await press(cells.nth(at).locator('.il-i'));
         await page.waitForSelector('.icard [data-a="c-quick"]');
         await shot('recovery');
         await press('.icard [data-a="c-quick"]');

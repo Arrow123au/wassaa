@@ -254,7 +254,7 @@ async function run(browser, W, H) {
     });
     check(D + '回転 ' + r + ': same gun and cell, fits in the turned direction', info.join() === [point, r, 0, 0, true].join(), info);
   }
-  // ---- raid: a corpse of 8 columns in six
+  // ---- raid: a corpse of 8 columns, in tiles
   await look(() => window.__fog.App.startRaid({ skipChecks: true }));
   await page.waitForFunction(() => window.__fog.G.screen === 'raid' && window.__fog.G.raid, null, { timeout: 15000 });
   await look(() => {
@@ -264,11 +264,11 @@ async function run(browser, W, H) {
     R.onInventoryChanged(); T.grid = g; R.openLoot({ type: 'corpse', obj: { grid: g, x: pl.x, y: pl.y }, grid: g, name: '遺体' });
   });
   await wait(500); await shot('loot');
-  const loot = await look(() => { const v = document.querySelector('.il-scroll').getBoundingClientRect(), g = document.querySelector('.il-scroll .ig').getBoundingClientRect(), c = parseFloat(getComputedStyle(document.querySelector('.inv-raid')).getPropertyValue('--cell')); return { cols: Math.round(g.width / c), fits: g.right <= v.right + 1, cell: c, best: !!window.__inv.shown('.il-best') && !!document.querySelector('.ii.best'), wide: window.__inv.wide(), small: window.__inv.small() }; });
-  check(D + 'loot of a wide corpse fits in six columns, the best thing stands out', loot.cols === 6 && loot.fits && loot.cell >= 32 && loot.best && !loot.wide.length && !loot.small.length, loot);
-  await tap('[data-a="best"]'); const one = await look(() => window.__inv.grid.items.length);
+  const loot = await look(() => { const v = document.querySelector('.il-scroll').getBoundingClientRect(), t = [...document.querySelectorAll('.il-list .ii:not([hidden])')].map((e) => e.getBoundingClientRect()); return { n: t.length, fits: t.every((r) => r.left >= v.left - 1 && r.right <= v.right + 1 && r.width >= 130 && r.height >= 50), rows: new Set(t.map((r) => Math.round(r.top))).size, best: document.querySelectorAll('.il-list .ii.best:not([hidden])').length, wide: window.__inv.wide(), small: window.__inv.small() }; });
+  check(D + 'loot of a corpse stands in tiles of two or more to a row, the best thing stands out', loot.n === 5 && loot.fits && loot.rows <= 3 && loot.best === 1 && !loot.wide.length && !loot.small.length, loot);
+  await tap('.il-list .ii.best'); const one = await look(() => window.__inv.grid.items.length);
   await tap('[data-a="takeall"]'); await wait(200);
-  check(D + 'one tap takes the best thing, one the rest', one === 4 && await look(() => window.__inv.grid.items.length) === 0, one);
+  check(D + 'one tap takes a thing, one the rest', one === 4 && await look(() => window.__inv.grid.items.length) === 0, one);
   // In a raid, turning a found object must leave it in the box, even when it has to move.
   await look(() => {
     const T = window.__inv, R = window.__fog.G.raid, pl = R.player, g = T.I.makeGrid(6, 3, 'loot');
@@ -280,9 +280,9 @@ async function run(browser, W, H) {
   await wait(500);
   const foundCell = await look(() => {
     const T = window.__inv, el = [...document.querySelectorAll('.il-scroll .ii')].find((e) => e._it === T.found);
-    el?.scrollIntoView({ block: 'nearest' }); return T.at(el);
+    el?.scrollIntoView({ block: 'nearest' }); return T.at(el.querySelector('.il-i'));
   });
-  await page.touchscreen.tap(...foundCell); await wait(450);
+  await page.touchscreen.tap(...foundCell); await wait(450);   // the sign on the tile shows the card
   await tap('[data-a="c-rotate"]'); await wait(300);
   check(D + '回転 in a raid keeps both items in the box and moves the document up one row', await look(() => {
     const T = window.__inv, [doc, bandage] = T.grid.items;
@@ -297,7 +297,7 @@ async function run(browser, W, H) {
     R.onInventoryChanged(); T.grid = g; R.openLoot({ type: 'corpse', obj: { grid: g, x: pl.x, y: pl.y }, grid: g, name: '遺体' });
   });
   await wait(300); await tap('[data-a="takeall"]'); await wait(150);
-  check(D + 'with room for one, 全回収 takes the dearest', await look(() => { const T = window.__inv; return T.grid.items.length === 2 && !T.grid.items.some((e) => e.it.id === 'v_ring'); }), await look(() => window.__inv.grid.items.map((e) => e.it.id)));
+  check(D + 'with room for one, すべて取る takes the dearest', await look(() => { const T = window.__inv; return T.grid.items.length === 2 && !T.grid.items.some((e) => e.it.id === 'v_ring'); }), await look(() => window.__inv.grid.items.map((e) => e.it.id)));
   await look(() => { const T = window.__inv, R = window.__fog.G.raid; [R.player.inv.pockets.items, R.player.inv.backpack.g.items] = T.kept; R.onInventoryChanged(); }); await wait(250);
   // the head with everything at once: bleeding, thirsty, and a bag worth millions
   const head = await look(async () => {
