@@ -310,7 +310,7 @@ export class LootView extends GridView {
     if (full) out.push(['full', '空きなし', '入る空きがない']);
     if (match(inv, d)) out.push(['fit', '合う', '装備中の銃に合う弾']);
     else if (d.type === 'part' && gunsFor(d, [inv.primary, inv.secondary].filter(Boolean)).length) out.push(['fit', '付く', '装備中の銃に付く']);
-    const a = !it.issued && this.ask(it.id);
+    const a = (!it.issued || it.lent) && this.ask(it.id);
     if (a) out.push(['ask', a, a === '目印' ? '目印を付けた品' : a + 'で求められている']);
     if (this.unseen(it.id)) out.push(['new', '初', '図鑑にない品']);
     return out;

@@ -132,7 +132,7 @@ test('every item in every state: rounds, parts, uses, wear, turned, issued, pack
 test('the fullest stash there can be: the packs that hold most for their size, each full of small things', async () => {
   const p = played(), room = (d) => (d.type === 'backpack' ? d.grid[0] * d.grid[1] / (d.w * d.h) : 0), pack = Object.values(ITEMS).reduce((a, b) => (room(b) > room(a) ? b : a));
   const full = () => { const it = newItem(pack.id); while (autoPlace(it.g, newItem('bandage'))); return it; };
-  p.hideout.store = 3; p.stash = makeGrid(10, 80, 'stash'); p.loadout.backpack = full();
+  p.hideout.store = 3; p.stash = makeGrid(10, 100, 'stash'); p.loadout.backpack = full();
   while (autoPlace(p.stash, full()));
   while (autoPlace(p.stash, newItem('bandage')));
   await comesBack(p, allItems([p.stash]).length + ' things');

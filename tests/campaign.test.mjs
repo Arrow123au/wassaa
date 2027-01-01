@@ -23,7 +23,7 @@ import { POUCHES, craftFee, growPouch, pouchSize, stashRows } from '../js/game/h
 import { SPARE_HINT, passCount, passHint, spareCard } from '../js/game/atoll.js';
 import { depart, spendPass } from '../js/game/intel.js';
 import { autoPlace, canPlace, countItem, makeGrid, removeItem } from '../js/game/inventory.js';
-import { def, newItem } from '../js/game/itemutil.js';
+import { def, issuedName, newItem, ownValue } from '../js/game/itemutil.js';
 import { guardPouch, liningUsed } from '../js/game/pouch.js';
 import { applyRaidResult, beginRaid, claimTask, deployNotes, handover, migrate, newProfile, recoverInterruptedRaid, refreshTasks, sellPrice, taskDef, taskState } from '../js/game/profile.js';
 import { priceAt } from '../js/game/shop.js';
@@ -149,6 +149,7 @@ test('goals: a wanted thing lies in an unlocked box of its district in every rai
       assert.equal(laid.length, 1, q.id);
       assert.equal(sellPrice(laid[0], p) > 0, !!q.letter, q.id + ': what a request entrusts to him is not for sale');
       assert.ok(errandZones(r).has(g.place) && errandNote(r, q.id).includes(e.zone.name));
+      if (!q.kind) assert.deepEqual([e.it.issued, e.it.lent, issuedName(e.it), ownValue(e.it), sellPrice(e.it, r.profile)], [true, true, '預かり品', 0, 0], q.id);
       clearAll();
     }
     for (let n = g.n || 1; n > 0; n--) {
@@ -532,6 +533,7 @@ test('errands: districts are noted, somebody has a name, and the result says it'
     for (let s = 0; s < (visit.goal.stay || 1) + 1; s += 0.25) walkErrands(r, 0.25);
   }
   assert.ok(said.length >= 1, 'it is said when he gets there');
+  if (visit.goal.stay) assert.equal(errandNote(r, visit.id), '持ちこたえた。生きて帰る');
   m.a.dead = true; m.a.slayer = r.player; walkErrands(r, 0.25);
   assert.ok(rung.length === 1 + (visit.goal.stay ? 1 : visit.goal.zones.length) && rung.every((x) => said.includes(x)), 'every step that is done is heard, the seconds that are left are not');
   const e = errandReport(r);

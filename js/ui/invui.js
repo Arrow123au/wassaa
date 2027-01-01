@@ -169,7 +169,7 @@ class Session {
   lookOf(it, view) {
     const d = def(it), loot = view && view.key === 'loot', p = this.raid && this.raid.player;
     let cls = drag && drag.it === it ? ' drag-src' : '', flags = '';
-    if (view && !it.issued && this.wanted(it.id)) flags += svg('star');
+    if (view && (!it.issued || it.lent) && this.wanted(it.id)) flags += svg('star');
     if (loot) {
       const b = standing(this.inv, it, isGear(d) && !!this.emptySlotFor(it));
       if (b) flags += svg(b > 0 ? 'up' : 'down');
@@ -1270,6 +1270,11 @@ class Session {
     root.addEventListener('contextmenu', (e) => { if (e.target && e.target.closest && e.target.closest('.ii, .is')) e.preventDefault(); });
     root.addEventListener('scroll', () => { if (drag && drag.s === this) this.rectsDirty = true; }, true);
     root.addEventListener('click', (e) => this.onClick(e));
+    // the lids of the fallen are painted anew when the hands come to the next bag: a mouse that was down on one of them gets no click then
+    root.addEventListener('pointerup', (e) => {
+      const was = this.downBtn, lid = was && !was.isConnected && was.dataset.a === 'frisk' && e.target?.closest?.('.fa-lid');
+      if (lid && lid.dataset.k === was.dataset.k) this.onClick({ target: lid });
+    });
     if (typeof ResizeObserver !== 'undefined') {
       try { this.ro = new ResizeObserver(() => this.scheduleLayout()); this.ro.observe(root); } catch (e) { this.ro = null; }
     }
@@ -2365,7 +2370,8 @@ class Session {
       t.gl = r.left; t.gt = r.top;
       let l = r.left, tp = r.top, rt = r.right, b = r.bottom;
       const q = t.sc && t.sc._r;
-      if (q) { l = Math.max(l, q.left); tp = Math.max(tp, q.top); rt = Math.min(rt, q.right); b = Math.min(b, q.bottom); }
+      if (q && t.view && t.view === this.lootView && t.view.real) { l = q.left; tp = q.top; rt = q.right; b = q.bottom; }      // what is given to the fallen finds its place by itself: all of the pane takes it
+      else if (q) { l = Math.max(l, q.left); tp = Math.max(tp, q.top); rt = Math.min(rt, q.right); b = Math.min(b, q.bottom); }
       t.l = l; t.t = tp; t.r = rt; t.b = b;
     }
     this.rectsDirty = false;

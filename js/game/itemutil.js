@@ -62,7 +62,7 @@ export function itemSize(it) {
 
 /** Market value in CR of the item itself: count, durability, remaining uses, parts and loaded ammo, but no bag contents. */
 export function ownValue(it) {
-  if (!it) return 0;
+  if (!it || it.lent) return 0;      // entrusted by a request (js/raid/errand.js)
   const d = def(it);
   let v = d.value || 0;
   if (d.stack) v *= it.n || 1;
@@ -82,7 +82,7 @@ export function itemValue(it) {
 }
 
 /** What stands on a thing that is not his to sell: 預かり品 was entrusted to him by a request (js/raid/errand.js), 支給品 by Minato; '' for his own. */
-export const issuedName = (it) => (it.issued ? (def(it).story ? '預かり品' : '支給品') : '');
+export const issuedName = (it) => (it.issued ? (it.lent || def(it).story ? '預かり品' : '支給品') : '');
 
 /**
  * Free-issue rounds in a gun's magazine. ld.i counts them; a magazine without the count goes with its gun: all of them

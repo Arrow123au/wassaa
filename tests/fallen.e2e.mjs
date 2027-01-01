@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
 const root = fileURLToPath(new URL('../', import.meta.url));
 const arg = (k, d) => process.argv.find(a => a.startsWith('--' + k + '='))?.split('=')[1] ?? d;
-const sizes = arg('size', '320x568,568x320,390x844,844x390,820x1180,1440x900').split(',');
+const sizes = arg('size', '320x568,568x320,390x844,844x390,820x390,820x1180,1440x900').split(',');
 const port = Number(arg('port', 9327)), shots = process.argv.includes('--shots');
 const server = spawn(process.execPath, ['tools/serve.mjs', String(port)], { cwd: root, stdio: ['ignore', 'pipe', 'inherit'] });
 if (shots) mkdirSync(root + '.shots/fallen', { recursive: true });
@@ -69,11 +69,11 @@ async function visit(browser, size) {
         autoPlace(pockets, newItem('bandage')); for (const id of goods) autoPlace(backpack.g, newItem(id));
         const g = remains({ primary: null, secondary: null, helmet: newItem('helm_combat'), armor: null, aux: null, rig, backpack, pockets });
         Object.assign(window.T, { grid: g, body: bodyOf(g) });
-        r.openLoot({ type: 'corpse', grid: g, obj: { x: p.x, y: p.y, loot: g }, name: '見張りの遺体' });
+        r.openLoot({ type: 'corpse', grid: g, obj: { x: p.x, y: p.y, loot: g }, name: 'ウォーデンの遺体' });
       };
       r.updateLooting = () => {};          // the clock of the search is turned by hand here
       r.onInventoryChanged();
-      r.openLoot({ type: 'corpse', grid, obj: { x: p.x, y: p.y, loot: grid }, name: '見張りの遺体' });
+      r.openLoot({ type: 'corpse', grid, obj: { x: p.x, y: p.y, loot: grid }, name: 'ウォーデンの遺体' });
     });
     await page.waitForSelector('.fa .fa-lid.cur');
     await page.evaluate(() => document.fonts.ready);
@@ -98,7 +98,13 @@ async function visit(browser, size) {
     await shot('shut');
     // everything is sent to its cells by the clock of the raid; a tap on a lid changes the order
     const steps = n => page.evaluate(async n => { const { frisk } = await import('/js/raid/frisk.js'); for (let i = 0; i < n; i++) frisk(T.r, T.body, { x: T.p.x, y: T.p.y }, 9); }, n);
-    await tap('.fa-lid[data-k="backpack"]');
+    if (touch) await tap('.fa-lid[data-k="backpack"]');
+    else {                                 // the lids are painted anew while the button is down
+      const at = await page.evaluate(() => { const b = document.querySelector('.fa-lid[data-k="backpack"]').getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; });
+      await page.mouse.move(...at); await page.mouse.down();
+      await page.evaluate(() => { for (const e of document.querySelectorAll('.fa-lid')) e.replaceWith(e.cloneNode(true)); });
+      await page.mouse.up();
+    }
     await page.waitForFunction(() => document.querySelector('.fa-lid.cur')?.dataset.k === 'backpack');
     await steps(2);
     await page.waitForFunction(() => document.querySelectorAll('.inv-loot .ii:not(.fa-w)').length === 1);

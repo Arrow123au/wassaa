@@ -411,7 +411,7 @@ test('each boss has an independent personal draw, once only on the body and neve
     sets.add(bits);
   }
   for (const g of got) assert.ok(Math.abs(g / n - RELIC_RATE) < .004, got.join());
-  assert.ok(Math.abs(1 / (1 - (1 - RELIC_RATE) ** 2) - 25) < 1, 'two chiefs: once in 25 raids');
+  assert.ok(Math.abs(1 / (1 - (1 - RELIC_RATE) ** 4) - 13) < 0.5, 'all four chiefs: once in 13 crossings');
   assert.ok(Math.abs(shards / n - CHIEF_SHARD) < .02, shards + ' splinters');
   assert.ok(sets.size >= 11, 'nobody, one of the four, any two of them: ' + sets.size);
   r.seat = 0; r.seed = seed;

@@ -152,7 +152,7 @@ export default [
 - **extras** `2x1` = size in cells (default 1x1; a long thing lies: width first), `kg=` weight (required), then the keys of the type.
 - Only characters of 常用漢字 and common ones; the fonts are subsets that are rebuilt from two Japanese fonts.
 
-**Rarity** 1 ありふれた · 2 やや希少 · 3 希少 · 4 貴重 · 5 伝説級 · 6 幻 · 7 秘宝級 (four pieces of atoll gear and 30 coastal keepsakes). The five ordinary rarities make up about 25 / 30 / 25 / 14 / 6 %.
+**Rarity** 1 ありふれた · 2 やや希少 · 3 希少 · 4 貴重 · 5 伝説級 · 6 幻 · 7 秘宝級 (four pieces of atoll gear and 30 coastal keepsakes) · 8 暁級 (three things). The five ordinary rarities make up about 25 / 30 / 25 / 14 / 6 %.
 Value in CR; traders sell at ×1.2–1.3 (rarity 3, 4, 5: ×1.05, ×1.25, ×1.7 on top) and pay ×0.5 at most (+35 % for a 特需). For goods and medicine the range is fixed:
 r1 20–3,000 · r2 80–9,000 · r3 300–24,000 · r4 1,200–60,000 · r5 6,000–180,000 · r6 90,000–1,200,000.
 Usual finds: r1 ~400, r2 ~1,900, r3 ~7,000, r4 ~19,000, r5 ~48,000. Value per cell matters: a big thing has to be worth its room.

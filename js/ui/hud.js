@@ -280,6 +280,7 @@ const B_SPRINT = { visible: true, tone: '', label: null };
 
 // intro / tips
 let introOn = false, introT = 0, introLong = INTRO_TIME;
+const later = [];          // good news while the opening card lies over the lines: told when it has gone
 let tips = false, tipIdx = -1, tipT = 0, tipWait = 0;
 let tipOff = false;      // its × put the card away; the next one comes when its time is over
 
@@ -1780,7 +1781,7 @@ function showIntro(raid) {
     '<div class="hi-foot">' + introFoot() + '</div><i class="hi-bar"></i>';
   E.intro.className = 'hud-intro';
   show(E.intro, true);
-  introOn = true; introT = 0;
+  introOn = true; introT = 0; later.length = 0;
   placeIntro();
 }
 
@@ -1788,6 +1789,7 @@ function endIntro(now) {
   if (!introOn) return;
   introOn = false;
   if (cur && (cur.trial || cur.line?.trial)) HUD.toast('試し歩き。敵は襲わず、撃っても効かない。装備は減らず、品も持ち帰れない', 'tip');
+  for (const m of later.splice(0)) HUD.toast(m, 'good');
   root.classList.remove('intro-hide');
   if (now) { show(E.intro, false); return; }
   E.intro.classList.add('out');
@@ -3223,6 +3225,7 @@ export const HUD = {
     if (!E.toasts || !msg) return;
     const k = kind || 'info';
     const t = String(msg);
+    if (introOn && k === 'good') { later.push(t); return; }
     // long lines (first-raid coaching) stay up long enough to read
     const life = k === 'rare' ? 6.5 : clamp(1.2 + t.length * (k === 'tip' ? 0.11 : 0.085), TOAST_LIFE, k === 'tip' ? 7 : 6) + (k === 'bad' ? 1 : 0);
     addLine(toasts, E.toasts, TOAST_MAX, t, k, life, k === 'tip' ? svg(IC.lamp, 'f') : '');

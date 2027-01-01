@@ -833,10 +833,10 @@ export function applyRaidResult(p, result, opts = {}) {
   const returned = result.state === 'extracted' ? (result.picked || []).filter((id) =>
     !DIVE_BY_ID[id] || !result.found || result.found.some((it) => it.id === id && it.n > 0)) : [];
   const fresh = [...dexAdd(p, returned), ...noteOwned(p)];
-  const dive = settleDive(p, result, before);
+  const heard = !!p.rumor && (fresh.includes(p.rumor.id) || returned.includes(p.rumor.id)), dive = settleDive(p, result, before, heard);
   // A quick extraction (or the safe pouch) still fulfils the rumour. Only an eligible raid
   // advances the market and rolls the next one, after counting today's discoveries.
-  if (p.rumor && (fresh.includes(p.rumor.id) || returned.includes(p.rumor.id))) p.rumor = null;
+  if (heard) p.rumor = null;
   if (netEligible(result)) { shopState(p); rollRumor(p, chance); }
   renewBoard(p);
   if (fresh.length) refreshTasks(p, done);          // the 図鑑 may have grown enough for a job

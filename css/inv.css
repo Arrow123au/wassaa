@@ -420,6 +420,7 @@ img:not([src]) { visibility: hidden; }   /* a picture still being drawn: browser
 /* a phone held level: one line for everything, so the sum and the word before the bag go; a larger pane has the height for two lines */
 @container loot (min-width: 456px) and (max-width: 519px) { .il-sum { display: none; } .il-st::before { content: none; } .il-row { flex-basis: 150px; } }
 @container loot (min-width: 520px) { .il-row { flex-basis: 100%; } .il-btns { max-width: 520px; } }
+@container loot (min-width: 456px) and (max-width: 530px) { .il-row { flex: 1 1 auto; } .il-btns { flex-basis: 300px; } }   /* 「ウォーデンの遺体 調査中」 whole beside the buttons */
 /* how far the search is: a line along the lower edge of the head, so that nothing moves when it goes */
 .il-prog { position: absolute; left: 0; right: 0; bottom: 2px; height: 3px; overflow: hidden; border-radius: 2px; background: rgba(159, 179, 171, 0.18); }
 .il-prog[hidden] { display: none; }

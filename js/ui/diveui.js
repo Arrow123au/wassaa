@@ -122,7 +122,7 @@ function dossier(p, s) {
     : !can ? '<div class="dv-target"><span>' + svg('lock') + ph(s.wait ? '潮待ち' : '手がかりが必要') + '</span>' +
       '<h4>' + ph(s.wait ? 'あと' + s.wait + '回の|出撃で分かる' : gated ? 'Lv ' + MAPS[f.map].minLevel + ' で解放' : COAST[f.map] + 'であと' + s.need + '件') + '</h4>' +
       '<p>' + tx(gated ? 'この地区に出撃できるようになると、調査を進められる。'
-        : s.wait ? '記録は三つそろった。品のある箱が分かるのは、出撃' + DIVE_EVERY + '回に一度だけ。待つあいだは、ほかの調査の記録を集められる。'
+        : s.wait ? '記録は三つそろった。品のある箱が分かるのは、2分以上の出撃' + DIVE_EVERY + '回に一度だけ。噂で幻を見つけたときも、数え直す。待つあいだは、ほかの調査の記録を集められる。'
         : 'この地区の調査を' + f.need + '件終えると、後日談とともに最初の箱の場所が分かる。調査の外で見つけた品も数に入る。') + '</p>' +
       '<button type="button" class="btn" data-act="files" data-id="' + f.id + '">' + ph('ほかの調査を見る') + svg('chevron') + '</button></div>'
     : '<div class="dv-target"><span>' + svg('pin') + ph((s.shortcut ? '噂・' : '次の目標・') + part(s)) + '</span>' +

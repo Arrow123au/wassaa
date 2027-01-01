@@ -73,7 +73,7 @@ for (const map of Object.values(MAPS)) {
   if (!files.length) { console.log(map.name + '　調査はまだない'); continue; }
   for (const [j, file] of files.entries()) {
     const p = newProfile();
-    p.level = map.minLevel || 1; p.stats.raids = 29; p.flags.tutorial = false;
+    p.level = map.minLevel || 1; p.stats.raids = 29; p.flags.demand = 40; p.flags.tutorial = false;
     p.flags.map = map.id; p.loadout.backpack = newItem('bp_t_round');
     dexAdd(p, files.filter((g) => !g.need).slice(0, file.need).map((g) => g.id));
     assert(pinDive(p, file.id));

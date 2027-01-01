@@ -867,6 +867,7 @@ function wireApp() {
       if (old && old.cut) np.cut = old.cut;      // as with a reset
       np.fresh = false;
       joinOuts(np, old);
+      if (old?.settings?.opening) np.settings.opening = true;      // a code of 1.8 knows nothing of it: this device has shown it
       G.profile = np;
       save(np);
       applySettings();

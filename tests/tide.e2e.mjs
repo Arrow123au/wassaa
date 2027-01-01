@@ -59,7 +59,7 @@ async function exercise(width, height, id, lock, kana) {
         import('./js/game/itemutil.js'), import('./js/game/inventory.js'), import('./js/ui/news.js'),
       ]);
       const f = window.__fog, p = f.G.profile;
-      p.level = level; p.xp = xp; p.stats.raids = 25;
+      p.level = level; p.xp = xp; p.stats.raids = 25; p.flags.demand = 40;
       p.flags.tutorial = false; p.flags.news = NEWS.id;
       p.settings.fullscreen = false; p.settings.tips = false; p.settings.lootList = true;
       p.loadout.backpack = newItem('bp_t_round');

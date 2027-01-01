@@ -77,7 +77,7 @@ async function play(width, height, id) {
         import('./js/game/itemutil.js'), import('./js/game/inventory.js'), import('./js/ui/news.js'),
       ]);
       const f = window.__fog, p = f.G.profile;
-      p.level = level; p.xp = xp; p.stats.raids = 25; p.flags.tutorial = false;
+      p.level = level; p.xp = xp; p.stats.raids = 25; p.flags.demand = 40; p.flags.tutorial = false;
       p.settings.fullscreen = false; p.settings.tips = false; p.settings.lootList = true;
       p.flags.news = NEWS.id; p.flags.trackSignal = true;
       p.loadout.backpack = newItem('bp_t_round');

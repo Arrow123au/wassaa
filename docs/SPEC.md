@@ -151,7 +151,7 @@ write a "PATCH REQUEST" section in your final report (file, exact change, reason
 `js/data/cat/*.js`, written as one line per item (docs/CATALOG.md). Common fields:
 ```
 id, name (JP), short (≤6 chars for grid labels), type, w, h (grid cells), weight (kg), value (CR, base),
-rarity (1 common … 5 legendary, 6 = 幻, 7 = 秘宝級, both absent from shop stock), icon (key from the icon vocabulary §6.1), tint (optional CSS color),
+rarity (1 common … 5 legendary, 6 = 幻, 7 = 秘宝級, 8 = 暁級, all three absent from shop stock), icon (key from the icon vocabulary §6.1), tint (optional CSS color),
 desc (JP, one line)
 ```
 Type-specific:
@@ -1394,7 +1394,7 @@ Tests: `tests/hub.test.mjs`, `tests/hub.e2e.mjs` (thirteen window sizes from 320
 
 ### 17.3 Title and checks
 
-The title uses the two original star charts in `assets/stars.webp` and `assets/stars-upright.webp`.
+The title uses `assets/title/key-wide.webp` and `key-tall.webp`, the opening and the ending the four `scene-*.webp` beside them.
 The browser selects the portrait at aspect ratios up to 4:5. The first tap starts audio as before.
 Players who have played at least one raid on an older version get the 0.9 news once.
 

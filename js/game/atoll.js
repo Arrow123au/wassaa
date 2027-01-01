@@ -7,7 +7,7 @@ export const ATOLL = 'atoll';
 export const PASS_HINT = '遠凪のカードキーは、ほかの4地区の箱にごくまれに入っている。鍵のかかった箱なら少し見つけやすい。';
 export const SPARE_HINT = 'カードキーがない。鴎崎の水先人の集落で、箱のどれかに予備が一枚入っている。';
 export const PASS_RATE = 1 / 1000, LOCKED_RATE = 1 / 250;
-export const RELIC_RATE = 1 / 50;   // for each person and chief: whoever fells two in a raid meets one in every 25th
+export const RELIC_RATE = 1 / 50;   // for each person and chief. The only way home opens when all four are down: whoever comes back has met one in about every 13th crossing
 export const WARD = 5;   // % per active piece against the weapons of the atoll's defenders
 
 // lent: the spare one that waits on the cape while the story leads across (raid/errand.js). Nobody pays for it, but it opens the way.

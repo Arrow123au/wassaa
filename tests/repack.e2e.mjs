@@ -44,7 +44,7 @@ async function play(width, height) {
         import('./js/game/dive.js'), import('./js/ui/news.js'),
       ]);
       const f = window.__fog, p = f.G.profile;
-      p.xp = xp; p.level = 3; p.stats.raids = 25; p.flags.news = NEWS.id;
+      p.xp = xp; p.level = 3; p.stats.raids = 25; p.flags.demand = 40; p.flags.news = NEWS.id;
       p.flags.tutorial = p.settings.fullscreen = p.settings.tips = false; p.settings.lootList = true;
       p.flags.map = 'refinery'; p.flags.trackSignal = false;
       if (!pinDive(p, 'x_t_scale')) throw Error('cannot pin');

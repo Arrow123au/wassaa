@@ -48,7 +48,7 @@ export function chaptersHTML(p, folds, card, lock, rank) {
     const title = '<b class="st-ct">' + ph(chapterName(c)) + '</b>';
     if (over) { gone.push(foldHTML(folds, key, '<span class="st-tick">' + svg('check') + '</span>' + title, c.of + '件', '<ul class="st-told">' + past.map(told).join('') + '</ul>', 'tk-fold st-over')); continue; }
     if (!open.length && !past.length) {
-      const w = wait && wait.ch === c.id && wait.minLevel > (p.level || 1) ? 'Lv ' + wait.minLevel + ' で開く' : ph('前の章を|進めると開く');
+      const w = wait && wait.ch === c.id && wait.minLevel > (p.level || 1) ? 'Lv ' + wait.minLevel + ' で開く' : ph(c.id === 1 ? '依頼主の「霧の向こうへ」の|報酬を受け取ると開く' : '前の章を|進めると開く');
       shut.push('<section class="panel st-shut">' + svg('lock') + title + '<span>' + w + '</span></section>');
       continue;
     }

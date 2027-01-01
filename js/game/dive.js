@@ -7,11 +7,12 @@ import { inDex } from './dex.js';
 import { shopRound } from './shop.js';
 
 /**
- * The last box of a file holds a 幻 for certain. So its place becomes known once in so many raids, counted from the last one that was fetched this
- * way (from the first raid at the beginning): as often as the boxes of red ground give one (js/data/finds.js). Notes can be copied all the time.
+ * The last box of a file holds a 幻 for certain. So its place becomes known once in so many raids, counted from the last certain one that came home,
+ * by a file or by a rumour (from the first raid at the beginning): as seldom as the boxes of red ground give one (js/data/finds.js). Notes can be
+ * copied all the time. Counted are the raids of two minutes or more, as for the shops (shop.js shopRound): giving up at the gate brings it no nearer.
  */
-export const DIVE_EVERY = 20;
-const raids = (p) => p.stats?.raids | 0;
+export const DIVE_EVERY = 30;
+const raids = shopRound;
 const lastOf = (p) => { const n = p.flags?.dive?.last; return Number.isInteger(n) && n > 0 && n <= raids(p) ? n : 0; };
 
 const file = (id) => typeof id === 'string' && Object.hasOwn(DIVE_BY_ID, id) ? DIVE_BY_ID[id] : null;
@@ -71,16 +72,16 @@ export function pinDive(p, id) {
 
 /**
  * Called once by applyRaidResult, after recording discoveries. 'before' was taken before the
- * market could advance. A copied note by itself never creates an item, money or experience.
+ * market could advance. A copied note by itself never creates an item, money or experience. told: a 幻 came home that a rumour had led to.
  */
-export function settleDive(p, result, before) {
+export function settleDive(p, result, before, told = false) {
   const { dive: report, state } = result;
   let outcome = null;
   if (before && before.map === result.map) {
     const { id, n, final, site, shortcut } = before;
     if (inDex(p, id)) {
       outcome = { id, phase: 'found' };
-      if (final && !shortcut) p.flags.dive.last = raids(p);
+      if (final && !shortcut) told = true;
     }
     else if (report?.id === id && report.lock === site.id && report.n === n && !final && report.copied === true) {
       if (state === 'extracted') {
@@ -89,6 +90,7 @@ export function settleDive(p, result, before) {
       } else outcome = { id, phase: 'lost' };
     }
   }
+  if (told) p.flags.dive = { id: null, pages: {}, ...p.flags.dive, last: raids(p) };
   mendDive(p);
   return outcome;
 }

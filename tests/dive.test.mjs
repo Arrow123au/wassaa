@@ -9,6 +9,7 @@ import { readCopy, writeCopy } from '../js/core/copy.js';
 import { LOCK_BY_ID } from '../js/data/locks.js';
 import { newItem } from '../js/game/itemutil.js';
 import { autoPlace, removeItem } from '../js/game/inventory.js';
+import { shopRound } from '../js/game/shop.js';
 import { DIVE_EVERY, activeDive, diveState, mendDive, pinDive, recoveredAt } from '../js/game/dive.js';
 import { inDex, dexAdd } from '../js/game/dex.js';
 import { newProfile, applyRaidResult, beginRaid, recoverInterruptedRaid, migrate } from '../js/game/profile.js';
@@ -24,7 +25,7 @@ const leads = (f) => DIVES.filter((k) => k.map === f.map && !k.need).slice(0, f.
 function player(id = comet, n = 0, level = 7) {
   const p = newProfile();
   p.xp = XP.levels[level - 1]; p.level = level; p.flags.tutorial = false;
-  p.stats.raids = 30;      // (the last box of a file is known once in DIVE_EVERY raids)
+  p.flags.demand = 40;     // (the last box of a file is known once in DIVE_EVERY raids)
   p.loadout.backpack = newItem('bp_t_round');
   dexAdd(p, leads(DIVE_BY_ID[id]));
   assert.ok(pinDive(p, id));
@@ -173,7 +174,7 @@ test('a complete investigation can start at level one and pays only the item act
     assert.equal(r.result.found.length, n === 3 ? 1 : 0);
     p = reload(p);
   }
-  assert.deepEqual(p.flags.dive, { id: null, pages: {}, last: 34 });
+  assert.deepEqual(p.flags.dive, { id: null, pages: {}, last: shopRound(p) });
   assert.ok(p.loadout.backpack.g.items.some((e) => e.it.id === id));
   assert.equal(diveState(p, id).done, true);
   assert.ok(!pinDive(p, id));
@@ -268,37 +269,39 @@ test('seeing or trying on a find without keeping it leaves another try, the safe
   }
 });
 
-test('the place of the last box is known once in twenty raids, notes can be copied meanwhile, a rumour waits for nothing', async () => {
+test('the place of the last box is known once in so many raids, notes can be copied meanwhile, a rumour waits for nothing but counts', async () => {
   const { diveHTML, openDive, resetDives } = await import('../js/ui/diveui.js');
   const p = player(comet, 2), [a, b] = DIVES.filter((f) => f.map === 'port' && !f.need && f.id !== comet && !inDex(p, f.id)).map((f) => f.id);
-  p.stats.raids = 4;
+  p.flags.demand = 4;
   p.flags.dive.pages[a] = 3;
   assert.deepEqual([diveState(p, a).wait, diveState(p, a).can, diveState(p, a).final, pinDive(p, a)], [DIVE_EVERY - 4, false, true, false]);
   assert.ok(activeDive(p)?.id === comet && pinDive(p, b) && activeDive(p).n === 0, 'the notes of another one');
   try { openDive({ file: a }); const html = diveHTML(p); assert.ok(html.includes('潮待ち') && html.replace(/<[^>]+>/g, '').includes('あと' + (DIVE_EVERY - 4) + '回の出撃で分かる') && !html.includes('data-act="begin"')); } finally { resetDives(); }
-  p.stats.raids = DIVE_EVERY - 1;
+  p.flags.demand = DIVE_EVERY - 1;
   assert.equal(diveState(p, a).wait, 1);
-  p.stats.raids++;
+  p.stats.raids += 50;
+  assert.equal(diveState(p, a).wait, 1, 'giving up at the gate brings it no nearer');
+  p.flags.demand++;
   assert.ok(pinDive(p, a) && activeDive(p).final);
   const r = start(p);
   search(r); take(r); end(p, r);
-  assert.ok(inDex(p, a) && p.flags.dive.last === DIVE_EVERY + 1);
+  assert.ok(inDex(p, a) && p.flags.dive.last === shopRound(p));
   p.flags.dive.pages[b] = 3;
   const q = reload(p), c = (await readCopy(await writeCopy(q))).p;
   for (const s of [p, q, c]) assert.equal(diveState(s, b).wait, DIVE_EVERY);
-  q.rumor = { id: b, map: 'port', lock: DIVE_BY_ID[b].locks[0], until: 9 };
+  q.rumor = { id: b, map: 'port', lock: DIVE_BY_ID[b].locks[0], until: 99 };
   assert.ok(diveState(q, b).shortcut && !diveState(q, b).wait && pinDive(q, b));
   const x = start(q);
   search(x); take(x); end(q, x);
-  assert.equal(q.flags.dive.last, DIVE_EVERY + 1, 'what a rumour gave does not count');
-  q.stats.raids += DIVE_EVERY; mendDive(q);
+  assert.ok(q.flags.dive.last === shopRound(q) && q.rumor === null, 'what a rumour gave counts as well');
+  q.flags.demand += DIVE_EVERY; mendDive(q);
   assert.equal(q.flags.dive?.last, undefined);
   for (const last of [-3, 1.5, '4', 1e9, null]) { c.flags.dive.last = last; assert.equal(diveState(c, b).wait, 0); mendDive(c); assert.ok(!('last' in c.flags.dive)); }
 });
 
 test('a rumour can lead directly to the find, or share a full box with it without clobbering either item', () => {
   const p = player(keel, 1);
-  p.rumor = { id: keel, map: 'shipyard', lock: 'shipyard_08', until: 2 };
+  p.rumor = { id: keel, map: 'shipyard', lock: 'shipyard_08', until: 42 };
   const r = start(p);
   assert.ok(r.dive.final && r.dive.site.id === p.rumor.lock);
   const count = (id) => r.containers.flatMap((c) => c.grid.items).filter((e) => e.it.id === id).length;
@@ -307,7 +310,7 @@ test('a rumour can lead directly to the find, or share a full box with it withou
   assert.equal(p.rumor, null);
   assert.equal(activeDive(p), null);
   const q = player(keel, 3);
-  q.rumor = { id: 'x_bp_sail', map: 'shipyard', lock: activeDive(q).site.id, until: 5 };
+  q.rumor = { id: 'x_bp_sail', map: 'shipyard', lock: activeDive(q).site.id, until: 99 };
   const x = start(q);
   search(x);
   assert.ok(x.rares.has(q.rumor.id) && x.rares.has(keel));
@@ -325,7 +328,7 @@ test('no surprise retries for an existing discovery, and the receiver and chart 
 
 test('the cape opens with its map; a transfer preserves partial files on both shores and the active lead', async () => {
   const level = MAPS.cape.minLevel, id = 'x_t_bobbin', p = player('x_t_rollcall', 2, level - 1);
-  p.stats.raids = 27;
+  p.flags.demand = 37;
   assert.equal(diveState(p, id).site, null);
   assert.equal(pinDive(p, id), false);
   assert.equal(activeDive(p).n, 2);

@@ -20,7 +20,7 @@ function owns(p, id, n) {
   return countItem([p.stash, lo.pockets, lo.rig?.g, lo.backpack?.g, lo.pouch].filter(Boolean), id) >= n;
 }
 
-/** Put the thing into a box of its district that is not locked. how: what stands on it ({ issued }: entrusted to him, nobody pays for it).
+/** Put the thing into a box of its district that is not locked. how: what stands on it ({ issued, lent }: entrusted to him, nobody pays for it).
  *  Returns { box, it }, it: what lies there, for no mate's page knows of it (worldHash in party.js). */
 function layOut(raid, id, zone, rng, how = null) {
   const busy = new Set([raid.dive?.box, raid.relay?.box, raid.relay?.end?.box]);
@@ -64,7 +64,7 @@ export function createErrands(raid) {
     const off = g.when && !g.when.includes(raid.cond.fog), rng = rngOf(t.id);
     if (off) { e.away.push(t.id); continue; }
     if (g.type === 'handover' && g.place && !owns(p, g.item, (g.n || 1) - (p.tasks?.[t.id]?.progress || 0)) && !e.things.some((q) => q.item === g.item)) {
-      const zone = raid.map.zones.find((z) => z.id === g.place), laid = zone && layOut(raid, g.item, zone, rng, t.kind ? null : { issued: true });   // a letter leaves him what he finds
+      const zone = raid.map.zones.find((z) => z.id === g.place), laid = zone && layOut(raid, g.item, zone, rng, t.kind ? null : { issued: true, lent: true });   // a letter leaves him what he finds
       if (laid) e.things.push({ id: t.id, item: g.item, zone, ...laid });
     }
     if (g.type === 'wanted') {
@@ -131,6 +131,7 @@ export function errandNote(raid, id) {
   const m = e.marks.find((t) => t.id === id);
   if (m) return m.a.dead ? '倒した' : m.zone.name + 'のあたり';
   const v = e.visits.find((t) => t.id === id);
-  if (v?.stay) return 'あと' + Math.max(0, Math.ceil(v.stay - (e.zones[v.zones[0]] || 0))) + '秒';
+  const left = v?.stay ? Math.ceil(v.stay - (e.zones[v.zones[0]] || 0)) : 0;
+  if (v?.stay) return left > 0 ? 'あと' + left + '秒' : '持ちこたえた。生きて帰る';
   return v && v.seen.size ? (v.seen.size === v.zones.length ? '着いた' : '残り' + (v.zones.length - v.seen.size) + 'か所') : '';
 }
