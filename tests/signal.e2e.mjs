@@ -214,6 +214,7 @@ async function exercise(width, height, map) {
     await shot('cargo');
     await press('#modal [data-r="0"]');
     await press('.hub-tab[data-tab="tasks"]');
+    await press('[data-act="view"][data-v="givers"]');              // the same trip may have done a notice of the board as well: then that view comes first
     const { call, next } = JOBS[map];
     await press('[data-act="claim"][data-id="' + call + '"]');
     await press('[data-act="hand"][data-id="' + next + '"]');
