@@ -415,9 +415,11 @@ img:not([src]) { visibility: hidden; }   /* a picture still being drawn: browser
 .inv-loot { container: loot / inline-size; }
 .il-sum { margin-left: auto; font: 600 15px/1 var(--f-num), var(--f-jp); color: #f0e2b4; white-space: nowrap; }
 .il-sum small { margin: 0 4px; font: 500 12px/1 var(--f-jp); color: var(--mist); }
-@container loot (min-width: 456px) and (max-width: 639px) { .il-sum { display: none; } }   /* one line for everything: no room */
 .il-st { flex: 0 0 auto; font-size: 13px; color: var(--bone-2); white-space: nowrap; }
 .il-st::before { content: attr(data-w); }
+/* a phone held level: one line for everything, so the sum and the word before the bag go; a larger pane has the height for two lines */
+@container loot (min-width: 456px) and (max-width: 519px) { .il-sum { display: none; } .il-st::before { content: none; } .il-row { flex-basis: 150px; } }
+@container loot (min-width: 520px) { .il-row { flex-basis: 100%; } .il-btns { max-width: 520px; } }
 /* how far the search is: a line along the lower edge of the head, so that nothing moves when it goes */
 .il-prog { position: absolute; left: 0; right: 0; bottom: 2px; height: 3px; overflow: hidden; border-radius: 2px; background: rgba(159, 179, 171, 0.18); }
 .il-prog[hidden] { display: none; }
@@ -435,7 +437,7 @@ img:not([src]) { visibility: hidden; }   /* a picture still being drawn: browser
 .btn.il-dear:not(:disabled) { border-color: rgba(216, 192, 122, .6); background: #33301f; color: #f3e3b0; }
 .il-view { position: relative; flex: 0 0 42px; min-height: 40px; min-width: 42px; padding: 0; }
 .il-view svg { width: 19px; height: 19px; }
-@container loot (max-width: 345px) { .il-btns { gap: 4px; } .il-b { padding: 0 4px; gap: 3px; font-size: 12px; } .il-b .num { font-size: 14px; } .il-view { flex-basis: 38px; min-width: 38px; } }
+@container loot (max-width: 345px) { .il-st::before { content: none; } .il-btns { gap: 4px; } .il-b { padding: 0 4px; gap: 3px; font-size: 12px; } .il-b .num { font-size: 14px; } .il-view { flex-basis: 38px; min-width: 38px; } }
 .inv-raid.low .il-name { font-size: 15px; }
 .inv-raid.low :is(.il-b, .il-view) { min-height: 36px; }
 .inv-raid.low .il-head { padding-bottom: 7px; }
@@ -1575,7 +1577,7 @@ img:not([src]) { visibility: hidden; }   /* a picture still being drawn: browser
 .fa-w.gun .ii-i { left: 5%; top: 17px; width: 90%; height: calc(100% - 25px); }
 .fa-w .il-i { opacity: 0; }
 .fa-w:is(.gun, .wide) .il-i { opacity: 1; }
-.inv-raid.low .fa-w.gun .il-i { opacity: 0; }
+.inv-raid.low .fa-w.gun .il-i, .fa-w.slim .il-i { opacity: 0; pointer-events: none; }
 .fa-w .il-tx { inset: 0; }
 .fa-n { position: absolute; left: 7px; top: 4px; font-weight: 700; line-height: 1.2; white-space: nowrap; text-shadow: 0 0 2px #0b1110, 0 0 3px #0b1110; }
 .fa-w.wide .fa-n { left: 48px; top: 6px; }

@@ -10,7 +10,7 @@ import { rarOf } from './invlist.js';
 import { gradeBadge } from './itemfacts.js';
 import { LootView, arrow, at4, esc, letters, setPic, strength, widthOf } from './lootview.js';
 
-const GAP = 6, HEAD = 21, WIDE = 116;      // px; from WIDE on a slot has room for a name beside the picture
+const GAP = 6, HEAD = 21, WIDE = 116, SIGN = 140;      // px; from WIDE on a slot has room for a name beside the picture, from SIGN on for the i as well
 const SHORT = { helmet: '頭', aux: '補助', armor: '胴', primary: 'メイン', secondary: 'サブ' };
 const LABEL = { helmet: SLOT_NAMES.helmet, aux: SLOT_NAMES.aux, armor: SLOT_NAMES.armor, primary: SLOT_NAMES.primary, secondary: SLOT_NAMES.secondary };
 const BAG = { pockets: 'ポケット', rig: 'リグ', backpack: 'バッグ', [LOOSE]: 'そのほか' };
@@ -190,7 +190,7 @@ export class FallenView extends LootView {
   paintWorn(el, e, o, roomy) {
     const s = this.s, { it } = e, d = def(it), f = strength(s, it, d), gun = d.type === 'weapon', bag = d.type === 'rig' || d.type === 'backpack';
     setPic(el, d, s.iconCell);
-    const cls = 'ii r' + rarOf(d) + ' fa-w' + (gun ? ' gun' : e.w >= WIDE && !bag ? ' wide' : '') + o.cls;
+    const cls = 'ii r' + rarOf(d) + ' fa-w' + (gun ? ' gun' : e.w >= WIDE && !bag ? ' wide' + (e.w < SIGN ? ' slim' : '') : '') + o.cls;
     if (el._cls !== cls) { el._cls = cls; el.className = cls; }
     const bar = cellBar(it, d);
     el._w0.hidden = !bar;
@@ -198,7 +198,7 @@ export class FallenView extends LootView {
       el._w0.className = 'ii-w' + (bar[0] < 0.15 ? ' bad' : bar[0] < 0.4 ? ' low' : '');
       el._w0.style.setProperty('--p', bar[0].toFixed(3)); el._w0.style.setProperty('--m', bar[1].toFixed(3));
     }
-    const wide = e.w >= (gun ? 70 : WIDE), sizes = roomy ? [14, 13, 12] : [12.5, 12, 11.5], left = e.w - (gun ? 32 : 76);
+    const wide = e.w >= (gun ? 70 : WIDE), sizes = roomy ? [14, 13, 12] : [12.5, 12, 11.5], left = e.w - (gun ? 32 : e.w < SIGN ? 54 : 76);
     const px = wide ? letters(d.name, left, sizes) : 0, name = px ? d.name : d.short || d.name, fits = wide && letters(name, left, [sizes[2]]);
     const good = d.tier ? 'クラス' + d.tier : f.main || '', say = widthOf(good, 11.5) <= e.w - (wide ? 68 : 26) ? good : d.tier ? 'C' + d.tier : '';
     const html = (fits || px ? '<b class="fa-n" style="font-size:' + (px || sizes[2]) + 'px">' + esc(name) + '</b>' : '') +

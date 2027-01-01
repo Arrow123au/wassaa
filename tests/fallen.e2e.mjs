@@ -79,9 +79,10 @@ async function visit(browser, size) {
         inside: all.every(e => rect(e).left >= pane.left - 1 && rect(e).right <= pane.right + 1), apart: all.every((a, i) => all.every((b, k) => k <= i || !over(rect(a), rect(b)))),
         finger: q('.fa-lid, .fa-w').every(e => rect(e).width >= 39 && rect(e).height >= 24),
         cut: [...q('.fa-n'), ...q('.fa-c'), ...q('.fa-h b'), ...q('.fa-h span'), ...q('.fa-p b'), ...q('.fa-lid span')].filter(e => { const b = rect(e.closest('.ii, .fa-h, .fa-p, .fa-lid')), a = rect(e); return a.right > b.right + 1 || a.bottom > b.bottom + 2 || parseFloat(getComputedStyle(e).fontSize) < 11; }).map(e => e.textContent),
+        named: (e => e.scrollWidth <= e.clientWidth + 1)(document.querySelector('.il-name')),
         bar: q('.il-btns button').every(b => rect(b).right <= innerWidth + 1 && b.scrollWidth <= b.clientWidth + 1) };
     });
-    const sound = (s, tag) => assert.ok(s.inside && s.apart && s.finger && s.bar && !s.cut.length, size + ' ' + tag + ' ' + JSON.stringify(s));
+    const sound = (s, tag) => assert.ok(s.inside && s.apart && s.finger && s.bar && s.named && !s.cut.length, size + ' ' + tag + ' ' + JSON.stringify(s));
     let s = await look();
     sound(s, 'at first');
     assert.deepEqual(new Set(s.worn), new Set(['br_vulture', 'pistol_hound', 'helm_combat', 'vest_plate', 'rig_chest', 'bp_day']));
