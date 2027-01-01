@@ -250,7 +250,7 @@ button.card-mark[aria-pressed="true"] .ic { color: var(--warn); }
 /* a card in two columns (a phone held across): what it is at the left, the figures at the right */
 .icard.wide2 .icard-bd > :is(.gv, .icard-why) { grid-column: 1 / -1; }
 .icard.wide2 .gv { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 14px; align-items: start; margin: 0; }
-.icard.wide2 .gv-h { grid-row: span 2; }
+.icard.wide2 .gv-h { grid-row: span 2; align-items: flex-start; }
 .icard.wide2 .gv-d { padding: 4px 8px 5px; }
 .icard.wide2 .gv-a { min-height: 36px; padding-block: 3px; }
 .icard.wide2 .gv > :is(.gv-t, .gv-more, .gv-help), .icard.wide2 .gv-f:nth-child(5) { grid-column: 1 / -1; }
@@ -292,3 +292,5 @@ button.card-mark[aria-pressed="true"] .ic { color: var(--warn); }
 .tr-rank { margin-left: auto; }
 .ii.flat .ii-m { bottom: 2px; }
 .ii.flat .ii-m .gr { height: 13px; font-size: 12px; }
+.ii.tiny .ii-m .gr { display: none; }
+.is .ii.tiny .ii-m .gr { display: inline-flex; }   /* a worn one has its name on the slot */

@@ -272,8 +272,8 @@ export function paintItem(el, it, s, wCells, o = {}) {
   }
   extra(el, '_mk', 'ii-m', '_mt', gunMarks(it, d));
   extra(el, '_fl', 'ii-f', '_ft', o.flags || '');
-  const flat = d.type === 'weapon' && s.cell < 46 && (rot ? d.w : d.h) === 1;   // a pistol in a small cell: name and badge above each other
-  const cls = 'ii r' + rarOf(d) + (flat ? ' flat' : '') + (el._hasIcon ? '' : ' noic') + (bar ? ' wb' : '') + (o.cls || '');
+  const flat = d.type === 'weapon' && s.cell < 46 && (rot ? d.w : d.h) === 1;   // a pistol in a small cell: name and badge above each other, in a tiny one only the name
+  const cls = 'ii r' + rarOf(d) + (flat ? (s.cell < 33 ? ' flat tiny' : ' flat') : '') + (el._hasIcon ? '' : ' noic') + (bar ? ' wb' : '') + (o.cls || '');
   if (el._cls !== cls) { el._cls = cls; el.className = cls; }
   const al = d.name + '|' + b;
   if (el._al !== al) {

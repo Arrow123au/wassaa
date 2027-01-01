@@ -62,7 +62,7 @@ export function verdictHTML(it, o = {}) {
     bar(q.n, was ? was.dist[i].n : undefined) + '<small>' + secs(q) + '</small></button>').join('') + '</div>';
   const plates = '<button type="button" class="gv-a ' + arm.id + '" data-gv="armour" data-c="' + arm.cls + '" aria-expanded="false"><span class="gv-k">防具に</span><b>' + arm.word + '</b>' + pips(arm.cls) +
     (was && was.armour.cls !== arm.cls ? '<i class="gv-x ' + (arm.cls > was.armour.cls ? 'good">▲' : 'bad">▼') + '</i>' : '') + '<small>' + pierceText(arm.cls) + '</small></button>';
-  const tip = '<p class="gv-t" hidden></p>', peer = WCLASS[d.wclass].name + 'の中では' + s.peer;
+  const tip = '<p class="gv-t" hidden></p>', peer = WCLASS[d.wclass].name + 'の中では|' + s.peer;
   if (o.plain) return '<div class="gv plain"><div class="gv-h">' + badge + dist + moreHTML(it, o.than, !open.bench) + '</div><div class="gv-l">' + plates + '<button type="button" class="gv-o" data-gv="bench" aria-pressed="' + open.bench + '">' + (open.bench ? '距離' : '細かく') + '</button></div>' + tip + '</div>';
   const vs = was ? '<p class="gv-vs"><span>' + ph((o.word || '') + def(o.than).name) + '</span> <span class="nb">' + gradeBadge(o.than, { n: 1 }) + (D ? ' より ' + stepHTML(D, 'big') : ' と同じ') + '</span></p>' : '<p class="gv-sub">' + ph(peer) + '</p>';
   const notes = s.notes.slice().sort((a, b) => a.good - b.good).slice(0, 3).map((n) => '<li class="' + (n.good ? 'good' : 'bad') + '"><i aria-hidden="true">' + (n.good ? '＋' : '！') + '</i>' + ph(n.t) + '</li>').join('') + (was ? '<li><i aria-hidden="true">・</i>' + ph(peer) + '</li>' : '');
