@@ -597,15 +597,15 @@ async function reach(P) {
   await ev(inBrowser());                                         // a line to other people's pages, for 仲間と出撃 (the room itself: tests/coop.e2e.mjs)
   for (const [title, tab, ...thens] of SCENES) {
     const may = title[0] === '?', name = title.slice(may ? 1 : 0);
-    await ev((t) => { const m = document.getElementById('modal'); m.classList.remove('on'); m.innerHTML = ''; if (window.__fog.G.screen !== 'hub') window.__fog.App.show('hub'); window.__fog.Screens.show('hub', {}); document.querySelector('.hub-tab[data-tab="' + t + '"]').click(); }, tab);
-    await wait(90); await P.quiet();
+    const was = await ev((t) => { const m = document.getElementById('modal'), was = m.classList.contains('on'); m.classList.remove('on'); m.innerHTML = ''; if (window.__fog.G.screen !== 'hub') window.__fog.App.show('hub'); window.__fog.Screens.show('hub', {}); document.querySelector('.hub-tab[data-tab="' + t + '"]').click(); return was; }, tab);
+    // a dialog opened by a click of the test counts as one that came by itself: for 700 ms after it padnav.js takes no × for what lay under it
+    await wait(was && thens[0] && (thens[0].id || thens[0].item !== undefined) ? 800 : 90); await P.quiet();
     let miss = null;
     for (const then of thens) {
       if (then.until) { if (await P.until((q) => !!document.querySelector(q), then.until)) continue; miss = then; break; }
       if (then.pad) {
         // Open the ledger with the controller too. A DOM click would make it an unsolicited dialog.
-        // On a busy machine the card needs longer than some frames: wait until the ring could go there, then it has to get there itself.
-        await P.frames(3); await P.until((q) => { const all = window.__fog.PadNav.things(); return [...document.querySelectorAll(q)].some((e) => all.includes(e)); }, then.pad);
+        await P.frames(3);
         if (await P.press(then.pad, 330)) continue;
         miss = then; break;
       }
