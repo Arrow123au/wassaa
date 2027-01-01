@@ -9,6 +9,9 @@
 //   goal.type     visit (districts, all in one raid), wanted (a person with a name), notices (from the board)
 //   goal.when / hush / peace / whole / under / home / stay: conditions, see goalText() in js/data/tasks.js
 
+/** Where a card for the crossing waits while the story leads to the atoll and he has none: every try costs one (spareCard() in js/game/atoll.js). */
+export const SPARE_CARD = { map: 'cape', place: 'pilots' };
+
 /** What stays for good. kind: what it does (one place each), v: how much. */
 export const PERKS = {
   aid:    { kind: 'aid', v: 70, name: '出発前の手当て', text: '出撃のたびに、傷んだ部位を7割まで治し、水分と空腹も7割まで満たす' },
@@ -22,7 +25,7 @@ export const PERKS = {
   fast:   { kind: 'fast', v: 1, name: '早い船', text: '保険で戻る荷が、次の出撃を待たずに届く' },
   board:  { kind: 'board', v: 1, name: '掲示板の顔', text: '張り紙が4枚まで貼り出される' },
   fee:    { kind: 'fee', v: 20, name: '職人の手間賃', text: '作業台の費用と修理代が20%安くなる' },
-  rumor:  { kind: 'rumor', v: 25, name: '噂の集まる耳', text: '幻の品の噂が届きやすくなる' },
+  rumor:  { kind: 'rumor', v: 4, name: '噂の集まる耳', text: '幻の品の噂が、二倍ほど届きやすくなる' },   // each rumour is a 幻 for certain: RUMOR in js/game/dex.js
   keep:   { kind: 'keep', v: 2, name: '二重底', text: '霧浜の外でも、拾った2マスまでの品を1点だけセーフポーチに入れられる' },
   pouch2: { kind: 'pouch', v: 1, name: '灯の縫い取り', text: 'セーフポーチがもう一回り大きくなる' },
 };
@@ -32,7 +35,7 @@ export const CHAPTERS = [
   { id: 2, name: '火の番', level: 3, lead: 'レンズは砕けたのではなく、五つに外されていた。次の一片は、潮見の消防隊が預かったという。' },
   { id: 3, name: '船大工の約束', level: 5, lead: '外した硝子は、はめる枠がなければ灯にならない。枠の図を引いたのは、黒崎の棟梁だ。' },
   { id: 4, name: '岬の夜', level: 7, lead: '残る岸は鴎崎。灯を消した者も、消したわけも、岬に残っている。' },
-  { id: 5, name: '灯を待つ人', level: 9, lead: '最後の一片は、十三番船が持って沖へ出た。灯台に火が入るまでに、人と油もそろえなければならない。' },
+  { id: 5, name: '灯を待つ人', level: 9, lead: '最後の一片は、十三番船を追って沖へ渡った。灯台に火が入るまでに、人と油もそろえなければならない。' },
   { id: 6, name: '霧が晴れる日', level: 11, lead: '遠凪環礁に、十三番船の鐘がある。最後の一片を持ち帰り、鴎崎に灯をともす。' },
 ];
 
@@ -85,10 +88,10 @@ export const STORY_TASKS = [
   },
   {
     id: 'dw_five', ch: 1, name: '割れたんじゃねえ', giver: 'toji',
-    desc: 'あのレンズは砕けたことになってるが、違う。俺が外したんだ。五つにな。……枠を留めるボルトが要る。八つ頼む。続きはそれからだ。',
+    desc: 'あのレンズは砕けたことになってるが、違う。五つに外れるよう、俺が細工した。……枠を留めるボルトが要る。八つ頼む。続きはそれからだ。',
     goal: { type: 'handover', item: 'j_bolts', n: 8 },
     reward: { cr: 6000, xp: 700, items: [['a556_ap', 20]] }, requires: ['dw_glass1'], minLevel: 2,
-    tale: 'トウジと灯台守は、一晩がかりでレンズを外した。五人が一片ずつ抱えて、別々の岸へ散った。いつか、また灯すために。',
+    tale: 'トウジに頼んだのは、灯台守の若い弟子だった。弟子は五片を布にくるみ、別々の岸の五人に預けて回ったという。いつか、また灯すために。',
   },
 
   // ------------------------------------------------------------------ 二 火の番 (潮見)
@@ -227,7 +230,7 @@ export const STORY_TASKS = [
     desc: '俺は封鎖艇の砲座にいた。灯が照らした船を撃て、という命令だ。……灯は消え、撃たずに済んだ。岬の腕章を六人減らせ。あいつらはまだ命令を守ってる。',
     goal: { map: 'cape', type: 'kill', faction: 'warden', n: 6 },
     reward: { cr: 22000, xp: 2200, items: [], perk: 'buy' }, requires: ['dw_glass4'], minLevel: 8,
-    tale: '灯を消したのは、灯台守だ。裏切りでも、しくじりでもない。一隻を逃がすために、消した。',
+    tale: '灯は自分が消したと、灯台守は無線で言った。裏切りでも、しくじりでもない。一隻を逃がすために消したのだ、と。',
   },
   {
     id: 'dw_graves', ch: 4, name: '丘の名前', giver: 'nagi',
@@ -292,7 +295,7 @@ export const STORY_TASKS = [
     desc: '灯はな、回らなきゃただの明かりだ。棟梁の仕掛けは、ドックの水門と同じ、水の力で回る。黒崎の制御盤を起動して、回る音を聞いてこい。',
     goal: { map: 'shipyard', type: 'switch', switch: 'sw_flood', n: 1 },
     reward: { cr: 18000, xp: 2000, items: [], perk: 'fee' }, requires: ['dw_oil2'], minLevel: 10,
-    tale: '台の上で、空の枠がゆっくり一回りした。十二秒。昔の鴎崎と同じ速さだ。',
+    tale: '台の上で、空の枠がゆっくり一回りした。八秒。昔の鴎崎と同じ速さだ。',
   },
   {
     id: 'dw_lining', ch: 5, name: '二重底', giver: 'kanna',
@@ -335,7 +338,7 @@ export const STORY_TASKS = [
     id: 'dw_glass5', ch: 6, name: '最後の一片', giver: 'yura', part: 5,
     desc: '祖父は、最後の一片を環礁の分光室に預けたの。海を渡って、もう一度だけ。二重底のポーチがあれば、きっと持って帰れる。',
     goal: { map: 'atoll', type: 'handover', item: GLASS, place: 'prism', n: 1 },
-    reward: { cr: 50000, xp: 5000, items: [['antidote', 2]] }, requires: ['dw_moor'], minLevel: 11,
+    reward: { cr: 50000, xp: 5000, items: [['antidote', 2]] }, requires: ['dw_moor', 'dw_lining'], minLevel: 11,
     tale: '布の中に、祖父の手紙があった。「灯がともったら、帰る」。',
   },
   {
@@ -350,7 +353,7 @@ export const STORY_TASKS = [
     desc: 'レンズを鴎崎の灯台へ運べ。灯がともるまで六十秒、灯室を守って、帰ってこい。……今度の点呼は、十三隻だ。',
     goal: { map: 'cape', type: 'visit', zones: ['lighthouse'], stay: 60, home: true, n: 1 },
     reward: { cr: 80000, xp: 10000, items: [['dawn_lamp', 1]], perk: 'pouch2' }, requires: ['dw_join', 'dw_road', 'dw_graves', 'dw_drip', 'dw_rain'], minLevel: 12,
-    tale: '鴎崎に灯がともった。十二秒に一度、光が町を撫でていく。',
+    tale: '鴎崎に灯がともった。八秒に一度、光が町を撫でていく。',
   },
 ];
 

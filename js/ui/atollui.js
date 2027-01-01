@@ -2,7 +2,7 @@
 import { fmtTime } from '../core/util.js';
 import { PASS, RELICS } from '../data/cat/atoll.js';
 import { topOdds } from '../data/finds.js';
-import { ATOLL, PASS_HINT, passCount, passage, RELIC_RATE, ward } from '../game/atoll.js';
+import { ATOLL, passCount, passHint, passage, RELIC_RATE, ward } from '../game/atoll.js';
 import { commsIntel } from '../game/intel.js';
 import { def } from '../game/itemutil.js';
 import { WATCH } from '../raid/atoll.js';
@@ -36,7 +36,7 @@ export function atollBrief(p, m, tabs, wider) {
   return '<section class="panel dp-map at-brief" aria-label="出撃先">' + tabs +
     '<div class="at-pass' + (n ? ' ready' : '') + '">' + itemImg(pass, false, '', 62) + '<div><b>' +
     ph(n ? 'カードキー所持　' + n + '枚' : 'カードキーが必要') + '</b><p>' +
-    tx(n ? '出撃で1枚使う。渡ったあとは中断しても戻らない。' : PASS_HINT) + '</p></div></div>' +
+    tx(n ? '出撃で1枚使う。渡ったあとは中断しても戻らない。' : passHint(p)) + '</p></div></div>' +
     '<div class="at-survey"><button type="button" class="dp-mapimg" data-act="bigmap" aria-label="地図を広げる"><img src="' +
       minimapURL(m) + '" alt="" draggable="false"><i class="dp-wider at-tr" aria-hidden="true">' + wider + '</i></button>' +
     '<dl class="dp-facts">' +

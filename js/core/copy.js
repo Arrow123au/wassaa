@@ -133,7 +133,7 @@ export function clean(raw) {
     if (++count > ITEMS_MOST || deep > DEEP) throw new Error('too much');
     const gun = d.type === 'weapon', most = gun ? WEAR_MAX : durOf(d);
     const o = rec({
-      u: (u) => { if (text(/^[a-z0-9]{1,24}$/i)(u) && !names.has(u)) { names.add(u); return u; } }, id: () => d.id, r: (r) => (r ? 1 : undefined), issued: (x) => (x === true ? true : undefined),
+      u: (u) => { if (text(/^[a-z0-9]{1,24}$/i)(u) && !names.has(u)) { names.add(u); return u; } }, id: () => d.id, r: (r) => (r ? 1 : undefined), issued: (x) => (x === true ? true : undefined), lent: (x) => (x === true ? true : undefined),
       ...(d.stack && { n: int(1, 999) }), ...((d.uses > 1 || d.entry) && { q: int(0, d.uses) }), ...(most && all(num(0, most), 'd', 'm')),
       ...(gun && {
         ld: (l) => { const a = l && has(ITEMS, l.a) && ITEMS[l.a], fits = a && a.type === 'ammo' && a.caliber === d.caliber; return rec({ a: () => (fits ? a.id : null), n: int(0, fits ? 250 : 0), i: int(0, 250) })(l); },

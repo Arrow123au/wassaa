@@ -70,8 +70,8 @@ export const TASKS = [
   },
   {
     id: 'lost_data', name: '消えたデータ', giver: 'minato',
-    desc: '港湾管理事務所の書類棚を当たって、封鎖前のデータドライブを2点持ってこい。中身は聞くな。',
-    goal: { type: 'handover', item: 'v_drive', n: 2 },
+    desc: '港湾管理事務所を当たって、封鎖前のデータドライブを2点持ってこい。一度に一つずつでいい。中身は聞くな。',
+    goal: { type: 'handover', map: 'port', place: 'office', item: 'v_drive', n: 2 },
     reward: { cr: 12000, xp: 800, items: [['rig_chest', 1]] },
     requires: ['first_run'], minLevel: 2,
   },
@@ -98,8 +98,8 @@ export const TASKS = [
   },
   {
     id: 'fog_sample', name: '白潮の標本', giver: 'minato',
-    desc: '診療所の棚か本部の金庫を当たり、白潮サンプルを1本持ってこい。客が何に使うかは、俺も知りたくない。',
-    goal: { type: 'handover', item: 'v_fogvial', n: 1 },
+    desc: '霧浜の診療所を当たり、白潮サンプルを1本持ってこい。客が何に使うかは、俺も知りたくない。',
+    goal: { type: 'handover', map: 'port', place: 'clinic', item: 'v_fogvial', n: 1 },
     reward: { cr: 20000, xp: 1000, items: [['surgkit', 1]] },
     requires: ['lost_data'], minLevel: 3,
   },

@@ -53,7 +53,14 @@ function claim(p, t) {
 }
 
 test('the first 64 jobs keep their ids, order and conditions. Four per shore follow, split over five traders', () => {
-  const prior = ALL_TASKS.slice(0, 64).map((t) => [t.id, t.goal, t.minLevel, t.requires]);
+  // three of them name the district since finds became stingy: the thing they ask for lies there (js/raid/errand.js)
+  const now = { lost_data: ['port', 'office', 2], fog_sample: ['port', 'clinic', 3], na_book: ['cape', 'weather', 7] }, was = { na_book: 6 };
+  const prior = ALL_TASKS.slice(0, 64).map((t) => {
+    if (!now[t.id]) return [t.id, t.goal, t.minLevel, t.requires];
+    const { map, place, ...goal } = t.goal;
+    assert.deepEqual([map, place, t.minLevel], now[t.id]);
+    return [t.id, goal, was[t.id] ?? t.minLevel, t.requires];
+  });
   assert.equal(createHash('sha256').update(JSON.stringify(prior)).digest('hex'), 'a6c7c3f457b8421d878da542400b5723b1ee3a6dc0c3af19e21d2a62b27bcb29');
   assert.equal(ALL_TASKS.length, 80 + CAMPAIGN_TASKS.length);
   assert.equal(TRADER_TASKS.length, 43);
@@ -82,7 +89,7 @@ test('the first 64 jobs keep their ids, order and conditions. Four per shore fol
         assert.equal(ITEMS[g.item].map, map);
         assert.ok(ITEMS[g.item].rarity < 6 && !ITEMS[g.item].story);
         assert.equal(wantedWeight(g.item), 1, 'no change to ordinary loot weights');
-        assert.ok(!m.zones.some((z) => t.desc.includes(z.name)), t.id + ': it lies on any shelf of the map, in a given district in one raid of six');
+        assert.deepEqual(m.zones.filter((z) => t.desc.includes(z.name)).map((z) => z.id), [g.place], t.id + ': the giver names the district where it lies');
       }
       for (const [id] of t.reward.items) assert.ok(!ITEMS[id].story && ITEMS[id].rarity < 6, id);
     }

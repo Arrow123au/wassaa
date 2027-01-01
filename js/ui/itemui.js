@@ -20,7 +20,7 @@ import { SHARD } from '../data/cat/dawn.js';
 import { VAULT_BY_ID } from '../data/vaults.js';
 import { LOCK_BY_ID } from '../data/locks.js';
 import { DESTINATIONS } from '../data/maps.js';
-import { PASS_HINT } from '../game/atoll.js';
+import { passHint } from '../game/atoll.js';
 import { CHEST } from '../raid/dawn.js';
 import { parseTag, tagged } from '../data/pools.js';
 import { slipPlaces } from '../raid/slipfind.js';
@@ -99,7 +99,7 @@ export function sourcesOf(id, p = null) {
   const lock = d.type === 'key' && LOCK_BY_ID[d.lock], where = d.map || (lock && lock.map);
   if (d.coast) return [{ kind: 'find', text: (where ? DESTINATIONS[where].name : '通常の海岸') + 'の箱' }, { kind: 'shop', id: 'minato', view: 'coast', text: '取引の「沿岸市」で注文' }];
   if (DIVE_BY_ID[id]) out.push({ kind: 'dive', id, text: '調査「' + DIVE_BY_ID[id].title + '」' });
-  if (d.entry) return [{ kind: 'find', text: PASS_HINT }];
+  if (d.entry) return [{ kind: 'find', text: passHint(p) }];
   if (d.vault) {
     const v = VAULT_BY_ID[d.vault];
     return [{ kind: 'find', text: DESTINATIONS[v.map].name + 'の鍵のかかっていない箱' },

@@ -13,7 +13,7 @@ import { fmt, makeRng } from '../core/util.js';
 import { defaultHideout, ensureHideout, netCatch, netEligible } from './hideout.js';
 import { DEED, mendRound, mendSkills, seedSkills, settle, skillOf, train } from './skills.js';
 import { addTrust, mendShop, noteSold, shopState, traderBase, traderStock, trustLevel } from './shop.js';
-import { LOW, bagHome, bodyAfterRaid, bodyReport, claimInsurance, firstAid, mendCare, payInsurance, returnsArrive, settleBody } from './care.js';
+import { LOW, bagHome, bodyAfterRaid, claimInsurance, firstAid, mendCare, payInsurance, returnsArrive, setOutReport, settleBody } from './care.js';
 import { newLedger, mendRelay, settleRelay } from './relay.js';
 import { activeDive, mendDive, settleDive } from './dive.js';
 import { giveBack, mendSlips, newSlips, noteSlip } from './slips.js';
@@ -528,7 +528,7 @@ export function refreshTasks(p, done = null) {
       if (s.state !== 'locked') s.state = s.progress === t.goal.n ? 'done' : 'active';
     }
     const at = s.state === 'locked' || s.state === 'active' ? standing(p, t.goal) : null;
-    if (at !== null && at > (s.progress || 0)) s.progress = Math.min(t.goal.n || 1, at);
+    if (at !== null && (at > (s.progress || 0) || t.goal.type === 'streak')) s.progress = Math.min(t.goal.n || 1, at);   // a run that broke begins again at 0
     if (at !== null && s.state === 'active' && s.progress >= (t.goal.n || 1)) { s.state = 'done'; if (done) done.push(t.id); }
     if (s.state !== 'locked') continue;
     const reqOk = (t.requires || []).every((r) => p.tasks[r] && p.tasks[r].state === 'claimed');
@@ -868,7 +868,7 @@ export function deployNotes(p) {
   if (last.length) out.push(last.length === ws.length ? '予備弾がない' : name(last[0]) + 'の予備弾がない');
   if (!carried.some((it) => def(it).type === 'med')) out.push('医薬品を持っていない');
   else if (!carried.some((it) => def(it).use && def(it).use.bl === 2)) out.push('大出血を止める物がない');
-  const body = bodyReport(p);
+  const body = setOutReport(p);
   if (body.worst === 'bad') out.push(body.parts.some((q) => q.frac) ? '骨折したまま' : '重傷のまま');
   if (body.w < LOW) out.push('喉が渇いている');
   if (body.e < LOW) out.push('腹が減っている');

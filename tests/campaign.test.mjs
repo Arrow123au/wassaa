@@ -3,10 +3,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { TILE, XP } from '../js/config.js';
 import { clearAll, on } from '../js/core/events.js';
+import { makeRng } from '../js/core/util.js';
 import { readCopy, writeCopy } from '../js/core/copy.js';
-import { AFTER_TASKS, CAMPAIGN_TASKS, CHAPTERS, ENDING, FINAL_TASK, PERKS, STORY_TASKS } from '../js/data/campaign.js';
+import { AFTER_TASKS, CAMPAIGN_TASKS, CHAPTERS, ENDING, FINAL_TASK, PERKS, SPARE_CARD, STORY_TASKS } from '../js/data/campaign.js';
 import { ITEMS } from '../js/data/items.js';
 import { LETTERS, letterNotice } from '../js/data/letters.js';
+import { PAGES } from '../js/data/pages.js';
 import { DESTINATIONS as MAPS } from '../js/data/maps.js';
 import { NOTICES } from '../js/data/notices.js';
 import { ALL_TASKS, TASK_BY_ID, goalText } from '../js/data/tasks.js';
@@ -15,12 +17,15 @@ import { WCLASS } from '../js/data/gunsys.js';
 import { BOARD, boardSlots, followed, letterWith, noticeDef, notices, openWork, readLetter, renewBoard, tearOff, untilLetter } from '../js/game/board.js';
 import { chapters, lensPieces, nextStep, storyDone, storyPerk, storyPerks, storySteps, storyTitle, storyWait } from '../js/game/campaign.js';
 import { claimInsurance, clinicOffer, firstAid, insurable, insuranceCost, returnsReady } from '../js/game/care.js';
+import { rollRumor } from '../js/game/dex.js';
 import { killsFor, raidProgress } from '../js/game/goals.js';
 import { POUCHES, craftFee, growPouch, pouchSize, stashRows } from '../js/game/hideout.js';
-import { autoPlace, canPlace, countItem, makeGrid } from '../js/game/inventory.js';
+import { SPARE_HINT, passCount, passHint, spareCard } from '../js/game/atoll.js';
+import { depart, spendPass } from '../js/game/intel.js';
+import { autoPlace, canPlace, countItem, makeGrid, removeItem } from '../js/game/inventory.js';
 import { def, newItem } from '../js/game/itemutil.js';
 import { guardPouch, liningUsed } from '../js/game/pouch.js';
-import { applyRaidResult, beginRaid, claimTask, handover, migrate, newProfile, refreshTasks, sellPrice, taskDef, taskState } from '../js/game/profile.js';
+import { applyRaidResult, beginRaid, claimTask, deployNotes, handover, migrate, newProfile, recoverInterruptedRaid, refreshTasks, sellPrice, taskDef, taskState } from '../js/game/profile.js';
 import { priceAt } from '../js/game/shop.js';
 import { PARTS } from '../js/raid/body.js';
 import { Raid } from '../js/raid/raid.js';
@@ -128,8 +133,9 @@ test('goals: every place, switch, way out and thing of a request exists, and wha
 
 test('goals: a wanted thing lies in an unlocked box of its district in every raid, until he has one', (t) => {
   t.after(clearAll);
-  const placed = [...CAMPAIGN_TASKS, ...Object.keys(LETTERS).filter((id) => LETTERS[id].bounty.goal.place).slice(0, 12).map(letterNotice)].filter((q) => q.goal.place);
-  assert.ok(placed.length >= 15);
+  const placed = [...ALL_TASKS, ...Object.keys(LETTERS).filter((id) => LETTERS[id].bounty.goal.place).slice(0, 12).map(letterNotice)].filter((q) => q.goal.place);
+  assert.ok(placed.length >= 20);
+  for (const id of ['lost_data', 'fog_sample', 'na_book', 'yu_pilot', 'yu_launch']) assert.ok(placed.some((q) => q.id === id), id + ': in the ordinary boxes it turns up once in a dozen raids or less');
   for (const q of placed) {
     const p = level(newProfile(), 14), g = q.goal;
     if (q.letter) p.board.special.push({ id: q.id, at: 0, state: 'active', progress: 0 }); else p.tasks[q.id] = { state: 'active', progress: 0 };
@@ -137,14 +143,59 @@ test('goals: a wanted thing lies in an unlocked box of its district in every rai
       const r = new Raid({ mapDef: g.map, inv: p.loadout, profile: p, seed, fog: g.when?.[0] }), e = r.errands.things.find((x) => x.id === q.id);
       const z = r.map.zones.find((x) => x.id === g.place).rect;
       assert.ok(e && !e.box.lock && e.box.tx >= z[0] && e.box.ty >= z[1] && e.box.tx < z[0] + z[2] && e.box.ty < z[1] + z[3], q.id + ' ' + seed);
-      assert.equal(e.box.grid.items.filter((x) => x.it.id === g.item).length, 1, q.id);
+      const laid = e.box.grid.items.filter((x) => x.it.id === g.item).map((x) => x.it);
+      assert.equal(laid.length, 1, q.id);
+      assert.equal(sellPrice(laid[0], p) > 0, !!q.letter, q.id + ': what a request entrusts to him is not for sale');
       assert.ok(errandZones(r).has(g.place) && errandNote(r, q.id).includes(e.zone.name));
       clearAll();
     }
-    autoPlace(p.stash, newItem(g.item));
+    for (let n = g.n || 1; n > 0; n--) {
+      const r = new Raid({ mapDef: g.map, inv: p.loadout, profile: p, seed: 5, fog: g.when?.[0] });
+      assert.ok(r.errands.things.some((x) => x.id === q.id), q.id + ': he still needs ' + n);
+      autoPlace(p.stash, newItem(g.item));
+      clearAll();
+    }
     const r = new Raid({ mapDef: g.map, inv: p.loadout, profile: p, seed: 5, fog: g.when?.[0] });
     assert.ok(!r.errands.things.length, 'once he has it, nothing more is laid out');
     clearAll();
+  }
+});
+
+test('goals: no dead end before the atoll. Without a card a spare one lies on the cape, worth nothing, good for one crossing', async (t) => {
+  t.after(clearAll);
+  assert.ok(TASK_BY_ID.dw_glass5.requires.includes('dw_lining'), 'who dies over there keeps the glass in the lining');
+  for (const id of ['dw_moor', 'dw_glass5']) {
+    const p = claimed(level(newProfile(), 14), 'first_run');
+    for (const r of TASK_BY_ID[id].requires) { const all = (x) => { claimed(p, x); TASK_BY_ID[x].requires.forEach(all); }; all(r); }
+    p.tasks[id] = { state: 'active', progress: 0 };
+    p.flags.tutorial = false;
+    assert.equal(spareCard(p).id, id);
+    assert.equal(passHint(p), SPARE_HINT);
+    assert.ok(sourcesOf('key_atoll', p)[0].text.includes('水先人の集落'));
+    const other = new Raid({ mapDef: 'port', inv: p.loadout, profile: p, seed: 5 });
+    assert.ok(!other.errands.things.some((q) => q.item === 'key_atoll'), 'only there');
+    clearAll();
+    const next = depart(p, { map: SPARE_CARD.map }), r = new Raid({ ...next, profile: p, inv: p.loadout }), q = r.errands.things.find((x) => x.item === 'key_atoll');
+    assert.ok(!q.box.lock && errandZones(r).has(SPARE_CARD.place) && errandNote(r, id).includes('水先人の集落'));
+    const it = q.box.grid.items.find((e) => e.it.id === 'key_atoll').it;
+    assert.equal(sellPrice(it, p), 0);
+    removeItem(q.box.grid, it);
+    assert.ok(autoPlace(r.player.inv.pockets, it));
+    r.end('extracted', r.extracts[0]);
+    assert.equal(r.result.lootValue, 0, 'nobody pays for it, so it is no loot');
+    applyRaidResult(p, r.result, { net: false });
+    clearAll();
+    assert.equal(passCount(p), 1);
+    assert.equal(spareCard(p), null, 'one at a time');
+    const home = readCopy(await writeCopy(p)).p;
+    assert.equal(passCount(home), 1, 'the transfer keeps it');
+    assert.ok(depart(home, { map: 'atoll' }));
+    assert.equal(passCount(home), 0);
+    assert.ok(spendPass(home));
+    recoverInterruptedRaid(home);
+    assert.equal(spareCard(home).id, id, 'used up without success: the next one waits');
+    autoPlace(home.stash, newItem('key_atoll'));
+    assert.equal(spareCard(home), null, 'a card of his own goes first');
   }
 });
 
@@ -170,6 +221,19 @@ test('goals: what counts and what does not', () => {
   assert.equal(n({ type: 'wanted', from: 12 }, { log: [['stray', 'dmr', false, 13, 'x']] }), 1);
   assert.equal(n({ type: 'extract', map: 'cape' }), 0);
   assert.equal(killsFor({ faction: 'stray' }, { stray: 1, warden: 4 }, [], { stray: 2 }), 3);
+});
+
+test('goals: a run of homecomings that broke begins again at 0 on the card as well', () => {
+  const p = level(newProfile(), 6), job = p.tasks.na_return = { state: 'active', progress: 0 };
+  p.flags.tutorial = false;
+  const seen = ['extracted', 'extracted', 'dead', 'extracted', 'extracted', 'extracted'].map((state) => {
+    beginRaid(p); applyRaidResult(p, result({ state, xp: 0 }), { net: false });
+    return job.progress;
+  });
+  assert.deepEqual(seen, [1, 2, 0, 1, 2, 3]);
+  assert.equal(job.state, 'done');
+  beginRaid(p); applyRaidResult(p, result({ state: 'dead', xp: 0 }), { net: false });
+  assert.deepEqual(job, { state: 'done', progress: 3 }, 'what is done stays done');
 });
 
 // ------------------------------------------------------------------ perks
@@ -203,10 +267,22 @@ test('perks: what each of them changes', () => {
   firstAid(p); firstAid(q);
   assert.equal(p.body.hp[PARTS[1]], 0.3);
   assert.deepEqual([q.body.hp[PARTS[1]], q.body.hp[PARTS[2]], q.body.w, q.body.e], [0.7, 0.9, 70, 90], 'first aid before he goes: never less than he has');
+  for (const x of [p, q]) x.body = { hp: Object.fromEntries(PARTS.map((k) => [k, 0.2])), frac: [], w: 10, e: 10, at: Date.now() };
+  const said = (x) => deployNotes(x).filter((n) => /まま|喉|腹/.test(n)).length;
+  assert.deepEqual([said(p), said(q)], [3, 0], 'before the sortie nobody is warned of what Nagi sees to at the door');
+  q.body.frac = ['legL'];
+  assert.equal(said(q), 1, 'but bones stay as they are');
   for (const [x, n] of [[p, 0], [q, insurable(q).length]]) {
     assert.ok(claimInsurance(x, insurable(x).map((e) => e.it.u), structuredClone(x.loadout), null, { chance: () => true, range: () => 1 }).length);
     assert.equal(returnsReady(x).items.length, n, 'the boat with the insured gear');
   }
+});
+
+test('perks: 噂の集まる耳 brings about twice as many rumours, not a 幻 for certain every few raids', () => {
+  const heard = (p) => { let n = 0; const rng = makeRng(5); for (let i = 0; i < 6000; i++) { p.flags.demand = i; const was = p.rumor, now = rollRumor(p, rng); if (now && now !== was) n++; } return n; };
+  const without = heard(level(newProfile(), 14)), having = heard(story(level(newProfile(), 14)));
+  assert.ok(having > without * 1.5 && having < without * 2.3, without + ' → ' + having);
+  assert.ok(6000 / having > 12, 'one in ' + (6000 / having).toFixed(1) + ' raids');
 });
 
 test('perks: 二重底 lets one small find into the pouch outside 霧浜, never a rank 7 or 8, never a second one', () => {
@@ -467,4 +543,14 @@ test('the ending has five to seven pictures with words, and every step of the st
   assert.ok(ENDING.length >= 5 && ENDING.length <= 7 && ENDING.every((s) => /^assets\/title\//.test(s.img) && s.text.length));
   for (const t of STORY_TASKS) assert.ok(t.desc.length >= 20 && t.desc.length <= 110 && t.tale.length >= 12, t.id);
   assert.ok(def('dawn_lamp').rarity === 8);
+});
+
+test('the story and the diary of the keeper tell of the same night: where the five pieces went, how fast the light turns', () => {
+  const diary = PAGES.map((q) => q.text).join(''), tales = STORY_TASKS.map((t) => t.desc + t.tale).join('');
+  const word = { brick: '煉瓦倉庫街', foam: '消防の隊長', chainworks: '製鎖工場', pavilion: '旧病棟の棚' };
+  const places = STORY_TASKS.filter((t) => t.part).map((t) => word[t.goal.place] || MAPS[t.goal.map].zones.find((z) => z.id === t.goal.place).name);
+  assert.equal(places.length, 5);
+  for (const w of places) assert.ok(diary.includes(w), w + ' is not in the diary');
+  assert.ok(diary.includes('八秒に一度') && tales.includes('八秒に一度') && !tales.includes('十二秒'));
+  assert.ok(!diary.includes('十二隻'), 'twelve are the ships of the refuge, not those of the smugglers');
 });
