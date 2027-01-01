@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { RAID, TILE, WEATHER } from '../js/config.js';
 import { ITEMS } from '../js/data/items.js';
-import { CARDS, LEVELS, cardOf, numbers, sides } from '../js/data/fogcards.js';
+import { CARDS, GIST, LEVELS, cardOf, numbers, sides } from '../js/data/fogcards.js';
 import { mapById } from '../js/data/maps.js';
 import { on } from '../js/core/events.js';
 import { autoPlace } from '../js/game/inventory.js';
@@ -38,6 +38,7 @@ test('96 cards: 24 effects in 4 levels, each with a good and a bad side that gro
     for (const s of t) for (const k of ['up', 'down']) assert.ok(s[k].length > 4 && !/\{|undefined|NaN/.test(s[k]), c.id + ' ' + s[k]);
     assert.ok(t[0].up !== t[3].up, c.id); assert.ok(t[0].down !== t[3].down || ['latch', 'calm', 'mute'].includes(c.id), c.id + ': the levels differ');
   }
+  assert.deepEqual(Object.keys(GIST), CARDS.map((c) => c.id)); for (const k in GIST) assert.ok(GIST[k].length < 13, k);
 });
 
 test('without a card the raid has none of it; a card that is unknown, for several people or at the atoll does nothing', () => {

@@ -27,7 +27,7 @@ import { MODULES, RECIPES, moduleLevel, levelData, raidPerks } from '../game/hid
 import { FX_NAMES, capped } from '../raid/body.js';
 import { decoyReach } from '../raid/throw.js';
 import { traitOf } from '../data/traits.js';
-import { cardOf, sides } from '../data/fogcards.js';
+import { GIST, cardOf, sides } from '../data/fogcards.js';
 import { PAGES } from '../data/pages.js';
 import { ODDS_NAME, oddsRows } from '../game/casket.js';
 import { pageRead } from '../game/pages.js';
@@ -252,7 +252,7 @@ export function factLine(x) {
     case 'slip': {
       if (d.slip === 'chart') return join(MAPS[d.chart.map].name, '宝の格 ' + d.chart.rank);
       if (d.slip === 'page') return join('日誌 ' + d.page + '頁', pageRead(G.profile, d.page) ? '綴じてある' : '');
-      if (d.slip === 'card') { const { c, lv } = cardOf(d); return sides(c, lv).up; }
+      if (d.slip === 'card') return join('霧札', GIST[cardOf(d).c.id]);
       return TYPE_NAMES.slip;
     }
     default: return d.casket ? join('封じ箱', ODDS_NAME[d.casket.odds]) : d.parcel ? join('未開封', ...contentsOf(d)) : join(CAT_NAMES[d.cat] || TYPE_NAMES[d.type] || '', d.teach ? SKILLS[d.teach.id].n : '');

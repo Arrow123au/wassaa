@@ -19,6 +19,11 @@ export const LEVELS = ['一', '二', '三', '四'];
 export const KEYS = ['fog', 'sees', 'step', 'shot', 'search', 'force', 'time', 'jam', 'hear', 'fast', 'carry', 'stam', 'run', 'res', 'med', 'aim', 'clot', 'pry', 'xp', 'thirst', 'hunger',
   'strays', 'wardens', 'alone', 'waves', 'heads', 'spoils', 'tough', 'packs', 'vault', 'crate', 'parts', 'guests', 'exits', 'toll', 'wait', 'red', 'locked', 'poor', 'pay', 'buried'];
 
+/** What a card is good for in a word or two: the line under its name in a list */
+export const GIST = { wall: '足音と銃声が静か', dusk: '鍵の箱に1点多い', rain: '雨が足音を隠す', calm: '脱出地点が分かる', twin: '頭目の品が増える', latch: '保管庫がひとりでに開く', ebb: '売値に上乗せ', slack: '制限時間が長い',
+  crows: '経験が増える', lee: '物音がよく聞こえる', iron: '受ける傷が軽い', bare: '足が速い', sack: '重い荷が楽', hands: '箱を早く調べる', smith: '錠を早く外す', hush: '同業者が来ない', fire: '脱出地点が開く', mute: '増援が来にくい',
+  flare: '物資箱が早く来る', ember: '宝箱がひとつ埋まる', worm: '手当てが速い', frost: '血が止まりやすい', fort: '警備の品が増える', clay: '赤い地区で1点多い' };
+
 export const CARDS = [
   { id: 'wall', n: '白壁', s: '白壁', up: '自分の足音と銃声が届く距離 {step}', down: '濃霧。だれの視界も {sees}', m: { fog: 'heavy', sees: [.95, .9, .84, .78], step: [.88, .8, .7, .6], shot: [.88, .8, .7, .6] }, say: [
     '紙をすかすと向こうが白い。沖の漁師が、追っ手をまく夜に一枚置いた。',
