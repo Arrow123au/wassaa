@@ -1,7 +1,10 @@
 // 霧が晴れる日 — drawings: 工房の装備一式. Each crew (js/data/gearsets.js) wears its two colours and its sign on every piece; the forms are shared by all of
 // them, twelve of each kind in two cuts. a, b: the two colours, k: the cut (1, 2), m: the sign.
 import { P, C, OUTLINE, shade, glint } from './iconkit.js';
-import { plate, box, dot, slit, ribs, lens, seal } from './tidepaint.js';
+import { plate as form, box, dot, slit, ribs, lens, seal } from './tidepaint.js';
+
+/** The cuts of a form are 1, 2 … here; the catalogue writes the first without a number, the second as .1 */
+const plate = (key, w, cuts, draw) => form(key, w, cuts, (R, a, b, v, m, o) => draw(R, a, b, (v || 0) + 1, m, o));
 
 const panel = (R, v, c, r = 3, d = 3) => R.part(P().rp(v, r), c, { d });
 /** The outline of a vest, 90 wide, with the neck open. */
@@ -28,8 +31,9 @@ plate('dga_cork', 90, 2, (R, a, b, k, m) => {
 });
 plate('dga_scale', 90, 2, (R, a, b, k, m) => {
   torso(R, shade(a, -0.35));
-  for (let y = 4; y >= 0; y--) for (let x = 0; x < 6; x++) box(R, 11 + x * 11.4, 26 + y * 13, 11, 16, y === 2 ? b : shade(a, (x + y) % 2 ? 0.05 : -0.08), 3, 2);
-  if (k === 2) for (const x of [0, 66]) for (let i = 2; i >= 0; i--) box(R, x, 10 + i * 10, 24, 13, i === 1 ? b : a, 4, 2.5);
+  const n = k === 2 ? 5 : 6, w = 68.4 / n;
+  for (let y = 4; y >= 0; y--) for (let x = 0; x < n; x++) box(R, 11 + x * w, 26 + y * 13, w - 0.4, 16, y === 2 ? b : shade(a, (x + y) % 2 ? 0.05 : -0.08), 3, 2);
+  if (k === 2) for (const x of [0, 66]) for (let i = 1; i >= 0; i--) box(R, x, 12 + i * 14, 24, 17, i === 1 ? b : a, 4, 2.5);
   seal(R, m, 45, 42, 10, a);
 });
 plate('dga_dive', 90, 2, (R, a, b, k, m) => {
@@ -113,10 +117,10 @@ plate('dgh_dive', 100, 2, (R, a, b, k, m) => {
   if (k === 2) { for (const x of [41, 50, 59]) R.tube(P().m(x, 31).l(x, 69), a, 3.4); box(R, 41, 2, 18, 12, C.brass, 4, 3); } else { dot(R, 50, 14, 7, a, 3); rivets(R, [25, 30, 75, 30, 25, 70, 75, 70], C.goldL, 2.6); }
   seal(R, m, 50, 86, 8, a);
 });
-plate('dgh_mine', 100, 2, (R, a, b, k, m) => {
+plate('dgh_mine', 100, 3, (R, a, b, k, m) => {
   dome(R, a, 62); if (k === 2) R.tube(P().m(50, 14).l(50, 60), shade(a, 0.14), 8); else ribs(R, 30, 30, 2, 40, 28, OUTLINE, 0, 0.35);
   R.part(P().ell(50, 65, 46, 9), shade(a, -0.14), { d: 4 });
-  box(R, 37, 30, 26, 24, C.leather, 4, 3); lens(R, 50, 42, k === 2 ? 13 : 10, C.goldL);
+  if (k === 3) { box(R, 18, 31, 64, 24, C.leather, 5, 3); lens(R, 32, 43, 12, C.goldL); lens(R, 68, 43, 12, C.goldL); } else { box(R, 37, 30, 26, 24, C.leather, 4, 3); lens(R, 50, 42, k === 2 ? 13 : 10, C.goldL); }
   R.tube(P().m(20, 70).q(26, 96, 50, 94).q(74, 96, 80, 70), C.leather, 4);
   if (k === 2) R.tube(P().m(62, 44).q(92, 46, 84, 64), C.rubber, 3.5);
   seal(R, m, 50, 80, 8, b);
@@ -267,9 +271,9 @@ plate('dgb_net', 84, 2, (R, a, b, k, m) => {
   const s = P().sm([42, 12, 66, 24, 78, 62, 64, 92, 42, 97, 20, 92, 6, 62, 18, 24]); R.part(s, shade(a, -0.32), { d: 6 }); const n = P(); for (let i = -7; i < 10; i++) n.m(i * 11, 10).l(i * 11 + 86, 98).m(84 - i * 11, 10).l(-2 - i * 11, 98); R.line(n, a, 2.1, { a: 0.95, clip: s });
   R.tube(P().m(42, 15).q(20, -4, 42, 3).q(64, -4, 42, 15), C.khaki, 5); for (const [x, y] of k === 2 ? [[10, 54], [14, 78], [74, 54], [70, 78], [42, 94]] : [[27, 22], [42, 18], [57, 22]]) dot(R, x, y, 8, b, 4); seal(R, m, 42, 58, 13, b);
 });
-plate('dgb_post', 96, 2, (R, a, b, k, m) => {
+plate('dgb_post', 96, 3, (R, a, b, k, m) => {
   R.tube(P().m(10, 42).q(48, -24, 86, 42), C.leather, 7); box(R, 6, 30, 84, 62, a, 6, 6); panel(R, [4, 28, 92, 28, 92, 54, 48, k === 2 ? 76 : 66, 4, 54], k === 2 ? b : shade(a, 0.12), 5, 4);
-  if (k === 2) { box(R, 42, 66, 12, 14, C.brass, 3, 2); seal(R, m, 48, 48, 12, a); } else { for (const x of [20, 66]) strap(R, x, 46, 36, b, 9); seal(R, m, 48, 48, 12, b); }
+  if (k === 2) { box(R, 42, 66, 12, 14, C.brass, 3, 2); seal(R, m, 48, 48, 12, a); } else if (k === 3) { for (const x of [13, 52]) pouch(R, x, 62, 30, 26, shade(a, -0.14), b); box(R, 22, 36, 52, 15, '#e9dfc0', 2, 2); R.line(P().m(22, 36).l(48, 46).l(74, 36), OUTLINE, 1.6, { a: 0.6 }); seal(R, m, 48, 44, 8, b); } else { for (const x of [20, 66]) strap(R, x, 46, 36, b, 9); seal(R, m, 48, 48, 12, b); }
 });
 plate('dgb_tank', 84, 2, (R, a, b, k, m) => {
   arms(R, C.leather, 84); if (k === 2) for (const x of [8, 44]) { R.part(P().rr(x, 16, 32, 78, 15), a, { d: 7 }); box(R, x + 11, 6, 10, 12, C.brass, 2, 2); glint(R, P().ell(x + 8, 46, 2.4, 18), 0.5); } else { R.part(P().rr(12, 14, 60, 82, 20), a, { d: 8 }); box(R, 34, 4, 16, 14, C.brass, 3, 3); glint(R, P().ell(24, 48, 3, 20), 0.5); }
