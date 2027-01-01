@@ -92,6 +92,18 @@ export async function audit(opt = {}) {
     const built = cells.filter((c) => c.sup && c.open), worst = built.reduce((a, c) => (c.open.loud - c.sup.loud < a.open.loud - a.sup.loud ? c : a));
     add(worst.open.loud - worst.sup.loud > 7.5, 'guns with a silencer built in are as quiet', worst.cls + ' ' + worst.cal + ' ' + (worst.open.loud - worst.sup.loud).toFixed(1) + ' dB below the others');
 
+    // ---- what the hands do: a sound of its own for every class
+    const HAND = ['pistol', 'revolver', 'smg', 'shotgun', 'rifle', 'dmr', 'sniper', 'lmg'], heard = (c) => { const q = S.cueOf(c), ms = []; for (let i = 0; q && i < q.n; i++) { const b = S.clip(ctx, q, i); if (b) ms.push(measure(b.ch[0], b.sampleRate)); } return ms.length ? merge(ms) : null; };
+    const hands = [], dumb = [];
+    for (const what of ['dry', 'swap', 'jam', 'unjam', 'reload.*.out', 'reload.*.in', 'reload.*.bolt', 'mech']) {
+      const q = HAND.filter((c) => what !== 'mech' || c !== 'revolver').map((c) => { const n = what.includes('*') ? what.replace('*', c) : what + '.' + c, m = heard(n); if (!m && n !== 'reload.revolver.bolt') dumb.push(n); return { c, m }; }).filter((x) => x.m);
+      let near = { a: Infinity, who: '' };
+      for (let i = 0; i < q.length; i++) for (let j = 0; j < i; j++) { const a = distance(q[i].m, q[j].m); if (a < near.a) near = { a, who: q[j].c + '/' + q[i].c }; }
+      hands.push({ what, ...near });
+    }
+    add(!dumb.length, 'dry fire, draw, stoppage, clearing, loading, action: there for every class', dumb.join(', '));
+    add(hands.every((h) => h.a > 1), 'and no two classes sound the same', hands.map((h) => h.what + ' ' + h.who + ' ' + h.a.toFixed(1)).join(', '));
+
     // ---- through the engine: distance, bursts, nodes
     const one = (cls, cal) => guns.filter((g) => g.cls === cls && g.cal === cal && !g.sup)[0], some = cells.filter((c) => c.open).map((c) => one(c.cls, c.cal));
     const play = async (sec, fn, seed = 3) => (await A.renderScene(sec, fn, { sampleRate: SR, seed })).buffer;
