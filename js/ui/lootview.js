@@ -354,7 +354,7 @@ export class LootView extends GridView {
   choose(tags, px, worth) {
     const out = [];
     const fits = (w, t) => w + (t[0] === 'full' ? 0 : worth) <= px && (px -= w, out.push(t));
-    for (const t of tags) if (!fits(widthOf(t[1], this.wide ? 12 : 11) + 12, t) && t[0] === 'fit') fits(20, ['fit', '', t[2]]);   // the word goes, the sign stays
+    for (const t of tags) if (!fits(widthOf(t[1], this.wide ? 12 : 11.5) + 12, t) && t[0] === 'fit') fits(20, ['fit', '', t[2]]);   // the word goes, the sign stays
     return [out, px];
   }
 
@@ -380,7 +380,7 @@ const head = f => (f.fit ? '<i class="il-g fit">' + esc(f.main) + svg('check') +
 function price(it, px, tile = false) {
   if (it.issued) return '<span class="il-v free">支給品</span>';
   const all = fmtN(itemValue(it)), one = !tile && cellsOf(it) > 1 ? '1マス ' + fmtN(perCell(it)) : '', w = widthOf(all, 13);
-  return w > px ? '' : '<span class="il-v">' + (one && w + widthOf(one, 11) + 10 <= px ? '<small>' + one + '</small>' : '') + all + '</span>';
+  return w > px ? '' : '<span class="il-v">' + (one && w + widthOf(one, 11.5) + 10 <= px ? '<small>' + one + '</small>' : '') + all + '</span>';
 }
 function at4(el, e) {
   const k = e.x + ',' + e.y + ',' + e.w + ',' + e.h;
