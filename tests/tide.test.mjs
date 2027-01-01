@@ -7,6 +7,7 @@ import { makeRng } from '../js/core/util.js';
 import { TIDE } from '../js/data/tide.js';
 import CAPE from '../js/data/cat/capedive.js';
 import { TREK } from '../js/data/trek.js';
+import { DAYBREAK } from '../js/data/dawn.js';
 import { ITEMS } from '../js/data/items.js';
 import { PAGES } from '../js/data/dexpages.js';
 import { BARTER } from '../js/data/barter.js';
@@ -31,6 +32,8 @@ import { forms } from '../js/render/plates.js';
 const all = Object.values(ITEMS), fresh = new Set(TIDE.map((d) => d.id));
 const rare = TIDE.filter((d) => d.rarity === 6);
 const capeIds = new Set(CAPE.map((d) => d.id));
+// What the product version adds: its 幻 belong to no map, so each of them counts once on every shore.
+const dawn = DAYBREAK.filter((d) => d.rarity === 6);
 const count = (ds, key) => ds.reduce((n, d) => { n[d[key]] = (n[d[key]] || 0) + 1; return n; }, {});
 const type = (t) => TIDE.filter((d) => d.type === t);
 const start = (map, p = newProfile()) => new Raid({ mapDef: MAPS[map], inv: p.loadout, profile: p, seed: 9821 });
@@ -38,7 +41,7 @@ const start = (map, p = newProfile()) => new Raid({ mapDef: MAPS[map], inv: p.lo
 test('1,500 additions are distinct and illustrated, including 16 幻 on each of the first three shores', () => {
   assert.equal(TIDE.length, 1500);
   assert.equal(fresh.size, TIDE.length);
-  assert.equal(all.length, 1740 + 1500 + 39 + TREK.length + 5 + 16 + 30 + 12 + 3279 + 279 + 40);   // the atoll, the finds of the cape, the treasures of the shore, the keys and cards of the vaults, 沿岸市, 冬の船便, 海図の余白
+  assert.equal(all.length, 1740 + 1500 + 39 + TREK.length + 5 + 16 + 30 + 12 + 3279 + 279 + 40 + DAYBREAK.length);   // the atoll, the finds of the cape, the treasures of the shore, the keys and cards of the vaults, 沿岸市, 冬の船便, 海図の余白, the product version
   assert.equal(new Set(all.map((d) => d.name)).size, all.length);
   assert.equal(new Set(TIDE.map((d) => d.desc)).size, TIDE.length);
   const drawings = new Set(forms());
@@ -54,8 +57,9 @@ test('1,500 additions are distinct and illustrated, including 16 幻 on each of 
   assert.equal(Object.keys(count(type('part'), 'slot')).length, 8);
   assert.equal(Object.keys(count(type('ammo'), 'caliber')).length, 14);
   assert.equal(Object.keys(count(type('throw'), 'kind')).length, 7);
-  assert.equal(RARES.filter((id) => !fresh.has(id) && !capeIds.has(id)).length, 36);
-  assert.equal(RARES.length, 100);
+  assert.ok(dawn.every((d) => !d.map && RARES.includes(d.id)));
+  assert.equal(RARES.filter((id) => !fresh.has(id) && !capeIds.has(id)).length, 36 + dawn.length);
+  assert.equal(RARES.length, 100 + dawn.length);
   assert.equal(rare.length, 48);
   assert.equal(new Set(rare.map((d) => d.icon)).size, 48);
   assert.equal(rare.filter((d) => d.value >= 1e6).length, 3);
@@ -93,7 +97,7 @@ test('16 illustrated cape finds with unique names, readings, effects and clues; 
   }
 });
 
-test('幻 by map: 36 common plus 16 local; the cape\'s own finds only in locked boxes', () => {
+test('幻 by map: 36 common (and those of the product version) plus 16 local; the cape\'s own finds only in locked boxes', () => {
   const found = {};
   for (const map of Object.keys(MAPS)) {
     const r = start(map), got = new Set(), open = new Set();
@@ -113,7 +117,7 @@ test('幻 by map: 36 common plus 16 local; the cape\'s own finds only in locked 
       assert.equal(open.has(id), local && !capeIds.has(id), id + ' open in ' + map);
     }
     if (map === 'cape') {
-      assert.equal(open.size, 36);
+      assert.equal(open.size, 36 + dawn.length);
       const locks = r.containers.filter((c) => c.lock).map((c) => c.lock.id).sort();
       assert.deepEqual(locks, Array.from({ length: 36 }, (_, i) => 'cape_' + String(i + 1).padStart(2, '0')));
       for (let i = 0; i < RARES.length; i++) {
@@ -124,7 +128,8 @@ test('幻 by map: 36 common plus 16 local; the cape\'s own finds only in locked 
     }
     found[map] = new Set([...got, ...open]).size;
   }
-  assert.deepEqual(found, { port: 52, refinery: 52, shipyard: 52, cape: 52 });
+  const each = 52 + dawn.length;
+  assert.deepEqual(found, { port: each, refinery: each, shipyard: each, cape: each });
 });
 
 test('the actual cape container roll packs every local find in a locked grid and none in an open one', () => {
