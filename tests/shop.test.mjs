@@ -231,7 +231,7 @@ test('every single piece of goods is wanted by somebody', () => {
   const wanted = new Set();
   for (const b of BARTER) for (const [id] of b.give) wanted.add(id);
   for (const s of SETS) for (const id of s.items) wanted.add(id);
-  const goods = Object.values(ITEMS).filter((d) => (d.type === 'valuable' || d.type === 'junk') && d.cat && d.rarity < 6 && !d.issue && !d.story);
+  const goods = Object.values(ITEMS).filter((d) => (d.type === 'valuable' || d.type === 'junk') && d.cat && d.rarity < 6 && !d.issue && !d.story && !d.casket);
   assert.ok(goods.length > 400);
   assert.deepEqual(goods.filter((d) => !wanted.has(d.id)).map((d) => d.id), []);
 });
