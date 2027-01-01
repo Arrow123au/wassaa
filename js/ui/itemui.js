@@ -88,6 +88,7 @@ export function sourcesOf(id, p = null) {
       { kind: 'map', text: v.zone + 'の水際。' + v.name + 'だけを開けられる' }];
   }
   if (d.shore) out.push({ kind: 'find', text: '霧浜・潮見・黒崎・鴎崎の箱で、ごくまれに見つかる' });
+  else if (d.rarity === 8) out.push({ kind: 'find', text: '危険な地区の箱で、信じられないほどまれに見つかる' });
   else if (d.rarity === 7) {
     const s = DESTINATIONS.atoll.sectors.find(s => 'relic_' + s.id === d.id);
     out.push({ kind: 'find', text: s.name + 'の頭目「' + s.boss + '」がまれに持っている' });

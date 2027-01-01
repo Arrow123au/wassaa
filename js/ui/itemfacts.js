@@ -197,6 +197,8 @@ export function factRows(x, o = {}) {
   const relic = d.shore ? [
     row('入手先', '通常の4地区の箱', { wide: true }),
     row('セーフポーチ', '対象外', { wide: true }),
+  ] : d.rarity === 8 ? [
+    row('セーフポーチ・保険', '対象外', { wide: true }),
   ] : d.rarity === 7 ? [
     row('環礁の敵から受けるダメージ', it.d === 0 ? '破損中' : '−' + WARD + '%', { wide: true, tone: it.d === 0 ? 'bad' : 'good' }),
     row('セーフポーチ・保険', '対象外', { wide: true }),

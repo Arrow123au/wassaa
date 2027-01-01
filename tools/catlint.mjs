@@ -10,13 +10,14 @@ import { LOCK_BY_ID } from '../js/data/locks.js';
 import { TRAITS } from '../js/data/traits.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-export const MODULES = ['guns', 'parts_a', 'parts_b', 'armor', 'bags', 'meds', 'goods_a', 'goods_b', 'rare', 'tideguns', 'tideparts', 'tidegear', 'tidefield', 'tideworks', 'tidetown', 'tiderare', 'trekbook', 'trekfield', 'trekwear', 'trekguns', 'trekparts', 'atoll', 'capedive', 'shore', 'quay', 'coastmounts', 'coastkit', 'coastcases', 'coastmarks', 'coastwinter', 'soundings'];
+export const MODULES = ['guns', 'parts_a', 'parts_b', 'armor', 'bags', 'meds', 'goods_a', 'goods_b', 'rare', 'tideguns', 'tideparts', 'tidegear', 'tidefield', 'tideworks', 'tidetown', 'tiderare', 'trekbook', 'trekfield', 'trekwear', 'trekguns', 'trekparts', 'atoll', 'capedive', 'shore', 'quay', 'coastmounts', 'coastkit', 'coastcases', 'coastmarks', 'coastwinter', 'soundings',
+  'dawn', 'dawncharm', 'dawngear', 'dawnslip', 'dawnbounty', 'dawncase', 'dawnpage', 'dawnguns', 'dawnparts', 'dawnfield', 'dawngoods'];
 export const GOODS = ['elec', 'tool', 'hard', 'ind', 'chem', 'build', 'house', 'cloth', 'office', 'medsup', 'jewel', 'art', 'doc', 'coll', 'toy', 'sport', 'souv', 'sea', 'book'];
 export const BUFFS = ['stam', 'run', 'aim', 'carry', 'reg', 'res', 'hear', 'sight', 'nv', 'fog', 'search', 'quiet', 'thirst', 'hunger', 'med', 'blast', 'clot', 'swap', 'toss'];
 const MATS = ['aramid', 'poly', 'steel', 'alu', 'ceramic', 'titan', 'comp'];
 const COVER = ['belly', 'arms', 'legs', 'neck'];
 /** value range in CR per rarity (index = rarity); guns, armour, bags and keys may cost more */
-export const PRICE = [null, [20, 3000], [80, 9000], [300, 24000], [1200, 60000], [6000, 180000], [90000, 1200000], [1200000, 2400000]];
+export const PRICE = [null, [20, 3000], [80, 9000], [300, 24000], [1200, 60000], [6000, 180000], [90000, 1200000], [1200000, 2400000], [3600000, 5400000]];
 
 // Real makers, brands and names from other games have no place here. Lower case, matched anywhere in the texts.
 const BANNED = ['glock', 'グロック', 'colt', 'コルト', 'beretta', 'ベレッタ', 'sig sauer', 'heckler', 'h&k', 'kalashnikov', 'カラシニコフ', 'ak-47', 'ak47', 'akm', 'ak74', 'm4a1', 'm16', 'mp5', 'mp7', 'p90', 'uzi', 'ウージー', 'remington', 'レミントン', 'mossberg', 'モスバーグ', 'winchester', 'ウィンチェスター', 'magpul', 'マグプル', 'eotech', 'aimpoint', 'エイムポイント', 'surefire', 'シュアファイア', 'picatinny', 'ピカティニー', 'keymod', 'm-lok', 'mlok', 'desert eagle', 'デザートイーグル', 'barrett', 'バレット', 'dragunov', 'ドラグノフ', 'mosin', 'モシン', 'saiga', 'サイガ', 'vector', 'fn scar', 'scar-', 'hk416', 'tarkov', 'タルコフ', 'スカブ', 'scav', 'usec', 'bear', 'コーラ', 'coca', 'pepsi', 'ペプシ', 'カップヌードル', '日清', '味の素', 'ポカリ', 'カロリーメイト', 'ソニー', 'sony', 'nintendo', '任天堂', 'ゲームボーイ', 'apple', 'iphone', 'アンドロイド', 'バンドエイド', 'ロレックス', 'rolex', 'ガンダム', 'ポケモン', 'ドラえもん', 'ハローキティ', 'レゴ', 'lego', 'ルービック', 'zippo', 'ジッポ', 'ウォークマン', 'セロテープ', 'マジックテープ', 'タッパー', 'ホッチキス', 'シャープペン', 'サランラップ', 'クレラップ', 'ガムテープ®', '発煙筒', 'ランナー', 'モルヒネ', 'ヘロイン', '覚醒剤', '覚せい剤', 'コカイン', '大麻'];
@@ -109,7 +110,7 @@ const TYPE = {
     checkNight(d, bad, 15);
   },
   rig(d, bad) { TYPE.bag(d, bad, 24); if (d.tier && (!within(d.tier, 1, 6) || !within(d.dur, 15, 140) || !MATS.includes(d.mat))) bad('tier/dur/mat'); },
-  backpack(d, bad) { TYPE.bag(d, bad, 48); if (d.load !== undefined && !within(d.load, -40, 0)) bad('load'); },
+  backpack(d, bad) { TYPE.bag(d, bad, d.dawn ? 56 : 48); if (d.load !== undefined && !within(d.load, -40, 0)) bad('load'); },
   bag(d, bad, max) {
     if (!Array.isArray(d.grid) || d.grid.length !== 2 || !d.grid.every((v) => isInt(v) && v > 0 && v <= 8)) return bad('grid');
     if (d.grid[0] * d.grid[1] > max) bad('grid larger than ' + max);
@@ -147,6 +148,8 @@ const TYPE = {
     if (!LOCK_BY_ID[d.lock] && d.lock !== 'any' && !(d.entry === 'atoll' && !d.lock && d.story && d.id === 'key_atoll')) bad('lock ' + d.lock); if (!within(d.uses, 1, 40)) bad('n'); },
   valuable(d, bad) { if (!GOODS.includes(d.cat)) bad('cat ' + d.cat); },
   junk(d, bad) { if (!GOODS.includes(d.cat)) bad('cat ' + d.cat); },
+  charm(d, bad) { if (!d.fx || d.w * d.h !== 1) bad('a charm has effects (fx) and takes one cell'); checkWorn(d, bad); },
+  slip(d, bad) { if (d.w * d.h !== 1) bad('a slip takes one cell'); },
 };
 
 const imp = async (rel) => { try { return [await import(pathToFileURL(path.join(root, rel)).href), null]; } catch (e) { return [null, e]; } };
@@ -191,7 +194,7 @@ export async function lint(only) {
     if (!within(d.weight, 0.001, 25)) bad('kg');
     const relic = m === 'atoll' && d.map === 'atoll' && ['armor', 'helmet', 'rig', 'backpack'].includes(d.type);
     const treasure = m === 'shore' && d.shore && d.type === 'valuable' && !d.map;
-    if (!isInt(d.rarity) || (relic || treasure ? d.rarity !== 7 : d.rarity < 1 || d.rarity > 6)) { bad('rarity'); continue; }
+    if (!isInt(d.rarity) || (d.dawn ? m !== 'dawn' || d.rarity !== 8 : relic || treasure ? d.rarity !== 7 : d.rarity < 1 || d.rarity > 6)) { bad('rarity'); continue; }
     if (!isInt(d.value) || d.value < 1) bad('value');
     else if (!['weapon', 'ammo', 'armor', 'helmet', 'rig', 'backpack', 'key', 'aux', 'part'].includes(d.type) && !within(d.value, ...PRICE[d.rarity])) bad(`value ${d.value} does not suit rarity ${d.rarity} (${PRICE[d.rarity]})`);
     if (d.desc.length < 8 || d.desc.length > 60 || !/[。！？」]$/.test(d.desc) || !/[\u3040-\u30ff\u4e00-\u9fff]/.test(d.desc)) bad('desc must be one Japanese line of 8-60 characters that ends with 。 (' + d.desc.length + ')');

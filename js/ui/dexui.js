@@ -17,6 +17,7 @@ import { TREK } from '../data/trek.js';
 import { COAST as MARKET } from '../data/coast.js';
 import { MARKET_GROUPS, marketGroup } from '../game/coastshop.js';
 import SOUNDINGS from '../data/cat/soundings.js';
+import { DAYBREAK } from '../data/dawn.js';
 import { perkText } from '../data/sets.js';
 import { TRADERS } from '../data/traders.js';
 import { confirmDialog, nm, ph, tx } from './dialog.js';
@@ -37,7 +38,7 @@ let all = null;
 /** Everything the wall can show, in its order: made when the book is opened for the first time, not while the game starts. */
 const everything = () => all || (all = Object.values(ITEMS).filter((d) => !d.issue).map((d, i) => ({ d, i, r: kindRank(d), sub: SUBS[d.type] ? SUBS[d.type][0](d) : '' }))
   .sort((a, b) => a.r - b.r || a.d.rarity - b.d.rarity || a.i - b.i));
-const RARITIES = [1, 2, 3, 4, 5, 6, 7];
+const RARITIES = [1, 2, 3, 4, 5, 6, 7, 8];
 
 // A second way into the same catalogue: what came together in one update. A regional piece counts once in its family and once in
 // its district. Keep the ordinary kind totals disjoint. The regional filter is entitlement by map, not every potential drop.
@@ -49,11 +50,12 @@ const GROUP = {
 /** { name, ids, subs: { family or district: name } }, the newest first */
 const CHAPTERS = {
   market: { name: '沿岸市', ids: new Set(MARKET.map(d => d.id)), subs: MARKET_GROUPS },
+  dawn: { name: '霧が晴れる日', ids: new Set(DAYBREAK.map(d => d.id)), subs: { ...GROUP, charm: 'お守り', slip: '札と地図' } },
   soundings: { name: '海図の余白', ids: new Set(SOUNDINGS.map(d => d.id)), subs: { weapon: '銃', gear: '防具・装備' } },
   trek: { name: '渡りの支度', ids: new Set(TREK.map((d) => d.id)), subs: GROUP },
   tide: { name: '潮の記憶', ids: new Set(TIDE.map((d) => d.id)), subs: { ...COAST, ...GROUP } },
 };
-const family = (d) => d.coast ? marketGroup(d) : d.cat === 'book' ? 'book' : d.type === 'valuable' || d.type === 'junk' ? 'goods' : Object.hasOwn(GROUP, d.type) ? d.type : 'gear';
+const family = (d) => d.coast ? marketGroup(d) : d.cat === 'book' ? 'book' : d.type === 'valuable' || d.type === 'junk' ? 'goods' : Object.hasOwn(GROUP, d.type) || d.type === 'charm' || d.type === 'slip' ? d.type : 'gear';
 const inGroup = (ch, d, sub) => ch.ids.has(d.id) && (!sub || d.map === sub || family(d) === sub);
 
 const look = { type: 'all', sub: '', rar: 0, own: '', q: '' };   // what the wall shows, for this session
@@ -64,7 +66,8 @@ export function resetDex() { Object.assign(look, { type: 'all', sub: '', rar: 0,
 
 /** All counters in one pass: { have, of, type: { id: [have, of] }, sub: { 'type:sub': … }, rar: { n: … } } */
 export function dexTally(p, scope = look) {
-  const l = everything(), t = { have: 0, of: l.length, marked: [0, 0], type: {}, sub: {}, rar: {}, tide: {}, trek: {}, market: {}, soundings: {}, localRar: {} };
+  const l = everything(), t = { have: 0, of: l.length, marked: [0, 0], type: {}, sub: {}, rar: {}, localRar: {} };
+  for (const k in CHAPTERS) t[k] = {};
   const add = (o, k, n) => { const c = o[k] || (o[k] = [0, 0]); c[0] += n; c[1]++; };
   for (const { d, sub } of l) {
     const n = inDex(p, d.id) ? 1 : 0;

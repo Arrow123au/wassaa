@@ -1860,7 +1860,7 @@ export function drawContainer(ctx, c, t, hi) {
  * ======================================================================================= */
 
 const _catCache = new Map();
-const CATS = { weapon: 'gun', ammo: 'ammo', part: 'part', throw: 'throw', tool: 'tool', armor: 'armor', helmet: 'helmet', aux: 'aux', rig: 'rig', backpack: 'bag', key: 'key', med: 'med', food: 'food', valuable: 'val', junk: 'junk',
+const CATS = { weapon: 'gun', ammo: 'ammo', part: 'part', throw: 'throw', tool: 'tool', charm: 'val', slip: 'key', armor: 'armor', helmet: 'helmet', aux: 'aux', rig: 'rig', backpack: 'bag', key: 'key', med: 'med', food: 'food', valuable: 'val', junk: 'junk',
   pistol: 'gun', smg: 'gun', ar: 'gun', vest: 'armor', helm: 'helmet', bp: 'bag', v: 'val', j: 'junk' };
 function itemCat(id) {
   if (typeof id !== 'string' || !id) return 'bag';

@@ -142,12 +142,12 @@ function render(root, arg) {
   }
   if (rares.length) {
     const kept = new Set(r.rareKept || (r.found || []).map((i) => i.id));
-    for (const rar of [7, 6]) for (const got of [true, false]) {
+    for (const rar of [8, 7, 6]) for (const got of [true, false]) {
       const group = rares.filter((d) => d.rarity === rar && kept.has(d.id) === got);
       if (!group.length) continue;
-      const label = rar === 7 ? (group.some(d => d.shore) ? '秘宝級の品' : '秘宝級の装備') : '幻の品';
+      const label = rar === 8 ? '暁級の品' : rar === 7 ? (group.some(d => d.shore) ? '秘宝級の品' : '秘宝級の装備') : '幻の品';
       const title = got ? (kind === 'ok' ? label + 'を持ち帰った' : 'ポーチに残った' + label) : '持ち帰れなかった' + label;
-      news += note('rs-rare' + (rar === 7 ? ' r7' : '') + (got ? '' : ' off'), svg('eye'), ph(title), ph(group.map((d) => '「' + d.name + '」').join('|')), got ? ['records', { view: 'dex', rar }] : null);
+      news += note('rs-rare' + (rar >= 7 ? ' r' + rar : '') + (got ? '' : ' off'), svg('eye'), ph(title), ph(group.map((d) => '「' + d.name + '」').join('|')), got ? ['records', { view: 'dex', rar }] : null);
     }
   }
   const done = (ap.tasksDone || []).map((id) => safe(() => taskDef(id))).filter(Boolean);

@@ -802,7 +802,7 @@ export class Raid {
     if (def(id).rarity < 6 || this.rares.has(id) || this.startUnits.has(id)) return;
     this.rares.add(id);
     emit('rare', { id });
-    emit('toast', { msg: (def(id).rarity === 7 ? '秘宝級：' : '幻の品：') + def(id).name, kind: 'rare' });
+    emit('toast', { msg: (def(id).rarity === 8 ? '暁級：' : def(id).rarity === 7 ? '秘宝級：' : '幻の品：') + def(id).name, kind: 'rare' });
   }
 
   /**

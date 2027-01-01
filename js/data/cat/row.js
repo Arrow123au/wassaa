@@ -82,6 +82,8 @@ const BUILD = {
   key: (x) => ({ lock: x.lock, uses: x.n || 1 }),
   valuable: (x) => { if (!x.teach) return {}; const [id, pt, to] = String(x.teach).split(':'); return { teach: { id, pt: +pt, to: +to } }; },   // a handbook: skill, points, up to this level
   junk: () => ({}),
+  charm: (x) => ({ ...worn(x), ...pick(x, ['once']) }),   // お守り: works in a pocket or the safe pouch, one at a time
+  slip: () => ({}),                                       // 札と地図: each module adds its own keys (extend)
 };
 
 /** Sizes and weights that need not be written. */

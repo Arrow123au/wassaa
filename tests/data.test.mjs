@@ -55,7 +55,7 @@ function specLists() {
 const { required: REQUIRED_IDS, icons: ICONS } = specLists();
 
 // BETA 0.8: the catalogue (docs/CATALOG.md) brought food, parts, throwables, tools and auxiliary gear, more calibers and classes
-const TYPES = ['weapon', 'ammo', 'part', 'throw', 'tool', 'armor', 'helmet', 'aux', 'rig', 'backpack', 'med', 'food', 'valuable', 'junk', 'key'];
+const TYPES = ['weapon', 'ammo', 'part', 'throw', 'tool', 'armor', 'helmet', 'aux', 'rig', 'backpack', 'med', 'food', 'valuable', 'junk', 'key', 'charm', 'slip'];
 const CALIBERS = Object.keys(GUN_CALIBERS);
 const WCLASSES = Object.keys(WCLASS);
 const EXTRACT_IDS = ['pier', 'tunnel', 'gate', 'tower', 'train'];
@@ -149,7 +149,8 @@ test('item common fields are valid', () => {
     } else if (SHORE.includes(d)) {
       assert.ok(d.shore && !d.map && d.type === 'valuable', at + ': 4地区の秘宝');
       assert.equal(d.rarity, 7, at + ': 秘宝級');
-    } else assert.ok(isInt(d.rarity) && d.rarity >= 1 && d.rarity <= 6, at + ': rarity');
+    } else if (d.dawn) assert.equal(d.rarity, 8, at + ': 暁級');
+    else assert.ok(isInt(d.rarity) && d.rarity >= 1 && d.rarity <= 6, at + ': rarity');
     // the first items use the drawings of §6.1, the catalogue has more than five hundred forms of its own
     assert.ok(ICONS.includes(d.icon) || ICONS_MOD.forms().includes(d.icon), at + ': no drawing "' + d.icon + '"');
     assert.ok(typeof d.desc === 'string' && d.desc.length >= 8 && d.desc.length <= 60 && !/[\n\r]/.test(d.desc), at + ': desc (one line)');

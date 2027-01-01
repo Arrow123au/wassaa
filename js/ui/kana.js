@@ -2,7 +2,7 @@
 // READ holds the usual readings of the kanji in item names; a query matches when it can be read along the text from any place on.
 // Voicing, small kana and doubled consonants do not matter (はこ = ばこ, やっきょう = やくきょう). Loaded with the first search.
 // A word that is not read kanji by kanji is cut where the pieces disturb other searches least (吹雪: ふぶ + き, not ふ + ぶき = 武器).
-const READ = `螺ら 宇う 宙ちゅう 約やく
+const READ = `黎れい 螺ら 宇う 宙ちゅう 約やく
 降ふ,お,こう,おり 囲かこ,い 冴さ,さえ 凍こお,い,とう 薪まき,たきぎ,しん
 弾だん,たま,はず 用よう 銃じゅう,つつ 器き,うつわ 鍵かぎ,けん 箱はこ,そう 発はつ,ほつ 金きん,かな,かね,こん 倉そう,くら 船ふね,ふな,せん 灯とう,ひ,あかり,とも,どん 手て,しゅ,た 光ひかり,こう,ひか 防ぼう,ふせ
 音おん,おと,ね 水みず,すい,みな 身み,しん 具ぐ 板いた,ばん 筒つつ,とう 甲こう,かぶと,かん 床しょう,とこ,ゆか 工こう,く 長ちょう,なが 消しょう,け 付つき,つけ,ふ,つ 電でん 装そう,しょう 入いり,いれ,にゅう,い 大おお,だい,たい 子こ,し,ご

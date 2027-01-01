@@ -26,6 +26,7 @@ import { SHORE } from './cat/shore.js';
 import QUAY from './cat/quay.js';
 import { COAST } from './coast.js';
 import SOUNDINGS from './cat/soundings.js';
+import { DAYBREAK } from './dawn.js';
 
 /** Icon keys of the hand-written items below (SPEC §6.1). Kept here so data tests can validate without the renderer. */
 export const ICON_VOCAB = [
@@ -40,7 +41,7 @@ export const ICON_VOCAB = [
 /** Display names for item types (UI filters / tooltips). */
 export const TYPE_NAMES = {
   weapon: '武器', part: '改造部品', ammo: '弾薬', armor: 'ボディアーマー', helmet: 'ヘルメット', aux: '補助装備', rig: 'リグ',
-  backpack: 'バックパック', med: '医薬品', food: '食料', throw: '投げ物', tool: '整備用品', valuable: '貴重品', junk: 'ガラクタ', key: '鍵',
+  backpack: 'バックパック', med: '医薬品', food: '食料', throw: '投げ物', tool: '整備用品', valuable: '貴重品', junk: 'ガラクタ', key: '鍵', charm: 'お守り', slip: '札と地図',
 };
 
 /** Kinds of goods (def.cat of valuables and junk): trade filters, loot tables and collections go by them. */
@@ -53,8 +54,8 @@ export const CAT_NAMES = {
 /** Display names for calibers. */
 export const CALIBER_NAMES = Object.fromEntries(Object.entries(CALIBERS).map(([k, c]) => [k, c.name]));
 
-/** Rarity labels 1..7 (index = rarity). 幻 and 秘宝級: rare finds, never sold in stores. */
-export const RARITY_NAMES = ['', 'ありふれた', 'やや希少', '希少', '貴重', '伝説級', '幻', '秘宝級'];
+/** Rarity labels 1..8 (index = rarity). 幻, 秘宝級 and 暁級: rare finds, never sold in stores. 暁級 holds three things only (js/data/cat/dawn.js). */
+export const RARITY_NAMES = ['', 'ありふれた', 'やや希少', '希少', '貴重', '伝説級', '幻', '秘宝級', '暁級'];
 
 /**
  * All item definitions keyed by id (see SPEC §3.1 for fields).
@@ -465,7 +466,7 @@ Object.assign(ITEMS.surgkit.use, { bl: 2, sg: 42 });
 Object.assign(ITEMS.adrenaline.use, { pk: 60, b: [{ id: 'stam', v: 40, s: 60 }, { id: 'run', v: 6, s: 60 }], a: [{ id: 'stam', v: -20, s: 60 }] });
 Object.assign(ITEMS.antidote.use, { b: [{ id: 'fog', v: 45, s: 90 }] });
 
-for (const list of [GUNS, PARTS_A, PARTS_B, ARMOR, BAGS, MEDS, GOODS_A, GOODS_B, RARE, TIDE, TREK, ATOLL, CAPE_DIVE, SHORE, QUAY, COAST, SOUNDINGS]) {
+for (const list of [GUNS, PARTS_A, PARTS_B, ARMOR, BAGS, MEDS, GOODS_A, GOODS_B, RARE, TIDE, TREK, ATOLL, CAPE_DIVE, SHORE, QUAY, COAST, SOUNDINGS, DAYBREAK]) {
   for (const d of list) {
     if (Object.hasOwn(ITEMS, d.id)) console.error('[items] defined twice: ' + d.id);
     else ITEMS[d.id] = d;

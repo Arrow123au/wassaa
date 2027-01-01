@@ -27,7 +27,7 @@ import { loadEffect } from '../raid/actor.js';
 import { applyUse } from '../raid/body.js';
 import { reservePane } from './reserve.js';
 import { throwPick } from '../raid/throw.js';
-import { ITEMS } from '../data/items.js';
+import { ITEMS, RARITY_NAMES } from '../data/items.js';
 import { TRADERS } from '../data/traders.js';
 import { gunsFor } from './itemfacts.js';
 import { tx } from './dialog.js';
@@ -69,7 +69,7 @@ const HP_LOW = 0.35;          // HP fraction drawn red in the overlay's HP chip 
 const NEED_LOW = 25;          // water and energy (0..100) drawn red
 const HIT_BANNER = 1.6;       // s the 被弾中 banner stays up
 const DIR_8 = ['右', '右下', '下', '左下', '左', '左上', '上', '右上'];   // screen angle sectors (y down)
-const pouchReason = it => def(it).parcel ? 'セーフポーチに入らない品が入っている' : def(it).rarity === 7 ? '秘宝級はセーフポーチに入らない' : 'メイン武器とアーマーはセーフポーチに入らない';
+const pouchReason = it => def(it).parcel ? 'セーフポーチに入らない品が入っている' : def(it).rarity >= 7 ? RARITY_NAMES[def(it).rarity] + 'の品はセーフポーチに入らない' : 'メイン武器とアーマーはセーフポーチに入らない';
 const ISSUED_NO = '支給品とはまとめられない';   // inventory.js stacksWith
 const PILE_NO = '絞り込みを外すと、好きな場所に置ける';
 const APART = '持ち込んだ物と戦利品は別々にしまう';   // inventory.js stacksWith, pouch.js

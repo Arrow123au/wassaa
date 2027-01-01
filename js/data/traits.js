@@ -30,6 +30,7 @@ export const TRAITS = {
   hush:   { name: '忍び足',   say: '装填の音が響かず、足音も小さくなる', k: 0.7 },
   sure:   { name: '不発知らず', say: '弾詰まりを起こさず、傷みも遅い', wear: 0.5 },
   steady: { name: '傷に強い', say: '腕の傷や息切れで、狙いが乱れない' },
+  dawn:   { name: '夜明け',   say: '当てた敵が霧ごしに見え、弾も詰まらない', s: 6 },   // the gun of the lighthouse, and only that one
   pin:    { name: '頭押さえ', say: '弾が近くをかすめた敵は、撃ち返せない', m: 1.5, s: 0.8, every: 1, auto: 1 },
 };
 /** The trait of a weapon definition, or null. */

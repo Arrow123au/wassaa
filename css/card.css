@@ -135,8 +135,8 @@ button.card-mark[aria-pressed="true"] .ic { color: var(--warn); }
   --rt: rgba(109,180,202,.24);
   --prism: conic-gradient(from -46deg, #ff8e9b, #ffcc7c 13%, #f6ed95 21%, #77efae 35%, #68eef2 48%, #87b7ff 61%, #be9aff 75%, #fda2ed 89%, #ff8e9b);
 }
-:is(.lo-row, .rs-it, .rs-rare, .dx-r, .card-top, .ins-r, .lr-ic, .of, .bt, .tk-ri, .hd, .mg-it).r7, .rs-pics i.r7, .icard.r7 .icard-ic { position: relative; }
-:is(.lo-row,.ii,.lr,.il-best,.rs-it,.rs-rare:not(.off),.dx-c,.dx-r,.card-top,.at-pic,.ins-r,.of,.bt,.tk-ri,.hd,.mg-it,.ln.rare,#hover).r7::after, .icard.r7 .icard-ic::after, .rs-pics i.r7::after {
+:is(.lo-row, .rs-it, .rs-rare, .dx-r, .card-top, .ins-r, .lr-ic, .of, .bt, .tk-ri, .hd, .mg-it):is(.r7, .r8), .rs-pics i:is(.r7, .r8), .icard:is(.r7, .r8) .icard-ic { position: relative; }
+:is(.lo-row,.ii,.lr,.il-best,.rs-it,.rs-rare:not(.off),.dx-c,.dx-r,.card-top,.at-pic,.ins-r,.of,.bt,.tk-ri,.hd,.mg-it,.ln.rare,#hover):is(.r7, .r8)::after, .icard:is(.r7, .r8) .icard-ic::after, .rs-pics i:is(.r7, .r8)::after {
   content: ""; position: absolute; inset: 0; z-index: 3; pointer-events: none; border-radius: inherit; padding: 2px;
   background: var(--prism);
   -webkit-mask: linear-gradient(white 0 0) content-box, linear-gradient(white 0 0);
@@ -144,14 +144,30 @@ button.card-mark[aria-pressed="true"] .ic { color: var(--warn); }
   mask: linear-gradient(white 0 0) content-box, linear-gradient(white 0 0);
   mask-composite: exclude;
 }
-:is(.lr,#hover).r7::after, .rs-pics i.r7::after { padding: 1px; }
-:is(.ii, .card-top, .dx-c, .lo-row, .of, .bt, .tk-ri, .hd, .mg-it).r7 { background: linear-gradient(135deg, #483843, #223c46 48%, #25253a); }
-.ii.r7 { box-shadow: inset 0 0 14px rgba(146,226,234,.15); }
-.r7 .icard-ic, .card-top.r7 .card-pic { background: radial-gradient(ellipse, #52757a, #12212a); }
-.r7 .hv-r, .r7 .icard-rar, .rar.r7, .rs-rare.r7 b { color: var(--rc); }
+:is(.lr,#hover):is(.r7, .r8)::after, .rs-pics i:is(.r7, .r8)::after { padding: 1px; }
+:is(.ii, .card-top, .dx-c, .lo-row, .of, .bt, .tk-ri, .hd, .mg-it):is(.r7, .r8) { background: linear-gradient(135deg, #483843, #223c46 48%, #25253a); }
+.ii:is(.r7, .r8) { box-shadow: inset 0 0 14px rgba(146,226,234,.15); }
+:is(.r7, .r8) .icard-ic, .card-top:is(.r7, .r8) .card-pic { background: radial-gradient(ellipse, #52757a, #12212a); }
+:is(.r7, .r8) .hv-r, :is(.r7, .r8) .icard-rar, .rar:is(.r7, .r8), .rs-rare:is(.r7, .r8) b { color: var(--rc); }
 @supports (background-clip: text) {
-  .r7 .hv-r, .r7 .icard-rar, .rar.r7 {
+  :is(.r7, .r8) .hv-r, :is(.r7, .r8) .icard-rar, .rar:is(.r7, .r8) {
     background: linear-gradient(100deg,#ffa6aa,#ffdd92,#84f8bb,#99ecff,#caaaff,#ffb8f1);
+    background-clip: text; -webkit-background-clip: text; color: transparent;
+  }
+}
+
+/* 暁級: three things in the whole game. The light before sunrise: gold, rose, pale blue. */
+.r8 {
+  --rc: #ffe2a6;
+  --rt: rgba(255,176,110,.3);
+  --prism: conic-gradient(from 210deg, #ffe9b0, #ffc069 16%, #ff8a66 32%, #ff9db4 48%, #b9d4ff 64%, #eaf6ff 78%, #ffe9b0);
+}
+:is(.ii, .card-top, .dx-c, .lo-row, .of, .bt, .tk-ri, .hd, .mg-it).r8 { background: linear-gradient(160deg, #2a3550, #6b3f4a 62%, #b06a3c); }
+.ii.r8 { box-shadow: inset 0 0 16px rgba(255,214,150,.3); }
+.r8 .icard-ic, .card-top.r8 .card-pic { background: radial-gradient(ellipse at 50% 80%, #c98a52, #4c3a50 62%, #1c2236); }
+@supports (background-clip: text) {
+  .r8 .hv-r, .r8 .icard-rar, .rar.r8 {
+    background: linear-gradient(100deg, #fff0c4, #ffc577, #ff9a86, #ffc3d2, #cfe2ff);
     background-clip: text; -webkit-background-clip: text; color: transparent;
   }
 }

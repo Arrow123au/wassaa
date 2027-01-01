@@ -37,8 +37,10 @@ for (const id in ITEMS) {
   const d = ITEMS[id];
   if (d.issue || d.story) continue;                       // given out by the game, never found
   if (d.rarity === 6) { rares.push(id); continue; }
-  if (d.rarity > 6) continue;                           // 秘宝級: separate draws at the atoll stations and in coastal boxes
+  if (d.rarity > 6) continue;                           // 秘宝級 and 暁級: separate draws (js/raid/atoll.js, shore.js, dawn.js)
   file(d.type === 'tool' ? 'kit' : d.type, d);            // 'tool' is a kind of goods too
+  if (d.slip) file(d.slip, d);                            // '@card', '@chart', '@bounty', '@page'
+  if (d.casket) file('casket', d);
   if (d.cat) file(d.cat, d);
   if (d.type === 'weapon') file(d.wclass, d);
   if (d.type === 'part') file('part:' + d.slot, d);

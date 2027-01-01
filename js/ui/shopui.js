@@ -30,10 +30,10 @@ let doneAt = -1e9;
 
 /** Chips over a list: [key, label, item types]. Only the kinds that are there show up. */
 const KINDS = [['weapon', '武器', ['weapon']], ['ammo', '弾薬', ['ammo']], ['part', '部品', ['part']], ['armor', '装備', ['armor', 'helmet', 'aux', 'rig', 'backpack']],
-  ['med', '医薬品', ['med']], ['food', '食料', ['food']], ['throw', '投げ物', ['throw']], ['tool', '整備用品', ['tool']], ['key', '鍵', ['key']], ['goods', '品物', ['valuable', 'junk']]];
+  ['med', '医薬品', ['med']], ['food', '食料', ['food']], ['throw', '投げ物', ['throw']], ['tool', '整備用品', ['tool']], ['key', '鍵', ['key']], ['charm', 'お守り', ['charm']], ['slip', '札と地図', ['slip']], ['goods', '品物', ['valuable', 'junk']]];
 const kindOf = Object.fromEntries(KINDS.flatMap(([k, , types]) => types.map((t) => [t, k])));
 const SELL_CATS = [['all', 'すべて'], ['valuable', '貴重品'], ['junk', 'ガラクタ'], ['gear', '装備'], ['supply', '消耗品']];
-const SELL_CAT = { valuable: 'valuable', key: 'valuable', junk: 'junk', ammo: 'supply', med: 'supply', food: 'supply', throw: 'supply', tool: 'supply' };   // the rest: gear
+const SELL_CAT = { valuable: 'valuable', key: 'valuable', charm: 'valuable', slip: 'valuable', junk: 'junk', ammo: 'supply', med: 'supply', food: 'supply', throw: 'supply', tool: 'supply' };   // the rest: gear
 const sellCat = (d) => SELL_CAT[d.type] || 'gear';
 const isJunk = (d) => d.type === 'junk' && (d.rarity || 1) <= 1;
 
