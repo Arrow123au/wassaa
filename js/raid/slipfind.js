@@ -11,7 +11,7 @@ import { newItem } from '../game/itemutil.js';
 
 const SALT = 0x19d6b0a5;
 /** Chance that a box of yellow ground that suits it holds one */
-export const SLIP_RATE = { page: .05, card: .024, chart: .017, casket: .017 };
+export const SLIP_RATE = { page: .038, card: .018, chart: .0135, casket: .0105 };
 /** How well a kind of box suits it. None: never */
 const SUITS = {
   page: { file: 1.6, safe: 1.2, locker: 1, body: .8, crate: .5, tool: .3, med: .3 },
