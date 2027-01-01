@@ -184,6 +184,7 @@ function blend(ctx, cue, i, sr) {
     for (let j = 0; j < n; j++) { const t = j * rate, q = t | 0, u = t - q, x = S.x[S.i0 + q], e = j >= n - f ? (n - 1 - j) / f : 1; y[i0 + j] += (x + (S.x[S.i0 + q + 1] - x) * u) * g * e * e * (3 - 2 * e); }
   }
   for (let j = 0; j < 12 && j < y.length; j++) y[j] *= j / 12;
+  for (let j = 0; j < y.length; j++) { const m = y[j] < 0 ? -y[j] : y[j]; if (m > 0.8) y[j] = Math.sign(y[j]) * (0.8 + 0.25 * Math.tanh((m - 0.8) / 0.25)); }   // two knocks at once: round, not clipped
   const buf = ctx.createBuffer(1, y.length, sr);
   buf.getChannelData(0).set(y);
   return buf;
@@ -349,6 +350,11 @@ export function standIn(cue) {
     case 'heal': return [p[1] === 'bandage' ? 'bandage' : 'heal', null];
     case 'search': case 'open': case 'pickup': case 'drop': return [p[0], null];
     case 'ui': return [p[1] === 'levelup' || p[1] === 'rare' ? 'levelup' : ({ buy: 'ui_buy', sell: 'ui_sell', error: 'ui_error', task: 'ui_task' })[p[1]] || 'ui_click', null];
+    case 'dawn': case 'quest': case 'casket': return ['levelup', null];
+    case 'charm': return ['ui_task', null];
+    case 'chest': return ['open', null];
+    case 'dig': return ['search', null];
+    case 'page': return ['ui_click', null];
     case 'amb': return ({ foghorn: ['amb_foghorn', null], gull: ['amb_gull', null], creak: ['amb_creak', null], clank: ['amb_clank', null], bell: ['amb_bell', null], drip: ['amb_drip', null] })[p[1]] || null;
     default: return null;
   }
@@ -359,7 +365,8 @@ export function standIn(cue) {
 // ---------------------------------------------------------------------------------------------
 /**
  * mix: gain of the family on top of the cue · range/r0: audible range and half-loudness distance (px) · ff: low-pass (Hz) at
- * the end of the range · send: reverb · vj: loudness jitter · group/cap: voices of that group at the same time
+ * the end of the range · send: reverb · vj: loudness jitter · group/cap: voices of that group at the same time ·
+ * beat: as a loop it begins with the stroke, not somewhere in the middle
  */
 const F = { mix: 0.5, range: 600, r0: 200, ff: 600, send: 0.08, vj: 0.08, group: 'misc', cap: 10, tau: 0.15 };
 const fam = (o) => Object.assign({}, F, o);
@@ -386,8 +393,10 @@ const FAMILY = {
   ui: fam({ mix: 0.68, vj: 0.03, send: 0, group: 'ui', cap: 6 }), heartbeat: fam({ mix: 0.8, vj: 0, send: 0, group: 'ui', cap: 6 }), extract_tick: fam({ mix: 0.5, vj: 0, send: 0, group: 'ui', cap: 6 }),
   signal: fam({ mix: 1, vj: 0, send: 0, group: 'ui', cap: 6 }), signal_lock: fam({ mix: 1, vj: 0, send: 0, group: 'ui', cap: 6 }),
   sting: fam({ mix: 1.35, vj: 0, send: 0, group: 'sting', cap: 2, tau: 1 }),
+  dig: fam({ mix: 0.45, range: 480, r0: 150, group: 'search', cap: 2, beat: true }), chest: fam({ mix: 0.5, range: 480, r0: 160 }),
   amb: fam({ mix: 1.7, range: 1e9, vj: 0.15, send: 0, group: 'amb', cap: 6 }),
 };
 FAMILY.kia = FAMILY.mia = FAMILY.survive = FAMILY.extract_done = FAMILY.sting;
+FAMILY.dawn = FAMILY.casket = FAMILY.quest = FAMILY.charm = FAMILY.title = FAMILY.logo = fam({ ...FAMILY.sting, group: 'wonder', cap: 3 }); FAMILY.page = FAMILY.ui;
 /** Mix and distance rules of a cue. */
 export const familyOf = (cue) => { if (cue === 'ui.levelup' || cue === 'ui.rare') return FAMILY.sting; const i = cue.indexOf('.'), f = i < 0 ? cue : cue.slice(0, i); return has(FAMILY, f) ? FAMILY[f] : F; };

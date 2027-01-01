@@ -67,7 +67,7 @@
 </main>
 <script type="module">
 import { Audio, SOUND_NAMES, EXTRA_SOUNDS, MAX_VOICES, CUE_NAMES, SHOT_SETS, soundVariants, soundInfo, renderSound, renderScene, renderCue, cueInfo, loadBanks } from '../js/core/audio.js';
-import { BANK_NAMES, bankInfo, cueFor, gunSound } from '../js/core/samples.js';
+import { BANK_NAMES, MIX_NAMES, bankInfo, cueFor, gunSound } from '../js/core/samples.js';
 import { ITEMS } from '../js/data/items.js';
 import { TUNES, HUB_TUNES } from '../js/core/music.js';
 
@@ -461,13 +461,14 @@ function loud50(buf) {
 }
 // Loudness window of a family: loudest 50 ms at playback level (cue gain and family mix), dB.
 const WINDOWS = [[/^shot\..*\.(near|mid|far)$/, -22, -3], [/^shot\..*\.sup$/, -30, -15], [/^explode/, -20, -1], [/^flashbang/, -14, -1], [/^tail/, -32, -10], [/^mech/, -48, -18],
-  [/^(reload|dry|swap|jam|unjam)/, -38, -12], [/^case/, -56, -26], [/^(whiz|crack|ricochet)/, -36, -10], [/^step/, -46, -24], [/^hit/, -34, -14], [/^(kia|mia|survive|extract_done|ui\.levelup|ui\.rare)$/, -24, -6],
+  [/^(reload|dry|swap|jam|unjam)/, -38, -12], [/^case/, -56, -26], [/^(whiz|crack|ricochet)/, -36, -10], [/^step/, -46, -24], [/^hit/, -34, -14], [/^(kia|mia|survive|extract_done|ui\.levelup|ui\.rare|dawn\.find|casket\.open|quest\.done|title\.start|logo)$/, -24, -6],
+  [/^charm/, -30, -14], [/^(dig|chest)/, -34, -14], [/^page/, -36, -16],
   [/^ui/, -36, -16], [/^amb/, -44, -8], [/./, -48, -6]];
 
 /** Every recorded cue: decodes, no clipping, no silence, clean edges, no DC, level inside the window of its family. */
 async function cueChecks() {
   const rows = [], t0 = performance.now(), ok = await loadBanks(BANK_NAMES), info = bankInfo();
-  for (const name of CUE_NAMES) {
+  for (const name of [...CUE_NAMES, ...MIX_NAMES]) {
     const ci = cueInfo(name), issues = [], seen = new Set();
     let pk = 0, ld = -999, dur = 0;
     for (let i = 0; i < ci.variants; i++) {

@@ -1576,7 +1576,7 @@ class Engine {
     if (!cue || !bankReady(cue.bank)) return null;
     const g = Q.gain * mul * (V ? 1 : cue.gain) * F.mix * (1 + (this.rng() * 2 - 1) * F.vj);
     if (!(g >= 0.0008)) { this.stats.culled++; return null; }
-    const loud = g * (F.group === 'ui' || F.group === 'sting' ? 4 : 1);
+    const loud = g * (F.group === 'ui' || F.group === 'sting' || F.group === 'wonder' ? 4 : 1);
     const slot = this._slot(t, loud, F.group, F.cap);
     if (!slot) { this.stats.dropped++; return null; }
     const buf = V ? voiced(ctx, V, layer, pickVariant({ name: V.key + layer, n: voicedCount(V, layer) }, this.rng, this.lastVar)) : clip(ctx, cue, pickVariant(cue, this.rng, this.lastVar));
@@ -1629,6 +1629,7 @@ class Engine {
     if (name === 'reload' && o.time > 0) this._reload(c.slice(0, -4), t, clamp(o.time, 0.6, 10), F, rate);
     if (name === 'reload_done' && !(o.time > 0)) this._cue(c.replace(/in$/, 'bolt'), t + 0.2, 0.9, F, bus, rate);
     if (name === 'step' && own && this.P.mode === 'sprint' && this.rng() < 0.5) this._cue('cloth', t + 0.05, 1, familyOf('cloth'), bus);
+    if (F.group === 'wonder' && c !== 'charm') this._duck(t, 0.5, Math.max(0.12, v.end - t - 1.2));   // the music makes room
     if (c.startsWith('explode.') || c === 'flashbang') this._duck(t, 1 - 0.7 * Math.min(1, this.Q.gain));
     return true;
   }
@@ -1742,11 +1743,11 @@ class Engine {
   }
 
   /** Ambience and music step back for a moment (g: how far) and return. */
-  _duck(t, g) {
+  _duck(t, g, hold = 0.12) {
     const p = this.duck.gain;
     p.cancelScheduledValues(t);
     p.setTargetAtTime(g, t, 0.015);
-    p.setTargetAtTime(1, t + 0.12, 0.4);
+    p.setTargetAtTime(1, t + hold, 0.4);
   }
 
   /**
@@ -1770,7 +1771,7 @@ class Engine {
       if (pn) { vg.connect(pn); pn.connect(bus); } else vg.connect(bus);
       src.buffer = buf; src.loop = true;
       src.connect(lp);
-      src.start(t, this.offline ? 0 : this.rng() * buf.duration * 0.9);
+      src.start(t, this.offline || familyOf(name).beat ? 0 : this.rng() * buf.duration * 0.9);
       src.__vg = vg; src.__lp = lp; src.__pn = pn;
       src.onended = onVoiceEnded;
       L = { name, cue, src, vg, lp, pn, o, F: familyOf(name) };
@@ -2190,15 +2191,23 @@ class Engine {
 // Public facade (live engine, created lazily in init())
 // ---------------------------------------------------------------------------------------------
 let _eng = null, _tried = false, _unlocked = false, _autoSusp = false;
-const _pend = { vol: null, lx: 0, ly: 0, muffle: 0, amb: null, music: null, tune: null, indoor: false, tide: 0, rain: 0 };
+const _pend = { cue: null, vol: null, lx: 0, ly: 0, muffle: 0, amb: null, music: null, tune: null, indoor: false, tide: 0, rain: 0 };
+
+/** The sounds of the title come with the very tap that wakes the audio up: they are kept until it runs and their bank is there, if that is soon. */
+const OPENING = new Set(['title.start', 'logo']), OPENING_WAIT = 1500;
+function opening(c) {
+  const late = () => Date.now() - c.at > OPENING_WAIT;
+  loadBank('dawn').then((ok) => { if (ok && !late() && _eng) _eng.play(c.name, c.o); }).catch(warn);
+}
 
 /** Start the ambient bed and the music requested while the context could not run (no user gesture yet, or hidden). */
 function startPending() {
   try {
     if (!_eng || _eng.ctx.state !== 'running') return;
     _eng.loadSamples().catch(warn);
-    const { amb, music } = _pend;
-    _pend.amb = _pend.music = null;
+    const { amb, music, cue } = _pend;
+    _pend.amb = _pend.music = _pend.cue = null;
+    if (cue) opening(cue);
     if (amb) _eng.startAmbient(amb);
     if (music) _eng.startMusic(music);
   } catch (e) { warn(e); }
@@ -2255,6 +2264,7 @@ export const Audio = {
       const eng = _eng;
       try { ctx.addEventListener('statechange', startPending); } catch (e) { /* old Safari: covered by unlock() */ }
       setTimeout(() => { try { eng._ready(); } catch (e) { warn(e); } }, 250);   // the title is painted first; a sound that comes earlier does it itself
+      setTimeout(() => { loadBank('dawn').catch(warn); }, 300);   // small, and wanted with the first tap
       setTimeout(() => { eng.startBake().catch(warn); }, 400);
       installGestureHooks();
       return true;
@@ -2305,7 +2315,16 @@ export const Audio = {
    * @returns {boolean} true if a voice was started
    */
   play(name, opts) {
-    try { const e = live(); return e ? e.play(name, opts) : false; } catch (e) { warn(e); return false; }
+    try {
+      const e = live();
+      if (!e) return false;
+      if (OPENING.has(name) && (e.ctx.state !== 'running' || !cueReady(name)) && !(typeof document !== 'undefined' && document.hidden)) {
+        const c = { name, o: opts, at: Date.now() };
+        if (e.ctx.state === 'running') opening(c); else _pend.cue = c;
+        return false;
+      }
+      return e.play(name, opts);
+    } catch (e) { warn(e); return false; }
   },
 
   /** Break off a treatment, a search or a reload that was interrupted: 'heal', 'search', 'reload', 'breath'. */

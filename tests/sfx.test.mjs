@@ -22,7 +22,7 @@ test('the banks on disk are the ones in the table and stay small', () => {
     if (['guns', 'foley', 'ui'].includes(name)) first += size;
     assert.ok(b.sr <= 44100 && b.dur > 1, name);
   }
-  assert.ok(all <= 6e6, 'all ' + all);
+  assert.ok(all <= 6.2e6, 'all ' + all);
   assert.ok(first <= 3.2e6, 'guns + foley + ui ' + first);
   assert.deepEqual(readdirSync(new URL('assets/sfx/', root)).filter((f) => f.endsWith('.mp3')).sort(), Object.values(SFX_BANKS).map((b) => b.file.split('/').pop()).sort());
   assert.deepEqual(CORE_BANKS.slice(0, 3).sort(), ['foley', 'guns', 'ui'], 'needed first');
@@ -53,11 +53,12 @@ test('every cue the game relies on exists, with enough variants', () => {
     ...X(['search'], ['crate', 'locker', 'metal', 'paper', 'cloth']), ...X(['open'], ['crate', 'locker', 'metal', 'paper', 'cloth', 'safe']), 'lock_force', 'lock_break', 'key_turn', 'door_unlock', 'switch',
     ...X(['pickup', 'drop'], ['small', 'metal', 'cloth', 'paper', 'glass', 'ammo', 'gun']), 'zip', 'pin', 'throw', 'bounce', 'smoke_pop', 'fire_loop', 'gas_hiss', 'flare', 'siren', 'radio', 'signal', 'signal_lock', 'supply',
     ...X(['ui'], ['click', 'tab', 'buy', 'sell', 'error', 'task', 'equip', 'craft', 'repair', 'levelup', 'rare']), 'extract_tick', 'extract_done', 'extract_open', 'kia', 'mia', 'survive',
+    'dawn.find', 'dig', 'chest.open', 'casket.open', 'page.turn', 'title.start', 'logo', 'quest.done', 'charm',
     ...X(['amb'], ['port', 'refinery', 'shipyard', 'indoor', 'tide', 'foghorn', 'gull', 'creak', 'clank', 'bell', 'drip', 'gust', 'pipe', 'thunder', 'distant_shots'])];
   assert.deepEqual(need.filter((n) => !cueOf(n)), []);
   for (const n of CUE_NAMES) if (/^shot\./.test(n)) assert.ok(cueOf(n).n >= 3, n + ' ' + cueOf(n).n);
   for (const s of SURFACES) for (const m of ['walk', 'sprint']) assert.ok(cueOf('step.' + s + '.' + m).n >= 6, s + ' ' + m);
-  for (const n of ['amb.port', 'amb.refinery', 'amb.shipyard', 'amb.indoor', 'amb.tide', 'fire_loop']) assert.ok(cueOf(n).loop, n + ' loops');
+  for (const n of ['amb.port', 'amb.refinery', 'amb.shipyard', 'amb.indoor', 'amb.tide', 'fire_loop', 'dig']) assert.ok(cueOf(n).loop, n + ' loops');
 });
 
 test('every old sound name leads to a recording', () => {
