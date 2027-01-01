@@ -67,8 +67,8 @@ function scrollerOf(el, x = false) {
   return null;
 }
 export const boxOf = (el) => { const b = rectOf(el); return { l: b.left, t: b.top, r: b.right, b: b.bottom }; };
-/** The buttons that stand at the foot of a card while the rest of it scrolls away behind them. */
-const footOf = (sc) => { const f = sc && sc.lastElementChild; return f && f.matches('.icard-act, .icard-split') ? f : null; };
+/** The buttons that stand at the foot of a card while the rest of it scrolls away behind them (in the inspector of a large window they stand above it: no foot). */
+const footOf = (sc) => { const f = sc && sc.lastElementChild; return f && f.matches('.icard-act, .icard-split') && getComputedStyle(f).position === 'sticky' ? f : null; };
 /** Where the rest of such a box ends. */
 const floorOf = (sc, f = footOf(sc)) => (f ? Math.min(rectOf(sc).bottom, rectOf(f).top) : rectOf(sc).bottom);
 /** What the boxes around an element leave of its rectangle; null when nothing is left. */
