@@ -7,7 +7,8 @@ import { openSalvage } from './salvageui.js';
 import { App } from '../core/app.js';
 import { esc, fmt } from '../core/util.js';
 import { def, itemWeight } from '../game/itemutil.js';
-import { handoverList, ownedItems } from '../game/profile.js';
+import { handoverGrids, handoverList, ownedItems, taskState } from '../game/profile.js';
+import { countItem } from '../game/inventory.js';
 import { openWork } from '../game/board.js';
 import { isMarked, setMarked, setStates } from '../game/dex.js';
 import { findTags } from '../game/shop.js';
@@ -45,7 +46,15 @@ export function ownedCount(p, id) {
  */
 export function wantsOf(p) {
   const task = new Map(), set = new Map(), up = new Map();
-  for (const t of openWork(p)) if (t.goal.type === 'handover') for (const id of t.goal.item ? [t.goal.item] : handoverList(p, t)) task.set(id, t.name);
+  for (const t of openWork(p)) if (t.goal.type === 'handover') {
+    // a notice that takes any kind holds back no more than it still needs, the cheapest first: there are always three of them
+    let left = t.kind && !t.goal.item ? (t.goal.n || 1) - (taskState(p, t.id)?.progress || 0) : Infinity;
+    for (const id of t.goal.item ? [t.goal.item] : handoverList(p, t)) {
+      if (left <= 0) break;
+      if (!t.kind || !task.has(id)) task.set(id, t.name);
+      left -= countItem(handoverGrids(p), id);
+    }
+  }
   for (const st of setStates(p)) if (!st.done) for (const i of st.items) if (!i.given && !set.has(i.id)) set.set(i.id, st.set.name);
   for (const m of MODULE_IDS) for (const [id] of levelData(m, moduleLevel(p, m) + 1)?.items || []) up.set(id, m);
   return { task, set, up, marked: (id) => isMarked(p, id) };

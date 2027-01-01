@@ -111,7 +111,7 @@ async function visit(width, height) {
       const { newItem } = await import('./js/game/itemutil.js');
       const { autoPlace } = await import('./js/game/inventory.js');
       const { setMarked } = await import('./js/game/dex.js');
-      p.stash.items = [];
+      p.stash.items = []; p.board.slots = p.board.slots.map((s, i) => ({ ...s, id: 'nt.' + ['anyone', 'steps', 'hush'][i] + '.port.3.a' }));   // no notice wants the bolts
       for (const id of ['j_tape', 'j_tape', ...Array(9).fill('j_bolts')]) autoPlace(p.stash, newItem(id));
       setMarked(p, 'j_tape', true);
       App.show('hub', { tab: 'trade', mode: 'sell' });

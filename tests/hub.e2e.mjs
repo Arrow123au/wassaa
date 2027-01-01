@@ -40,6 +40,7 @@ async function inPage() {
       const p = F.G.profile;
       p.xp = M.XP.levels[level - 1]; p.level = level; p.credits = credits; p.stats.raids = 7;
       p.flags.tutorial = false; p.settings.tips = false; p.settings.vol = 0;
+      M.renewBoard(p); p.board.slots.forEach((s, i) => { s.id = 'nt.' + ['anyone', 'steps', 'hush'][i] + '.port.3.a'; });      // notices that want no goods: what is sold or kept is the same on every day
       return p;
     },
     put: (id, grid = F.G.profile.stash) => M.autoPlace(grid, M.newItem(id)),
@@ -1025,7 +1026,6 @@ async function run(width, height, how) {
     const T = window.__T, p = T.fresh(3), set = (id, state, progress = 0) => { p.tasks[id] = { state, progress }; };
     for (const id of ['g_steth', 'g_petri', ...Object.values(T.M.ITEMS).filter((d) => d.cat === 'medsup' && !T.M.setsWanting(p, d.id).length).slice(0, 3).map((d) => d.id)]) T.put(id);
     set('first_run', 'claimed', 1); set('na_shelf', 'active');
-    T.M.renewBoard(p); p.board.slots.forEach((e, i) => { e.id = 'nt.' + ['anyone', 'scrap', 'nails'][i] + '.port.3.a'; });      // none of the notices wants them
     window.__fog.App.show('hub', { tab: 'tasks', task: 'na_shelf' });
   });
   await settle();
