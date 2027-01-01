@@ -91,12 +91,14 @@ function emptyRow(lo) {
 function bodyHTML(p) {
   const r = safe(() => bodyReport(p));
   if (!r || (r.worst === 'ok' && r.w >= LOW && r.e >= LOW)) return '';
-  const o = safe(() => clinicOffer(p)), what = woundText(r);
+  const o = safe(() => clinicOffer(p)), what = woundText(r), aid = storyPerk(p, 'aid');
+  const bare = aid && (r.w < aid || r.e < aid || r.parts.some((q) => q.share < aid / 100));      // the first aid of the story has something to do
   const act = !o ? '' : p.credits >= o.cr ? '<button class="btn small" type="button" data-act="treat"><span>治す</span><span class="num">−' + fmt(o.cr) + '</span></button>'
     : o.free ? '<button class="btn small" type="button" data-act="treatfree">無料で治す</button>' : '';
   return '<section class="panel dp-body ' + r.worst + '" aria-label="体の状態"><button type="button" class="dp-fig" data-act="clinic" aria-label="ナギの診療所へ">' + bodyFigure(partsOfReport(r)) + '</button>' +
     '<div class="dp-body-tx"><p class="cl-w ' + r.worst + '"><b>' + (r.worst === 'ok' ? (r.w <= r.e ? '渇き' : '空腹') : r.label) + '</b><span class="num">HP ' + r.hp + '/' + r.max + '</span></p>' +
     '<p class="dp-body-s">' + (what ? ph(what) : '') + (what && r.minutes ? '。<wbr>' : '') + (r.minutes ? ph('休めば' + hours(r.minutes) + 'で治る') : '') + '</p>' +
+    (bare ? '<p class="dp-body-s">' + ph('出撃の前に|ナギが' + aid / 10 + '割まで治す' + (r.parts.some((q) => q.frac) ? '。|骨折は残る' : '')) + '</p>' : '') +
     '<div class="dp-body-a">' + act + '<button class="btn small ghost" type="button" data-act="clinic">診療所</button></div></div></section>';
 }
 

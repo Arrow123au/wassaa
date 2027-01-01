@@ -24,7 +24,7 @@ import { depart, spendPass } from '../js/game/intel.js';
 import { autoPlace, canPlace, countItem, makeGrid, removeItem } from '../js/game/inventory.js';
 import { def, newItem } from '../js/game/itemutil.js';
 import { guardPouch, liningUsed } from '../js/game/pouch.js';
-import { applyRaidResult, beginRaid, claimTask, handover, migrate, newProfile, recoverInterruptedRaid, refreshTasks, sellPrice, taskDef, taskState } from '../js/game/profile.js';
+import { applyRaidResult, beginRaid, claimTask, deployNotes, handover, migrate, newProfile, recoverInterruptedRaid, refreshTasks, sellPrice, taskDef, taskState } from '../js/game/profile.js';
 import { priceAt } from '../js/game/shop.js';
 import { PARTS } from '../js/raid/body.js';
 import { Raid } from '../js/raid/raid.js';
@@ -266,6 +266,11 @@ test('perks: what each of them changes', () => {
   firstAid(p); firstAid(q);
   assert.equal(p.body.hp[PARTS[1]], 0.3);
   assert.deepEqual([q.body.hp[PARTS[1]], q.body.hp[PARTS[2]], q.body.w, q.body.e], [0.7, 0.9, 70, 90], 'first aid before he goes: never less than he has');
+  for (const x of [p, q]) x.body = { hp: Object.fromEntries(PARTS.map((k) => [k, 0.2])), frac: [], w: 10, e: 10, at: Date.now() };
+  const said = (x) => deployNotes(x).filter((n) => /まま|喉|腹/.test(n)).length;
+  assert.deepEqual([said(p), said(q)], [3, 0], 'before the sortie nobody is warned of what Nagi sees to at the door');
+  q.body.frac = ['legL'];
+  assert.equal(said(q), 1, 'but bones stay as they are');
   for (const [x, n] of [[p, 0], [q, insurable(q).length]]) {
     assert.ok(claimInsurance(x, insurable(x).map((e) => e.it.u), structuredClone(x.loadout), null, { chance: () => true, range: () => 1 }).length);
     assert.equal(returnsReady(x).items.length, n, 'the boat with the insured gear');

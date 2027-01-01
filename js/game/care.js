@@ -109,6 +109,12 @@ export function clinicOffer(p, now = Date.now()) {
   const rep = bodyReport(p, now);
   return cr ? { rows, cr, free: p.credits < Math.max(CLINIC.poor, cr) && p.credits < CLINIC.poor * 2 && (rep.worst === 'bad' || rep.w < LOW || rep.e < LOW) } : null;
 }
+/** How he will be when the door closes behind him: with the first aid of the story, if he has it. */
+export function setOutReport(p, now = Date.now()) {
+  const q = { ...p, body: bodyNow(p, now) };
+  firstAid(q);
+  return bodyReport(q, now);
+}
 /** Pay for the full treatment, or take the free one (bones set, every part at least 55 %, a meal). */
 export function treat(p, free = false) {
   const o = clinicOffer(p);
