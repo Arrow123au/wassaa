@@ -54,7 +54,7 @@ test('1,500 additions are distinct and illustrated, including 16 幻 on each of 
   assert.equal(Object.keys(count(type('part'), 'slot')).length, 8);
   assert.equal(Object.keys(count(type('ammo'), 'caliber')).length, 14);
   assert.equal(Object.keys(count(type('throw'), 'kind')).length, 7);
-  assert.equal(RARES.filter((id) => !fresh.has(id) && !capeIds.has(id)).length, 36);
+  assert.equal(RARES.filter((id) => !fresh.has(id) && !capeIds.has(id)).length, 41);   // five of them came with 霧が晴れる日 (js/data/cat/dawngoods.js)
   assert.equal(RARES.length, 100);
   assert.equal(rare.length, 48);
   assert.equal(new Set(rare.map((d) => d.icon)).size, 48);
@@ -93,7 +93,7 @@ test('16 illustrated cape finds with unique names, readings, effects and clues; 
   }
 });
 
-test('幻 by map: 36 common plus 16 local; the cape\'s own finds only in locked boxes', () => {
+test('幻 by map: 41 common plus 16 local; the cape\'s own finds only in locked boxes', () => {
   const found = {};
   for (const map of Object.keys(MAPS)) {
     const r = start(map), got = new Set(), open = new Set();
@@ -113,7 +113,7 @@ test('幻 by map: 36 common plus 16 local; the cape\'s own finds only in locked 
       assert.equal(open.has(id), local && !capeIds.has(id), id + ' open in ' + map);
     }
     if (map === 'cape') {
-      assert.equal(open.size, 36);
+      assert.equal(open.size, 41);
       const locks = r.containers.filter((c) => c.lock).map((c) => c.lock.id).sort();
       assert.deepEqual(locks, Array.from({ length: 36 }, (_, i) => 'cape_' + String(i + 1).padStart(2, '0')));
       for (let i = 0; i < RARES.length; i++) {
