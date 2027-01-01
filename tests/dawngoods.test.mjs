@@ -45,3 +45,11 @@ test('twenty collections of five or more, every trader has some, the five 幻 ha
   assert.equal(new Set(all).size, all.length, 'a piece belongs to one of them only');
   assert.deepEqual([...sets.find((s) => s.id === 'dawn_dawn').items].sort(), GOODS.filter((d) => d.rarity === 6).map((d) => d.id).sort());
 });
+
+test('words of the whole chapter: no short name that breaks off inside a word, no other date for the night of the fog', () => {
+  for (const d of DAYBREAK) {
+    const at = d.name.indexOf(d.short ?? ''), next = at < 0 ? '' : d.name[at + d.short.length] || '';
+    assert.ok(!/[ッャュョ]$/.test(d.short || '') || (at >= 0 && !/[ァ-ヺー]/.test(next)), d.id + ' ' + d.short);
+    assert.ok(!/二月(六|七|八)日/.test(d.name + d.desc), d.id + ': the light went out on the 十月十七日 (js/data/pages.js)');
+  }
+});
