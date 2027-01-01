@@ -142,6 +142,8 @@ export const perksOf = (p) => Object.fromEntries(Object.keys(PERKS).map((k) => [
 
 // ------------------------------------------------------------------ rumours of 幻 items
 const RUMOR = { chance: 0.04, rounds: 3 };   // whoever follows one has a 幻 for certain: no oftener than the boxes of red ground give one (js/data/finds.js)
+/** The chance that one goes round after a raid. What collections and the story add is a share of it, not points on top: +25 points would mean a 幻 in every third raid. */
+export const rumorChance = (p) => RUMOR.chance * (1 + (setPerk(p, 'rumor') + storyPerk(p, 'rumor')) / 100);
 /**
  * After a raid: an old rumour ends (the item was brought home, or its time is up), a new one may go round. It names a map the
  * player can go to and one of its locked containers, of tier 2 or 3, and is true (raid.js places the item there).
@@ -149,7 +151,7 @@ const RUMOR = { chance: 0.04, rounds: 3 };   // whoever follows one has a 幻 fo
 export function rollRumor(p, rng, opts = {}) {
   const now = shopRound(p);
   if (p.rumor && (now >= p.rumor.until || inDex(p, p.rumor.id) || def(p.rumor.id).missing)) p.rumor = null;
-  if (p.rumor || !RARES.length || (p.level || 1) < 3 || !(opts.force || rng.chance(RUMOR.chance + (setPerk(p, 'rumor') + storyPerk(p, 'rumor')) / 100))) return p.rumor || null;
+  if (p.rumor || !RARES.length || (p.level || 1) < 3 || !(opts.force || rng.chance(rumorChance(p)))) return p.rumor || null;
   const maps = Object.values(MAPS).filter((m) => (m.minLevel || 1) <= p.level && LOCKS[m.id]);
   // First choose a destination with something still to discover. A collector who has finished the
   // harbour should still hear about the other shores. No key ever points back into a locked box.
