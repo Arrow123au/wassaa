@@ -303,7 +303,25 @@ async function play(P) {
     return document.querySelector('.il-ammo')?.disabled && g?.items.length === 1 && g.items[0].it.id === 'bandage';
   });
   check('raid: d-pad can change the enemy view and take just the compatible rounds', list && squares && rows && rounds, { list, squares, rows, rounds });
-  await ev(() => { window.__fog.G.profile.settings.lootList = false; });
+  // ---- a fallen enemy as he was: the ring reaches the lids of his bags, × sends the hands there first
+  await hit('options', 300);
+  await ev(async () => {
+    const r = window.__fog.G.raid, p = r.player, { newItem } = await import('/js/game/itemutil.js'), { makeGrid, autoPlace } = await import('/js/game/inventory.js');
+    const { fixBagKind } = await import('/js/game/profile.js'), { remains } = await import('/js/raid/remains.js'), { bodyOf } = await import('/js/raid/frisk.js');
+    window.__fog.G.profile.settings.lootList = false;
+    const rig = newItem('rig_chest'), backpack = newItem('bp_day'), pockets = makeGrid(4, 1, 'pockets');
+    fixBagKind('rig', rig); fixBagKind('backpack', backpack);
+    for (const id of ['medkit', 'v_ring', 'bandage']) autoPlace(backpack.g, newItem(id));
+    for (const id of ['v_watch', 'bandage']) { autoPlace(rig.g, newItem(id)); autoPlace(pockets, newItem(id)); }
+    const grid = remains({ primary: null, secondary: null, armor: newItem('vest_plate'), helmet: null, aux: null, rig, backpack, pockets });
+    window.__body = bodyOf(grid);
+    r.openLoot({ type: 'corpse', obj: { x: p.x, y: p.y, loot: grid }, grid, name: '遺体' });
+  });
+  const lid = await until(() => !!document.querySelector('.fa-lid[data-k="backpack"]'));
+  const sent = lid && await P.press('.fa-lid[data-k="backpack"]', 150) && await until(() => window.__body.now === 'backpack' || window.__body.bags.find((b) => b.key === 'backpack').open, null, 3000);
+  const all = await until(() => window.__body.searched, null, 15000), ring = await ev(() => !!document.activeElement?.closest('.inv-loot') || !!window.__fog.PadNav.cur?.closest('.inv-loot'));
+  await shot('body');
+  check('raid: the lids of the bags of a fallen enemy are in reach, × opens this one first, the ring stays with him', lid && sent && all && ring, { lid, sent, all, ring });
   await hit('options', 300);
 
   // ---- wounds, a throw
