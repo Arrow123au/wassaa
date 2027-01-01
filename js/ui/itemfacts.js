@@ -300,6 +300,7 @@ export function factLine(x) {
       if (d.slip === 'chart') return join(MAPS[d.chart.map].name, '宝の格 ' + d.chart.rank);
       if (d.slip === 'page') return join('日誌 ' + d.page + '頁', pageRead(G.profile, d.page) ? '綴じてある' : '');
       if (d.slip === 'card') return join('霧札', GIST[cardOf(d).c.id]);
+      if (d.slip === 'bounty') return join('懸賞状', MAPS[d.bounty.goal.map].name);
       return TYPE_NAMES.slip;
     }
     default: return d.casket ? join('封じ箱', ODDS_NAME[d.casket.odds]) : d.parcel ? join('未開封', ...contentsOf(d)) : join(CAT_NAMES[d.cat] || TYPE_NAMES[d.type] || '', d.teach ? SKILLS[d.teach.id].n : '');
