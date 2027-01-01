@@ -1309,7 +1309,7 @@ async function run(width, height, how) {
       const r = g?.getBoundingClientRect(), cell = r && r.width / w, lab = tab === 'stash' && document.querySelector('.hub-stash .igw-pouch .igw-l');
       let cut = '';
       for (let a = g?.parentElement; a && a !== document.body; a = a.parentElement) { const s = getComputedStyle(a), o = a.getBoundingClientRect(); if (s.overflowX !== 'visible' && s.display !== 'contents' && (r.left < o.left - 1 || r.right > o.right + 1)) cut = a.className; }
-      if (!r || cut || cell < 26 || Math.abs(r.height / h - cell) > 2 || (lab && lab.scrollWidth > lab.clientWidth + 1)) bad.push([tab, w + '×' + h, Math.round(cell), cut]);
+      if (!r || cut || cell < 26 || Math.abs(r.height / h - cell) > 2 || (lab && getComputedStyle(lab).overflowX !== 'visible' && lab.scrollWidth > lab.clientWidth + 1)) bad.push([tab, w + '×' + h, Math.round(cell), cut]);
     }
     return { n: POUCHES.length, last: POUCHES.at(-1).join(), bad };
   });
