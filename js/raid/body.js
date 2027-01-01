@@ -208,7 +208,7 @@ export function tickBody(a, dt) {
 /** Healing goes to the part that is worst off (head and chest first when they are close). Destroyed parts need surgery. */
 export function mend(b, n) {
   let left = n;
-  for (let i = 0; i < 40 && left > 0.001; i++) {
+  for (let i = 0; i < 40 && left > 1e-6; i++) {
     let worst = null, w = 1;
     for (const k of PARTS) {
       if (destroyed(b, k) || b.hp[k] >= b.max[k] - 0.01) continue;

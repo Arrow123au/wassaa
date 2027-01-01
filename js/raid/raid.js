@@ -512,7 +512,7 @@ export class Raid {
     if (td.acc < 1 || p.dead) return;
     const n = Math.floor(td.acc);
     td.acc -= n;
-    const kept = Math.min(75, Math.max(0, p.feels('fog')));   // masks and inhalers take the worst off
+    const kept = Math.min(75, Math.max(-40, p.feels('fog')));   // masks and inhalers take the worst off; below 0 it bites harder
     const loss = n * (1 - kept / 100);
     if (!p.god) hurtAll(p.body, loss);
     p.hurtT = 0;
@@ -566,7 +566,7 @@ export class Raid {
   updateView() {
     const p = this.player, w = p.weaponDef(), v = this.view || (this.view = { R: 0, R2: 0, half: 0, heat: 0, zoom: 1, amp: 0 });
     const c = this.cond, vis = c.visRange, dark = c.fog === 'night' && !p.dead, aims = p.aiming && w;
-    const nv = dark ? Math.max(p.sense.nv, (p.fit && p.fit.nv) || 0, p.swap ? 0 : LAMP.nv[p.lamp] || 0) : 0;
+    const nv = dark ? Math.max(p.sense.nv, (p.fit && p.fit.nv) || 0, p.swap ? 0 : LAMP.nv[p.lamp] || 0) + Math.min(0, (p.fit && p.fit.nv) || 0) : 0;
     v.R = vis * (1 + (Math.max(-45, Math.min(45, p.feels('sight'))) + nv) / 100);
     const ready = aims && !p.busy(), zoom = ready && w.zoom > 1.05 ? w.zoom : 1, amp = ready && dark ? Math.max(0, (w.nv || 0) - nv) : 0;
     v.zoom += (zoom - v.zoom) * 0.12;                                          // the eye needs a moment to settle behind the glass

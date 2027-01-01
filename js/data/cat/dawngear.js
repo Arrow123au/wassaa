@@ -65,7 +65,7 @@ export default [
     @ crew=todai
     dg_todai_a1 | 灯台坂の雨合羽 | 灯台合羽 | dga_cape | 2600 | 1 | 坂の風でもめくれない。肩が二重。 | tier=1 dur=42 mat=poly cov=belly spd=-1 fx=rain:12,run:-2 2x3 kg=1.6
     dg_todai_a2 | 岩場番の浮き胴着 | 岩場胴 | dga_cork | 10300 | 2 | 落ちたら灯の方へ泳げ、と襟に書いてある。 | tier=3 dur=47 mat=poly spd=-4 fx=fog:16,search:-7 2x3 kg=4.4
-    dg_todai_a3 | 灯室長の胸板上着 | 灯室上着 | dga_uni.1 | 15200 | 3 | 胸の板は磨いた反射鏡。今も少し光を返す。 | tier=3 dur=55 mat=titan cov=arms,legs spd=-4 fx=sight:5,mist:-9 3x3 kg=6
+    dg_todai_a3 | 灯室長の胸板上着 | 灯室上着 | dga_uni.1 | 15200 | 3 | 胸の板は磨いた反射鏡。今も少し光を返す。 | tier=3 dur=55 mat=titan cov=arms,legs spd=-4 fx=sight:5,first:-13 3x3 kg=6
     dg_todai_a4 | レンズ片の小札胴 | レンズ小札 | dga_scale | 33000 | 4 | 厚い硝子と鋼を互い違いに編んだ。 | tier=4 dur=95 mat=steel cov=arms,neck spd=-11 fx=fog:14,still:7,run:-2 3x3 kg=15.2
     dg_todai_a5 | 命綱巻きの岩胴 | 岩綱胴 | dga_rope | 26500 | 3 | 波をかぶる岩で、自分を灯台に縛った綱。 | tier=3 dur=76 mat=comp fx=res:4,stam:10 2x3 kg=5.3
     @ crew=yubin
@@ -452,7 +452,7 @@ export default [
     @ crew=minasoko
     dg_minasoko_b1 | 貝採りの腰網袋 | 貝網袋 | dgb_net | 2050 | 1 | 水が抜けるので軽い。中身は丸見えになる。 | grid=4x3 spd=-2 fx=stam:8 3x2 kg=0.7
     dg_minasoko_b2 | 巻き口の防水袋 | 巻口袋 | dgb_dry | 3700 | 2 | 口を三度巻けば、海に落としても中は乾いている。 | grid=3x6 spd=-5 fx=fog:12,quiet:-6 3x3 kg=2.6
-    dg_minasoko_b3 | 空気樽の背負い | 空気樽 | dgb_tank | 15200 | 3 | 樽の半分を棚にした。走ると鈍い音がする。 | grid=7x4 spd=-2 load=-5 fx=carry:4,metal:-11 3x4 kg=2.9
+    dg_minasoko_b3 | 空気樽の背負い | 空気樽 | dgb_tank | 15200 | 3 | 樽の半分を棚にした。走ると鈍い音がする。 | grid=7x4 spd=-2 load=-5 fx=carry:4,quiet:-6 3x4 kg=2.9
     dg_minasoko_b4 | 双子瓶の背負い架 | 双子架 | dgb_tank.1 | 21500 | 4 | 瓶を二本並べた架。背筋が伸びて疲れにくい。 | grid=7x4 spd=-2 load=-6 fx=stam:17,toss:-7,carry:4 2x3 kg=3.1
     dg_minasoko_b5 | 沈み倉の大荷袋 | 沈み倉 | dgb_dry.1 | 43000 | 5 | 沈んだ倉から一度に運び出すための袋。底まで乾く。 | grid=7x5 spd=-2 load=-8 fx=carry:7,fog:16,run:-3 2x3 kg=2.2
     @ crew=takaento
@@ -553,7 +553,7 @@ export default [
     dg_kuraban_b5 | 猫用の蓋つきかご | 猫籠 | dgb_creel.1 | 3400 | 2 | 蓋に穴が二つ。入れても鳴かない猫だった。 | grid=5x3 spd=-2 fx=quiet:7,search:-4 3x2 kg=1.1
     @ crew=shiosai
     dg_shiosai_b1 | 衣装葛籠の背負い | 衣装葛籠 | dgb_trunk | 1500 | 1 | 一つに三役分。ふたが静かに閉まる。 | grid=5x2 fx=swap:8 2x3 kg=1.3
-    dg_shiosai_b2 | 楽屋見舞いの包み | 楽屋包み | dgb_cloth | 4500 | 2 | まんじゅう十個。役者は食べてから化粧する。 | grid=4x5 spd=-5 load=-1 fx=hunger:12,mist:-7 3x4 kg=3.4
+    dg_shiosai_b2 | 楽屋見舞いの包み | 楽屋包み | dgb_cloth | 4500 | 2 | まんじゅう十個。役者は食べてから化粧する。 | grid=4x5 spd=-5 load=-1 fx=hunger:12,first:-10 3x4 kg=3.4
     dg_shiosai_b3 | 影絵芝居の箱荷 | 影絵箱 | dgb_lamp.1 | 12100 | 3 | 影だけが動く小さな舞台。運ぶ人も影になる。 | grid=6x4 spd=-1 load=-13 fx=mist:16,quiet:7,carry:-3 2x3 kg=3.7
     dg_shiosai_b4 | 亀役の甲羅荷 | 甲羅荷 | dgb_shell | 29500 | 4 | 出番は一度きりの亀。甲は本当に硬い。 | grid=6x6 spd=-5 load=-14 fx=blast:23,mist:11,run:-2 4x4 kg=1.8
     dg_shiosai_b5 | 奈落綱の輪荷 | 奈落綱 | dgb_coil | 6000 | 2 | 舞台の下で上がる合図を待つ綱。 | grid=5x4 spd=-3 load=-1 fx=quiet:7,hunger:-7 3x3 kg=1.2
@@ -643,7 +643,7 @@ export default [
     dg_watashi_x2 | 便時刻の腕時計 | 便時計 | dgx_wrist | 3000 | 2 | 出る時刻から逆に数える。焦らない。 | aim=+5 fx=search:-6,first:16 1x1 kg=0.06
     dg_watashi_x3 | 船橋の風よけ眼鏡 | 船橋眼鏡 | dgx_visor | 9600 | 3 | しぶきの向こうの岸を見失わない。 | hear=-4 sight=+15 fx=first:21 2x1 kg=0.36
     dg_watashi_x4 | 出船合図の笛 | 出船笛 | dgx_horn.1 | 17100 | 4 | 短く二度。仲間の足がそろう。 | aim=+5 fx=stam:20,quiet:-5,search:11 1x1 kg=0.26
-    dg_watashi_x5 | 護衛長の房つき腕章 | 房腕章 | dgx_band.1 | 5400 | 3 | 房が揺れる向きで風を読む。撃つ前の癖だ。 | aim=+5 fx=first:34,way:-17 1x1 kg=0.12
+    dg_watashi_x5 | 護衛長の房つき腕章 | 房腕章 | dgx_band.1 | 5400 | 3 | 房が揺れる向きで風を読む。撃つ前の癖だ。 | aim=+5 fx=first:34,toss:-5 1x1 kg=0.12
     @ crew=bidoro
     dg_bidoro_x1 | 窯番の青硝子眼鏡 | 青眼鏡 | dgx_gog.1 | 1800 | 1 | 白い炎が青く静まる。閃光も同じだ。 | flash=+26 fx=clot:8,stam:-6 2x1 kg=0.15
     dg_bidoro_x2 | 差し替え竿の厚手袋 | 竿手袋 | dgx_glove | 2700 | 2 | 熱いまま持つための手袋。傷口も押さえられる。 | aim=+4 fx=clot:21,swap:-6 1x1 kg=0.35
@@ -654,7 +654,7 @@ export default [
     dg_todai_x1 | 夜番の藍首巻き | 藍首巻 | dgx_scarf | 2500 | 1 | 端に灯の数だけ縫い目がある。 | sight=-2 fog=+18 fx=hunger:5 1x1 kg=0.19
     dg_todai_x2 | 灯台守の青庇 | 青庇 | dgx_visor | 4200 | 2 | 灯と海を見比べるための色。 | sight=+10 fx=stam:-6 2x1 kg=0.28
     dg_todai_x3 | 油煙よけの口当て | 口当て | dgx_mask | 12800 | 3 | すすで黒くなるのは外側だけだ。 | fog=+31 aim=+3 fx=stam:10 1x1 kg=0.33
-    dg_todai_x4 | 消えずの四角額灯 | 消えず灯 | dgx_lamp.1 | 34000 | 4 | 風の中で一度も消えなかった灯。 | sight=+19 fog=+24 fx=mist:-9,search:9 1x1 kg=0.2
+    dg_todai_x4 | 消えずの四角額灯 | 消えず灯 | dgx_lamp.1 | 34000 | 4 | 風の中で一度も消えなかった灯。 | sight=+19 fog=+24 fx=first:-13,search:9 1x1 kg=0.2
     dg_todai_x5 | 霧見の黄硝子眼鏡 | 黄硝子 | dgx_gog | 86000 | 5 | 黄色い海に、船の影だけが黒い。 | sight=+22 fog=+27 flash=-16 aim=+7 2x1 kg=0.25
     @ crew=yubin
     dg_yubin_x1 | 配達順の腕時計 | 配達時計 | dgx_wrist | 1850 | 1 | 遅れた分だけ足が速くなる。 | aim=-1 fx=run:3 1x1 kg=0.15

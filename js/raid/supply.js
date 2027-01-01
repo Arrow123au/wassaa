@@ -49,9 +49,9 @@ function landingSite(raid) {
 
 /** The same things are in it on every page, however many spots were looked at before. */
 function crate(raid, tx, ty) {
-  const rng = rowOf(raid.seed, CONTENT), grid = makeGrid(...SUPPLY_CRATE.grid, 'loot');
+  const rng = rowOf(raid.seed, CONTENT), more = raid.card?.n.parts, [w, h] = SUPPLY_CRATE.grid, grid = makeGrid(w, more ? h + 1 : h, 'loot');   // 落とし灯: one row more, so that what it promises finds room
   for (const it of rollSupplyDrop(rng, raid.map.def.minLevel ?? 1)) autoPlace(grid, it);
-  if (raid.card?.n.parts) for (const it of moreParts(raid)) autoPlace(grid, it);
+  if (more) for (const it of moreParts(raid)) autoPlace(grid, it);
   rng.shuffle(grid.items);   // reveal order
   return searchable('supply', 'supply', SUPPLY_CRATE.name, tx, ty, grid, 3);
 }

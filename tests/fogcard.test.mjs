@@ -37,6 +37,8 @@ test('96 cards: 24 effects in 4 levels, each with a good and a bad side that gro
     const t = [1, 2, 3, 4].map((lv) => sides(c, lv));
     for (const s of t) for (const k of ['up', 'down']) assert.ok(s[k].length > 4 && !/\{|undefined|NaN/.test(s[k]), c.id + ' ' + s[k]);
     assert.ok(t[0].up !== t[3].up, c.id); assert.ok(t[0].down !== t[3].down || ['latch', 'calm', 'mute'].includes(c.id), c.id + ': the levels differ');
+    // a dearer card of the same kind always gives more: every number of its good side goes one way, step by step
+    for (const [, k] of c.up.matchAll(/\{(\w+)\}/g)) { const v = [1, 2, 3, 4].map((lv) => numbers(c, lv)[k]), up = v[3] > v[0]; assert.ok(v.every((x, i) => !i || (up ? x > v[i - 1] : x < v[i - 1])), c.id + ' ' + k + ' ' + v); }
   }
   assert.deepEqual(Object.keys(GIST), CARDS.map((c) => c.id)); for (const k in GIST) assert.ok(GIST[k].length < 13, k);
 });

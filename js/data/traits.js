@@ -40,7 +40,7 @@ export const TRAITS = {
   grudge: { name: '仕返し',   say: '撃たれてから4秒間、威力が1.35倍', s: 4, k: 1.35 },
   gloom:  { name: '霧慣れ',   say: '濃い霧と雨と夜は、散りも反動も6割', k: 0.6 },
   crouch: { name: '低い構え', say: '忍び足で撃つと、散りも反動も半分', k: 0.5 },
-  spoil:  { name: '分捕り',   say: '敵を倒すと、弾倉の3割の弾が戻る', part: 0.3 },
+  spoil:  { name: '分捕り',   say: '敵を倒すと、撃った弾が弾倉の3割まで戻る', part: 0.3 },
 };
 /** The trait of a weapon definition, or null. */
 export const traitOf = (d) => (d && d.tr && TRAITS[d.tr]) || null;
