@@ -16,6 +16,7 @@ import { Hover } from './hover.js';
 import { isGear } from './invcard.js';
 import { Screens } from './screens.js';
 import { HUD } from './hud.js';
+import { cinemaPlace } from './cinema.js';
 
 const FAST_CELLS = 26;                       // cells a second with the right stick, an item in the hand
 
@@ -342,7 +343,7 @@ const map = {
 
 /** Make them known; the first that is on wins (main.js). */
 export function addPlaces() {
-  for (const p of [bags, map, hub]) PadNav.add(p);
+  for (const p of [cinemaPlace, bags, map, hub]) PadNav.add(p);
   // the finger or the mouse takes over, or the controller is gone: nobody could put down what it holds, and nothing else could be taken up
   for (const ev of ['pad_used', 'keys_ring']) on(ev, (e) => { if (!e.on && hold) { hold = null; if (Bags.drag) Bags.end(false); } });
 }

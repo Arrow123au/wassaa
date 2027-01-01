@@ -40,8 +40,6 @@ body.pad #fps { right: auto; left: calc((var(--safe-l) + 8px) * var(--z, 1)); tr
 body.padmenu #fps { z-index: 112; bottom: calc((var(--padbar) - 18px) * var(--z, 1)); max-width: 42px; overflow: hidden; white-space: nowrap; }
 body.padmenu.padfull #fps { display: none; }
 
-body.pad .ti-start { padding-inline: 14px; margin-inline: -14px; }
-
 /* the ring says where one is; the browser's own mark and the look under a mouse stay away */
 body:is(.pad, .keynav) :focus, body:is(.pad, .keynav) :focus-visible { outline: none; }
 body.nofocus :focus-visible { outline: none !important; }

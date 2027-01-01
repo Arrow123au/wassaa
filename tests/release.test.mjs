@@ -70,7 +70,7 @@ test('a regional name is hidden before recovery, then searchable after a save, i
 });
 
 test('each trader added two collections, three of the twelve are for discoveries from investigations', () => {
-  assert.equal(SETS.length, 38);
+  assert.equal(SETS.length, 58);
   assert.equal(sets.length, 12);
   for (const trader of TRADER_IDS) assert.equal(sets.filter((s) => s.by === trader).length, 2, trader);
   assert.equal(sets.filter((s) => s.items.every((id) => DIVE_BY_ID[id])).length, 3);

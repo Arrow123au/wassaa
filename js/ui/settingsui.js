@@ -10,6 +10,7 @@ import { TUNES, HUB_TUNES } from '../core/music.js';
 import { ph, tx } from './dialog.js';
 import { setHTML, isTouch, isIOS, svg } from './kitui.js';
 import { showNews, NEWS } from './news.js';
+import { playOpening } from './cinema.js';
 import { signed, sign } from './padglyph.js';
 import { Keys, KEY_MAP } from '../core/keys.js';
 import { PadNav } from './padnav.js';
@@ -215,7 +216,8 @@ export function settingsHTML(opts = {}) {
       '<div class="st-row"><span class="st-lab">' + ph('最初から|やり直す') + '<span class="st-note">' + ph('所持品・クレジット・進行状況が|すべて消える') + '</span></span>' +
       '<button class="btn danger small" type="button" data-st="reset">セーブデータを初期化</button></div></section>';
   }
-  if (!opts.inRaid) h += '<section class="st-sec"><h3 class="st-h">このゲーム</h3><div class="st-row"><span class="st-lab">' + ph('BETA ' + NEWS.id + ' で|変わったこと') + '</span><button class="btn small" type="button" data-st="news">見る</button></div></section>';
+  if (!opts.inRaid) h += '<section class="st-sec"><h3 class="st-h">このゲーム</h3><div class="st-row"><span class="st-lab">' + ph('BETA ' + NEWS.id + ' で|変わったこと') + '</span><button class="btn small" type="button" data-st="news">見る</button></div>' +
+    '<div class="st-row"><span class="st-lab" id="st-open">' + ph('オープニングを|もう一度見る') + '</span><button class="btn small" type="button" data-st="opening" aria-describedby="st-open">見る</button></div></section>';
   h += '<p class="st-credit">' + tx('FOGLINE ' + VERSION + '　「十三番船の灯」はブラウザで合成。「岬の灯」は録音。効果音は CC0 の録音から制作。「引き潮」と結果画面の曲、アプリのアイコンは Gemini、無線機と星読み盤の絵は OpenAI、商人6人の肖像と港の背景は Canva で制作。') + '</p>';
   return h + '</div>';
 }
@@ -298,6 +300,9 @@ export function bindSettings(root) {
     } else if (b.dataset.st === 'news') {
       App.sfx('ui_click');
       showNews(G.profile).then(() => { App.save(); if (b.isConnected) b.focus({ preventScroll: true }); });
+    } else if (b.dataset.st === 'opening') {
+      App.sfx('ui_click');
+      playOpening(() => { if (b.isConnected) b.focus({ preventScroll: true }); });
     } else if (b.dataset.st === 'invite') pressInvite();                          // at once: only then it is the person's own click
     else if (b.dataset.st === 'line') {
       App.sfx('ui_click');

@@ -94,11 +94,11 @@ export function hits() {
   if (!n && !document.querySelector('#hud.keys')) out.push('there is nothing to press');      // in a raid with keyboard and mouse the signs take no click: each is a shot
   return out;
 }
-/** A picture has as many px as the screen shows of it (`share` of them): no blurred icons, charts or maps. (The banks of fog behind the title are larger than the window, and meant to be soft.) */
+/** A picture has as many px as the screen shows of it (`share` of them): no blurred icons, charts or maps. (The canvas with the fog, the rain and the embers of the title is small on purpose and meant to be soft; its picture is an asset.) */
 export function sharp(share) {
   const S = window.__S, out = new Map(), dpr = devicePixelRatio;
   for (const e of S.all('img, canvas')) {
-    const r = S.seen(e), have = e.naturalWidth || e.width; if (!r || !have || r.whole.width > innerWidth || /\/assets\/|^assets\//.test(e.getAttribute('src') || '')) continue;
+    const r = S.seen(e), have = e.naturalWidth || e.width; if (!r || !have || e.className === 'ti-fx' || r.whole.width > innerWidth || /\/assets\/|^assets\//.test(e.getAttribute('src') || '')) continue;
     const cs = getComputedStyle(e), box = r.whole, turned = cs.objectFit === 'contain' ? Math.min(box.width / have, box.height / (e.naturalHeight || e.height)) : box.width / have;
     if (turned * dpr > 1 / share) out.set(S.name(e).split(' ')[0], S.name(e) + ' ' + have + ' px drawn ' + Math.round(box.width * dpr) + ' px wide');
   }

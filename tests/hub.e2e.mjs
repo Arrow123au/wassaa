@@ -1201,7 +1201,7 @@ async function run(width, height, how) {
   }, [view, o]);
   await past('stats');
   await rules('記録 戦績');
-  check(D + '記録: the numbers of a career', await look(() => { const t = document.querySelector('.rc').textContent; return ['164回', '最長 11回', '163か所', '69時間50分', '1,380', '214', '61', '2/38'].every((x) => t.includes(x)); }));
+  check(D + '記録: the numbers of a career', await look(() => { const t = document.querySelector('.rc').textContent; return ['164回', '最長 11回', '163か所', '69時間50分', '1,380', '214', '61', '2/58'].every((x) => t.includes(x)); }));
   // ------------------------------------------------------------------ 腕前: nobody, an old save and the top
   const skilled = (who) => look(async (who) => {
     const T = window.__T, S = await import('/js/game/skills.js'), prof = await import('/js/game/profile.js'), { memo } = await import('/js/ui/kitui.js'), p = T.fresh(9);
@@ -1267,7 +1267,7 @@ async function run(width, height, how) {
   check(D + '収集: a link leads to the collection', await look(() => { const r = document.querySelector('[data-set="yard"].found').getBoundingClientRect(); return r.top < innerHeight && r.bottom > 60; }));
   await rules('記録 収集');
   const order2 = await look(() => [...document.querySelectorAll('[data-pane="records"] :is(.tk-sec, .tk-fold > summary)')].map((e) => e.textContent.replace(/納めた.*/, '')));
-  check(D + '収集: what can be given, what is open, what is complete', order2.join('|') === '納められる3|集めている33|そろった2組', order2);
+  check(D + '収集: what can be given, what is open, what is complete', order2.join('|') === '納められる3|集めている53|そろった2組', order2);
   check(D + '収集: the bonuses in force', await look(() => /経験値 \+3%/.test(document.querySelector('.cs-on').textContent) && /錠を外す時間 -8%/.test(document.querySelector('.cs-on').textContent)));
   await press('[data-act="give"][data-id="yard"]');
   await page.waitForTimeout(320);

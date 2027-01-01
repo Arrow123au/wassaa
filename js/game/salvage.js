@@ -10,7 +10,7 @@ const catches = new Set(Object.values(NET_TABLES).flatMap((list) => list.map(([i
 const material = (d) => d && !d.story && !d.issue && !d.map && (d.type === 'valuable' || d.type === 'junk') &&
   d.rarity >= 1 && d.rarity <= 3 && d.value > 0 && !d.stack;
 /** What is left at the very end may be dearer or belong to one shore: legendary goods lie in a district only now and then
- * (js/raid/fieldstock.js), so without this nine collections and the largest safe pouch would wait for luck alone. That is the one piece a
+ * (js/raid/fieldstock.js), so without this fifteen collections and the largest safe pouch would wait for luck alone. That is the one piece a
  * collection or the next level of a module still lacks, or the last two of a collection when both are of this kind. The net has to be
  * complete, and the fee is the full value. */
 const lastPiece = (d) => d && !d.story && !d.issue && (d.type === 'valuable' || d.type === 'junk') && d.rarity <= 5 && d.value > 0 && !d.stack;

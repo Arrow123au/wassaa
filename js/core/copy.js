@@ -74,7 +74,7 @@ const all = (f, ...keys) => Object.fromEntries(keys.map((k) => [k, f]));
 
 const SETTINGS = {
   ...all(SHARE, 'vol', 'sfx', 'amb', 'music'), tune: one(...HUB_TUNES), quality: one('low', 'med', 'high'), padSigns: one('auto', 'ps', 'xbox', 'nin'),
-  ...all(yes, 'haptics', 'aimAssist', 'leftHanded', 'showFps', 'voice', 'silentAudio', 'shake', 'fullscreen', 'padSwap', 'padRumble', 'padAwake', 'padSticks', 'keySigns'),
+  ...all(yes, 'haptics', 'aimAssist', 'leftHanded', 'showFps', 'voice', 'silentAudio', 'shake', 'fullscreen', 'padSwap', 'padRumble', 'padAwake', 'padSticks', 'keySigns', 'opening'),
   controlScale: num(0.85, 1.25), controlOpacity: num(0.3, 1), uiScale: num(OWN_MIN, OWN_MAX), padDead: num(0.05, 0.35),
   padMap: orNull((v) => (isObj(v) ? cleanMap(v) : undefined)), keyMap: orNull((v) => (isObj(v) ? cleanKeyMap(v) : undefined)),
 };

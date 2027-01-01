@@ -266,8 +266,8 @@ export const Trade = {
       lastOf.sell = rows;
       if (rows.length) mount = (pane) => {
         const box = pane.querySelector('.tr-win'), w = box.clientWidth, min = w >= 640 ? 316 : 380, cols = Math.max(1, Math.floor((w + 6) / (min + 6)));
-        const slim = (w - 6 * (cols - 1)) / cols < 342;   // a name of two lines and the marks below it need the higher row there
-        const l = longList(pane, box, pane.querySelector('.tr-list'), { n: rows.length, h: slim ? 72 : 64, min, gap: 6, html: (i) => sellRow(rows[i], p, W, slim) });
+        const row = (w - 6 * (cols - 1)) / cols, slim = row < 342;   // a name of two lines and the marks below it need the higher row there, and the smallest phone has the marks on two lines as well
+        const l = longList(pane, box, pane.querySelector('.tr-list'), { n: rows.length, h: row < 300 ? 87 : slim ? 72 : 64, min, gap: 6, html: (i) => sellRow(rows[i], p, W, slim) });
         const at = trade.found ? rows.findIndex((r) => r.d.id === trade.found) : -1;
         if (at >= 0) l.show(at);
       };
