@@ -1,6 +1,6 @@
 // Hideout (隠れ家) data: module levels and costs, bench recipes, drift-net catch tables.
 // Logic lives in js/game/hideout.js. Every cost item is paid from the stash only (never the loadout).
-// Balance (base values): level 1 of every module costs 10–40k CR (2–3 ordinary raids), the full set 1.14M CR.
+// Balance (base values): level 1 of every module costs 10–40k CR (2–3 ordinary raids), the full set 1.71M CR.
 
 /** Highest level of every module (level 0 = not built). */
 export const HIDEOUT_MAX = 3;
