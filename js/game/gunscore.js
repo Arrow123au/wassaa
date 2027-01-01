@@ -169,7 +169,7 @@ export { KNOTS, MARKS, PEERS };
 /** The points of a pace; what good parts and rounds add beyond the quickest plain gun creeps up to 100. */
 function points(k, x) {
   const top = k.length - 1;
-  if (x >= k[top]) return MARKS[top] + (100 - MARKS[top]) * (1 - Math.exp(-3 * (x / k[top] - 1)));
+  if (x >= k[top]) return MARKS[top] + (100 - MARKS[top]) * (1 - Math.exp(-12 * (x / k[top] - 1)));
   let i = 1;
   while (x > k[i]) i++;
   const w = k[i] - k[i - 1];

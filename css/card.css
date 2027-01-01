@@ -224,6 +224,7 @@ button.card-mark[aria-pressed="true"] .ic { color: var(--warn); }
 .gv-p i { width: 14px; height: 17px; border-radius: 3px; background: rgba(159, 179, 171, .13); color: var(--mist-2); font: 700 12px/17px var(--f-num); text-align: center; }
 .gv-p i.on { background: var(--bone-2); color: var(--ink); }
 @container (max-width: 262px) { .gv-p i { width: 12px; } }
+@container (max-width: 284px) { .gv-a .gv-x ~ small { display: none; } }   /* the mark of a better or worse class takes the room */
 @container (max-width: 236px) { .gv-a small { display: none; } }   /* the numbered boxes say it, too */
 @container (max-width: 158px) { .gv-p i { width: 9px; } }
 .gv-t { padding: 7px 10px !important; border-left: 2px solid var(--good); background: rgba(140, 196, 154, .09); color: var(--bone-2); font-size: 12.5px; line-height: 1.55; }
