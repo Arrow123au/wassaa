@@ -178,7 +178,7 @@ export default [
     dg_tebata_h2 | 塔番の眼鏡帽 | 塔番帽 | dgh_flap | 5600 | 2 | 眼鏡を下ろすと、遠くの旗の色が分かる。 | tier=3 dur=42 mat=aramid spd=-2 hear=-6 sight=+4 2x2 kg=1.6
     dg_tebata_h3 | 旗手の白帯兜 | 白帯兜 | dgh_bowl | 8600 | 3 | 白い帯は味方への目印。敵にもそうだ。 | tier=3 dur=34 mat=steel spd=-1 hear=+12 sight=-5 fx=mist:12 2x2 kg=1.8
     dg_tebata_h4 | 合図角の前立て兜 | 合図角 | dgh_crest.1 | 20500 | 4 | 角は旗を掛ける台。頭の向きで味方に伝わる。 | tier=5 dur=51 mat=alu spd=-3 noaux=1 fx=way:47,stam:-8 2x2 kg=3.1
-    dg_tebata_h5 | 灯号室の縦窓兜 | 灯号兜 | dgh_bell | 340000 | 6 | 一寸の窓で百の灯号を読んだ人の兜。 | tier=6 dur=78 mat=steel spd=-2 hear=-4 sight=+8 face=1 fx=way:40,quiet:-5 2x2 kg=2.7
+    dg_tebata_h5 | 灯号室の縦窓兜 | 灯号兜 | dgh_bell | 340000 | 6 | 一寸の窓ごしに、百の灯号を一晩で読んだ人の兜。 | tier=6 dur=78 mat=steel spd=-2 hear=-4 sight=+8 face=1 fx=way:40,quiet:-5 2x2 kg=2.7
     @ crew=kujira
     dg_kujira_h1 | 見張り台の風防帽 | 風防帽 | dgh_flap | 1400 | 1 | 風の音を消し、潮吹きの音だけ残す。 | tier=1 dur=22 mat=poly hear=+9 2x2 kg=0.35
     dg_kujira_h2 | 鯨見の高笠 | 鯨見笠 | dgh_kasa | 3550 | 2 | 反射を切ると、遠い背中がよく見える。 | tier=2 dur=35 mat=poly sight=+8 fx=run:-3 2x2 kg=1.1
