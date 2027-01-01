@@ -165,7 +165,7 @@ test('図鑑: the counters add up, and the search never names what the player ha
   assert.equal(rows({}).length, t.of);
   assert.deepEqual(rows({ own: 'yes' }).map((o) => o.d.id).sort(), ['ar_kestrel', 'v_drive', 'x_bell']);
   assert.equal(rows({ own: 'no' }).length, t.of - 3);
-  assert.equal(rows({ rar: 6 }).length, 101); // 36 common, 16 per shore and a crossing card
+  assert.equal(rows({ rar: 6 }).length, 104); // 36 common, 16 per shore and a crossing card, two 宝の地図 of the atoll and a 封じ箱
   assert.equal(rows({ rar: 7 }).filter(o => !o.d.shore).length, 4);   // one piece of gear from each sector of the atoll
   assert.equal(rows({ rar: 7 }).length, 34);
   assert.ok(rows({ type: 'weapon', sub: 'smg' }).every((o) => o.d.wclass === 'smg'));
