@@ -7,7 +7,7 @@ import { esc, fmt } from '../core/util.js';
 import { def } from '../game/itemutil.js';
 import {
   MODULES, MODULE_IDS, RECIPES, HIDEOUT_MAX, moduleLevel, levelData, upgradeCheck, upgrade, craftCheck, craft,
-  unlockedRecipes, collect, collectAll, trayCap, readyUpgrades,
+  unlockedRecipes, collect, collectAll, trayCap, readyUpgrades, effectText,
 } from '../game/hideout.js';
 import { ATOLL } from '../game/atoll.js';
 import { commsIntel } from '../game/intel.js';
@@ -136,7 +136,7 @@ function nextHTML(p, id, lv, chk) {
   const lvOk = (p.level || 1) >= next.minLevel, more = id === 'bench' ? RECIPES.filter((r) => r.bench === lv + 1) : [];
   return '<section class="ho-sub ho-next"><header class="ho-sub-h"><h4>' + (lv ? 'Lv ' + (lv + 1) + ' に強化' : '設置する') + '</h4>' +
       (lvOk ? '' : '<span class="ho-req short">' + svg('lock') + 'Lv ' + next.minLevel + ' から</span>') + '</header>' +
-    '<p class="ho-gain">' + svg('chevron') + '<span>' + tx(next.effect) + '</span></p>' +
+    '<p class="ho-gain">' + svg('chevron') + '<span>' + tx(effectText(p, id, lv + 1)) + '</span></p>' +
     (more.length ? '<div class="ho-soon">' + more.map((r) => '<button type="button" class="ho-soon-i r' + (def(r.out[0]).rarity || 1) + '" data-act="item" data-id="' + esc(r.out[0]) + '" aria-label="' + esc(def(r.out[0]).name) + '">' + itemImg(def(r.out[0]), false, '', 40) + '</button>').join('') + '</div>' : '') +
     '<div class="ho-cost">' + (chk.rows || []).map((x) => matHTML(x)).join('') + '</div>' +
     '<button class="btn' + (chk.ok ? ' primary' : '') + ' ho-up" type="button" data-act="up" data-id="' + id + '"' + (chk.ok ? '' : ' aria-disabled="true"') + '>' + (chk.ok ? '' : svg(chk.code === 'level' ? 'lock' : 'warn')) +
@@ -150,7 +150,7 @@ function moduleCard(p, id) {
   return '<article class="panel ho-card' + (lv ? '' : ' unbuilt') + (chk.ok ? ' ready' : '') + (use ? '' : ' solo') + '" data-mod="' + id + '"><div class="ho-side">' +
     '<header class="ho-h"><span class="ho-ic">' + svg(m.icon) + '</span><div class="ho-t"><h3 class="ho-name">' + esc(m.name) + '</h3>' +
     '<span class="ho-lv num">Lv ' + lv + '<small>/' + HIDEOUT_MAX + '</small></span><p class="ho-desc">' + tx(m.desc) + '</p></div></header>' +
-    (cur ? '<p class="ho-now">' + svg('check') + '<span>' + tx(cur.effect) + '</span></p>' : '') + nextHTML(p, id, lv, chk) + '</div>' + (use ? '<div class="ho-use">' + use + '</div>' : '') + '</article>';
+    (cur ? '<p class="ho-now">' + svg('check') + '<span>' + tx(effectText(p, id, lv)) + '</span></p>' : '') + nextHTML(p, id, lv, chk) + '</div>' + (use ? '<div class="ho-use">' + use + '</div>' : '') + '</article>';
 }
 
 /** The six modules: one button each, with the level and what waits there. */
@@ -170,7 +170,7 @@ async function upgradeFlow(p, id, ctx) {
   const costs = [fmt(chk.next.cr) + ' CR'].concat((chk.next.items || []).map(([iid, n]) => def(iid).name + ' ×' + n)).join('・');
   App.sfx('ui_click');
   const ok = await App.confirm((chk.lv ? m.name + 'を Lv ' + (chk.lv + 1) + ' に強化しますか？' : m.name + 'を設置しますか？') +
-    '\n' + costs + ' を使います。\n効果：' + chk.next.effect, chk.lv ? '強化する' : '設置する', 'やめる');
+    '\n' + costs + ' を使います。\n効果：' + effectText(p, id, chk.lv + 1), chk.lv ? '強化する' : '設置する', 'やめる');
   if (!ok || G.profile !== p) return;           // cancelled, or the save was replaced while the dialog was open
   const r = safe(() => upgrade(p, id), { ok: false, msg: '' });
   if (r.ok) { App.sfx('ui.craft'); App.sfx('ui_task', { delay: 0.6 }); App.haptic('pickup'); App.save(); App.toast(r.msg, 'good'); }

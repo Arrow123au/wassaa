@@ -96,6 +96,7 @@ test('saves of older versions go through a code as through the game itself', asy
     assert.ok(r.ok, name);
     assert.ok(p.flags.shop === undefined && got.flags.shop >= 0);
     want.flags.shop = got.flags.shop;                           // what the traders have is drawn anew for a save without that number
+    want.board.slots = got.board.slots;                         // … and the notices on the board with it
     equal(got, want, name);
   }
 });

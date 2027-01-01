@@ -10,6 +10,7 @@ import { MAPS } from '../data/maps.js';
 import { def, newItem } from './itemutil.js';
 import { allItems, autoPlace, takeItems } from './inventory.js';
 import { addTrust, shopRound } from './shop.js';
+import { storyPerk } from './campaign.js';
 import { DIGITS, readIndex, writeIndex } from './dexpack.js';
 
 const codes = new Map();
@@ -148,7 +149,7 @@ const RUMOR = { chance: 0.16, rounds: 3 };
 export function rollRumor(p, rng, opts = {}) {
   const now = shopRound(p);
   if (p.rumor && (now >= p.rumor.until || inDex(p, p.rumor.id) || def(p.rumor.id).missing)) p.rumor = null;
-  if (p.rumor || !RARES.length || (p.level || 1) < 3 || !(opts.force || rng.chance(RUMOR.chance + setPerk(p, 'rumor') / 100))) return p.rumor || null;
+  if (p.rumor || !RARES.length || (p.level || 1) < 3 || !(opts.force || rng.chance(RUMOR.chance + (setPerk(p, 'rumor') + storyPerk(p, 'rumor')) / 100))) return p.rumor || null;
   const maps = Object.values(MAPS).filter((m) => (m.minLevel || 1) <= p.level && LOCKS[m.id]);
   // First choose a destination with something still to discover. A collector who has finished the
   // harbour should still hear about the other shores. No key ever points back into a locked box.

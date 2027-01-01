@@ -8,6 +8,7 @@ import { mapById } from '../data/maps.js';
 import { def, itemSize, itemValue } from '../game/itemutil.js';
 import { makeGrid, autoPlace, autoPlaceAny, allItems, issuedUnits, unitCounts } from '../game/inventory.js';
 import { fieldPouch, guardPouch, insuredParts, kitOnly } from '../game/pouch.js';
+import { storyPerk } from '../game/campaign.js';
 import { CONTAINERS, CHAR_TO_KIND, rollContainer, rollGoods, rollGround, rollLoadout } from '../data/loot.js';
 import { Actor } from './actor.js';
 import { dead as bodyDead, hurtAll, saveBody } from './body.js';
@@ -33,6 +34,7 @@ import { Deeds } from './deeds.js';
 import { goDown, helpTarget, startHelp, updateDown } from './down.js';
 import { busy, counts, entryPlaces, partOf, stillIn } from './party.js';
 import { leaveTreasure } from './shore.js';
+import { createErrands, errandReport, walkErrands } from './errand.js';
 import { stockQuay } from './vault.js';
 import { vaultLabel } from '../data/vaults.js';
 import { armChief, leaveCards, moreWatch, remaining, spoils, standWatch, updateStations } from './atoll.js';
@@ -218,7 +220,7 @@ export class Raid {
     const kit = allItems(this.playerGrids(true));
     this.startUids = new Set(kit.map((it) => it.u));
     if (this.profile?.inRaid && !this.trial && kitOnly(this.map.id)) {
-      guardPouch(this.player.inv.pouch, kit);
+      guardPouch(this.player.inv.pouch, kit, storyPerk(this.profile, 'keep'));
       this.profile.inRaid.map = this.map.id;   // also settle interrupted insurance by the actual destination
     }
     this.startGuns = [this.player.inv.primary, this.player.inv.secondary].filter(Boolean);
@@ -251,6 +253,7 @@ export class Raid {
     leaveTreasure(this, o.cardSeed ?? this.seed);
     stockQuay(this, this.seed);
     leaveShipment(this);
+    this.errands = createErrands(this);
   }
 
   /**
@@ -433,6 +436,7 @@ export class Raid {
     if (this.state === 'play') updatePlayer(this, p, dt, input);
     if (this.co) updateDown(this, dt);
     if (this.quiet > 0) this.updateQuiet(dt);
+    walkErrands(this, dt);
     if (world) for (const a of this.actors) {
       if (a.kind === 'ai' && !a.dead) { try { aiUpdate(this, a, dt); } catch (e) { console.error(e); a.brainError = (a.brainError || 0) + 1; } }
     }
@@ -1037,7 +1041,7 @@ export class Raid {
     const { stats } = this, h = a.lastHit || {};
     if (!this.once(a)) return false;
     stats.kills[a.faction] = (stats.kills[a.faction] || 0) + 1;
-    stats.log.push([a.faction, h.cls || '', h.zone === 'head' ? 1 : 0, Math.round(h.m || 0)]);
+    stats.log.push([a.faction, h.cls || '', h.zone === 'head' ? 1 : 0, Math.round(h.m || 0), ...(a.mark ? [a.mark] : [])]);      // mark: somebody with a name (errand.js)
     return true;
   }
   /** One of the others has finished him. I have done my part if he has a wound of mine (a.lastHit) and it was enough of the work; or I was at least near by. */
@@ -1097,7 +1101,7 @@ export class Raid {
       lostValue: state === 'extracted' ? 0 : this.carriedValue({ pouch: false, own: true }), // the safe pouch is kept, the issued kit cost nothing
       foundLost: state === 'extracted' ? 0 : found.lostValue,                      // picked-up loot that was lost
       found: state === 'extracted' ? found.list : [],
-      cond: this.cond.label, shots: this.stats.shots, hits: this.stats.hits, dmgDealt: Math.round(this.stats.dmgDealt), dmgTaken: Math.round(this.stats.dmgTaken),
+      cond: this.cond.label, weather: this.cond.fog, ...errandReport(this), shots: this.stats.shots, hits: this.stats.hits, dmgDealt: Math.round(this.stats.dmgDealt), dmgTaken: Math.round(this.stats.dmgTaken),
       switches: this.stats.switches.slice(), killer: this.stats.killer, how: this.stats.how || null, seed: this.seed,
       dive: diveReport(this),
       ...(this.relay && { relay: { id: this.relay.item.id, step: this.relay.step } }),

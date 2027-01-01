@@ -15,6 +15,7 @@ import { DEED, skillOf, topOf, train } from './skills.js';
 import { def, newItem } from './itemutil.js';
 import { allItems, autoPlace, takeItems } from './inventory.js';
 import { dexNote } from './dex.js';
+import { storyPerk } from './campaign.js';
 
 const LEFT = { ammo: 4, med: 3, food: 4, throw: 3, part: 1, weapon: 1, armor: 1, helmet: 1, aux: 1, rig: 1, backpack: 1, tool: 2, key: 1 };
 const hash = (s) => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193); return h >>> 0; };
@@ -53,7 +54,7 @@ export function addTrust(p, id, cr) {
 /** Price of n units at a trader: value × his factor, dearer for rare goods. */
 export function priceAt(p, id, itemId, n = 1, extra = 1) {
   const d = def(itemId), mul = id === 'minato' ? BROKER.buyMul : TRUST[trustLevel(p, id) - 1].mul;
-  return Math.max(1, Math.round((d.value || 0) * mul * (RARE_MARKUP[(d.rarity || 1) - 1] || 1) * (1 + skillOf(p, 'deal', 'buy')) * extra * n));
+  return Math.max(1, Math.round((d.value || 0) * mul * (RARE_MARKUP[(d.rarity || 1) - 1] || 1) * (1 + skillOf(p, 'deal', 'buy')) * (1 - storyPerk(p, 'buy') / 100) * extra * n));
 }
 /** A key to a map the player cannot go to yet is of no use to him. */
 const usable = (d, level) => { const lock = d.lock && LOCK_BY_ID[d.lock]; return !lock || (MAPS[lock.map].minLevel || 1) <= level; };
