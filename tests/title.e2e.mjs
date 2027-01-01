@@ -1,5 +1,5 @@
 // The title, the opening and the ending in a real page: the right picture for the window and no other, lamp and flare in sight, what a frame costs, no work
-// where nobody looks, reduced motion; the way into the game; the opening once, by finger, keys and by itself, and again from 設定; credits at the end.
+// where nobody looks, reduced motion; what a slow line shows; the way into the game; the opening once, by finger, keys and by itself, and again from 設定; credits at the end.
 // node tests/title.e2e.mjs [--port=9135] [--shots=<dir>]
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
@@ -17,7 +17,7 @@ const check = (name, ok, detail) => { if (!ok) failed++; console.log((ok ? 'PASS
 
 /** A page on the title. `asked`: the pictures of the title folder that it has loaded, in their order. */
 async function open([width, height], { query = '', wait = 2600, ...more } = {}) {
-  const page = await browser.newPage({ ...(width < 1000 ? devices['iPhone 13'] : {}), viewport: { width, height }, deviceScaleFactor: 1, ...more });
+  const page = await browser.newPage({ ...(width < 1000 ? devices['iPhone 13'] : {}), viewport: { width, height }, screen: { width, height }, deviceScaleFactor: 1, ...more });   // (a phone on its side has its screen on its side: the picture is chosen before the page is laid out)
   page.asked = []; page.errors = [];
   page.on('pageerror', (e) => page.errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error' || /preload/.test(m.text())) page.errors.push(m.text()); });
@@ -59,8 +59,9 @@ async function title(size) {
 
 async function start() {
   const page = await open([844, 390]);
+  await page.evaluate(() => addEventListener('click', () => setTimeout(() => { window.__gone ??= [window.__fog.G.screen, document.querySelector('.ti').classList.contains('go')]; }, 0), { once: true, capture: true }));   // (read in the page: the way back to this process may take longer than the flash)
   await page.locator('.ti-start').tap();
-  const gone = await page.evaluate(() => [window.__fog.G.screen, document.querySelector('.ti').classList.contains('go')]);
+  const gone = await page.evaluate(() => window.__gone);
   await page.locator('#scr-title').tap({ position: { x: 300, y: 200 } }).catch(() => {});
   check('a tap: the flare flashes first, then the hub comes; a second tap does nothing of its own', gone.join() === 'title,true' && await page.waitForFunction(() => window.__fog.G.screen === 'hub', null, { timeout: 3000 }).then(() => true, () => false), gone);
   check('in tests and tools (?dev) no opening comes in between', !(await page.evaluate(() => !!document.querySelector('.cinema'))) && !page.asked.some((f) => f.startsWith('scene')), page.asked);
@@ -81,7 +82,7 @@ async function calm() {
   check('reduced motion: one picture that stands still, with fog and lamp in it', a.n === b.n && await page.evaluate(() => { const c = document.querySelector('.ti-fx'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) n += d[i] > 8; return n > d.length / 80 && getComputedStyle(document.querySelector('.ti-scene')).opacity === '1'; }), [a.n, b.n]);
   await page.locator('.ti-start').tap();
   await page.waitForSelector('.cinema .ci-t');
-  check('reduced motion: the words of the opening are there at once, and no picture moves', await page.evaluate(() => document.querySelector('.cinema .ci-l:last-child').getAnimations().every((x) => x.playState !== 'running') && !document.querySelector('.ci-f img').getAnimations().length));
+  check('reduced motion: the words of the opening are there at once, and no picture moves', await page.evaluate(() => document.querySelector('.cinema .ci-l:last-child').getAnimations().every((x) => x.playState !== 'running') && [...document.querySelectorAll('.ci-f, .ci-f *')].every((e) => !e.getAnimations().length) && !!document.querySelector('.ci-f img')));
   await page.close();
 }
 
@@ -98,7 +99,7 @@ async function opening() {
   check('only the next picture is loaded ahead', !page.asked.includes('scene-pack'), page.asked);
   await page.waitForTimeout(300); await page.shot('opening');
   // a finger anywhere; the second half of a double tap does nothing; the button; Enter; Space
-  await page.touchscreen.tap(300, 200); await page.touchscreen.tap(300, 200); await page.waitForTimeout(600);
+  await page.evaluate(() => { const at = document.elementFromPoint(300, 200); at.click(); at.click(); }); await page.waitForTimeout(600);   // (both in the page: between two touches from here a busy computer may take longer than a double tap)
   const tapped = await step();
   await page.locator('.ci-next').tap(); await page.waitForTimeout(600); const pressed = await step();
   await page.keyboard.press('Enter'); await page.waitForTimeout(600); const entered = await step();
@@ -108,7 +109,7 @@ async function opening() {
   check('under a question it waits', held === 4, held);
   await page.keyboard.press('Space'); await page.waitForTimeout(600);
   check('the last one carries the name', await step() === 5 && await page.evaluate(() => !!document.querySelector('.ci-logo .ti-name')));
-  await page.keyboard.press('Space'); await page.waitForFunction(() => window.__fog.G.screen === 'hub' && !document.querySelector('.cinema'), null, { timeout: 4000 });
+  await page.touchscreen.tap(300, 200); await page.waitForFunction(() => window.__fog.G.screen === 'hub' && !document.querySelector('.cinema'), null, { timeout: 4000 });
   check('then the hub, and nothing of it stays behind', await page.evaluate(() => [...document.querySelectorAll('.screen')].every((s) => !s.inert)));
   // seen: not again by itself, but from 設定, and Esc leaves it
   await page.evaluate(() => window.__fog.App.show('title')); await page.waitForTimeout(600);
@@ -121,6 +122,43 @@ async function opening() {
   await page.waitForTimeout(600); await again.tap(); await page.waitForSelector('.cinema .ci-t'); await page.locator('[data-skip]').tap(); await page.waitForTimeout(200);
   check('「とばす」 ends it at once', !(await on()));
   check('opening: no errors', !page.errors.length, page.errors);
+  await page.close();
+}
+
+/** A slow line: the picture of the title while the modules come, and the opening with its words when its picture does not come yet. */
+async function slow() {
+  for (const size of [[390, 844], [844, 390]]) {
+    const page = await browser.newPage({ ...devices['iPhone 13'], viewport: { width: size[0], height: size[1] }, screen: { width: size[0], height: size[1] }, deviceScaleFactor: 1 }), tag = size.join('x') + ' ';
+    let go, sea; const later = new Promise((r) => { go = r; }), pic = new Promise((r) => { sea = r; });
+    await page.route('**/js/main.js*', async (r) => { await later; await r.continue(); });
+    await page.route('**/scene-fog.webp', async (r) => { await pic; await r.continue(); });
+    page.goto(base + '&opening').catch(() => {});
+    const seen = await page.waitForFunction(() => { const a = document.querySelector('#boot > .boot-art'); return a && a.naturalWidth && getComputedStyle(a).opacity > 0.4 && { file: a.src.split('/').pop(), box: [a.offsetWidth >= innerWidth, a.offsetHeight >= innerHeight], logo: document.querySelector('.boot-logo').getBoundingClientRect().top > 0, title: !!window.__fogBooted }; }, null, { timeout: 15000 }).then((h) => h.jsonValue(), () => null);
+    check(tag + 'while the game loads, the picture of the title is there already, under its name', seen && seen.file === (size[0] < size[1] ? 'key-tall.webp' : 'key-wide.webp') && seen.box.every(Boolean) && seen.logo && !seen.title, seen);
+    go(); await page.waitForFunction(() => window.__fogBooted && window.__fog?.G.screen === 'title' && document.querySelector('.ti.on'));
+    check(tag + 'then the title takes its place', await page.waitForFunction(() => !document.querySelector('.boot-art') && !document.getElementById('boot') && getComputedStyle(document.querySelector('.ti-scene')).opacity === '1', null, { timeout: 5000 }).then(() => true, () => false));
+    await page.evaluate(async () => { (await import('/js/ui/cinema.js')).OPENING[0].ms = 90000; });
+    await page.evaluate(() => document.querySelector('.ti-start').click()); await page.waitForSelector('.cinema .ci-t');
+    const bare = await page.evaluate(() => [document.querySelectorAll('.ci-l').length, document.querySelectorAll('.ci-f').length]);
+    sea(); const came = await page.waitForFunction(() => document.querySelector('.ci-f.on img')?.naturalWidth > 0 && document.querySelectorAll('.ci-f').length === 1 && !!document.querySelector('.ci-lamp.out'), null, { timeout: 5000 }).then(() => true, () => false);
+    check(tag + 'the words of the opening do not wait for their picture; it follows, with the lamp that goes out', bare.join() === '2,0' && came, [bare, came]);
+    await page.close();
+  }
+}
+
+/** Seen once, the ending is in 設定: all of it, with its own tune, and back to where he was. */
+async function again() {
+  const page = await open([844, 390]);
+  await page.evaluate(async () => { const { STORY_TASKS } = await import('/js/data/campaign.js'), p = window.__fog.G.profile; for (const t of STORY_TASKS) p.tasks[t.id] = { state: 'claimed', progress: 9 }; window.__fog.App.show('hub', 'settings'); });
+  await page.waitForTimeout(300); const row = page.locator('[data-st="ending"]'), tune = () => page.evaluate(() => window.__fog.Audio.info().tune);
+  await row.scrollIntoViewIfNeeded(); await row.tap(); await page.waitForSelector('.cinema .ci-t');
+  const r = await page.evaluate(() => ({ steps: document.querySelectorAll('.ci-steps i').length, dawn: !!document.querySelector('.cinema.dawn'), name: document.querySelector('.cinema').getAttribute('aria-label') })), during = await tune();
+  await page.waitForTimeout(500); await page.keyboard.press('Enter');
+  const lit = await page.waitForSelector('.ci-lamp:not(.out)', { state: 'attached', timeout: 4000 }).then(() => true, () => false);
+  await page.waitForTimeout(500); await page.locator('[data-skip]').tap(); await page.waitForFunction(() => !document.querySelector('.cinema'));
+  const now = await page.evaluate(() => [window.__fog.Screens.tab, document.activeElement?.dataset?.st, document.querySelector('#modal.on') ? 1 : 0].join());
+  check('the ending again from 設定: every picture, the lamp is lit, its own tune, and back in 設定', r.steps === 7 && r.dawn && r.name === '結末' && lit && during === 'capehorn' && await tune() !== 'capehorn' && now === 'settings,ending,0', [r, lit, during, await tune(), now]);
+  check('the ending again: no errors', !page.errors.length, page.errors);
   await page.close();
 }
 
@@ -148,7 +186,7 @@ try {
   await once(server.stdout, 'data');
   browser = await chromium.launch();
   for (const size of [[320, 568], [390, 844], [844, 390], [568, 320], [768, 1024], [1024, 768], [1920, 1080]]) await title(size);
-  await start(); await calm(); await opening(); await ending();
+  await start(); await calm(); await opening(); await slow(); await ending(); await again();
 } catch (e) { failed++; console.error(e); } finally { await browser?.close(); server.kill(); }
 console.log(failed ? failed + ' failed' : 'all passed');
 process.exitCode = failed ? 1 : 0;

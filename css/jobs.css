@@ -199,6 +199,11 @@
 @keyframes lens-in { from { fill: #fff6dc; stroke: #fff6dc; } }
 .st-words { margin: 0; color: var(--bone); font-size: 14.5px; line-height: 1.85; }
 .st-glass { margin: 0; color: #bfe4ee; font-size: 13px; line-height: 1.6; }
+/* a phone on its side: the lens beside the words, so that the button under them needs no scrolling */
+@media (orientation: landscape) and (max-height: 480px) {
+  .st-tell.end { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 4px 20px; text-align: left; }
+  .st-tell.end .lens { grid-row: 1 / span 4; }
+}
 .st-perk, .st-next { width: 100%; padding: 9px 12px; border-radius: 8px; text-align: left; }
 .st-perk { display: flex; gap: 10px; border: 1px solid rgba(214, 181, 108, .5); background: rgba(214, 181, 108, .1); }
 .st-perk .ic { flex: none; width: 20px; height: 20px; color: var(--warn); }

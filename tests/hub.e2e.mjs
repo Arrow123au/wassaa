@@ -1122,12 +1122,16 @@ async function run(width, height, how) {
   await storyAt('dw_dawn', "p.level = 14; p.xp = T.M.XP.levels[13]; p.tasks.dw_dawn = { state: 'done', progress: 1 };");
   await press('[data-act="claim"][data-id="dw_dawn"]');
   const film = await look(async () => {
-    const lines = [], wait = (ms) => new Promise((r) => setTimeout(r, ms)), quiet = !document.querySelector('.toast');
-    for (let i = 0; i < 12 && document.querySelector('.cinema'); i++) { lines.push(document.querySelector('.cinema p').textContent); document.querySelector('.cinema').click(); await wait(80); }
-    return { n: lines.length, told: new Set(lines).size, quiet, lamp: window.__fog.G.profile.stash.items.filter((e) => e.it.id === 'dawn_lamp').length };
+    const lines = [], wait = (ms) => new Promise((r) => setTimeout(r, ms)), film = () => document.querySelector('.cinema:not(.out)'), words = () => document.querySelector('.ci-t:not(.gone)'), over = [];
+    for (let i = 1; i < 12 && film(); i++) {
+      for (let t = 0; t < 80 && !(words() && document.querySelectorAll('.ci-steps i.on').length === i); t++) await wait(50);
+      lines.push(words()?.textContent || ''); over.push(...document.querySelectorAll('.toast, #modal.on'));
+      await wait(460); film()?.click(); await wait(30);      // (the second half of a double tap does nothing: TWICE in cinema.js)
+    }
+    return { n: lines.length, told: new Set(lines).size, quiet: !over.length, names: lines.some((l) => /ミナト.*あなた/.test(l)), lamp: window.__fog.G.profile.stash.items.filter((e) => e.it.id === 'dawn_lamp').length };
   });
   await page.waitForTimeout(420);
-  check(D + '結末: five to seven pictures with words, nothing over them, and the 暁の羅針 lies in the stash', film.n >= 5 && film.n <= 7 && film.told === film.n && film.quiet && film.lamp === 1, film);
+  check(D + '結末: five to seven pictures with words, nothing over them, and the 暁の羅針 lies in the stash', film.n >= 5 && film.n <= 7 && film.told === film.n && film.quiet && film.names && film.lamp === 1, film);
   await rules('結末 afterwards', '#modal');
   await press('#modal .btn');
   check(D + '結末: the lighthouse burns at the base, and two requests are open', await look(() => !!document.querySelector('.hub.lit .hub-beam') && document.querySelectorAll('.v-story > .st-ch .tk').length === 2));
@@ -1514,7 +1518,7 @@ async function newsAndBack() {
   await page.locator('.news-dlg [data-close]').tap();
   await page.evaluate(() => window.__fog.App.show('hub', 'settings'));
   await page.waitForTimeout(900);
-  check('news: once for a returning player, its button in sight', first && whole && await page.evaluate(() => !document.querySelector('.news-dlg') && window.__fog.G.profile.flags.news === window.__T.M.NEWS.id && window.__T.M.NEWS.title.startsWith('BETA ' + window.__T.M.NEWS.id + '　')));
+  check('news: once for a returning player, its button in sight', first && whole && await page.evaluate(() => !document.querySelector('.news-dlg') && window.__fog.G.profile.flags.news === window.__T.M.NEWS.id && window.__T.M.NEWS.title.startsWith('製品版 ' + window.__T.M.NEWS.id + '　')));
   await page.locator('[data-st="news"]').tap();
   check('news: again from 設定', await page.evaluate(() => !!document.querySelector('.news-dlg')));
   await page.waitForTimeout(400);

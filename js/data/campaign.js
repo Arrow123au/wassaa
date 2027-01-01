@@ -378,12 +378,17 @@ export const FINAL_TASK = 'dw_dawn';
 /** Shown with the numbers of a career once the lighthouse burns. */
 export const STORY_TITLE = '灯をともした人';
 
-/** The ending: pictures and lines for cinema(). */
+/**
+ * The ending: pictures and lines for cinema(). The first two are one way of the camera: in to the dark lamp, and out again when it burns.
+ * The names of those who were there, and what he has done himself, run through before the last one (js/ui/storyui.js).
+ */
+const FOG = 'assets/title/scene-fog.webp', DAWN = 'assets/title/scene-dawn.webp', LAMP = [0.5895, 0.187];
 export const ENDING = [
-  { img: 'assets/title/scene-fog.webp', text: ['六十秒。', '灯室の床が、かすかに震えた。'] },
-  { img: 'assets/title/scene-dawn.webp', pos: '50% 40%', text: ['鴎崎の灯が、白い夜をまっすぐに割った。'] },
-  { img: 'assets/title/scene-dawn.webp', pos: '70% 50%', text: ['三つ、間を置いて二つ。', '沖から、鐘が返ってくる。'] },
-  { img: 'assets/title/scene-dawn.webp', pos: '30% 60%', text: ['「点呼。避難船、十三隻を確認」', 'ミナトの声は、少しだけ震えていた。'] },
-  { img: 'assets/title/scene-dawn.webp', pos: '50% 55%', text: ['霧はまだ、すべて晴れたわけじゃない。', 'それでも、帰る方角はもう分かる。'] },
-  { img: 'assets/title/scene-dawn.webp', pos: '50% 30%', text: ['ここまで歩いてくれて、ありがとう。', 'この灯は、あなたがともした。'] },
+  { img: FOG, pos: [0.52, 0.36, 1.1], to: [0.587, 0.2, 1.72], tall: { pos: [0.56, 0.36, 1.04], to: [0.587, 0.26, 1.6] }, sound: 'amb_creak', text: ['六十秒。', '灯室の床が、|かすかに震えた。'] },
+  { img: FOG, pos: [0.587, 0.2, 1.72], to: [0.55, 0.42, 1.04], tall: { pos: [0.587, 0.26, 1.6], to: [0.57, 0.42, 1.02] }, lamp: LAMP, sound: 'dawn.find', ms: 7600, text: ['鴎崎の灯が、|白い夜をまっすぐに割った。'] },
+  { img: DAWN, pos: [0.5, 0.3, 1.3], to: [0.72, 0.36, 1.14], tall: { pos: [0.5, 0.4, 1.12], to: [0.74, 0.42, 1.02] }, ms: 8600, text: ['三つ、|間を置いて二つ。', '沖から、|鐘が返ってくる。'],
+    sound: [['amb_bell', 500], ['amb_bell', 1500], ['amb_bell', 2500], ['amb_bell', 4700], ['amb_bell', 5700]] },
+  { img: DAWN, pos: [0.28, 0.66, 1.5], to: [0.36, 0.58, 1.26], tall: { pos: [0.16, 0.66, 1.3], to: [0.4, 0.58, 1.14] }, sound: 'radio', text: ['「点呼。|避難船、十三隻を確認」', 'ミナトの声は、|少しだけ震えていた。'] },
+  { img: DAWN, pos: [0.44, 0.16, 1.75], to: [0.44, 0.2, 1.36], tall: { pos: [0.39, 0.22, 1.45], to: [0.42, 0.34, 1.16] }, text: ['霧はまだ、|すべて晴れたわけじゃない。', 'それでも、|帰る方角はもう分かる。'] },
+  { img: DAWN, pos: [0.5, 0.42, 1.16], to: [0.5, 0.34, 1.01], tall: { pos: [0.48, 0.5, 1.14], to: [0.4, 0.5, 1.01] }, sound: 'logo', logo: true, ms: 11000, text: ['ここまで歩いてくれて、|ありがとう。', 'この灯は、|あなたがともした。'] },
 ];

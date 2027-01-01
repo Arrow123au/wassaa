@@ -51,7 +51,7 @@ function glow(r, g, b, mid = 0.28) {
   return c;
 }
 /** The light of the lamp from its source to the right: brightest in the middle, gone at the end. */
-function ray() {
+export function ray() {
   const w = 256, h = 64, c = sheet(w, h), g = c.getContext('2d'), im = g.createImageData(w, h), d = im.data;
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const k = (x + 1) / w, half = 0.06 + k * 0.94, off = Math.abs((y + 0.5) / h * 2 - 1) / half, i = (y * w + x) * 4;
@@ -107,6 +107,9 @@ function build(root, { band, word, cloud, turn }) {
   S.rain = Array.from({ length: RAIN }, () => ({ x: rnd() * 1.2, y: rnd(), v: 1.15 + rnd() * 0.8, l: 0.02 + rnd() * 0.03, far: rnd() < 0.55 }));
   S.ember = Array.from({ length: EMBERS }, () => ({ a: 1, life: 0.2 + rnd() * 1.6 }));
   S.puff = Array.from({ length: PUFFS }, (_, i) => ({ a: i / PUFFS, s: rnd() }));
+  // on a slow line he has been looking at this picture already (js/boot-guard.js): it stays under the scene until that is there, and nothing goes black
+  const before = document.querySelector('.boot-art');
+  if (before) { before.style.animation = 'none'; S.el.prepend(before); S.before = before; }
   try { new ResizeObserver(() => { layout(); still(); }).observe(S.el); } catch (e) { addEventListener('resize', layout); }
   // a mouse moves the picture a little against the fog; a finger does not stay on the glass
   root.addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse' || !S.W) return; S.mx = clamp(lay(e.clientX) / S.W * 2 - 1, -1, 1); S.my = clamp(lay(e.clientY) / S.H * 2 - 1, -1, 1); }, { passive: true });
@@ -126,6 +129,7 @@ function shown() {
   const calm = quiet();
   S.el.classList.toggle('calm', calm);
   S.el.classList.add('on');
+  setTimeout(() => S.before?.remove(), calm ? 0 : 1300);
   if (calm) { S.el.classList.add('lit'); still(); return; }
   setTimeout(() => S.el.classList.add('lit'), 850);
 }

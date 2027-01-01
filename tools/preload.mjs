@@ -30,7 +30,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     console.log(`index.html lists all ${n} modules`);
   } else {
     const a = html.indexOf(START), b = html.indexOf(END);
-    const out = a >= 0 && b > a ? html.slice(0, a) + block() + html.slice(b + END.length) : html.replace('<script src="js/boot-guard.js"></script>', block() + '\n<script src="js/boot-guard.js"></script>');
+    const out = a >= 0 && b > a ? html.slice(0, a) + block() + html.slice(b + END.length) : html.replace('<script type="module" src="js/main.js"></script>', (main) => block() + '\n' + main);
     if (!out.includes(START)) throw new Error('index.html: no place for the list');
     writeFileSync(file, out);
     console.log(`index.html: ${n} modules listed`);

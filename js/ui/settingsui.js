@@ -11,6 +11,8 @@ import { ph, tx } from './dialog.js';
 import { setHTML, isTouch, isIOS, svg } from './kitui.js';
 import { showNews, NEWS } from './news.js';
 import { playOpening } from './cinema.js';
+import { endTune, showEnding } from './storyui.js';
+import { storyDone } from '../game/campaign.js';
 import { signed, sign } from './padglyph.js';
 import { Keys, KEY_MAP } from '../core/keys.js';
 import { PadNav } from './padnav.js';
@@ -217,7 +219,8 @@ export function settingsHTML(opts = {}) {
       '<button class="btn danger small" type="button" data-st="reset">セーブデータを初期化</button></div></section>';
   }
   if (!opts.inRaid) h += '<section class="st-sec"><h3 class="st-h">このゲーム</h3><div class="st-row"><span class="st-lab">' + ph('製品版 ' + NEWS.id + ' で|変わったこと') + '</span><button class="btn small" type="button" data-st="news">見る</button></div>' +
-    '<div class="st-row"><span class="st-lab" id="st-open">' + ph('オープニングを|もう一度見る') + '</span><button class="btn small" type="button" data-st="opening" aria-describedby="st-open">見る</button></div></section>';
+    '<div class="st-row"><span class="st-lab" id="st-open">' + ph('オープニングを|もう一度見る') + '</span><button class="btn small" type="button" data-st="opening" aria-describedby="st-open">見る</button></div>' +
+    (storyDone(G.profile) ? '<div class="st-row"><span class="st-lab" id="st-end">' + ph('結末を|もう一度見る') + '</span><button class="btn small" type="button" data-st="ending" aria-describedby="st-end">見る</button></div>' : '') + '</section>';
   h += '<p class="st-credit">' + tx('FOGLINE　' + versionLine() + '　「十三番船の灯」はブラウザで合成。「岬の灯」は録音。効果音は CC0 の録音から制作。「引き潮」と結果画面の曲、アプリのアイコンは Gemini、無線機と星読み盤の絵は OpenAI、商人6人の肖像と港の背景は Canva で制作。') + '</p>';
   return h + '</div>';
 }
@@ -303,6 +306,9 @@ export function bindSettings(root) {
     } else if (b.dataset.st === 'opening') {
       App.sfx('ui_click');
       playOpening(() => { if (b.isConnected) b.focus({ preventScroll: true }); });
+    } else if (b.dataset.st === 'ending') {
+      App.sfx('ui_click');
+      showEnding(G.profile, () => { endTune(G.profile); if (b.isConnected) b.focus({ preventScroll: true }); });
     } else if (b.dataset.st === 'invite') pressInvite();                          // at once: only then it is the person's own click
     else if (b.dataset.st === 'line') {
       App.sfx('ui_click');

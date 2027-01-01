@@ -209,8 +209,15 @@ img, canvas, svg { display: block; }
 .news dt { color: var(--bone); font-weight: 700; }
 .news dd { margin: 0; color: var(--bone-2); }
 @media (max-height: 700px) { .news dt, .news dd { display: inline; } .news dt { margin-right: .7em; } }   /* the heading runs into its text */
-@media (max-height: 440px) { .news-dlg .dlg-sub { margin-bottom: 8px; } .news { gap: 5px 24px; margin-bottom: 10px; line-height: 1.5; } }
-@media (max-height: 380px) { .news-dlg .dlg-sub { margin-bottom: 4px; } .news { gap: 3px 20px; margin-bottom: 8px; line-height: 1.4; } }   /* 667 x 375, 640 x 360: all of it without scrolling */
+@media (orientation: portrait) and (max-width: 430px) { .news-dlg .dlg-sub { margin-bottom: 10px; } .news { gap: 6px; margin-bottom: 12px; line-height: 1.5; } }      /* 390 x 844 between notch and bar */
+@media (orientation: portrait) and (max-height: 700px) { .news-dlg .dlg-sub { margin-bottom: 7px; } .news { gap: 4px; margin-bottom: 8px; line-height: 1.45; } }   /* 360 x 640 */
+/* a phone on its side: 閉じる stands beside the title, where nothing else is, and its row belongs to the news */
+@media (max-height: 440px) and (orientation: landscape) {
+  .dlg.news-dlg { display: grid; grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr) auto; column-gap: 16px; }
+  .news-dlg .dlg-sub { margin-bottom: 8px; } .news-dlg .dlg-row { grid-area: 1 / 2 / 3; align-self: start; }
+  .news { grid-column: 1 / 3; gap: 5px 24px; margin-bottom: 0; line-height: 1.5; }
+}
+@media (max-height: 380px) and (orientation: landscape) { .news-dlg .dlg-sub { margin-bottom: 4px; } .news { gap: 3px 20px; line-height: 1.4; } }   /* 667 x 375, 640 x 360: all of it without scrolling */
 .dlg-row { display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; }
 .dlg-row .btn { flex: 1 1 auto; }
 
