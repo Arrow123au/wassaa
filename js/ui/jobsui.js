@@ -319,7 +319,7 @@ function claim(p, id, ctx) {
       }
       trustNews(r.trader, r.trust);
       for (const line of ready) App.toast(line, 'good');
-      if (r.letter) App.toast('懸賞状「' + def(r.letter).name + '」がついてきた', 'good');
+      if (r.letter) App.toast('懸賞状「' + def(r.letter).name + '」が添えてあった', 'good');
       if (news.length) App.toast('新しい依頼' + (news.length > 2 ? ' ' + news.length + '件：' + news.slice(0, 2).join('') + 'ほか' : news.join('')), 'info');
     };
     if (isFinal(id)) playEnding(p, () => { tell(); ctx.header(); ctx.rerender(); });       // nothing lies over the ending
