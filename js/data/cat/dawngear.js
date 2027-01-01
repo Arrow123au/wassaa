@@ -672,7 +672,7 @@ export default [
     dg_himuro_x1 | 氷切りの鉄爪手袋 | 鉄爪 | dgx_glove.1 | 2250 | 1 | 爪が氷をつかむ。手の甲は鋼。 | fx=plate:13,search:-3 1x1 kg=0.35
     dg_himuro_x2 | 雪目よけの細長眼鏡 | 雪目鏡 | dgx_gog.1 | 4900 | 2 | 雪の照り返しを切る。閃光でも目を閉じない。 | flash=+36 fx=search:5 2x1 kg=0.17
     dg_himuro_x3 | 氷室番の白首巻き | 白首巻 | dgx_scarf | 8600 | 3 | 首を冷やさなければ喉も渇かない。 | aim=+5 fx=thirst:20,stam:11 1x1 kg=0.15
-    dg_himuro_x4 | 寒暖読みの腕計 | 寒暖計 | dgx_wrist.1 | 42000 | 4 | 冷えを先に知れば、体力は減らない。 | fog=+54 aim=+6 fx=thirst:8,stam:8 1x1 kg=0.14
+    dg_himuro_x4 | 寒暖読みの腕計 | 寒暖計 | dgx_wrist.1 | 42000 | 4 | 冷えを先に知れば、体はまだ動く。 | fog=+54 aim=+6 fx=thirst:8,stam:8 1x1 kg=0.14
     dg_himuro_x5 | 氷原の青白前庇 | 青白庇 | dgx_visor | 54500 | 5 | 白の中の白を見分けるための硝子。 | sight=+22 aim=+7 fx=plate:15,quiet:-9 2x1 kg=0.25
     @ crew=shioya
     dg_shioya_x1 | 汗止めの塩手ぬぐい | 塩手拭 | dgx_scarf.1 | 1850 | 1 | 額の汗が目に入らない。 | fx=hunger:12,clot:9 1x1 kg=0.13
