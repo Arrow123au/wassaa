@@ -12,7 +12,7 @@ import { NOTICES } from '../js/data/notices.js';
 import { ALL_TASKS, TASK_BY_ID, goalText } from '../js/data/tasks.js';
 import { TRADERS } from '../js/data/traders.js';
 import { WCLASS } from '../js/data/gunsys.js';
-import { BOARD, boardSlots, followed, letterWith, notices, openWork, readLetter, renewBoard, tearOff, untilLetter } from '../js/game/board.js';
+import { BOARD, boardSlots, followed, letterWith, noticeDef, notices, openWork, readLetter, renewBoard, tearOff, untilLetter } from '../js/game/board.js';
 import { chapters, lensPieces, nextStep, storyDone, storyPerk, storyPerks, storySteps, storyTitle, storyWait } from '../js/game/campaign.js';
 import { claimInsurance, clinicOffer, firstAid, insurable, insuranceCost, returnsReady } from '../js/game/care.js';
 import { killsFor, raidProgress } from '../js/game/goals.js';
@@ -25,7 +25,7 @@ import { priceAt } from '../js/game/shop.js';
 import { PARTS } from '../js/raid/body.js';
 import { Raid } from '../js/raid/raid.js';
 import { errandNote, errandReport, errandZones, walkErrands } from '../js/raid/errand.js';
-import { sourcesOf } from '../js/ui/itemui.js';
+import { sourcesOf, wantsOf } from '../js/ui/itemui.js';
 
 const level = (p, n) => { p.level = n; p.xp = XP.levels[n - 1]; return p; };
 const claimed = (p, ...ids) => { for (const id of ids) p.tasks[id] = { state: 'claimed', progress: TASK_BY_ID[id].goal.n || 1 }; return p; };
@@ -338,6 +338,18 @@ test('the board: every fifth notice comes with a letter for a shore that is open
   p.board.done = 4; p.board.slots = []; renewBoard(p, NOON + DAY);
   p.board.slots[0].state = 'done'; p.stash = makeGrid(1, 1, 'stash'); autoPlace(p.stash, newItem('v_watch'));
   assert.ok(!claimTask(p, p.board.slots[0].id).ok && p.board.done === 4 && p.board.slots[0].state === 'done');
+});
+
+test('the board: a notice that takes any kind of a thing holds back what it needs, the cheapest, and no more', () => {
+  const p = newProfile();
+  p.board.slots = [{ id: 'nt.nails.port.1.a', state: 'active', progress: 0, round: 0 }];
+  const need = noticeDef('nt.nails.port.1.a').goal.n;
+  p.stash = makeGrid(10, 20, 'stash');
+  for (let i = 0; i < need; i++) autoPlace(p.stash, newItem('j_bolts'));
+  autoPlace(p.stash, newItem('g_hinge'));
+  assert.deepEqual([...wantsOf(p).task.keys()].filter((id) => id === 'j_bolts' || id === 'g_hinge'), ['j_bolts']);
+  p.stash.items.pop(); p.stash.items.splice(1); autoPlace(p.stash, newItem('g_hinge'));
+  assert.ok(wantsOf(p).task.has('j_bolts') && wantsOf(p).task.has('g_hinge'), 'one short: the next one too');
 });
 
 // ------------------------------------------------------------------ letters
