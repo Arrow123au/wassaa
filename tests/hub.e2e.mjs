@@ -1272,7 +1272,7 @@ async function run(width, height, how) {
   await taught('extracted', {});
   if (land) check(D + 'リザルト: the six numbers fill two rows', await look(() => new Set([...document.querySelectorAll('.rs-t')].map((e) => Math.round(e.getBoundingClientRect().top))).size === 2));
 
-  // ------------------------------------------------------------------ 所持品 in a raid: the widest grid is a corpse's
+  // ------------------------------------------------------------------ 所持品 in a raid: what a fallen enemy had
   await look(async () => {
     const T = window.__T, F = window.__fog, p = T.fresh(6), l = p.loadout;
     Object.assign(l, { primary: T.M.newItem('br_vulture', { ld: { a: 'a762_fmj', n: 20 } }), secondary: T.M.newItem('pistol_hound'), rig: T.M.newItem('rig_assault'), backpack: T.M.newItem('bp_raid'), armor: T.M.newItem('vest_heavy'), helmet: T.M.newItem('helm_heavy') });
@@ -1286,10 +1286,10 @@ async function run(width, height, how) {
   check(D + 'raid: no message of the hub is left on the screen', await look(() => !document.querySelector('#toasts > *')));
   if (shots) await page.screenshot({ path: path.join(dir, width + 'x' + height + (notch ? '-notch' : '') + '-遺体.png') });
   const loot = await look(() => {
-    const pane = document.querySelector('.il-scroll'), v = pane.getBoundingClientRect(), g = pane.querySelector('.ig').getBoundingClientRect();
-    return { grid: Math.round(g.right), pane: Math.round(v.right), cut: [...document.querySelectorAll('.inv-raid .is-l, .inv-raid .igw-l')].filter((e) => e.checkVisibility() && (e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > e.parentElement.getBoundingClientRect().right + 1)).map((e) => e.textContent) };
+    const pane = document.querySelector('.il-scroll'), v = pane.getBoundingClientRect(), g = [...pane.querySelectorAll('.il-list .ii:not([hidden])')].map((e) => e.getBoundingClientRect().right);
+    return { tiles: g.length, grid: Math.round(Math.max(...g)), pane: Math.round(v.right), cut: [...document.querySelectorAll('.inv-raid .is-l, .inv-raid .igw-l')].filter((e) => e.checkVisibility() && (e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > e.parentElement.getBoundingClientRect().right + 1)).map((e) => e.textContent) };
   });
-  check(D + '遺体: all eight columns in sight, no label cut', loot.grid <= loot.pane && !loot.cut.length, loot);
+  check(D + '遺体: a tile for each thing, as wide as the pane at most, no label cut', loot.tiles === 24 && loot.grid <= loot.pane && !loot.cut.length, loot);
   // hints, toasts and tips during the raid wrap like the rest
   const said = await look(async () => {
     const { TIPS } = await import('/js/ui/coach.js'), { InvUI } = await import('/js/ui/invui.js'), { HUD } = await import('/js/ui/hud.js'), frame = () => new Promise((r) => requestAnimationFrame(r)), bad = [];

@@ -19,14 +19,14 @@ export default [
     th_d_coral | 環礁の珊瑚弾 | 珊瑚弾 | df_pot.1 #d3b9a6 #b4533f *sun | 13700 | 5 | 白い珊瑚の芯に鉄を流した。割れ口が鋭く、重装でも無事では済まない。 | kg=0.64 rad=6 fuse=1.9 thr=14 dmg=151 pen=29
     @ kind=smoke
     th_d_straw | 湿った藁の煙玉 | 藁煙玉 | df_pot.2 #a68d55 #6a5537 *leaf | 580 | 1 | 農家の虫いぶしを丸めた。立ちのぼるのは遅いが、のんびり長く残る。 | kg=0.32 rad=2.6 fuse=3.1 thr=8 dur=20
-    th_d_flour | 小麦粉の目つぶし袋 | 粉袋 | df_sachet #e4ddcc #a5683f *cat | 1000 | 1 | 白い粉が一度に舞う。すぐ晴れるので、走る先を見てから投げる。 | kg=0.4 rad=3.6 fuse=0.4 thr=9 dur=7
+    th_d_flour | 小麦粉の目つぶし袋 | 粉袋 | df_sack #e4ddcc #a5683f *cat | 1000 | 1 | 白い粉が一度に舞う。すぐ晴れるので、走る先を見てから投げる。 | kg=0.4 rad=3.6 fuse=0.4 thr=9 dur=7
     th_d_coil | 渦巻き線香の煙筒 | 線香煙 | df_tin.3 #4f6b52 #c9b27c *ring | 1650 | 2 | 蚊取り線香を何巻きも重ねた。煙は細いが、なかなか尽きない。 | kg=0.35 rad=2.6 fuse=1.8 thr=12 dur=42
     th_d_laundry | 洗濯場の蒸気玉 | 蒸気玉 | df_pot.3 #7c97a0 #e1d9c4 *drop | 1600 | 2 | 石灰と水で白い湯気が噴き出す。広いかわりに十秒ほどで消える。 | kg=0.8 rad=5 fuse=0.8 thr=8 dur=10
     th_d_ink | 烏賊墨の黒煙筒 | 墨煙筒 | df_jar.2 #8f8a7a #2f3638 *fish | 2950 | 3 | 環礁の漁師が作る黒い煙。夜の埠頭では自分の足元も見えない。 | kg=0.43 rad=5.3 fuse=1.4 thr=11 dur=20
     th_d_paper | 紙つぶての遠投煙玉 | 紙煙玉 | df_lamp.3 #d5ccb2 #7c8a6a *crane | 2900 | 3 | 和紙を固めただけなので羽のように軽い。向かいの岸まで届く。 | kg=0.15 rad=3.6 fuse=1 thr=18 dur=22
     th_d_kiln | 窯元の白煙壺 | 白煙壺 | df_pot #c4b79c #80604a *maple | 7000 | 4 | 素焼きの壺いっぱいの煙。重いが、広場をまるごと隠して一分近くもつ。 | kg=1 rad=7.8 fuse=2.6 thr=7 dur=57
     th_d_stage | 芝居小屋の幕煙 | 幕煙 | df_lamp.1 #7a3b46 #d9c27a *star | 7550 | 4 | 舞台を一瞬で隠すための筒。落ちたと同時に視界が閉じる。 | kg=0.35 rad=6 fuse=0.3 thr=13 dur=26
-    th_d_morning | 朝霧を詰めた大筒 | 朝霧筒 | df_gourd.2 #8fa6a3 #e0d9c4 *wave | 13500 | 5 | 霧の朝にだけ仕込むという。中身は誰も教えてくれない。 | kg=0.57 rad=8.3 fuse=1.3 thr=13 dur=41
+    th_d_morning | 朝霧を詰めた大筒 | 朝霧筒 | kp_can #8fa6a3 #e0d9c4 *wave | 13500 | 5 | 霧の朝にだけ仕込むという。中身は誰も教えてくれない。 | kg=0.57 rad=8.3 fuse=1.3 thr=13 dur=41
     @ kind=flash
     th_d_bulb | 工事灯の割れ球 | 割れ球 | df_bulb #7d6a4a #e0c56a *bolt | 1500 | 2 | 余分な電気をため込ませた電球。光は強いが一部屋分もない。 | kg=0.2 rad=3 fuse=1.2 thr=12 dur=4
     th_d_photo | 写真館の発光箱 | 発光箱 | df_bulb.3 #3f464a #dfe3d3 *eye | 1850 | 2 | 記念写真の強い光をもう一度だけ。腕を伸ばした先なら十分。 | kg=0.5 rad=4.4 fuse=0.5 thr=7 dur=3
@@ -53,17 +53,17 @@ export default [
     th_d_bird | ぜんまいの小鳥 | 小鳥 | df_clack.2 #7d9a6a #d8a84c *bird | 1650 | 2 | 床をつつきながら長く鳴く。玩具屋の棚で最後の一羽だった。 | kg=0.15 rad=6 fuse=2.4 thr=12 dur=50
     th_d_drum | でんでん太鼓の囮 | 太鼓囮 | df_clack.3 #a3402f #33414a *maple | 1600 | 2 | 重りが回り、間を置いて太鼓を打つ。人の足音によく似ている。 | kg=0.3 rad=7.6 fuse=1.4 thr=10 dur=26
     th_d_radio | 古い予報を読むラジオ | 声ラジオ | df_clack.4 #5d6e62 #c97f3c *wave | 2900 | 3 | 三年前の天気を読み続ける。誰かがいると思わせるには十分。 | kg=0.6 rad=8 fuse=3 thr=9 dur=70
-    th_d_kettle | 湯沸かしの警笛 | 警笛鍋 | df_kettle #8b9493 #a8432f *note | 3750 | 3 | 湯が沸くように甲高く鳴く。遠くの部屋の者まで起きる。 | kg=0.5 rad=11 fuse=2 thr=12 dur=34
+    th_d_kettle | 湯沸かしの警笛 | 警笛鍋 | df_clack.5 #8b9493 #a8432f *note | 3750 | 3 | 湯が沸くように甲高く鳴く。遠くの部屋の者まで起きる。 | kg=0.5 rad=11 fuse=2 thr=12 dur=34
     th_d_record | 銃声の入った録音箱 | 録音箱 | df_clack.4 #3b4044 #b8453a *warn | 7000 | 4 | 本物の撃ち合いを録った。遠くの一隊まで来るので、離れて使う。 | kg=0.7 rad=12 fuse=3.6 thr=13 dur=60
     th_d_choir | 霧の合唱隊 | 合唱隊 | df_clack.1 #93aeb0 #d8c27a *crane | 13500 | 5 | 十二の笛が少しずつずれて鳴る。聞いた者は大勢いると信じる。 | kg=0.4 rad=12.6 fuse=1.6 thr=16 dur=80
     @ kind=gas
-    th_d_onion | 玉ねぎ汁の涙袋 | 涙袋 | df_sachet.2 #c0924a #8a5f78 *drop | 1000 | 1 | 厨房で十個刻んだ汁。痛くはないが、長居したい場所ではなくなる。 | kg=0.3 rad=2.4 fuse=0.8 thr=10 dur=12 dmg=1
+    th_d_onion | 玉ねぎ汁の涙袋 | 涙袋 | df_sack.1 #c0924a #8a5f78 *drop | 1000 | 1 | 厨房で十個刻んだ汁。痛くはないが、長居したい場所ではなくなる。 | kg=0.3 rad=2.4 fuse=0.8 thr=10 dur=12 dmg=1
     th_d_chili | 島唐辛子の煙壺 | 唐辛子壺 | df_pot.4 #a8382a #e2b455 *flame | 2600 | 2 | 遠凪の漁師が船倉のねずみに使う。目より先にのどへ来る。 | kg=0.5 rad=2.8 fuse=1.6 thr=10 dur=16 dmg=3
     th_d_rotten | 腐り魚の投げ缶 | 腐り魚 | df_tin.3 #6c7448 #b9b06a *fish | 2850 | 2 | ふくらんだ缶は広いところで投げる。害より臭いが勝つ。 | kg=0.6 rad=5 fuse=2.4 thr=9 dur=26 dmg=1
     th_d_chlorine | 消毒槽の塩素玉 | 塩素玉 | df_jar.3 #5b7f7a #d5d9a2 *warn | 5500 | 3 | 鴎崎の消毒槽から出た粒を固めた。濃いが、すぐ薄れる。 | kg=0.4 rad=3.4 fuse=0.6 thr=13 dur=9 dmg=6
     th_d_pest | 害虫屋の噴き玉 | 噴き玉 | df_pot.4 #7a8a52 #40362c *skull | 4500 | 3 | 駆除の薬を倍の濃さにした。狭い部屋を長く使えなくする。 | kg=0.35 rad=3.2 fuse=2.8 thr=11 dur=34 dmg=3
     th_d_sump | 廃油槽の重い煙 | 重煙 | df_bundle.4 #39413c #7f7a3e *rad | 9600 | 4 | 潮見の廃油槽から汲んだ。低く重くたまり、しばらく動かない。 | kg=1 rad=5.4 fuse=2 thr=8 dur=40 dmg=3
-    th_d_mustard | からし屋の黄煙 | 黄煙 | df_gourd #c09a35 #5f4a2c *flame | 11500 | 4 | 粉からしを倍に利かせた。遠くへ飛び、逃げ道を一つ消せる。 | kg=0.3 rad=4.8 fuse=1 thr=16 dur=18 dmg=5
+    th_d_mustard | からし屋の黄煙 | 黄煙 | df_sack.2 #c09a35 #e0c050 *flame | 11500 | 4 | 粉からしを倍に利かせた。遠くへ飛び、逃げ道を一つ消せる。 | kg=0.3 rad=4.8 fuse=1 thr=16 dur=18 dmg=5
     th_d_ward | 隔離棟の封鎖瓶 | 封鎖瓶 | df_jar.2 #3f4f58 #b9c46a *skull | 16500 | 5 | 棟ごと閉じるために一本ずつ置かれていた。人へ投げる物ではない。 | kg=0.67 rad=6.2 fuse=1.7 thr=12 dur=27 dmg=5
     @ kind=flare
     th_d_candle | ろうそくの投げ灯籠 | 投げ灯籠 | df_lamp.1 #d9d0b8 #d99a45 *moon | 1000 | 1 | 小さな灯りが足元に落ちるだけ。静かな夜にはそれで足りる。 | kg=0.15 rad=2.8 fuse=0.4 thr=10 dur=70
@@ -75,40 +75,40 @@ export default [
   ...table('tool', `
     @ fix=gun
     kit_d_tooth | 使い古しの歯ブラシ | 歯ブラシ | df_brush #6f93a8 #c9b27c *drop | 900 | 1 | 毛先が開いていても、すすは落ちる。6回使える。 | 2x1 kg=0.05 amt=7 loss=5 n=6
-    kit_d_wax | ろうそくの燃え残り | 燃え残り | df_clam.1 #a9a08a #e0d3a8 *flame | 360 | 1 | 引き金のきしみに一塗り。効くが汚れも呼ぶ。2回使える。 | kg=0.08 amt=9 loss=5.5 n=2
-    kit_d_shirt | 油の染みた古シャツ | 油シャツ | df_gauze #6d7b6a #a06b42 *gear | 1550 | 1 | 機械工が捨てられなかった布。広く拭けるが仕上げは粗い。4回使える。 | kg=0.23 amt=10 loss=3.7 n=4
-    kit_d_rust | さび落としの小瓶 | 錆落とし | df_drops.1 #8f4a30 #d9a95a *warn | 360 | 1 | 一晩漬けると固いねじが回る。一丁で中身がなくなる。 | 1x2 kg=0.15 amt=20 loss=5
-    kit_d_needle | 時計屋の針油 | 針油 | df_drops #7c8f6a #c6a24d *ring | 3850 | 2 | 一滴ずつしか出ない。量は少ないが銃身を傷めない。8回使える。 | kg=0.05 amt=7 loss=0.4 n=8
+    kit_d_wax | ろうそくの燃え残り | 燃え残り | df_oiler #d8d0b8 #e8923a | 360 | 1 | 引き金のきしみに一塗り。効くが汚れも呼ぶ。2回使える。 | kg=0.08 amt=9 loss=5.5 n=2
+    kit_d_shirt | 油の染みた古シャツ | 油シャツ | df_parts.2 #6d7b6a #8a5a3a | 1550 | 1 | 機械工が捨てられなかった布。広く拭けるが仕上げは粗い。4回使える。 | kg=0.23 amt=10 loss=3.7 n=4
+    kit_d_rust | さび落としの小瓶 | 錆落とし | df_oiler.3 #8f4a30 #d9a95a *warn | 360 | 1 | 一晩漬けると固いねじが回る。一丁で中身がなくなる。 | 1x2 kg=0.15 amt=20 loss=5
+    kit_d_needle | 時計屋の針油 | 針油 | df_oiler.2 #7c8f6a #d6a64d | 3850 | 2 | 一滴ずつしか出ない。量は少ないが銃身を傷めない。8回使える。 | kg=0.05 amt=7 loss=0.4 n=8
     kit_d_bore | 手回しの銃身みがき | 銃身磨き | df_brush.1 #7a4a36 #5d7a74 *gear | 3750 | 2 | 回すたびに黒い粉が出る。根気がいる仕事。5回使える。 | 2x1 kg=0.4 amt=14 loss=2 n=5
-    kit_d_spring | 中古ばねの袋詰め | ばね袋 | df_sachet.2 #6b7478 #8a5a3c *gear | 1150 | 2 | 太さも長さもばらばら。よく直るが次は早く傷む。2回使える。 | kg=0.19 amt=26 loss=6.1 n=2
-    kit_d_lard | 工場食堂の白脂 | 白脂 | df_clam #b7ae98 #efe6cf *cat | 4350 | 2 | 食用だと言い張る者もいる。寒い朝でも固まらない。9回使える。 | kg=0.5 amt=8 loss=3 n=9
+    kit_d_spring | 中古ばねの袋詰め | ばね袋 | df_parts #6b7478 #c97f3a *gear | 1150 | 2 | 太さも長さもばらばら。よく直るが次は早く傷む。2回使える。 | kg=0.19 amt=26 loss=6.1 n=2
+    kit_d_lard | 工場食堂の白脂 | 白脂 | df_oiler.1 #b0735a #efe6cf *cat | 4350 | 2 | 食用だと言い張る者もいる。寒い朝でも固まらない。9回使える。 | kg=0.5 amt=8 loss=3 n=9
     kit_d_file | 二枚刃の当たり取り | 当取り | df_hand.3 #8a5a38 #4f6a6a | 3000 | 2 | 削って合わせる力技。直るぶん銃は少しずつ減る。4回使える。 | 2x1 kg=0.6 amt=24 loss=5 n=4
     kit_d_gauge | 目盛り付きの調整棒 | 調整棒 | df_brush.2 #55686e #d1b25f *note | 3150 | 2 | 照準と銃身の曲がりを目盛りで読む。3回使える。 | 2x1 kg=0.35 amt=18 loss=1 n=3
     kit_d_board | 折り畳みの整備板 | 整備板 | df_kit.1 #44596a #c48a4a *ship | 7750 | 3 | 膝の上が作業台になる。船の揺れの中でも部品を落とさない。6回使える。 | 2x1 kg=0.91 amt=18 loss=1.7 n=6
     kit_d_temper | 手のひら焼き入れ器 | 焼入れ器 | df_torch #6c5748 #b8442f *flame | 4900 | 3 | 傷んだ刃や爪をもう一度硬くする。焼きすぎに注意。3回使える。 | kg=0.5 amt=42 loss=4.5 n=3
     kit_d_silver | 銀色の防さび粉 | 防さび粉 | df_kintsugi.1 #5f6f78 #c9cdc6 *shield | 8900 | 3 | 筆で薄くのばすと膜になる。少しずつ長く使う人向け。10回使える。 | kg=0.2 amt=11 loss=0.8 n=10
     kit_d_true | 銃身の芯出し棒 | 芯出し棒 | df_brush.3 #3f4a4f #8fa4a0 *arrow | 5650 | 3 | まっすぐに戻すという、ただ一つの役目を果たす。2回使える。 | 2x1 kg=0.8 amt=52 loss=2.1 n=2
-    kit_d_ferry | 渡し船の機関油 | 機関油 | df_gourd.1 #4b5f63 #c47b3a *helm | 9000 | 3 | 漕ぐより早い船の油。銃にも効くと船長は言う。7回使える。 | kg=0.7 amt=17 loss=2.2 n=7
+    kit_d_ferry | 渡し船の機関油 | 機関油 | df_oiler.3 #4b5f63 #c47b3a *helm | 9000 | 3 | 漕ぐより早い船の油。銃にも効くと船長は言う。7回使える。 | kg=0.7 amt=17 loss=2.2 n=7
     kit_d_finish | 黒崎の仕上げやすり | 仕上げ具 | df_kit.2 #6b3f35 #cbb277 *anchor | 9000 | 3 | 造船所の検査に通った七本組。汚れだけを取る。5回使える。 | 2x1 kg=0.72 amt=25 loss=1.3 n=5
     kit_d_knee | 銃職人の膝道具 | 膝道具 | df_kit.3 #7c6242 #39474c *crane | 17700 | 4 | 引退した職人が道端で店を開いた一式。8回使える。 | 2x1 kg=1.34 amt=22 loss=0.8 n=8
     kit_d_cryo | 冷やし締めの筒 | 冷やし筒 | df_torch.2 #4f7286 #d3dedb *snow | 14600 | 4 | 部品を冷やして縮め、元の寸法に締め直す。ひどい傷みに。3回使える。 | kg=0.9 amt=70 loss=2.4 n=3
     kit_d_kin | 金継ぎの銃床直し | 金継ぎ | df_kintsugi #38322e #d6a63a *star | 15300 | 4 | 割れ目に金の筋が残る。直した跡を隠さない流儀。5回使える。 | kg=0.25 amt=38 loss=0.6 n=5
-    kit_d_tub | 超音波の洗い桶 | 洗い桶 | df_nabe.3 #58757c #b9c9c4 *note | 26800 | 4 | 沈めて待つだけで細かなすすが浮く。持ち歩く物ではない。10回使える。 | 2x2 kg=3.2 amt=24 loss=0.7 n=10
-    kit_d_atelier | 隠し工房の万能台 | 万能台 | df_drawer.3 #5a3f30 #c9a24e *gear | 48000 | 5 | 引き出しを開けると工房が立ち上がる。ほとんど新品に戻せる。6回使える。 | 2x2 kg=4.2 amt=72 loss=0.8 n=6
+    kit_d_tub | 超音波の洗い桶 | 洗い桶 | df_tub #58757c #8fc0c8 *note | 26800 | 4 | 沈めて待つだけで細かなすすが浮く。持ち歩く物ではない。10回使える。 | 2x2 kg=3.2 amt=24 loss=0.7 n=10
+    kit_d_atelier | 隠し工房の万能台 | 万能台 | df_chest #6a4630 #c9a24e *gear | 48000 | 5 | 引き出しを開けると工房が立ち上がる。ほとんど新品に戻せる。6回使える。 | 2x2 kg=4.2 amt=72 loss=0.8 n=6
     kit_d_seven | 銃匠の七つ道具 | 七つ道具 | df_kit.4 #2e3a40 #d1a13f *moon | 36000 | 5 | 名を刻まずに去った銃匠の品。軽く、どこでも深く直せる。5回使える。 | 2x1 kg=0.76 amt=81 loss=0.9 n=5
     @ fix=armor
-    kit_d_tape | 布粘着の当て貼り | 当て貼り | df_gauze.2 #6f7f85 #c0a05a *x | 820 | 1 | 裂けた所へ貼るだけ。はがれるたびに縁が傷む。4回使える。 | kg=0.2 amt=8 loss=7.5 n=4
+    kit_d_tape | 布粘着の当て貼り | 当て貼り | df_parts.4 #7f9095 #c0a05a *x | 820 | 1 | 裂けた所へ貼るだけ。はがれるたびに縁が傷む。4回使える。 | kg=0.2 amt=8 loss=7.5 n=4
     kit_d_tire | 古タイヤの当て板 | タイヤ板 | df_plates #33383a #7a5a3c *ring | 870 | 1 | 切って縛れば小石くらいは防ぐ。重いが一度に厚く足せる。 | kg=1.4 amt=30 loss=8
-    kit_d_thread | 靴職人の縫い糸 | 靴縫い糸 | df_gauze.1 #9a7a4e #5b3a2a *arrow | 1400 | 1 | ろうを引いた太い糸。一針ずつで進みは遅いが傷めない。3回使える。 | kg=0.06 amt=7 loss=1.5 n=3
-    kit_d_linen | 樹脂を塗った麻布 | 樹脂麻布 | df_sachet #8a7b4e #b0913f *leaf | 5100 | 2 | 貼って乾けば板になる。曲がる所には向かない。5回使える。 | kg=0.41 amt=16 loss=2.5 n=5
+    kit_d_thread | 靴職人の縫い糸 | 靴縫い糸 | df_parts.3 #b08a50 #5b3a2a *arrow | 1400 | 1 | ろうを引いた太い糸。一針ずつで進みは遅いが傷めない。3回使える。 | kg=0.06 amt=7 loss=1.5 n=3
+    kit_d_linen | 樹脂を塗った麻布 | 樹脂麻布 | df_parts.1 #a8996a #b0762f *leaf | 5100 | 2 | 貼って乾けば板になる。曲がる所には向かない。5回使える。 | kg=0.41 amt=16 loss=2.5 n=5
     kit_d_rivet | 手打ちの鋲入れ | 鋲入れ | df_picker #4d565a #8f5a3a *bolt | 4850 | 2 | 握るだけで鋲が入る。当て板は留まるが穴は残る。8回使える。 | 2x1 kg=1.2 amt=12 loss=5 n=8
-    kit_d_caulk | 船底の詰めもの | 充填材 | df_tin.2 #2f3b40 #a8804a *ship | 3300 | 2 | 水漏れを止める黒い練り物。板の割れにも押し込める。2回使える。 | kg=0.63 amt=30 loss=4.5 n=2
+    kit_d_caulk | 船底の詰めもの | 充填材 | df_oiler.1 #2f3b40 #5a4a3a *ship | 3300 | 2 | 水漏れを止める黒い練り物。板の割れにも押し込める。2回使える。 | kg=0.63 amt=30 loss=4.5 n=2
     kit_d_ceramic | 焼き物の欠け埋め | 欠け埋め | df_kintsugi.2 #a68a6c #d9d2bd *maple | 10000 | 3 | 割れやすい板のために窯元が配合した。3回使える。 | kg=0.4 amt=36 loss=1.8 n=3
     kit_d_scale | 鱗板の差し替え | 鱗板 | df_plates.2 #5b6c5a #b99a4c *fish | 14700 | 3 | 傷んだ一枚だけ抜いて入れ替える。無駄がなく、9回使える。 | kg=1.48 amt=14 loss=1.8 n=9
     kit_d_sheet | 携帯の板金のし | 板金のし | df_torch.1 #7c4636 #d2b15a *tri | 9200 | 3 | 熱してへこみを押し戻す。形は戻るが焼けた色は消えない。4回使える。 | kg=1.35 amt=45 loss=6.2 n=4
     kit_d_weave | 潜水工の編み直し具 | 編み直し | df_kit.2 #36505a #a7b7a8 *wave | 25200 | 4 | 切れた繊維を一本ずつつなぐ。10回使える。 | 2x1 kg=0.5 amt=20 loss=0.6 n=10
-    kit_d_crucible | 湯口付きの小型るつぼ | るつぼ | df_nabe.1 #57463c #e07b35 *flame | 18900 | 4 | 溶かした合金を欠けた角へ流す。一度で深い傷が埋まる。3回使える。 | 2x1 kg=2.78 amt=64 loss=2.4 n=3
-    kit_d_suit | 鴎崎の防護服修理箱 | 防護修理 | df_drawer.1 #c0b489 #4f7f7a *shield | 27500 | 4 | 検疫隊が現場で使った。継ぎ目の分からない仕上がり。6回使える。 | kg=1.38 amt=32 loss=1 n=6
+    kit_d_crucible | 湯口付きの小型るつぼ | るつぼ | df_tub.1 #57463c #e8762e *flame | 18900 | 4 | 溶かした合金を欠けた角へ流す。一度で深い傷が埋まる。3回使える。 | 2x1 kg=2.78 amt=64 loss=2.4 n=3
+    kit_d_suit | 鴎崎の防護服修理箱 | 防護修理 | df_chest.1 #c0b489 #4f7f7a *shield | 27500 | 4 | 検疫隊が現場で使った。継ぎ目の分からない仕上がり。6回使える。 | kg=1.38 amt=32 loss=1 n=6
     kit_d_layer | 装甲師の重ね台 | 重ね台 | df_plates.3 #46545e #c98a3e *helm | 44200 | 5 | 曲げた板を何層にも圧し直す。置き場所には困る。7回使える。 | 2x2 kg=3.47 amt=43 loss=1.1 n=7
     kit_d_pearl | 環礁の真珠継ぎ | 真珠継ぎ | df_kintsugi.3 #8aa0a6 #e6dccb *crown | 36000 | 5 | 真珠層の粉は驚くほど軽く硬い。傷口が虹色に残る。4回使える。 | kg=0.19 amt=74 loss=0.4 n=4
     @ pick=1
@@ -125,7 +125,7 @@ export default [
     kit_d_jack | 荷役の爪ジャッキ | 爪上げ | pb_tl_cutter #b5722f #3f4a4c *arrow | 3950 | 2 | 扉ごと持ち上げる。静かとは言えないが確実だ。15回使える。 | 2x1 kg=2.08 t=4.9 noi=62 n=15
     kit_d_snap | 手引き式の錠開け銃 | 錠開け銃 | df_picker.1 #49555a #a6452f *key | 5200 | 3 | 引き金を引くたび中の爪が跳ねる。乾いた音が通路に響く。10回使える。 | 2x1 kg=0.6 t=2 noi=46 n=10
     kit_d_dial | 金庫番の聴音器 | 聴音器 | df_ear.2 #6a4f3a #c9a24e *eye | 6850 | 3 | 針の振れで爪の位置が読める。ほとんど音を立てない。7回使える。 | kg=0.46 t=4.3 noi=1 n=7
-    kit_d_acid | 錠前溶かしの薬瓶 | 溶かし瓶 | df_drops.3 #7f8a3c #3c3a30 *warn | 4900 | 3 | 三滴で爪が消える。においで気づかれる前に入る。4回使える。 | kg=0.2 t=2.4 noi=6 n=4
+    kit_d_acid | 錠前溶かしの薬瓶 | 溶かし瓶 | df_oiler.4 #8f9a3c #3c3a30 *warn | 4900 | 3 | 三滴で爪が消える。においで気づかれる前に入る。4回使える。 | kg=0.2 t=2.4 noi=6 n=4
     kit_d_torch | 携帯の焼き切り器 | 焼き切り | df_torch #3f5a6e #d08a3c *bolt | 4900 | 3 | 青い火が錠だけを切る。燃料が続くかぎり早い。5回使える。 | kg=0.8 t=1.6 noi=34 n=5
     kit_d_warder | 検疫官の親鍵 | 親鍵 | df_ring.2 #5f7d78 #b78b3d *crane | 11000 | 3 | 鴎崎の宿舎を毎晩見回った鍵。削り直して大抵の錠に合う。18回使える。 | kg=0.13 t=5.5 noi=11 n=18
     kit_d_comb | 櫛形の早開け | 櫛早開け | tf_comb.1 #6a4a5a #c5c0a8 *fish | 4900 | 3 | 爪をまとめて持ち上げる。合う合わないがなく早い。6回使える。 | kg=0.08 t=3.4 noi=11 n=6
@@ -135,7 +135,7 @@ export default [
     kit_d_chart | 錠前図の写し一式 | 錠前図 | df_kit.3 #c2b48c #5a3a2c *key | 18700 | 4 | 図を読めば触る場所は一つ。慣れた手つきに見える。20回使える。 | 2x1 kg=0.45 t=3.4 noi=10 n=20
     kit_d_pendulum | 二重振り子の探り針 | 探り針 | df_ear.3 #7a3f35 #d5c9a5 *dot | 15900 | 4 | 振り子が止まったところが当たり。静かで早い。11回使える。 | kg=0.23 t=1.9 noi=6 n=11
     kit_d_phantom | 怪盗の白い手袋道具 | 怪盗道具 | df_kit.4 #d8d2c0 #3a3550 *crown | 36000 | 5 | 新聞が三日騒いだ男の忘れ物。誰にも聞かれずに入れる。18回使える。 | 2x1 kg=0.35 t=1.4 noi=1 n=18
-    kit_d_guild | 錠前師組合の親方箱 | 親方箱 | df_drawer.2 #4d4436 #a5432f *key | 44500 | 5 | 開かない錠は組合の恥だという。どの引き出しにも道具が眠る。21回使える。 | 2x2 kg=2.2 t=1.4 noi=10 n=21
+    kit_d_guild | 錠前師組合の親方箱 | 親方箱 | df_chest.2 #4d4436 #c5533f *key | 44500 | 5 | 開かない錠は組合の恥だという。どの引き出しにも道具が眠る。21回使える。 | 2x2 kg=2.2 t=1.4 noi=10 n=21
   `),
   ...table('med', `
     med_d_cobweb | 蔵のくもの糸玉 | くもの糸 | df_gauze #cfcabb #6b5a4a *dot | 880 | 1 | 祖母の代から続く血止め。血は止まるが傷はふさがらない。3回使える。 | bl=1 t=5 kg=0.01 n=3 b=reg:2:105
@@ -147,13 +147,13 @@ export default [
     med_d_broom | 箒の柄の添え木 | 箒添え木 | df_brace #a8824e #8a4a3a *leaf | 840 | 1 | 掃除道具を折って縛っただけ。3回使えるが、歩くたびに床を掃く音がする。 | 2x1 fr=1 t=8.4 kg=0.5 n=3 a=quiet:-6:120
     med_d_news | 新聞紙の巻き添え木 | 新聞添木 | df_gauze.2 #b9b4a2 #5b6a6e *note | 290 | 1 | 三日分を固く巻く。早く作れるが、よれて走りにくい。 | fr=1 t=5.2 a=run:-8:150 kg=0.25
     med_d_onion | 玉ねぎの輪切り当て | 玉ねぎ膏 | df_leaf.1 #b9ab7c #8a5f78 *eye | 850 | 1 | 鼻がつんとして目が覚める。手当てとしては期待しない。 | hp=4 t=1.8 b=search:9:150 a=sight:-4:20 kg=0.08
-    med_d_ice | 魚市場の砕き氷 | 砕き氷 | df_block #6f93a3 #d4e0dd *fish | 1000 | 1 | 腫れた所へ押し当てる。とける前に済ませること。 | hp=7 pk=80 t=2 kg=0.5
+    med_d_ice | 魚市場の砕き氷 | 砕き氷 | df_wash #6f93a3 #d4e6ea *snow | 1000 | 1 | 腫れた所へ押し当てる。とける前に済ませること。 | hp=7 pk=80 t=2 kg=0.5
     med_d_vinegar | 酢をしぼった布巾 | 酢布巾 | df_gauze.1 #a9a684 #7a8a58 *drop | 490 | 1 | 叫ぶほどしみるが傷は膿まない。2回使える。 | hp=13 t=4.6 n=2 a=aim:-7:45 kg=0.12
     med_d_strap | 学生かばんの締め帯 | 鞄の帯 | df_worn.1 #6a4a36 #b98a4a | 400 | 1 | 留め金で強く締まる。足がしびれるので長くは走れない。 | bl=2 t=2.4 a=run:-9:75 kg=0.1
     med_d_chew | 眠気ざましの噛み薬 | 噛み薬 | df_blis #6b4a34 #b9a06a *bolt | 1900 | 1 | 二度と噛みたくない苦さで耳まで冴える。2回使える。 | t=1 n=2 b=hear:6:150,search:4:150 kg=0.02
-    med_d_soap | 石けんと水の洗い袋 | 洗い袋 | df_block.1 #a9b48a #d9dccb *drop | 870 | 1 | 薬ではない。それでも洗った傷は治りが早い。3回使える。 | hp=8 t=4.3 n=3 kg=0.36
+    med_d_soap | 石けんと水の洗い袋 | 洗い袋 | df_wash.1 #a9b48a #d9dccb *drop | 870 | 1 | 薬ではない。それでも洗った傷は治りが早い。3回使える。 | hp=8 t=4.3 n=3 kg=0.36
     med_d_eyepatch | 船乗りの黒い眼帯 | 黒眼帯 | df_worn #2f3336 #7a5a3c *moon | 730 | 1 | 片目を先に暗がりへ慣らす。残る片目は少し頼りない。 | t=1 b=nv:12:240,sight:-3:240 kg=0.02
-    med_d_bitter | 濃すぎる薬草茶 | 薬草茶 | df_kettle.1 #5c6b48 #a8873f *leaf | 1050 | 1 | 飲みきる勇気がいる。腹が落ち着けば傷の痛みも忘れる。 | 1x2 w=18 hp=10 t=5 pk=60 kg=0.5
+    med_d_bitter | 濃すぎる薬草茶 | 薬草茶 | df_brew.3 #5c6b48 #6a7a34 *leaf | 1050 | 1 | 飲みきる勇気がいる。腹が落ち着けば傷の痛みも忘れる。 | 1x2 w=18 hp=10 t=5 pk=60 kg=0.5
     med_d_glue | 工作のりの傷ふさぎ | 傷のり | df_drops.3 #d8b04a #4f7f94 *star | 1900 | 1 | 子どもの筆箱から出てきた。指までくっつくが早い。4回使える。 | bl=1 hp=3 t=1.1 kg=0.04 n=4 a=aim:-5:40
     med_d_throat | 煤払いののど薬 | のど薬 | df_drops #8f5a3a #d9b56a *flame | 1900 | 1 | 煙突掃除の男が霧にも効くと気づいた。3回使える。 | t=1.5 n=3 b=fog:12:180 kg=0.06
     med_d_moxa | 灯台守の据え灸 | 据え灸 | df_clam.2 #a98a5f #6b7a4a *tower | 2500 | 2 | 煙を細く上げて腰に据える。熱いが荷が軽くなる。3回使える。 | t=6 n=3 pk=100 b=carry:5:300 kg=0.05
@@ -178,7 +178,7 @@ export default [
     med_d_honeygauze | 蜂の巣箱の蜜布 | 蜜布 | df_gauze.2 #c9913a #8a5a2c *hex | 2000 | 2 | 蜜は傷を腐らせない。じわじわと肉が上がる。2回使える。 | t=4.2 n=2 b=reg:12:180 kg=0.1
     med_d_numb | 山椒のしびれ汁 | 山椒汁 | df_drops.1 #6f7f3a #c9c05a *leaf | 1400 | 2 | 傷口も指先もしびれる。撃つ前には向かない。4回使える。 | pk=200 t=1.6 n=4 a=aim:-10:120 kg=0.1
     med_d_rope | 荷縄の二重締め | 二重締め | df_gauze.1 #a58a58 #57463a *anchor | 900 | 2 | 二本で挟んで締める。骨にも血にも効く荒い手。 | bl=2 fr=1 t=6 hp=6 a=aim:-8:120 kg=0.35 pk=100
-    med_d_lotus | 蓮根の湯練り | 蓮根練り | df_mug.3 #7a6a8a #cfc0a4 *flower | 1950 | 2 | とろみがのどに残り、霧の中でも息がしみない。2回使える。 | w=12 e=8 t=3.5 n=2 b=fog:14:300 kg=0.3
+    med_d_lotus | 蓮根の湯練り | 蓮根練り | df_brew.1 #7a6a8a #cfc0a4 *flower | 1950 | 2 | とろみがのどに残り、霧の中でも息がしみない。2回使える。 | w=12 e=8 t=3.5 n=2 b=fog:14:300 kg=0.3
     med_d_inj_lily | 百合根の鎮静針 | 鎮静針 | df_inj #d6cfc0 #7f9a6a *flower | 2600 | 3 | 痛みも焦りも遠のく。遠のきすぎて物音に気づかない。 | pk=420 t=1.6 b=aim:7:180,hear:-10:180 kg=0.04
     med_d_inj_ox | 牛追いの力針 | 力針 | df_inj.1 #8a4630 #c9a04a *bolt | 3500 | 3 | 荷を三つ余分に持てる。翌朝のことは考えないように。 | t=1.5 b=carry:10:360,stam:10:120 a=run:-8:240 kg=0.05
     med_d_inj_deer | 鹿の角の駆け針 | 駆け針 | df_inj.2 #a5683f #d9c9a0 *arrow | 2600 | 3 | 曲がり角で止まれないほど足が出る。狙いは期待しない。 | t=1.2 b=run:14:90,aim:-9:90 a=stam:-10:90 kg=0.04 st=1
@@ -193,7 +193,7 @@ export default [
     med_d_mask | 紙風船の補助吸入 | 紙吸入 | df_inh.3 #b85a44 #e2d9bf *crane | 5700 | 3 | 膨らませて吸い直す。子どもの遊びが霧の備えになった。2回使える。 | t=2.2 n=2 b=fog:42:360,hear:-6:360 kg=0.05
     med_d_cactus | 温室の多肉の汁 | 多肉汁 | df_clam.2 #6a8f5f #b9d08a *leaf | 2600 | 3 | 植物園に残った鉢から採る。冷えてうるおい、傷がふさがる。3回使える。 | hp=22 w=14 t=2.5 n=3 kg=0.2
     med_d_scale | 骨屋の釣り合い具 | 釣合い具 | df_brace.1 #8a6a4a #57707a *key | 2900 | 3 | 曲がった指も肩も元の位置へ。関節の鳴る音だけは我慢。3回使える。 | 2x1 fr=1 sg=18 t=6.5 n=3 kg=0.7
-    med_d_kampo | 五種合わせの煎じ薬 | 五種煎じ | df_kettle #6a4a34 #a89a5a *star | 2600 | 3 | 効き目は穏やかだが、飢えも渇きも痛みも少しずつ引く。3回使える。 | 1x2 t=5 n=3 pk=240 b=hunger:22:480,thirst:22:480 kg=0.6
+    med_d_kampo | 五種合わせの煎じ薬 | 五種煎じ | df_brew #8a5a3c #a89a5a *star | 2600 | 3 | 効き目は穏やかだが、飢えも渇きも痛みも少しずつ引く。3回使える。 | 1x2 t=5 n=3 pk=240 b=hunger:22:480,thirst:22:480 kg=0.6
     med_d_sting | 蜂針の目覚まし | 蜂針 | df_drops.2 #d2a030 #3a3026 *bolt | 4500 | 3 | 刺せば痛い。その痛みで手も足も速くなる。3回使える。 | t=0.8 n=3 hp=0 b=search:20:150,swap:10:150 a=res:-4:60 kg=0.02
     med_d_frame | 木型工の折れ曲げ枠 | 曲げ枠 | df_brace.3 #9a7a4a #b5523a *gear | 2600 | 3 | 蝶番つきの枠が傷んだ所だけを避ける。歩くとかすかに鳴る。 | 2x1 fr=1 t=3.4 pk=200 b=carry:4:300,quiet:-5:300 kg=0.8
     med_d_sleep | 半眠りの深呼吸剤 | 半眠剤 | df_inh.1 #57507a #b9c0d4 *moon | 3700 | 3 | 傷の治りが早まるが、まぶたが落ちてくる。2回使える。 | t=2 n=2 b=reg:22:150,sight:-7:150 kg=0.08
@@ -214,15 +214,15 @@ export default [
     med_d_fogmilk | 霧喰い苔の乳液 | 苔乳液 | df_drops.2 #7a9a6a #dfe4c0 *leaf | 13900 | 4 | 鴎崎の研究員が苔から搾った。霧が甘く感じられる。3回使える。 | t=1.8 n=3 b=fog:48:360 a=hear:-10:180 kg=0.1
     med_d_looter | 質屋の目利き薬 | 目利き薬 | df_drops.4 #a8862f #3f5a52 *eye | 6200 | 4 | 光る物だけが浮いて見える。欲も出るので引き際を忘れずに。4回使える。 | t=1.5 n=4 b=search:30:300 a=aim:-8:90 kg=0.05
     med_d_press | 与圧室の回復筒 | 回復筒 | df_inh.2 #c9cdc6 #a8563a *wave | 12500 | 4 | 潜水病の治療を片手の大きさにした。ゆっくり深く効く。2回使える。 | 1x2 t=7 n=2 hp=40 st=1 b=reg:18:240 kg=0.8
-    med_d_ironpot | 鉄鍋の滋養煎じ | 滋養煎じ | df_nabe.1 #3f4446 #a8823a *flame | 9550 | 4 | 獣の骨と根を二日煮た。荷が軽く、腹も減らない。4回使える。 | 2x1 w=12 e=15 t=5.5 n=4 b=carry:8:420 kg=1.2
-    med_d_amber | 琥珀の傷漆 | 傷漆 | df_kintsugi.2 #b5762a #f0c870 *drop | 24000 | 4 | 傷に塗ると硬い膜になる。同じ所を撃たれても割れない。4回使える。 | hp=20 t=3 n=4 b=res:9:240 kg=0.1
+    med_d_ironpot | 鉄鍋の滋養煎じ | 滋養煎じ | df_brew.2 #4a4f52 #c8963a *flame | 9550 | 4 | 獣の骨と根を二日煮た。荷が軽く、腹も減らない。4回使える。 | 2x1 w=12 e=15 t=5.5 n=4 b=carry:8:420 kg=1.2
+    med_d_amber | 琥珀の傷漆 | 傷漆 | df_clam.2 #b5762a #f0c870 *drop | 24000 | 4 | 傷に塗ると硬い膜になる。同じ所を撃たれても割れない。4回使える。 | hp=20 t=3 n=4 b=res:9:240 kg=0.1
     med_d_lung | 素潜り漁の肺薬 | 肺薬 | df_inh.3 #3f7f8f #e0c890 *fish | 19700 | 4 | 環礁の海女は一息で底の貝を三つ拾う。3回使える。 | t=1.6 n=3 st=1 b=stam:44:240,fog:20:240 a=hunger:-18:300 kg=0.05
     med_d_tremor | 砲手の耳蝋 | 耳蝋 | df_clam.3 #c9a45a #6a5a4a *note | 5400 | 4 | 詰めれば大砲の隣でも眠れる。呼ばれても気づかない。5回使える。 | t=1.2 n=5 b=blast:36:420,hear:-16:420 kg=0.03
-    med_d_quarant | 検疫医の黒革手帳 | 黒革手帳 | df_kit.1 #2f2f33 #5f8f88 *key | 9700 | 4 | 手帳に見えて、中は薬と糸と刃物。頁をめくる速さで処置できる。5回使える。 | hp=26 bl=2 sg=24 t=3.2 n=5 kg=0.25
+    med_d_quarant | 検疫医の黒い診療鞄 | 診療鞄 | md_case #2f2f33 #5f8f88 *key | 9700 | 4 | 口が大きく開き、薬も糸も刃物も一目で分かる。慌てた手でも間違えない。5回使える。 | hp=26 bl=2 sg=24 t=3.2 n=5 kg=0.25
     med_d_inj_dawn | 夜明け前の赤針 | 赤針 | df_inj.4 #a8342c #f0cf7a *sun | 47200 | 5 | 倒れる者を走らせる針。切れたとき、そばに誰かがいるとよい。 | t=0.8 hp=60 bl=2 pk=300 b=run:10:120,stam:45:120 a=stam:-30:180,aim:-10:120 kg=0.05
     med_d_inj_still | 凪の底の蒼針 | 蒼針 | df_inj.4 #2f5f7f #d9e6e2 *wave | 20000 | 5 | 世界が水の底のように遅く静かになる。耳だけがよく働く。 | t=1.4 b=aim:20:180,quiet:16:180,hear:14:180 a=run:-12:150,stam:-15:150 kg=0.05
     med_d_islandbox | 遠凪の巫女の薬箱 | 巫女薬箱 | df_drawer.3 #b8a06a #7a3a3f *moon | 25500 | 5 | 九つの引き出しに島の九つの薬。順に開ければ立てる。9回使える。 | 2x2 hp=44 bl=2 fr=1 t=4 n=9 pk=150 kg=1.8
-    med_d_surgeon | 右腕だけの執刀機 | 執刀機 | df_picker.3 #c9cfc8 #3f6f78 *cross | 43800 | 5 | 黒崎の義手職人の作。震えない指で縫う。電池は切れない。5回使える。 | 2x1 sg=62 bl=2 t=4.4 n=5 hp=15 kg=1.6
+    med_d_surgeon | 右腕だけの執刀機 | 執刀機 | df_arm #7f9a9c #3f6f78 *eye | 43800 | 5 | 黒崎の義手職人の作。震えない指で縫う。電池は切れない。5回使える。 | 2x1 sg=62 bl=2 t=4.4 n=5 hp=15 kg=1.6
     med_d_gill | 人工えらの首巻き | えら首巻 | df_inh.1 #57848a #c5d5c8 *fish | 71300 | 5 | 霧を水のように吸って吐く。声がこもり足音も丸くなる。3回使える。 | t=3 n=3 b=fog:66:420,quiet:6:420 kg=0.4
     med_d_turtle | 亀甲の守り膏 | 亀甲膏 | df_clam.3 #5f6a3a #d8c48a *hex | 71300 | 5 | 皮膚が甲羅のように鈍くなる。走る気も起きない。3回使える。 | t=2.6 n=3 hp=25 b=res:12:240,blast:16:240 a=run:-5:120 kg=0.2
     med_d_feast | 百薬の長寿丸 | 長寿丸 | df_drops.4 #7a2f34 #e0b84a *crown | 59300 | 5 | 百種を三年寝かせた一粒。飢えも渇きも痛みも遠い国の話になる。4回使える。 | t=1.2 n=4 pk=600 b=hunger:40:600,thirst:40:600,reg:6:600 kg=0.04
@@ -281,7 +281,7 @@ export default [
     food_d_c_hotcoffee | 鋲打ちの缶温め珈琲 | 鋲珈琲 | df_mug.4 #7f8a8e #3a261c *anchor | 580 | 2 | 赤く焼けた鋲を落として温める。鉄の味は気にしない。 | drink=1 w=18 e=6 t=1.8 kg=0.3 b=stam:12:180
     food_d_c_ginger | 船渠前の生姜葛湯 | 生姜葛湯 | df_mug.1 #a87a3a #e2cfa0 *flame | 680 | 2 | とろみが冷めない。急いで飲む者は舌を焼く。 | drink=1 w=22 e=12 t=4.2 kg=0.32 b=res:2:240,fog:8:240
     food_d_c_sake | 棟梁の瓢箪酒 | 瓢箪酒 | df_gourd #a8743a #a83a2f *maple | 880 | 3 | 一口で怖いものがなくなり、二口で的が二つになる。4回飲める。 | 1x2 drink=1 w=10 e=7 t=1.4 n=4 kg=0.7 b=res:4:240,aim:-7:240
-    food_d_c_tofu | 黒崎の鉄砂豆腐 | 鉄砂豆腐 | df_block.2 #5a6066 #b5a06a | 940 | 3 | 黒胡麻を鉄の砂に見立てた。冷えていて、するりと入る。 | e=24 w=19 t=2 kg=0.29 b=reg:3:240
+    food_d_c_tofu | 黒崎の鉄砂豆腐 | 鉄砂豆腐 | df_block.1 #5a6066 #b5a06a | 940 | 3 | 黒胡麻を鉄の砂に見立てた。冷えていて、するりと入る。 | e=24 w=19 t=2 kg=0.29 b=reg:3:240
     food_d_c_hayabento | 早弁用の隠し弁当 | 隠し弁当 | df_bento #4a5a5f #8fae6a | 1350 | 3 | 引き出しの二段目に収まる薄さ。監督に気づかれずに食べる。 | 2x1 e=45 w=2 t=2.2 kg=0.34 b=quiet:8:300
     food_d_c_curry | 金曜日の造船カレー | 造船飯 | df_curry.2 #9a5f2a #c9503a *ship | 4350 | 4 | 曜日を忘れないための一皿。辛さは船の大きさで決まる。2回食べられる。 | 2x1 e=43 w=4 t=3.9 n=2 kg=0.95 b=stam:10:285,hear:4:285
     food_d_c_hire | 双胴船のふたり鍋 | 二人鍋 | df_nabe.3 #57707a #c97f3a *heart | 4150 | 4 | 仕切りの左は辛く、右は甘い。取り合うように5回食べられる。 | 2x1 e=28 w=18 t=4.4 n=5 kg=1.7 b=carry:4:300
@@ -344,7 +344,7 @@ export default [
     food_d_a_camp | 測量隊の木箱携行食 | 測量隊食 | fd_ration #7a7a4a #c9a86a *tri | 2300 | 3 | 箱のふたは定規になり、底は火付けになる。3回分。 | 2x1 e=33 w=-4 t=3 n=3 kg=0.7 b=search:8:300
     food_d_a_wedding | 引き出物の鰹の箱菓子 | 鰹箱菓子 | df_cake #c9906a #a8483f *fish | 610 | 2 | 名前の入った箱。二人が誰だったのかは分からない。2回食べられる。 | e=21 w=-6 t=1.5 n=2 kg=0.27
     food_d_a_mre | 国境警備の自己発熱飯 | 発熱飯 | fd_ration.1 #5f6a4f #c9562f *flame | 1550 | 3 | 紐を引くと箱が熱くなる。冬の見張りで取り合いになった。 | 2x1 e=50 w=3 t=3.6 kg=0.5 b=res:3:300
-    food_d_a_shoyu | 弁当用の魚型しょうゆ | 魚醤油 | df_drops.1 #2f2320 #a8332a *fish | 550 | 1 | これだけ飲む者はいない。塩気で足のつりは治る。3回使える。 | e=5 w=-6 t=1 n=3 kg=0.02 b=stam:4:120
+    food_d_a_shoyu | 弁当用の魚型しょうゆ | 魚醤油 | df_vial #3a2420 #c23a2c | 550 | 1 | これだけ飲む者はいない。塩気で足のつりは治る。3回使える。 | e=5 w=-6 t=1 n=3 kg=0.02 b=stam:4:120
     // Drinks
     food_d_w_ice | 氷屋の透き通る氷 | 透明な氷 | df_block #8fb8c4 #dfeef0 | 460 | 1 | 溶けるのを待てば水になる。待てない者は歯を傷める。2回分ある。 | drink=1 w=23 t=4.2 n=2 kg=0.66
     food_d_w_bath | 銭湯の瓶入り珈琲乳 | 珈琲乳 | fd_glass #a8764a #e6d8bc | 590 | 2 | 腰に手を当てて飲むと決まっている。 | drink=1 w=28 e=18 t=1.2 kg=0.31
@@ -363,7 +363,7 @@ export default [
     food_d_w_cloud | 雲海の一番水 | 一番水 | kf_flask #a9c4cc #e6e9dc *bird | 4400 | 4 | 山小屋の男が夜明けの雲から採る。体が軽くなる。4回飲める。 | 1x2 drink=1 w=32 t=1.5 n=4 kg=0.8 b=stam:14:300,run:3:300
     food_d_w_mamushi | 瓶詰めの蛇酒 | 蛇酒 | fd_glass #8a7a3a #3f4a34 *skull | 5000 | 4 | 目が合う。飲めば傷も寒さも笑い飛ばせるが指は震える。4回飲める。 | 1x2 drink=1 w=6 e=10 t=1.6 n=4 kg=0.9 b=reg:6:300,stam:10:300,aim:-4:180
     food_d_w_royal | 貴賓室の百年葡萄酒 | 百年葡萄 | df_gourd.3 #5a2433 #d8b04a *crown | 9800 | 5 | 開ける勇気があれば5回飲める。沈んだ船の目録にだけ名が残る。 | 1x2 drink=1 w=16 e=12 t=2 n=5 kg=1.2 b=aim:5:300,search:8:300,stam:8:300
-    food_d_w_dew | 朝露を集めた小壜 | 朝露小壜 | df_drops.2 #b9d6d6 #e0c870 *sun | 9800 | 5 | 一晩で一滴、千の葉をめぐって一瓶。乾きを忘れる。3回飲める。 | drink=1 w=46 t=1 n=3 kg=0.15 b=thirst:30:600,reg:3:600
+    food_d_w_dew | 朝露を集めた小壜 | 朝露小壜 | df_vial.1 #8fc4cc #c9a84a *sun | 9800 | 5 | 一晩で一滴、千の葉をめぐって一瓶。乾きを忘れる。3回飲める。 | drink=1 w=46 t=1 n=3 kg=0.15 b=thirst:30:600,reg:3:600
     food_d_w_canteen | 象皮の大水筒 | 象皮水筒 | kf_skin.1 #6f6a60 #a8763a *shield | 2450 | 3 | 隊列の最後尾が背負う。重いが皆の命だ。10回飲める。 | 2x2 drink=1 w=22 t=2.4 n=10 kg=5.5
     food_d_w_tube | 走りながら吸う甘い水 | 走り甘水 | fd_jelly #5fa0b0 #e0a84a *arrow | 1050 | 3 | ふたを歯で開け、止まらずに飲める。2回飲める。 | drink=1 w=18 e=12 t=1 n=2 kg=0.3 b=run:4:120
     food_d_w_bitter | 測候所の苦い珈琲粉 | 珈琲粉 | fd_tea #4a3226 #c9bfa4 *eye | 2450 | 3 | 湯がなければ粉のまま噛む。眠気は半日来ない。6回分。 | drink=1 w=8 e=4 t=1.6 n=6 kg=0.1 b=hear:6:300,sight:2:240
@@ -398,14 +398,14 @@ export default [
     food_d_m_oden | 雪の日の一斗缶おでん | 一斗缶煮 | kf_tin #8a949a #b5803a *snow | 4450 | 4 | 缶ごと火にかける。大根は最後の者に残しておく。6回食べられる。 | 2x1 e=22 w=14 t=3.2 n=6 kg=2.2 b=res:3:300
     food_d_m_kaiseki | 料亭「朝霧」の八寸 | 八寸 | df_bento.1 #2f2a2c #d9a84a *maple | 9800 | 5 | 一口ずつ季節が変わる。八つの器を8回に分けて味わう。 | 2x1 e=24 w=10 t=1.6 n=8 kg=0.9 b=med:14:420,aim:4:420
     food_d_m_captain | 船長交代の晩餐 | 交代晩餐 | df_curry.3 #6a3a2a #e0c070 *anchor | 9800 | 5 | 船を降りる者が最後に焼いた肉。席を譲るときに食べる。2回食べられる。 | 2x1 e=70 w=10 t=4.6 n=2 kg=1.1 b=stam:14:360,res:3:360
-    food_d_m_pill | 研究棟の一粒食 | 一粒食 | df_blis.2 #5f7a8a #d9d4c0 *hex | 6000 | 5 | 一粒で一食ぶん。満腹になるが、食べた気はしない。5回飲める。 | e=46 w=-12 t=1 n=5 kg=0.03 b=hunger:16:600
+    food_d_m_pill | 研究棟の一粒食 | 一粒食 | df_vial.2 #5f8f9a #d9d4c0 *hex | 6000 | 5 | 一粒で一食ぶん。満腹になるが、食べた気はしない。5回飲める。 | e=46 w=-12 t=1 n=5 kg=0.03 b=hunger:16:600
     food_d_m_toast | 焦がしすぎた厚切り食パン | 焦げパン | tf_loaf #6a4228 #c9a068 | 380 | 1 | 煙で位置が知れるほど焼いた。炭の所は腹によい。 | e=26 w=-6 t=1.4 kg=0.14
     food_d_m_soupcube | 鍋いらずの汁玉 | 汁玉 | kf_sweets.1 #a86a34 #e0c890 *drop | 930 | 2 | 口に含んで水を飲めば腹の中で汁になる。4回使える。 | e=19 w=-9 t=1 n=4 kg=0.06
     food_d_m_seaweedsoup | 出産祝いの若布汁 | 若布汁 | df_noodle.3 #c9c2b0 #4f6a44 *heart | 2050 | 3 | 生まれた子の数だけ鍋が出る。産んだ者にも傷にもよい。2回食べられる。 | e=19 w=22 t=3.4 n=2 kg=0.7 b=reg:4:300
     food_d_m_whale | 捕鯨時代の最後の缶 | 最後の缶 | fd_tin.1 #3a4a5a #c9a04a *fish | 4100 | 4 | 絵の描かれた古い缶。開けるか飾るかで仲間割れした。 | e=62 w=-4 t=3 kg=0.35 b=stam:10:420,carry:3:420
     food_d_m_bridge | 橋守りの凍み豆腐 | 凍み豆腐 | fd_brick #c9b98a #6a8f9a *snow | 1250 | 3 | 冬の欄干に一晩吊るす。かじればだしが、煮れば肉の味が出る。4回食べられる。 | e=19 w=-2 t=2.4 n=4 kg=0.14 b=hunger:10:420
     food_d_m_soba | 大晦日の長い蕎麦 | 長い蕎麦 | df_noodle.1 #2f3f4a #b5a58a *star | 4400 | 4 | 切らずにすすれば来年も続く。切れた者も皆で笑った。 | e=55 w=24 t=4.8 kg=0.5 b=thirst:14:600,hunger:14:600
-    food_d_m_last | 閉店の日のまかない | まかない | df_noodle.4 #8a5a3a #d9a04a *heart | 1650 | 3 | 残り物を全部のせた丼。店でいちばんうまいと客は知らない。 | e=57 w=8 t=3.9 kg=0.48 b=search:5:240
+    food_d_m_last | 閉店の日のまかない | まかない | df_noodle.4 #8a5a3a #d9a04a *heart | 1650 | 3 | 残り物をみんなのせた丼。店でいちばんうまいと客は知らない。 | e=57 w=8 t=3.9 kg=0.48 b=search:5:240
     food_d_m_dawnmeal | 霧が晴れた朝の食卓 | 晴れの膳 | df_bento.4 #b98a3a #e6c86a *sun | 120000 | 6 | 焼き魚と汁と白い飯。あの朝の前と同じ味がする。3回に分けられる。 | 2x2 e=74 w=44 t=3 n=3 kg=1.4 b=stam:18:600,carry:6:600,reg:4:600
     food_d_w_tear | 人魚の里の澄まし酒 | 澄まし酒 | df_gourd.3 #5f9aa4 #f0d68a *moon | 90000 | 6 | 環礁の底の村から、年に一度だけ流れ着く。6回飲める。 | 1x2 drink=1 w=38 e=20 t=1.3 n=6 kg=0.8 b=fog:14:600,nv:16:600,thirst:20:600
     food_d_r_eel | 川港の鰻の二段重 | 鰻二段重 | df_bento.2 #3a2a26 #b5702f *fish | 5000 | 4 | 蓋を開けるまで誰も話さない。たれの染みた下の段を2回目に残す。2回食べられる。 | 2x1 e=50 w=2 t=3.4 n=2 kg=0.6 b=stam:16:420

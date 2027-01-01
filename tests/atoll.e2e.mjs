@@ -55,7 +55,7 @@ async function cross(width, height) {
     if (id === 'relic_chain') {
       assert.ok(await cell.evaluate(e => e.matches('.r7') && getComputedStyle(e, '::after').backgroundImage.includes('conic-gradient')));
     }
-    await press(cell); await page.waitForSelector('.icard [data-a="c-quick"]');
+    await press(cell.locator('.il-i')); await page.waitForSelector('.icard [data-a="c-quick"]');   // the sign on a tile opens the card, the tile itself takes
     assert.match(await page.locator('.icard').last().textContent(), id === 'key_atoll' ? /遠凪環礁/ : /秘宝級/);
     await shot(id);
     await press('.icard [data-a="c-quick"]');

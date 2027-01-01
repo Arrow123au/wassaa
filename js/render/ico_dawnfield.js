@@ -46,6 +46,15 @@ plate('df_bundle', 92, 5, (R, a, b, k, m) => {
   else if (m) { dot(R, 46, k === 2 ? 57 : 57, 10, C.paper, 1); mark(R, m, 46, 57, 7.5, C.ink); }
   wick(R, k === 1 ? 30 : 50, 21, k & 1 ? -15 : 15, k !== 4);
 });
+plate('df_sack', 86, 3, (R, a, b, k, m) => {       // a tied bag that bursts
+  const c = R.part(P().sm([30, 30, 56, 30, 78, 58, 70, 92, 16, 92, 8, 58]), a, { d: 9 });
+  R.part(P().sm([22, 10, 34, 18, 43, 8, 52, 18, 64, 10, 56, 32, 30, 32]), shade(a, .12), { d: 4 });
+  R.tube(P().m(28, 31).q(43, 38, 58, 31), b, 5); if (k) { R.tube(P().m(56, 32).q(76, 34, 74, 50), b, 3); }
+  const p = P(); p.m(22, 46).q(18, 66, 26, 86).m(64, 46).q(68, 66, 60, 86); R.line(p, shade(a, -.34), 2, { clip: c, a: .55 });
+  if (k === 1) for (let i = 0; i < 5; i++) dot(R, 12 + i * 15, 90 - (i % 2) * 5, 3.4, b, 1);
+  for (const [x, y, r] of k === 2 ? [[14, 22, 5], [76, 20, 6]] : [[10, 30, 8], [76, 22, 10], [68, 12, 6]]) R.fill(P().circ(x, y, r), k === 2 ? b : WHITE, { a: .55 });
+  mark(R, m || 'drop', 43, 64, 14, k === 0 ? shade(a, -.55) : C.bone);
+});
 plate('df_lamp', 84, 5, (R, a, b, k, m) => {       // paper lanterns and festival balls: light in the sky, light on the ground
   const tall = k === 1, sh = k === 3 ? P().poly([42, 14, 76, 84, 8, 84]) : tall ? P().rr(20, 15, 44, 72, 12) : P().ell(42, 53, 35, k === 4 ? 31 : 34);
   R.glow(42, 52, 46, b, .3);
@@ -58,13 +67,14 @@ plate('df_lamp', 84, 5, (R, a, b, k, m) => {       // paper lanterns and festiva
   if (k < 3) { box(R, 27, tall ? 11 : 16, 30, 7, C.wood, 2, 2); box(R, 29, tall ? 83 : 82, 26, 7, C.wood, 2, 2); }
   R.tube(P().m(42, 88).l(42, 98), b, 4);
 });
-plate('df_clack', 108, 5, (R, a, b, k, m) => {     // things that make a noise by themselves
+plate('df_clack', 108, 6, (R, a, b, k, m) => {     // things that make a noise by themselves
   if (k === 0) { R.tube(P().m(18, 12).q(54, -4, 92, 12), C.kraft, 3.4); R.part(P().rp([10, 15, 98, 15, 90, 88, 18, 88], 4), a, { d: 5 }); for (let i = 0; i < 4; i++) box(R, 21 + i * 17, 32 + (i % 2) * 6, 12, 44, b, 5); seal(R, m, 54, 24, 7, a); }
   else if (k === 1) { box(R, 22, 6, 64, 11, C.wood, 4); const cord = P(), gap = P(), shine = P(), bell = [[26, 42, 17], [56, 34, 15], [84, 45, 17], [41, 70, 17], [71, 72, 16]];
     for (const [x, y, r] of bell) { cord.m(x, y - r).l(x * .6 + 21, 15); gap.rect(x - r * .55, y + 2, r * 1.1, 4).m(x + 3, y + 4).circ(x, y + 4, 3); shine.m(x - 1, y - 6).ell(x - 5, y - 6, 4, 2.4); }
     R.tube(cord, C.kraft, 2.2); for (const [x, y, r] of bell) dot(R, x, y, r, a, 5); R.fill(gap, OUTLINE); glint(R, shine, .5); }
   else if (k === 2) { R.part(P().sm([14, 54, 30, 26, 64, 30, 99, 22, 84, 66, 50, 82, 24, 74]), a, { d: 7 }); dot(R, 31, 43, 5, C.bone); R.fill(P().circ(31, 43, 2.2), C.ink); R.part(P().poly([14, 50, 1, 58, 16, 62]), C.brass); R.part(P().sm([48, 46, 88, 40, 66, 66]), b, { d: 3 }); R.tube(P().m(54, 80).l(54, 92).m(40, 95).l(70, 95), C.steelD, 4); R.tube(P().m(75, 72).l(93, 86), C.steelL, 4); dot(R, 95, 88, 6, C.steelL); }
   else if (k === 3) { R.tube(P().m(54, 90).l(54, 66), C.wood, 6); R.part(P().ell(54, 44, 42, 34), a, { d: 5 }); R.part(P().ell(54, 44, 34, 27), C.bone, { d: 3 }); mark(R, m || 'wave', 54, 44, 16, b); for (const s of [-1, 1]) { R.line(P().m(54 + s * 42, 40).l(54 + s * 50, 62), C.kraft, 2); dot(R, 54 + s * 49, 65, 6, b); } }
+  else if (k === 5) { R.tube(P().m(30, 46).c(30, 12, 78, 12, 78, 46), C.steelD, 5.4); R.part(P().sm([22, 50, 84, 50, 94, 76, 80, 94, 28, 94, 14, 76]), a, { d: 8 }); R.part(P().poly([82, 56, 104, 34, 110, 42, 92, 74]), a, { d: 4 }); box(R, 97, 24, 13, 14, b, 3, 3); R.line(P().e(104, 20, 9, 9, -2.6, -.5).m(88, 6).q(104, -8, 120, 6), C.bone, 2.6, { a: .8 }); dot(R, 53, 44, 6, b); R.line(P().m(12, 84).q(54, 92, 96, 84), b, 4); mark(R, m || 'note', 53, 70, 12, C.bone); }
   else { box(R, 12, 40, 84, 48, a, 6); for (let i = 0; i < 9; i++) slit(R, 20 + i * 4.4, 50, 2.1, 27); dot(R, 78, 63, 11, b); R.line(P().m(78, 63).l(78, 54), C.ink, 2); R.tube(P().m(84, 40).l(97, 8), C.steelL, 3.6); R.part(P().rr(25, 26, 28, 14, 3), b); mark(R, m || 'note', 39, 33, 6, C.ink); }
 });
 plate('df_bulb', 74, 4, (R, a, b, k, m) => {       // flashes out of a lamp drawer
@@ -183,6 +193,25 @@ plate('df_brace', 190, 4, (R, a, b, k, m) => {     // splints of what was at han
   for (let i = 0; i < n; i++) { const y = (k & 1 ? 20 : 26) + i * (k & 1 ? 20 : 30), c = k > 1 ? shade(C.steel, i * .12 - .1) : a; box(R, 8 + (i % 2) * 7, y, 168, 17, c, k === 2 ? 2 : 8, 4); if (k < 2) for (const x of [50, 96, 140]) R.line(P().m(x + i * 6, y + 1).l(x + i * 6, y + 16), shade(c, -.45), 2); else for (let j = 0; j < 6; j++) R.fill(P().circ(26 + j * 27, y + 8, 2.8), OUTLINE, { a: .7 }); }
   for (const x of k === 3 ? [32, 92, 150] : [40, 138]) { R.part(P().rp([x, 13, x + 20, 13, x + 22, 88, x - 2, 88], 5), b, { d: 4 }); R.line(P().m(x + 2, 22).l(x + 19, 80), shade(b, -.4), 1.4, { a: .6 }); }
   seal(R, m || 'cross', k === 3 ? 76 : 98, 50, 11, C.medteal);
+});
+plate('df_wash', 96, 2, (R, a, b, k, m) => {       // crushed ice in a cloth bag, soap on a cord
+  if (k) { R.tube(P().m(48, 32).c(28, -6, 68, -6, 48, 32), C.kraft, 3.4); R.part(P().rr(12, 30, 72, 50, 17), a, { d: 9 }); R.line(P().rr(21, 38, 54, 34, 11), shade(a, -.3), 2); mark(R, m, 48, 55, 12, shade(a, -.45)); for (const [x, q, r] of [[12, 84, 7], [28, 91, 5], [82, 86, 8]]) R.part(P().circ(x, q, r), '#c9dcd8', { d: 2, alpha: .85 }); glint(R, P().ell(30, 37, 11, 3, false, -.1), .6); return; }
+  for (const [x, y, t] of [[30, 20, .2], [50, 12, -.3], [66, 22, .5]]) R.part(P(t, x, y).rr(x - 11, y - 11, 22, 22, 4), b, { d: 4 });
+  R.part(P().sm([26, 32, 70, 32, 88, 62, 76, 94, 20, 94, 8, 62]), a, { d: 9 }); R.part(P().sm([20, 26, 48, 34, 76, 26, 72, 42, 48, 46, 24, 42]), shade(a, .14), { d: 3 });
+  R.tube(P().m(22, 40).q(48, 50, 74, 40), C.medteal, 5); R.part(P().circ(48, 68, 15), C.bone, { d: 3 }); mark(R, m || 'snow', 48, 68, 11, C.medteal); dot(R, 84, 90, 5, '#cfe5e6', 1);
+});
+plate('df_brew', 126, 4, (R, a, b, k, m) => {      // what has to be boiled: clay pot with a handle at its side, bowl and ladle, iron pot, tall can
+  if (k === 0) { R.tube(P().m(96, 52).l(122, 40), a, 11); R.part(P().poly([24, 48, 2, 34, 6, 28, 32, 40]), a, { d: 3 }); R.part(P().sm([26, 42, 88, 42, 106, 66, 84, 95, 32, 95, 12, 66]), a, { d: 9 }); R.part(P().ell(57, 42, 29, 9), shade(a, -.16), { d: 2 }); dot(R, 57, 31, 7, b); R.line(P().m(14, 74).q(58, 84, 102, 74), b, 5); mark(R, m || 'leaf', 57, 62, 12, C.bone); steam(R, 84, 24, 2, 12); }
+  else if (k === 1) { R.part(P().m(10, 44).l(106, 44).c(104, 78, 82, 92, 74, 92).l(42, 92).c(34, 92, 12, 78, 10, 44).z(), a, { d: 8 }); R.part(P().ell(58, 44, 47, 15), b, { d: 3 }); R.line(P().e(54, 45, 26, 7, 0, 4.2), shade(b, .4), 3, { a: .6 }); R.tube(P().m(74, 40).l(118, 4), C.wood, 6); R.part(P().ell(72, 43, 12, 6, false, -.4), C.wood, { d: 2 }); mark(R, m || 'flower', 58, 70, 12, shade(a, .5)); steam(R, 32, 24, 2, 16); }
+  else if (k === 2) { R.line(P().e(63, 44, 50, 42, Math.PI, 0), C.steelD, 5); R.part(P().m(10, 44).l(116, 44).c(118, 84, 96, 94, 88, 94).l(38, 94).c(30, 94, 8, 84, 10, 44).z(), a, { d: 9 }); R.part(P().ell(63, 43, 54, 12), C.wood, { d: 4 }); R.line(P().m(12, 41).l(114, 41).m(14, 47).l(112, 47), shade(C.wood, -.45), 1.4, { a: .6 }); box(R, 42, 26, 42, 9, C.wood, 3); for (let i = 0; i < 7; i++) dot(R, 24 + i * 13, 64 + (i % 2) * 9, 2.8, shade(a, .35), 0); mark(R, m, 63, 78, 10, b); }
+  else { R.tube(P().m(88, 34).c(122, 34, 116, 84, 86, 80), shade(a, -.1), 8); box(R, 30, 22, 60, 72, a, 10, 8); R.part(P().ell(60, 24, 30, 9), shade(a, .2), { d: 1 }); R.part(P().ell(60, 25, 24, 6), b, { d: 1 }); R.part(P().rr(38, 42, 44, 34, 3), C.paper, { d: 2 }); mark(R, m || 'leaf', 60, 59, 12, C.medteal); steam(R, 48, 18, 2, 20); }
+});
+plate('df_arm', 186, 1, (R, a, b, k, m) => {       // a mechanical right arm that only ever sews
+  box(R, 4, 26, 46, 50, b, 8, 7); R.fill(P().rr(12, 36, 22, 14, 3), C.ink); R.line(P().m(14, 43).l(19, 43).l(22, 38).l(26, 48).l(32, 42), '#8fd0a8', 2); dot(R, 24, 63, 5, C.brass);
+  box(R, 44, 36, 48, 28, a, 12, 6); R.tube(P().m(50, 30).q(74, 18, 98, 32), C.rubber, 4.4); dot(R, 98, 48, 18, C.steelL, 5); dot(R, 98, 48, 8, b);
+  R.part(P().rp([104, 34, 142, 26, 150, 44, 112, 62], 8), a, { d: 6 }); dot(R, 146, 38, 10, C.steelL, 3);
+  R.tube(P().m(150, 42).q(164, 46, 162, 62).m(150, 34).q(174, 32, 176, 50).m(144, 46).q(150, 58, 148, 70), C.steelL, 5); R.tube(P().m(166, 62).l(152, 92), C.steel, 3); R.line(P().m(152, 92).q(120, 96, 128, 78).q(134, 66, 118, 70), C.medred, 1.9);
+  mark(R, m, 67, 50, 9, C.bone);
 });
 plate('df_drawer', 128, 4, (R, a, b, k, m) => {    // a medicine chest with drawers, paper bags, a tray
   R.tube(P().m(44, 14).q(64, -4, 84, 14), C.steelL, 4);
@@ -388,14 +417,18 @@ plate('df_basket', 138, 2, (R, a, b, k, m) => {
   const p = P(); for (let i = 0; i < 9; i++) p.m(14 + i * 14, 52).l(20 + i * 12.4, 94); p.m(8, 66).l(130, 66).m(12, 80).l(126, 80); R.line(p, shade(a, -.42), 1.9, { clip: s, a: .7 });
   box(R, 5, 48, 128, 9, shade(a, .12), 4, 3); mark(R, m, 69, 74, 11, C.bone);
 });
-plate('df_block', 100, 3, (R, a, b, k, m) => {     // a block of ice in its tongs, soap on a cord, bean curd on a plate
-  if (k === 2) { R.part(P().ell(50, 80, 48, 16), C.bone, { d: 4 }); R.line(P().ell(50, 79, 39, 11), C.blue, 1.8); }
-  const y = k === 2 ? 4 : 10;
-  if (k === 1) { R.tube(P().m(50, 30).c(30, -6, 70, -6, 50, 30), C.kraft, 3.4); R.part(P().rr(14, 30, 72, 50, 17), a, { d: 9 }); R.line(P().rr(23, 38, 54, 34, 11), shade(a, -.3), 2); mark(R, m, 50, 55, 12, shade(a, -.45)); for (const [x, q, r] of [[14, 84, 7], [30, 91, 5], [84, 86, 8]]) { R.part(P().circ(x, q, r), '#c9dcd8', { d: 2, alpha: .85 }); } glint(R, P().ell(32, 37, 11, 3, false, -.1), .6); return; }
+plate('df_block', 100, 2, (R, a, b, k, m) => {     // a block of ice in its tongs, bean curd on a plate
+  if (k) { R.part(P().ell(50, 80, 48, 16), C.bone, { d: 4 }); R.line(P().ell(50, 79, 39, 11), C.blue, 1.8); }
+  const y = k ? 4 : 10;
   R.part(P().poly([12, 34 + y, 56, 20 + y, 90, 32 + y, 88, 68 + y, 46, 82 + y, 12, 66 + y]), a, { d: 8 });
   R.part(P().poly([12, 34 + y, 56, 20 + y, 90, 32 + y, 46, 47 + y]), shade(a, .3), { d: 2 }); R.line(P().m(46, 47 + y).l(46, 82 + y), shade(a, -.35), 1.5, { a: .6 });
-  if (k === 0) { R.line(P().m(58, 52 + y).l(70, 64 + y).l(66, 74 + y).m(22, 46 + y).l(32, 58 + y), '#eef6f4', 2.2, { a: .8 }); R.tube(P().m(28, 2).q(6, 22, 11, 52).m(72, 2).q(98, 22, 90, 54), C.steelD, 5); dot(R, 50, 12, 5, C.steelD); R.tube(P().m(28, 2).l(50, 12).l(72, 2), C.steelD, 4.4); mark(R, m, 30, 64 + y, 8, shade(a, -.5)); }
+  if (!k) { R.line(P().m(58, 52 + y).l(70, 64 + y).l(66, 74 + y).m(22, 46 + y).l(32, 58 + y), '#eef6f4', 2.2, { a: .8 }); R.tube(P().m(28, 2).q(6, 22, 11, 52).m(72, 2).q(98, 22, 90, 54), C.steelD, 5); dot(R, 50, 12, 5, C.steelD); R.tube(P().m(28, 2).l(50, 12).l(72, 2), C.steelD, 4.4); mark(R, m, 30, 64 + y, 8, shade(a, -.5)); }
   else { bits(R, null, 42, 27 + y, 22, 10, 14, 2.8, [b, GREEN], 5); R.part(P().sm([60, 34 + y, 84, 33 + y, 80, 50 + y, 72, 44 + y, 64, 52 + y]), '#3a2620', { d: 2, alpha: .85 }); }
+});
+plate('df_vial', 74, 3, (R, a, b, k, m) => {       // the little fish of the lunch box, dew under a cork, a meal in one capsule
+  if (k === 0) { box(R, 28, 2, 18, 15, b, 4); const s = R.part(P().m(37, 14).c(70, 26, 62, 62, 44, 74).l(58, 96).l(37, 88).l(16, 96).l(30, 74).c(12, 62, 4, 26, 37, 14).z(), '#c9d2c4', { d: 7 }); R.fill(P().rect(2, 36, 70, 36), a, { clip: s }); dot(R, 28, 28, 3.6, C.ink, 0); R.line(P().e(37, 42, 11, 7, .3, 2.8).e(37, 54, 9, 6, .3, 2.8), shade(a, .5), 2, { a: .6 }); glint(R, P().ell(23, 42, 3, 13, false, .15), .5); }
+  else if (k === 1) { box(R, 27, 4, 20, 17, C.kraft, 4); const s = R.part(P().sm([28, 20, 46, 20, 48, 36, 64, 54, 64, 84, 37, 97, 10, 84, 10, 54, 26, 36]), '#b3cdcc', { d: 6 }); R.fill(P().rect(4, 60, 68, 40), a, { clip: s, a: .9 }); R.line(P().m(10, 60).q(37, 66, 64, 60), C.bone, 2, { clip: s, a: .7 }); for (const [x, y, r] of [[18, 30, 5], [60, 34, 4], [56, 22, 3]]) dot(R, x, y, r, '#cfe5e6', 1); R.tube(P().m(25, 34).q(37, 40, 49, 34), b, 4); mark(R, m, 37, 74, 11, C.bone); glint(R, P().ell(19, 64, 3, 12, false, .1), .55); }
+  else { R.part(P().ell(37, 86, 30, 10), C.gunD, { d: 4 }); const q = () => P(.5, 37, 46); R.part(q().rr(21, 6, 32, 42, 16), a, { d: 7 }); R.part(q().rr(21, 42, 32, 42, 16), b, { d: 7 }); R.fill(q().rect(21, 41, 32, 9), shade(a, -.1)); glint(R, q().rr(26, 14, 4, 54, 2), .55); mark(R, m, 30, 62, 8, C.ink); }
 });
 
 // ---------------------------------------------------------------- small tools
@@ -467,4 +500,32 @@ plate('df_kintsugi', 104, 4, (R, a, b, k, m) => {  // powder, glue and a fine br
   R.tube(P().m(52, 54).l(94, 8), C.wood, 5); R.part(P().poly([44, 62, 50, 50, 58, 56, 50, 66]), C.ink, { d: 1 });
   if (k & 1) { box(R, 68, 56, 32, 38, shade(a, .15), 4, 4); R.part(P().rr(72, 64, 24, 18, 2), C.paper, { d: 1 }); } else { box(R, 74, 62, 22, 32, b, 6, 4); box(R, 79, 52, 12, 12, C.gunD, 2); }
   mark(R, m || 'star', k & 1 ? 84 : 85, k & 1 ? 73 : 78, 7.5, C.ink);
+});
+plate('df_parts', 104, 5, (R, a, b, k, m) => {     // springs in a tray, resin cloth, oily rag, waxed thread, cloth tape
+  if (k === 0) { box(R, 6, 30, 92, 62, a, 6, 6); R.fill(P().rr(12, 37, 80, 48, 3), shade(a, -.5)); const p = P(); for (const [x, y, n, h] of [[20, 44, 6, 12], [56, 42, 5, 16], [22, 66, 5, 14], [56, 68, 6, 11]]) for (let i = 0; i < n; i++) p.m(x + i * 5.4, y).l(x + i * 5.4 + 3.4, y + h); R.line(p, C.steelL, 3); R.line(P().circ(85, 48, 4).m(87, 76).circ(83, 76, 4), b, 2.6); mark(R, m, 52, 89, 4, C.bone); }
+  else if (k === 1) { R.part(P().poly([6, 40, 62, 26, 76, 76, 18, 92]), a, { d: 5 }); R.part(P().poly([6, 40, 62, 26, 65, 40, 10, 54]), shade(a, .16), { d: 2 }); const p = P(); for (let i = 0; i < 6; i++) p.m(14 + i * 9, 56 - i * 2).l(20 + i * 9, 88 - i * 2); R.line(p, shade(a, -.35), 1.3, { a: .6 }); box(R, 64, 38, 34, 52, b, 6, 6); R.part(P().ell(81, 38, 17, 6), C.gunD, { d: 1 }); R.tube(P().m(82, 38).l(94, 6), C.wood, 4.4); R.part(P().rr(69, 54, 24, 22, 2), C.paper, { d: 1 }); mark(R, m, 81, 65, 8, C.ink); }
+  else if (k === 2) { R.part(P().sm([10, 32, 30, 14, 52, 26, 78, 12, 96, 36, 86, 60, 94, 84, 62, 92, 36, 84, 12, 92, 18, 62]), a, { d: 8 }); R.line(P().m(30, 18).q(44, 46, 30, 80).m(78, 16).q(58, 50, 74, 86), shade(a, -.35), 2, { a: .6 }); for (const [x, y, r] of [[44, 48, 12], [70, 64, 9], [28, 70, 6]]) R.fill(P().ell(x, y, r, r * .7, false, .4), shade(b, -.3), { a: .75 }); for (const y of [34, 50, 66]) dot(R, 54, y, 2.8, C.bone, 1); }
+  else if (k === 3) { box(R, 24, 10, 56, 13, C.wood, 3, 3); box(R, 24, 80, 56, 13, C.wood, 3, 3); box(R, 31, 22, 42, 60, a, 5, 7); ribs(R, 32, 26, 9, 6, 40, '#000', 0, .18); const p = P(); for (let y = 27; y < 80; y += 6) p.m(31, y).l(73, y + 4); R.line(p, shade(a, -.4), 1.6, { a: .7 }); R.tube(P().m(72, 70).c(94, 74, 100, 44, 88, 30), a, 2.6); R.tube(P().m(92, 42).l(84, 8), C.steelL, 3.2); mark(R, m, 52, 52, 10, b); }
+  else { R.part(P().poly([52, 74, 100, 66, 100, 88, 52, 92]), shade(a, .12), { d: 3 }); R.part(P().ell(46, 50, 41, 41), a, { d: 9 }); R.part(P().ell(46, 50, 21, 21), b, { d: 3 }); R.fill(P().ell(46, 50, 15, 15), OUTLINE); R.line(P().ell(46, 50, 33, 33), shade(a, -.3), 1.6, { a: .6 }); mark(R, m, 80, 79, 7, C.ink); }
+});
+plate('df_oiler', 76, 5, (R, a, b, k, m) => {      // candle stub, grease, needle oiler, squirt can, acid
+  if (k === 0) { R.glow(38, 20, 22, '#f0b050', .4); R.part(P().ell(38, 86, 33, 10), C.steelL, { d: 3 }); R.part(P().sm([18, 44, 30, 38, 48, 40, 58, 46, 58, 84, 18, 84]), a, { d: 7 }); R.part(P().sm([14, 66, 22, 50, 26, 84, 16, 86]), shade(a, .14), { d: 2 }); R.tube(P().m(38, 42).l(39, 32), C.ink, 2.6); R.fill(P().m(39, 8).c(52, 24, 46, 34, 39, 35).c(31, 34, 28, 24, 39, 8).z(), b); R.fill(P().ell(39, 29, 3, 5), C.goldL); }
+  else if (k === 1) { R.part(P().ell(38, 30, 35, 16, false, -.1), C.steelL, { d: 5 }); mark(R, m, 38, 29, 10, shade(C.steel, -.5)); box(R, 4, 56, 68, 34, a, 10, 7); R.part(P().ell(38, 57, 34, 13), C.steelL, { d: 2 }); R.part(P().ell(38, 57, 28, 9.5), b, { d: 2 }); R.line(P().m(22, 58).q(34, 50, 42, 57).q(50, 64, 58, 54), shade(b, -.3), 2.6, { a: .7 }); }
+  else if (k === 2) { const q = () => P(.5, 38, 50); R.tube(q().m(38, 0).l(38, 20), C.steelL, 2.6); R.part(q().poly([31, 30, 35, 17, 41, 17, 45, 30]), C.brass, { d: 3 }); R.part(q().rr(28, 28, 20, 66, 6), a, { d: 6 }); R.fill(q().rr(33, 40, 10, 34, 4), b); glint(R, q().rr(31, 34, 2.6, 52, 1), .5); dot(R, 62, 12, 3.4, b, 1); }
+  else if (k === 3) { R.tube(P().m(38, 44).l(58, 4), C.steelL, 4.4); R.part(P().poly([24, 54, 34, 36, 46, 36, 54, 54]), C.brass, { d: 4 }); R.part(P().sm([10, 62, 20, 52, 58, 52, 67, 62, 67, 86, 58, 94, 20, 94, 10, 86]), a, { d: 8 }); R.line(P().m(10, 64).l(67, 64).m(10, 84).l(67, 84), b, 3); mark(R, m, 38, 74, 9, C.bone); glint(R, P().rr(16, 62, 4, 22, 2), .4); }
+  else { box(R, 27, 4, 22, 15, C.gunD, 4); const s = R.part(P().rp([30, 18, 46, 18, 46, 38, 72, 90, 64, 97, 12, 97, 4, 90, 30, 38], 4), '#a9bfb9', { d: 5 }); R.fill(P().rect(0, 64, 76, 36), a, { clip: s }); for (const [x, y, r] of [[30, 74, 3.4], [46, 82, 4.4], [38, 58, 2.6], [24, 86, 2.4]]) R.fill(P().circ(x, y, r), shade(a, .5), { a: .8 }); R.part(P().poly([38, 66, 54, 91, 22, 91]), C.goldL, { d: 1 }); mark(R, m || 'warn', 38, 83, 8, C.ink); }
+});
+plate('df_tub', 142, 2, (R, a, b, k, m) => {       // the humming wash tub, the crucible with its spout
+  if (k === 0) { box(R, 8, 34, 126, 58, a, 8, 9); R.part(P().rr(14, 30, 114, 18, 6), C.steelL, { d: 3 }); R.fill(P().rr(20, 33, 102, 12, 4), b); R.line(P().m(24, 38).q(36, 33, 48, 38).q(60, 43, 72, 38).q(84, 33, 96, 38).q(108, 43, 118, 38), C.bone, 2, { a: .8 }); R.tube(P().m(40, 34).q(40, 6, 71, 6).q(102, 6, 102, 34), C.steelL, 4); R.part(P().rr(50, 58, 62, 24, 4), C.ink, { d: 2 }); R.line(P().m(54, 70).l(66, 70).l(70, 62).l(76, 78).l(82, 64).l(87, 70).l(106, 70), '#8fd0a8', 2); dot(R, 30, 70, 9, C.brass); mark(R, m, 30, 70, 6, C.ink); return; }
+  R.glow(66, 36, 48, b, .45);
+  R.tube(P().m(108, 54).l(140, 36), C.steelD, 7); R.part(P().m(18, 34).l(108, 34).c(106, 76, 90, 92, 80, 92).l(46, 92).c(36, 92, 20, 76, 18, 34).z(), a, { d: 9 }); R.part(P().poly([24, 30, 4, 26, 6, 38, 22, 46]), a, { d: 3 });
+  R.part(P().ell(63, 35, 44, 12), b, { d: 2 }); R.fill(P().ell(58, 33, 26, 5), C.goldL, { a: .9 }); R.tube(P().m(8, 32).q(0, 50, 3, 74), b, 6); R.fill(P().ell(6, 84, 8, 4), C.goldL); mark(R, m, 63, 68, 13, shade(b, .1));
+});
+plate('df_chest', 136, 3, (R, a, b, k, m) => {     // a tool box whose trays unfold
+  const w = k === 2 ? 112 : 124, x = 68 - w / 2;
+  R.tube(P().m(44, 26).q(68, 0, 92, 26), C.steelD, 6);
+  for (const s of [-1, 1]) { R.line(P().m(68 + s * 20, 58).l(68 + s * 46, 34), C.steelL, 3.4); box(R, s < 0 ? 2 : 74, 24, 60, 19, k === 1 ? b : shade(a, .14), 3, 4); }
+  const p = P(), q = P(); for (const u of [12, 24, 36, 48, 84, 96, 108, 122]) (u % 24 ? p : q).m(u, 26).l(u + 3, 12 + hash(u) * 6); R.tube(p, C.steelL, 4); R.tube(q, C.brass, 5.4);
+  box(R, x, 48, w, 46, a, 5, 9); R.fill(P().rect(x + 4, 62, w - 8, 3), shade(a, -.5)); for (const u of [x + 16, x + w - 30]) box(R, u, 56, 14, 14, C.brass, 2, 3);
+  R.part(P().rr(50, 68, 36, 20, 3), C.paper, { d: 1.5 }); mark(R, m || 'gear', 68, 78, 9, k === 1 ? C.medteal : C.ink); if (k === 2) R.line(P().m(x + 8, 86).l(46, 86).m(90, 86).l(x + w - 8, 86), b, 3);
 });
