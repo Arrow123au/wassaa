@@ -416,7 +416,7 @@ async function run(width, height, how) {
         // the danger as it is drawn: how many of the cells differ from an empty one
         const cells = (el) => [...el.querySelectorAll('.dg b')].map((b) => getComputedStyle(b).backgroundColor), all = [...document.querySelectorAll('.dp-choice')].map(cells), none = all[0].at(-1);
         const facts = document.querySelector('.dp-facts'), sky = M.commsIntel(p, id).forecast;
-        out.says.push([id, all.map((c) => c.filter((x) => x !== none).length).join(''), cells(facts).filter((x) => x !== none).length, T.shown('.dp-go small') && document.querySelector('.dp-go small').textContent === sky && facts.textContent.includes('天候' + sky), /〜|｜/.test(facts.textContent), [...facts.querySelectorAll('dt')].at(-1).textContent]);
+        out.says.push([id, all.map((c) => c.filter((x) => x !== none).length).join(''), cells(facts).filter((x) => x !== none).length, T.shown('.dp-go small') && document.querySelector('.dp-go small').textContent === sky && facts.textContent.includes('天候' + sky), /〜|｜/.test(facts.textContent), [...facts.querySelectorAll('dt')].slice(-2).map((t) => t.textContent).join()]);
       }
       window.__fog.G.dev = false;
       return out;
@@ -441,7 +441,7 @@ async function run(width, height, how) {
     }
     check(D + '出撃: each exit stands under its kind with its number and its chance, price or panel with the seconds at ' + w + 'x' + h, !S.exits.length, S.exits);
     check(D + '出撃: with jobs and a rumour on every map the buttons stay one row of 44 to 47 px, nothing breaks a rule at ' + w + 'x' + h, S.high >= 44 && S.high <= 47 && !S.bad.length, [S.high, ...S.bad.slice(0, 6)]);
-    check(D + '出撃: each map shows a danger of its own, the weather stands on the deploy button, the 通信室 reports at ' + w + 'x' + h, S.says.length === 2 * S.maps && S.says.every(([, all, own, sky, odd, last], i) => all === '1234' && own === i % S.maps + 1 && sky && !odd && last === '通信室'), S.says);
+    check(D + '出撃: each map shows a danger of its own, the weather stands on the deploy button, the 通信室 reports and the odds of the finest things stand last at ' + w + 'x' + h, S.says.length === 2 * S.maps && S.says.every(([, all, own, sky, odd, last], i) => all === '1234' && own === i % S.maps + 1 && sky && !odd && last === '通信室,幻級以上'), S.says);
   }
   // the facts below the map, with everything the 通信室 can tell
   for (const map of await look(() => Object.keys(window.__T.M.MAPS))) {
