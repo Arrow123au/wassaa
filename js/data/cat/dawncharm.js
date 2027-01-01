@@ -88,7 +88,7 @@ export default [
     dc_bottle3 | 鉄くずの小瓶 | 鉄小瓶 | dc_bottle #434b4d #a9b1ae | 7700 | 3 | 撃たれて出てきた破片を捨てずに入れている。 | fx=clot:21,plate:11,carry:-3 kg=0.15
     dc_bottle4 | 星砂の小瓶 | 星砂瓶 | dc_bottle #c69a3f #a8452f | 9400 | 3 | 一粒ずつが小さな星の形。数えた人はいない。 | fx=learn:5,search:10,run:-3 kg=0.15
     dc_bottle5 | 霧を詰めた小瓶 | 霧小瓶 | dc_bottle.1 #31456b #7fa3b8 | 38000 | 4 | ふたを開けると薄くなる。閉めると、また濃い。 | fx=mist:31,fog:19,sight:-6 kg=0.15
-    dc_bottle6 | 燃え残りの灰瓶 | 灰小瓶 | dc_bottle.1 #2c3236 #c77a35 | 45500 | 5 | 帰れなかった家の灰。軽いのに、いちばん重い。 | fx=res:4,grit:31,carry:-9 kg=0.15
+    dc_bottle6 | 燃え残りの灰瓶 | 灰小瓶 | dc_bottle.1 #2c3236 #c77a35 | 45500 | 5 | 帰れなかった家の灰。軽いのに、いちばん重い。 | fx=res:4,grit:30,carry:-9 kg=0.15
     dc_fish1 | 木彫りの鰹 | 木鰹 | dc_fish #8a6240 #a8452f | 760 | 1 | 削ればだしが出そうな艶をしている。 | fx=hunger:10,toss:-7 kg=0.04
     dc_fish2 | 子どもの彫った魚 | 子彫魚 | dc_fish #7fa3b8 #31456b | 4800 | 2 | ひれが一枚多い。よく泳ぐそうだ。 | fx=stam:13,thirst:11,still:-6 kg=0.04
     dc_fish3 | 縞鯛の彫り物 | 縞鯛 | dc_fish.1 #c77a35 #2c3236 | 13000 | 3 | 縞の数だけ荒波を越えた船に付いていた。 | fx=rain:26,run:3,carry:-3 kg=0.04
@@ -125,7 +125,7 @@ export default [
     dc_doll1 | 晴れ乞いの布坊主 | 布坊主 | dc_doll #e4d8b8 #a8452f | 590 | 1 | 晴れたら鈴を付ける約束。まだ付いていない。 | fx=sight:4,rain:-14 kg=0.04
     dc_doll2 | 逆さ吊りの雨坊主 | 雨坊主 | dc_doll #7fa3b8 #e4d8b8 | 3300 | 2 | 雨がほしい者は逆さに吊る。頭に血がのぼる。 | fx=rain:17,fog:11,med:-7 kg=0.04
     dc_doll3 | 針山のおばあさん | 針山婆 | dc_doll.1 #b87a84 #8a6240 | 9100 | 3 | 笑った顔に針が四本。繕い物はなんでもできる。 | fx=clot:25,med:10,run:-3 kg=0.04
-    dc_doll4 | 黒布の身代わり坊主 | 身代わり | dc_doll.1 #434b4d #e4d8b8 | 53500 | 5 | 夜のうちに、どこか一か所だけほつれている。 | fx=first:40,clot:25,purse:-6 kg=0.04
+    dc_doll4 | 黒布の身代わり坊主 | 身代わり | dc_doll.1 #434b4d #e4d8b8 | 53500 | 5 | 夜のうちに、どこか一か所だけほつれている。 | fx=first:40,clot:25,plate:-28 kg=0.04
     dc_mask1 | 笑い面の根付 | 笑い面 | dc_mask #e4d8b8 #a8452f | 540 | 1 | 怒っている時ほどよく似合う。 | fx=res:4,still:-6 kg=0.04
     dc_mask2 | 泣き笑いの面 | 泣き笑い | dc_mask #a9b1ae #7fa3b8 | 2400 | 2 | 角度で顔が変わる。今日は笑っている。 | fx=res:4,stam:8,aim:-4 kg=0.04
     dc_mask3 | 赤鬼の小面 | 赤鬼 | dc_mask.1 #a8452f #c69a3f | 7000 | 3 | 腹を立てた顔のまま三百年。疲れを知らない。 | fx=grit:16,aim:5,hear:-7 kg=0.04
@@ -178,7 +178,7 @@ export default [
     dc_fist2 | 赤帯のこぶし玉 | 赤帯玉 | dc_fist.1 #5f4433 #a8452f | 3500 | 2 | 重しに鉛玉が入っている。当たると痛い。 | fx=toss:11,blast:12,carry:-3 kg=0.12
     dc_fist3 | 曳船のこぶし玉 | 曳船玉 | dc_fist #434b4d #d9b64c | 5300 | 3 | 手のひらの油を吸って石のように固い。 | fx=toss:12,carry:3,quiet:-11 kg=0.12
     dc_fist4 | 最後の一投の玉 | 最後の玉 | dc_fist.1 #a9b1ae #7c2f28 | 28500 | 4 | 岸まであと二尋。これが届いて十二人が助かった。 | fx=toss:19,first:25,search:-14 kg=0.12
-    dc_braid1 | 切れたら叶う組み紐 | 叶い紐 | dc_braid #a8452f #e4d8b8 | 1600 | 1 | 三年切れない。願いを忘れかけている。 | fx=stam:13,purse:-2 kg=0.02
+    dc_braid1 | 切れたら叶う組み紐 | 叶い紐 | dc_braid #a8452f #e4d8b8 | 1600 | 1 | 三年切れない。願いを忘れかけている。 | fx=stam:13,learn:-3 kg=0.02
     dc_braid2 | 草のつるの腕輪 | つる腕輪 | dc_braid.1 #4f7a57 #d9b64c | 1950 | 1 | 編んだばかりの匂いがする。もうじき枯れる。 | fx=med:13,still:-3 kg=0.02
     dc_braid3 | 漁師の藍組み紐 | 藍組紐 | dc_braid #31456b #7fa3b8 | 4400 | 2 | 濡れると締まり、乾くとゆるむ。 | fx=clot:20,rain:17,sight:-4 kg=0.02
     dc_braid4 | 勝ち組の金糸紐 | 金糸紐 | dc_braid #c69a3f #7c2f28 | 8100 | 3 | 勝った側が敗けた側に渡した紐。 | fx=aim:9,run:2,res:-5 kg=0.02
@@ -205,7 +205,7 @@ export default [
     dc_lamp1 | 豆行灯の根付 | 豆行灯 | dc_lamp #434b4d #d9b64c | 410 | 1 | 灯は入らない。見ると落ち着く形をしている。 | fx=sight:3,jam:-16 kg=0.04
     dc_lamp2 | 祭り提灯の根付 | 祭提灯 | dc_lamp.1 #e4d8b8 #a8452f | 3600 | 2 | 道に迷ったら人の多い方へ。昔はそれでよかった。 | fx=way:32,hunger:10,quiet:-7 kg=0.04
     dc_lamp3 | 船灯の根付 | 船灯 | dc_lamp #b0683f #c77a35 | 38500 | 4 | 赤は左、緑は右。これは真ん中の灯だ。 | fx=fog:29,way:41,still:-9 kg=0.04
-    dc_lamp4 | 消えずの赤提灯 | 赤提灯 | dc_lamp.1 #7c2f28 #c69a3f | 30500 | 4 | 店じまいの後も灯っていたという噂の写し。 | fx=hunger:17,thirst:15,mist:-16 kg=0.04
+    dc_lamp4 | 消えずの赤提灯 | 赤提灯 | dc_lamp.1 #7c2f28 #c69a3f | 30500 | 4 | 店じまいの後も灯っていたという噂の写し。 | fx=hunger:17,thirst:15,first:-24 kg=0.04
     dc_candle1 | 誕生日の残り蝋燭 | 残り蝋燭 | dc_candle #e4d8b8 #c69a3f | 1200 | 1 | 何歳の分かは聞かないこと。 | fx=stam:12,rain:-14 kg=0.04
     dc_candle2 | 停電の夜の蝋燭 | 停電蝋燭 | dc_candle.1 #a8452f #434b4d | 3100 | 2 | 家じゅうが一つの部屋に集まった夜の残り。 | fx=res:4,med:10,run:-2 kg=0.04
     dc_candle3 | 黒い蜜蝋 | 黒蜜蝋 | dc_candle #434b4d #a9b1ae | 9500 | 3 | 燃やしても明るくならない。影だけが濃くなる。 | fx=mist:20,quiet:10,sight:-5 kg=0.04
@@ -229,7 +229,7 @@ export default [
     dc_feather1 | からすの風切羽 | からす羽 | dc_feather #434b4d #7fa3b8 | 1750 | 1 | 光る物の上に落ちていた。 | fx=search:10,fog:-7 kg=0.01
     dc_feather2 | かもめの白羽根 | かもめ羽 | dc_feather #e4d8b8 #a9b1ae | 5200 | 2 | 南へ行く船に一緒に乗ってきた。 | fx=run:3,fog:13,plate:-7 kg=0.01
     dc_feather3 | 翡翠の一枚羽 | 翡翠羽 | dc_feather #6fa088 #c69a3f | 5400 | 2 | 水面すれすれを飛ぶ鳥の、落とし物。 | fx=sight:6,rain:18,carry:-2 kg=0.01
-    dc_feather4 | 赤い尾羽根の束 | 赤尾羽 | dc_feather.1 #a8452f #434b4d | 6900 | 3 | 追われる鳥ほど派手に逃げる。 | fx=run:4,blast:13,mist:-16 kg=0.01
+    dc_feather4 | 赤い尾羽根の束 | 赤尾羽 | dc_feather.1 #a8452f #434b4d | 6900 | 3 | 追われる鳥ほど派手に逃げる。 | fx=run:4,blast:13,first:-24 kg=0.01
     dc_feather5 | 三枚羽の狩り守り | 三枚羽 | dc_feather.1 #5f4433 #c69a3f | 130000 | 5 | 一枚は風、一枚は足、一枚は黙ること。 | fx=quiet:26,run:5,plate:-24 kg=0.01
     dc_leaf1 | 押し葉の栞 | 押し葉 | dc_leaf #4f7a57 #8a6240 | 1150 | 1 | 本の百三十頁に挟まっていた。続きは読めない。 | fx=learn:4,quiet:-7 kg=0.01
     dc_leaf2 | 四つ葉の押し守り | 四つ葉 | dc_leaf.1 #4f7a57 #d9b64c | 4500 | 2 | 探している間は見つからなかった。 | fx=purse:3,first:21,hunger:-8 kg=0.01
