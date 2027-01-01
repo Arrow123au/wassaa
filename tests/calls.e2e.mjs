@@ -345,6 +345,8 @@ for (const [width, height] of [[390, 844], [844, 390]]) {
 {
   const ctx = await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }), p = await ctx.newPage(), s = await ctx.newCDPSession(p), turned = []; listen(p, 'turned');
   await intoRaid(p, ORIGIN + '/index.html?dev=1&seed=73&god&party=2');
+  // where I stand in the picture weighs in, and the camera is under way for a while after the start and after each turn: it has come to rest before the two are compared
+  const still = () => p.evaluate(async () => { const at = () => { const { cam: c, player: q } = window.__fog.G.raid; return [q.x - c.x, q.y - c.y]; }; let a = at(); for (let n = 0, t = 0; n < 4 && t < 60; t++) { await new Promise((r) => setTimeout(r, 100)); const b = at(); n = Math.hypot(b[0] - a[0], b[1] - a[1]) < 0.3 ? n + 1 : 0; a = b; } });
   const finger = async (type) => s.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [await p.evaluate(() => { const { x, y } = window.__fog.Input.getLayout().buttons.call; return { x, y }; })] });
   const lie = () => p.evaluate(() => {
     const { w, h, hints } = window.__fog.Input.getLayout(), { open, words } = window.__fog.HUD._dbg().calls, far = (c, o) => Math.hypot(Math.max(c.x - o.x, 0, o.x - c.x - c.w), Math.max(c.y - o.y, 0, o.y - c.y - c.h));
@@ -352,7 +354,7 @@ for (const [width, height] of [[390, 844], [844, 390]]) {
   });
   const show = async (as) => { await wait(p, () => !window.__fog.HUD._dbg().calls.open); if (as === 'field') await finger('touchStart'); else await p.keyboard.down('KeyV'); await opened(p, as); };
   for (const as of ['field', 'ring']) for (const [width, height] of [[390, 844], [844, 390]]) {
-    await show(as); await p.setViewportSize({ width, height }); await p.waitForFunction((w) => window.__fog.G.raid.cam.vw === w, width); await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))); const is = await lie();
+    await still(); await show(as); await p.setViewportSize({ width, height }); await p.waitForFunction((w) => window.__fog.G.raid.cam.vw === w, width); await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))); const is = await lie();
     if (as === 'field') { await finger('touchEnd'); await finger('touchStart'); await finger('touchEnd'); } else { await p.keyboard.press('Escape'); await p.keyboard.up('KeyV'); }
     await show(as); const anew = await lie(); if (as === 'field') { await finger('touchEnd'); await finger('touchStart'); await finger('touchEnd'); } else { await p.keyboard.press('Escape'); await p.keyboard.up('KeyV'); }
     turned.push([as, width, is.open === as && is.inside && is.free, Math.max(...is.at.map((v, i) => Math.abs(v - anew.at[i])))]);
