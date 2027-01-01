@@ -62,11 +62,11 @@ export function initSoundscape() {
       if (phase === 'done') { if (way === 'force') play('lock_break', o); else play(way === 'key' ? 'switch' : 'key_turn', { ...o, vol: 0.6 }); }
     }
   });
-  // the spade in the earth, and the lid it strikes at last
+  // the spade in the earth; the lid it strikes at last is an 'open' (present.js)
   on('dig', ({ dig, phase }) => {
+    if (phase !== 'tick') return;
     const o = at(dig.x, dig.y, { occluded: false });
-    if (phase === 'tick') { if (cueInfo('dig')) play('dig', o); else play('step', { ...o, surface: 'gravel', mode: 'sprint', vol: 1 }); }
-    else if (phase === 'done') play('chest.open', o);
+    if (cueInfo('dig')) play('dig', o); else play('step', { ...o, surface: 'gravel', mode: 'sprint', vol: 1 });
   });
   on('rare', ({ id }) => play(ITEMS[id]?.rarity === 8 ? 'dawn.find' : 'ui.rare', { delay: 0.15 }));   // 暁級 has a sound of its own
   on('raid_end', quiet);
