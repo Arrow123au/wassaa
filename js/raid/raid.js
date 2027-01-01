@@ -1068,7 +1068,7 @@ export class Raid {
     const { stats } = this, h = a.lastHit || {};
     if (!this.once(a)) return false;
     stats.kills[a.faction] = (stats.kills[a.faction] || 0) + 1;
-    stats.log.push([a.faction, h.cls || '', h.zone === 'head' ? 1 : 0, Math.round(h.m || 0), ...(a.mark ? [a.mark] : [])]);      // mark: somebody with a name (errand.js)
+    stats.log.push([a.faction, h.cls || '', h.zone === 'head' ? 1 : 0, Math.round(h.m || 0), ...(a.wanted ? [a.wanted] : [])]);      // wanted: somebody with a name (errand.js)
     return true;
   }
   /** One of the others has finished him. I have done my part if he has a wound of mine (a.lastHit) and it was enough of the work; or I was at least near by. */
