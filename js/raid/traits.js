@@ -58,7 +58,7 @@ export function shotTrait(raid, a, w, d) {
 }
 
 /** Marks the round b, fresh out of the barrel: only these ids do something on the way or at the end of it. shove: it staggers whom it hits, whatever it is. */
-const ON_WAY = new Set(['ambush', 'shove', 'slow', 'shred', 'gash', 'trace', 'bore', 'rico', 'near', 'far', 'pin']);
+const ON_WAY = new Set(['ambush', 'shove', 'slow', 'shred', 'gash', 'trace', 'bore', 'rico', 'near', 'far', 'pin', 'dawn']);
 export function arm(b, id, ammo, shove = false) {
   b.tr = ON_WAY.has(id) ? id : '';
   b.lit = !!ammo.lit; b.stop = !!ammo.stop || shove;
@@ -100,7 +100,8 @@ export function leave(raid, b, a) {
   const k = a.faction === 'boss' ? BOSS : 1;
   if (b.tr === 'shove' || b.stop) stagger(raid, a);
   if (b.tr === 'slow') a.slowT = Math.max(a.slowT, R.slow.s * k);
-  if (b.tr === 'trace' || b.lit) a.markT = Math.max(a.markT, raid.t + (b.tr === 'trace' ? R.trace.s : AMMO_MARK));
+  const glow = b.tr === 'trace' || b.tr === 'dawn' ? R[b.tr].s : b.lit ? AMMO_MARK : 0;      // seen by the one who shot: nothing that the others would have to be told
+  if (glow) a.markT = Math.max(a.markT, raid.t + glow);
   if (b.tr === 'pin') hold(raid, a);
 }
 

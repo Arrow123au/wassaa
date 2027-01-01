@@ -20,6 +20,7 @@ import SOUNDINGS from '../data/cat/soundings.js';
 import { DAYBREAK } from '../data/dawn.js';
 import { perkText } from '../data/sets.js';
 import { TRADERS } from '../data/traders.js';
+import { gradeBadge } from './itemfacts.js';
 import { confirmDialog, nm, ph, tx } from './dialog.js';
 import { foldHTML, itemImg, longList, safe, sheet, svg, toggleFold } from './kitui.js';
 import { follow, itemCard, markButton, pressMark, kindName, rarityTag, said, sourcesOf, wantsOf } from './itemui.js';
@@ -122,7 +123,7 @@ const kindLabel = () => CHAPTERS[look.type] ? CHAPTERS[look.type].subs[look.sub]
 
 function cell(o) {
   const d = o.d;
-  return '<button type="button" class="dx-c r' + d.rarity + (o.known ? '' : ' dark') + '" data-act="thing" data-id="' + esc(d.id) + '" aria-label="' + (o.known ? esc(d.name) : '未入手の' + esc(kindName(d))) + (o.marked ? ' 印あり' : '') + '"><span class="dx-p">' + itemImg(d, false, '', 60, !o.known) + (o.known ? '' : '<i>？</i>') + (o.marked ? svg('star', 'dx-pin') : '') + '</span>' +
+  return '<button type="button" class="dx-c r' + d.rarity + (o.known ? '' : ' dark') + '" data-act="thing" data-id="' + esc(d.id) + '" aria-label="' + (o.known ? esc(d.name) : '未入手の' + esc(kindName(d))) + (o.marked ? ' 印あり' : '') + '"><span class="dx-p">' + itemImg(d, false, '', 60, !o.known) + (o.known ? gradeBadge(d) : '<i>？</i>') + (o.marked ? svg('star', 'dx-pin') : '') + '</span>' +
     (o.known ? '<span class="dx-n">' + esc(d.short || d.name) + '</span>' : '') + '</button>';
 }
 

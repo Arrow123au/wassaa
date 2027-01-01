@@ -67,7 +67,7 @@ test('every trait has a name and a line that fit the card, and the line says the
   }
   const say = (id, v) => assert.ok(TRAITS[id].say.includes(String(v)), id + ' says ' + v);
   say('first', TRAITS.first.wait); say('ambush', TRAITS.ambush.k); say('groove', TRAITS.groove.from + 1); say('last', TRAITS.last.k); say('last', TRAITS.last.part * 10 + '割');
-  say('thrift', TRAITS.thrift.every); say('slow', TRAITS.slow.s); say('shred', TRAITS.shred.k); say('trace', TRAITS.trace.s); say('near', TRAITS.near.m); say('near', TRAITS.near.k);
+  say('thrift', TRAITS.thrift.every); say('slow', TRAITS.slow.s); say('shred', TRAITS.shred.k); say('trace', TRAITS.trace.s); say('dawn', TRAITS.dawn.s); say('near', TRAITS.near.m); say('near', TRAITS.near.k);
   say('far', TRAITS.far.m); say('far', TRAITS.far.k); assert.equal(TRAITS.rest.k, 0.5); assert.ok(Math.abs(TRAITS.snap.k - 0.5) < 0.1);
   for (const id in FX_NAMES) assert.ok(UNIT[id], 'unit of ' + id);
 });
@@ -200,6 +200,22 @@ test('身軽 and 傷に強い, 不発知らず: legs, wounds and dirt', () => {
   assert.ok(hurt('steady') < hurt(undefined) * 0.85);
   const q = mk('ar_kestrel', { tr: 'sure' }); q.w.d = 1; q.raid.rng = Object.assign(() => 0, { range: (x) => x, int: (x) => x, chance: () => true });
   for (let i = 0; i < 20; i++) { q.w.ld.n = 9; q.w.d = 1; shoot(q.raid, q.a, 0.2); } assert.equal(q.a.jams.size, 0);
+});
+
+test('夜明け, the gun of the lighthouse: seen through fog and dark for four seconds, no stoppage at all, a shot that glows; in other hands nothing', () => {
+  const m = hitFor({ tr: 'dawn' }, 6), left = m.e.markT - m.raid.t;
+  assert.ok(left > TRAITS.dawn.s - 0.6 && left <= TRAITS.dawn.s, left.toFixed(2));
+  m.raid.cond.visRange = 10; m.raid.updateVisibility(); assert.ok(m.e.seenByPlayer && m.e.warm);
+  m.raid.t += TRAITS.dawn.s + 0.1; m.raid.updateVisibility(); assert.ok(!m.e.seenByPlayer, 'and then the fog has him again');
+  const worst = { range: (x) => x, int: (x) => x, chance: () => true }, jams = (tr) => { const q = mk('ar_kestrel', { tr }); q.raid.rng = Object.assign(() => 0, worst); q.w.ld.n = 9; q.w.d = 1; shoot(q.raid, q.a, 0.2); return q.a.jams.size; };
+  assert.equal(jams(undefined), 1); assert.equal(jams('dawn'), 0);
+  const q = mk('ar_kestrel', { tr: 'dawn' }), seen = []; on('shot', (e) => seen.push([e.a === q.a, e.dawn]));
+  shoot(q.raid, q.a, 0.5);
+  const e = foe(q.raid, 8, { face: Math.PI }); e.inv.primary = newItem('t_gun', { ld: { a: 'a556_fmj', n: 2 } }); e.wi = 0; e.syncFromInv();
+  const n = q.raid.bullets.length; assert.ok(e.tryFire(q.raid)); assert.ok(!q.raid.bullets[n].tr, 'an enemy marks nobody');
+  assert.deepEqual(seen, [[true, true], [false, true]], 'the light is part of the gun, whoever holds it');
+  // only one gun has it, and it is the one the card promises it for
+  assert.deepEqual(Object.values(ITEMS).filter((d) => d.tr === 'dawn' && d.id !== 't_gun').map((d) => d.id), ['dawn_gun']);
 });
 
 test('防具崩し and 深い傷', () => {

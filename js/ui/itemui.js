@@ -24,7 +24,8 @@ import { BARTER } from '../data/barter.js';
 import { ALL_TASKS } from '../data/tasks.js';
 import { SETS } from '../data/sets.js';
 import { NET_TABLES, RECIPES } from '../data/hideout.js';
-import { factRows, fitsText, goodsName, gunBars, gunsFor, hands, usesOf } from './itemfacts.js';
+import { factRows, fitsText, goodsName, gunsFor, hands, usesOf } from './itemfacts.js';
+import { dress, verdictHTML } from './gunface.js';
 import { nm, ph, tx } from './dialog.js';
 import { itemImg, safe, sheet, svg } from './kitui.js';
 
@@ -154,6 +155,12 @@ function fitHTML(p, d) {
     (to ? '<small>' + ph('対応：' + to) + '</small>' : '') + '</span></p>';
 }
 
+/** The gun the player carries in the place this one would take, unless it is that gun. */
+function carried(p, it, d) {
+  const w = p?.loadout?.[d.slot === 'primary' ? 'primary' : 'secondary'];
+  return w && w !== it && w.u !== it.u && def(w).type === 'weapon' ? w : null;
+}
+
 const markText = (on) => svg('star') + '<span>' + (on ? '印を外す' : '印を付ける') + '</span>';
 /** The control on a known item and on a silhouette is identical. No name in the label. */
 export function markButton(p, id) {
@@ -183,12 +190,13 @@ export async function itemCard(x, ctx, o = {}) {
   let n = 1;
   const amount = () => (o.max > 1 ? '<div class="qty" role="group" aria-label="数量" data-padrep><button class="qb" type="button" data-act="less" aria-label="減らす"' + (n <= 1 ? ' disabled' : '') + '>' + svg('minus') + '</button><b class="num" aria-live="polite">' + n +
     '</b><button class="qb" type="button" data-act="more" aria-label="増やす"' + (n >= o.max ? ' disabled' : '') + '>' + svg('plus') + '</button></div>' : '') + (o.total ? '<span class="card-sum">' + o.total(n) + '</span>' : '');
-  const bars = d.type === 'weapon' ? '<div class="card-bars">' + gunBars(it).map((b) => '<div><span>' + esc(b.k) + '</span><span class="bar" data-p="' + b.p.toFixed(3) + '"><i></i></span></div>').join('') + '</div>' : '';
+  const gun = d.type === 'weapon' && !d.missing, hand = gun ? carried(p, it, d) : null;
+  const bars = gun ? verdictHTML(it, { than: hand, word: '装備中の' }) : '';
   const kind = kindName(d), rows = factRows(it, hands()).filter((r) => r.k !== '種類' && (it.u || r.k !== '数量')), goods = d.type === 'valuable' || d.type === 'junk';
   const list = (title, l, none, max = 5) => '<section class="card-s"><h4>' + title + '</h4>' + (l.slice(0, max).map(useRow).join('') || '<p class="card-none">' + none + '</p>') + (l.length > max ? '<p class="card-none">ほか ' + (l.length - max) + ' 件</p>' : '') + '</section>';
   const s = sheet('<header class="card-top r' + d.rarity + '"><span class="card-pic">' + itemImg(d, false, '', 96) + '</span><div class="card-id"><h3>' + nm(d.name) + '</h3><p>' + rarityTag(d) + '<span>' + esc(kind) + '</span><span class="num">' + itemWeight(it.n ? it : { id: d.id }).toFixed(2).replace(/0$/, '') + ' kg</span></p>' + (o.head || '') + '</div>' +
       '<button type="button" class="st-x" data-close aria-label="閉じる">' + svg('x') + '</button></header>' +
-    '<div class="card-body scroll"><div class="card-a"><p class="card-desc">' + tx(d.desc) + '</p>' + bars + '<dl class="card-rows">' + rows.map(factHTML).join('') + '</dl>' + fitHTML(p, d) + '</div>' +
+    '<div class="card-body scroll"><div class="card-a">' + bars + '<p class="card-desc">' + tx(d.desc) + '</p><dl class="card-rows">' + rows.map(factHTML).join('') + '</dl>' + fitHTML(p, d) + '</div>' +
       '<div class="card-b">' + '<p class="card-own">' + svg('stash') + (have ? '所持 <b class="num">' + fmt(have) + '</b>' + (d.stack ? '発' : '点') : '持っていない') + '</p>' + (ctx && !o.plain && !d.issue && !d.missing && !it.issued ? markButton(p, d.id) : '') + (uses.length || goods ? list('使い道', uses, '売る以外の使い道は、いまはない') : '') + list('手に入れる', from, '店にも棚にも並ばない', 6) + '</div></div>' +
     (o.acts || o.note ? '<footer class="card-foot">' + (o.note || '') + '<div class="card-do"><div class="card-n">' + amount() + '</div>' + (o.acts || []).map((a) => '<button type="button" class="btn' + (a.primary ? ' primary' : '') + '" data-act="do" data-v="' + a.act + '"' + (a.off ? ' aria-disabled="true"' : '') + '>' + a.label + '</button>').join('') + '</div></footer>' : ''),
   { cls: 'card' + (o.cls ? ' ' + o.cls : ''), label: d.name, click(b, sh) {
@@ -203,6 +211,7 @@ export async function itemCard(x, ctx, o = {}) {
     } else if (act === 'do') { if (b.getAttribute('aria-disabled') === 'true') App.sfx('ui_error'); else sh.close({ act: b.dataset.v, n }); }
     else if (act === 'to' && ctx) sh.close({ act: 'to', kind: b.dataset.k, id: b.dataset.id, view: b.dataset.v });
   } });
+  if (s.root) dress(s.root);
   const r = await s.done;
   if (p === G.profile && marked !== isMarked(p, d.id)) ctx?.rerender?.();
   if (r && r.act === 'to') { follow(ctx, r.kind, r.id, { view: r.view, item: d.id }); return null; }

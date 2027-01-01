@@ -79,7 +79,7 @@ const MUZ = [
 ];
 // flash styles beyond weapon classes: glint, ricochet star, fireball (hot / white), ring of an explosion
 const FS_IMPACT = 7, FS_PING = 8, FS_BALL = 9, FS_BALLW = 10, FS_RING = 11;
-const LIGHT_MUZZLE = '#ffd08c', LIGHT_SPARK = '#ffb064', LIGHT_PING = '#ffe4b4', LIGHT_FLARE = '#ff4d3a';
+const LIGHT_MUZZLE = '#ffd08c', LIGHT_SPARK = '#ffb064', LIGHT_PING = '#ffe4b4', LIGHT_FLARE = '#ff4d3a', LIGHT_DAWN = '#ffad6b';
 
 // surfaces
 const SF_CONCRETE = 0, SF_BRICK = 1, SF_METAL = 2, SF_WOOD = 3, SF_GLASS = 4, SF_WATER = 5, SF_DIRT = 6,
@@ -568,11 +568,15 @@ function world(raid, dt) {
 }
 const outsideOf = (p, x, y) => Math.abs(x - p.x) > 1100 || Math.abs(y - p.y) > 1100;
 
-function muzzle(x, y, ang, wclass, hush) {
+function muzzle(x, y, ang, wclass, hush, dawn) {
   if (!fin(x) || !fin(y)) return;
   if (!fin(ang)) ang = 0;
   const w = wcode(wclass), m = MUZ[w];
   const c = Math.cos(ang), s = Math.sin(ang);
+  if (dawn) {          // the gun of the lighthouse: a little morning that lingers after the shot
+    addLight(x + c * 24, y + s * 24, m.light * (hush ? 0.9 : 1.4), 0.62, LIGHT_DAWN, 0.24);
+    if (rnd() < 0.8 * Q.mul) sparks(1, S_HOT, x + c * 9, y + s * 9, ang, 0.5, 40, 130, 0.25, 0.5, 2);
+  }
   if (hush === 2) {   // silencer: no flame, a breath of gas and a glimmer
     addFlash(x, y, c, s, FS_IMPACT, 1, 1, FLASH_LIFE, m.halo * 0.26);
     addLight(x, y, m.light * 0.3, 0.26, LIGHT_MUZZLE, 0.05);
@@ -1840,7 +1844,7 @@ export const FX = {
   drawText,
 
   /** Muzzle flash cone + core + halo, a 1–3 frame light (r 150–240), smoke wisps. (x,y) = muzzle tip, ang = aim.
-   *  Optional 5th arg hush: 1 = flash hider (short flame, half the light), 2 = silencer (no flame, a breath of gas). */
+   *  Optional 5th arg hush: 1 = flash hider (short flame, half the light), 2 = silencer (no flame, a breath of gas). A 6th, dawn: a warm light that stays for a moment. */
   muzzle,
   /** A thrown thing goes off: (kind, x, y, r, near 0..1, surface). frag | flash | fire | smoke | gas | flare. */
   boom,

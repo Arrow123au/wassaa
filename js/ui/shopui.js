@@ -12,7 +12,8 @@ import { BROKER, TRADERS, TRADER_IDS, TRUST } from '../data/traders.js';
 import { BARTER } from '../data/barter.js';
 import { CAT_NAMES, RARITY_NAMES, TYPE_NAMES } from '../data/items.js';
 import { PART_SLOTS, WCLASS } from '../data/gunsys.js';
-import { factLine, THROW_NAMES } from './itemfacts.js';
+import { factLine, gradeBadge, THROW_NAMES } from './itemfacts.js';
+import { strength } from './invlist.js';
 import { fitNames, gunsOf, itemCard, wantsOf, wantTags } from './itemui.js';
 import { SERVICES, careOpen, resetCare, serviceClick, serviceHTML, serviceMark } from './careui.js';
 import { itemSoundOf } from '../core/samples.js';
@@ -35,9 +36,10 @@ const kindOf = Object.fromEntries(KINDS.flatMap(([k, , types]) => types.map((t) 
 const SELL_CATS = [['all', 'すべて'], ['valuable', '貴重品'], ['junk', 'ガラクタ'], ['gear', '装備'], ['supply', '消耗品']];
 const SELL_CAT = { valuable: 'valuable', key: 'valuable', charm: 'valuable', slip: 'valuable', junk: 'junk', ammo: 'supply', med: 'supply', food: 'supply', throw: 'supply', tool: 'supply' };   // the rest: gear
 const sellCat = (d) => SELL_CAT[d.type] || 'gear';
+const TYPE_KEYS = Object.keys(TYPE_NAMES);
 const isJunk = (d) => d.type === 'junk' && (d.rarity || 1) <= 1;
 
-const trade = { mode: 'buy', who: TRADERS[memo.get('trader')] ? memo.get('trader') : 'minato', view: 'goods', kind: 'all', scat: 'all', lines: Object.create(null), open: Object.create(null), picked: null, found: null };
+const trade = { mode: 'buy', who: TRADERS[memo.get('trader')] ? memo.get('trader') : 'minato', view: 'goods', kind: 'all', strong: false, scat: 'all', lines: Object.create(null), open: Object.create(null), picked: null, found: null };
 const lastOf = {};      // what the windowed list shows, for the taps on it
 
 function say(id, kind) {
@@ -73,8 +75,12 @@ function kindChips(defs) {
   const there = KINDS.filter(([k]) => defs.some((d) => kindOf[d.type] === k));
   const use = there.length > 1 && defs.length > 12;
   if (!use || !there.some(([k]) => k === trade.kind)) trade.kind = 'all';
-  return use ? chipRow([['all', 'すべて'], ...there], trade.kind, 'kind') : '';
+  const rank = use && defs.some((d) => d.type === 'weapon' || d.type === 'armor' || d.type === 'helmet' || d.type === 'ammo');
+  if (!rank) trade.strong = false;
+  return use ? chipRow([['all', 'すべて'], ...there], trade.kind, 'kind').replace(/<\/div>$/, rank ? '<button class="chip-btn tr-rank' + (trade.strong ? ' on' : '') + '" type="button" data-act="rank" aria-pressed="' + trade.strong + '">強い順</button></div>' : '</div>') : '';
 }
+/** Offers as they stand on the shelf, or the strongest first, kind by kind. */
+const ranked = (l) => (trade.strong ? l.map((o) => [TYPE_KEYS.indexOf(o.def.type) * 1e4 - strength({ id: o.def.id }, o.def), o]).sort((a, b) => a[0] - b[0]).map((e) => e[1]) : l);
 const inKind = (d) => trade.kind === 'all' || kindOf[d.type] === trade.kind;
 
 // ------------------------------------------------------------------ 品物
@@ -84,7 +90,7 @@ function offerRow(o, p, W, guns) {
   const right = o.locked ? '<span class="of-lock">' + svg('lock') + lockWord(o) + '</span>' : gone ? '<span class="of-lock">売り切れ</span>'
     : '<button class="btn of-buy" type="button" data-act="buy" data-k="' + k + '"' + (poor ? ' aria-disabled="true"' : '') + ' aria-label="' + esc(d.name) + 'を ' + fmt(o.price) + ' CR で買う"><small>買う</small><b class="num">' + fmt(o.price) + '</b></button>';
   return '<div class="of r' + d.rarity + (o.locked || gone ? ' locked' : '') + (poor ? ' poor' : '') + (o.find ? ' find' : '') + '" data-item="' + esc(d.id) + '">' +
-    '<button class="of-open" type="button" data-act="offer" data-k="' + k + '"><span class="of-ic">' + itemImg(d) + '</span><span class="of-tx"><span class="of-name">' + itemName(d) + (o.n > 1 ? ' <span class="of-n num">×' + o.n + '</span>' : '') + '</span>' +
+    '<button class="of-open" type="button" data-act="offer" data-k="' + k + '"><span class="of-ic">' + itemImg(d) + gradeBadge(d) + '</span><span class="of-tx"><span class="of-name">' + itemName(d) + (o.n > 1 ? ' <span class="of-n num">×' + o.n + '</span>' : '') + '</span>' +
     '<span class="of-meta">' + ph(factLine(d)) + (o.left !== Infinity && !gone && o.max > 1 ? '<span class="of-left">残り' + o.left + '</span>' : '') + (fitNames(d, guns).length ? '<span class="tag good">手持ちの銃用</span>' : '') + wantTags(W, d.id) + '</span></span></button>' + right + '</div>';
 }
 const secHTML = (title, note, rows) => (rows.length ? '<h4 class="tr-sec">' + title + (note ? '<small>' + note + '</small>' : '') + '</h4>' + rows.join('') : '');
@@ -109,7 +115,7 @@ function trustGains(p, id) {
 function goodsHTML(p, id, young) {
   const all = shopOffers(p, id), W = safe(() => wantsOf(p)) || { task: new Map(), set: new Map(), up: new Map() };
   if (young) trade.kind = 'all';
-  const chips = young ? '' : kindChips(all.map((o) => o.def)), on = all.filter((o) => inKind(o.def)), guns = gunsOf(p), row = (o) => offerRow(o, p, W, guns);
+  const chips = young ? '' : kindChips(all.map((o) => o.def)), on = ranked(all.filter((o) => inKind(o.def))), guns = gunsOf(p), row = (o) => offerRow(o, p, W, guns);
   const always = on.filter((o) => o.left === Infinity && !o.locked).map(row), find = on.filter((o) => o.find).map(row);
   const now = on.filter((o) => !o.find && o.left !== Infinity && !o.locked).sort((a, b) => !a.left - !b.left).map(row), shut = on.filter((o) => o.locked).map(row);
   const base = secHTML('いつもの品', '', always), rota = secHTML('今回の入荷', '2分以上の出撃のあとに入れ替わる', now), gains = young ? [] : trustGains(p, id);
@@ -135,7 +141,7 @@ function barterRow(o) {
   const state = o.locked ? '<span class="of-lock">' + svg('lock') + '信頼 ' + o.row.lv + '</span>' : o.left <= 0 ? '<span class="of-lock">また今度</span>'
     : o.ok ? '<button class="btn bt-go" type="button" data-act="swap" data-id="' + id + '">交換する</button>' : '<span class="bt-miss">あと' + miss + '品</span>';
   return '<div class="bt r' + d.rarity + (o.ok ? ' ok' : '') + (o.locked || o.left <= 0 ? ' locked' : '') + '" data-row="' + id + '">' +
-    '<button class="of-open" type="button" data-act="deal" data-id="' + id + '"><span class="of-ic">' + itemImg(d) + '</span><span class="of-tx"><span class="of-name">' + itemName(d) + (o.n > 1 ? ' <span class="of-n num">×' + o.n + '</span>' : '') + '</span><span class="of-meta">' + ph(factLine(d).split(' · ').slice(0, 2).join(' · ')) + '</span></span></button>' +
+    '<button class="of-open" type="button" data-act="deal" data-id="' + id + '"><span class="of-ic">' + itemImg(d) + gradeBadge(d) + '</span><span class="of-tx"><span class="of-name">' + itemName(d) + (o.n > 1 ? ' <span class="of-n num">×' + o.n + '</span>' : '') + '</span><span class="of-meta">' + ph(factLine(d).split(' · ').slice(0, 2).join(' · ')) + '</span></span></button>' +
     '<span class="bt-give">' + o.give.map((g) => '<span class="bt-p' + (g.have >= g.n ? ' has' : '') + '" title="' + esc(def(g.id).name) + '">' + itemImg(def(g.id), false, '', 34) + '<b class="num">' + Math.min(g.have, 99) + '/' + g.n + '</b></span>').join('') + '</span>' +
     '<span class="bt-do">' + state + '</span></div>';
 }
@@ -190,7 +196,7 @@ function sellRow(r, p, W, slim) {
   if (it.issued) tags.push('<span class="tag">支給品</span>'); else if (hasIssued(it)) tags.push('<span class="tag">支給品入り</span>');
   if (it.g && it.g.items.length) tags.push('<span class="tag">中身あり</span>');
   if (r.kept) tags.push('<span class="tag">隠れ家用</span>');
-  const open = '<span class="of-ic">' + itemImg(d) + '</span><span class="of-tx"><span class="of-name">' + itemName(d) + (n > 1 ? ' <span class="of-n num">×' + n + '</span>' : '') + '</span><span class="of-meta">' +
+  const open = '<span class="of-ic">' + itemImg(d) + gradeBadge(it) + '</span><span class="of-tx"><span class="of-name">' + itemName(d) + (n > 1 ? ' <span class="of-n num">×' + n + '</span>' : '') + '</span><span class="of-meta">' +
     (who ? '<span class="of-who">' + face(who) + (tags.length < (slim ? 2 : 3) ? esc(TRADERS[who].name) : '') + '</span>' : '') + tags.slice(0, slim ? 2 : 3).join('') + '</span></span>';
   return '<div class="of sell r' + d.rarity + (r.hot ? ' is-hot' : '') + (on ? ' on' : '') + (trade.found === d.id ? ' found' : '') + '" data-item="' + esc(d.id) + '">' + (trade.picked
     ? '<button class="of-open" type="button" role="checkbox" aria-checked="' + !!on + '" data-act="mark" data-u="' + u + '">' + open + '<span class="of-pr"><b class="num">' + fmt(r.price) + '</b></span><span class="of-ck">' + (on ? svg('check') : '') + '</span></button>'
@@ -239,7 +245,7 @@ export const Trade = {
       if (trade.view === 'goods') body = goodsHTML(p, id, young);
       else if (trade.view === 'service') body = safe(() => serviceHTML(p, id), '') || '';
       else {
-        const chips = kindChips(swaps.map((o) => o.def)), rows = swaps.filter((o) => inKind(o.def));
+        const chips = kindChips(swaps.map((o) => o.def)), rows = ranked(swaps.filter((o) => inKind(o.def)));
         body = chips + '<div class="tr-win"></div>';
         lastOf.swaps = rows;
         mount = (pane) => {
@@ -250,7 +256,7 @@ export const Trade = {
           if (at >= 0) { l.show(at)?.firstChild.classList.add('found'); trade.found = null; }
         };
       }
-      main = sub + '<div class="tr-list scroll" data-sk="tr-' + [id, trade.view, trade.kind].join('-') + '">' + whoHTML(p, id, young, low && hint) + (low ? '' : hint) + body + '</div>';
+      main = sub + '<div class="tr-list scroll" data-sk="tr-' + [id, trade.view, trade.kind, +trade.strong].join('-') + '">' + whoHTML(p, id, young, low && hint) + (low ? '' : hint) + body + '</div>';
     } else {
       const W = safe(() => wantsOf(p)) || { task: new Map(), set: new Map(), up: new Map() }, { list: junk, keep } = junkPlan(p, W), rows = sellRows(p, W, keep);
       let jv = 0;
@@ -288,6 +294,7 @@ export const Trade = {
       case 'who': if (trade.who !== D.id) { trade.who = D.id; trade.found = null; memo.set('trader', D.id); trade.kind = 'all'; if (trade.view === 'service') trade.view = 'goods'; const pane = btn.closest('.hub-pane'); again(); pane.querySelector('.tr-list').scrollTop = 0; } return;
       case 'view': if (trade.view !== D.v) { trade.view = D.v; trade.kind = 'all'; again(); } return;
       case 'kind': trade.kind = D.v; again(); return;
+      case 'rank': trade.strong = !trade.strong; again(); return;
       case 'scat': trade.scat = D.v; again(); return;
       case 'fold': App.sfx('ui_click'); toggleFold(trade.view === 'service' && trade.mode === 'buy' ? careOpen : trade.open, btn, e, '.of'); return;
       case 'hint': { const said = btn.closest('.tr-who'); App.sfx('ui_click'); hintRead(btn); if (said) ctx.rerender(); return; }

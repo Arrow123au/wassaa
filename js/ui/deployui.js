@@ -26,6 +26,7 @@ import { atollBrief, crossing } from './atollui.js';
 import { diveBanner } from './diveui.js';
 import { activeDive } from '../game/dive.js';
 import { signalBanner } from './signals.js';
+import { gradeBadge } from './itemfacts.js';
 import { modalOpen, nm, nms, ph, tx } from './dialog.js';
 import { signed } from './padglyph.js';
 import { Keys } from '../core/keys.js';
@@ -69,7 +70,7 @@ function slotRow(lo, k) {
   } else if (it.g) {
     meta = '<span class="num">' + it.g.w + '×' + it.g.h + '</span> · ' + (it.g.items.length ? it.g.items.length + '点入り' : '空');
   }
-  return '<div class="lo-row r' + (d.rarity || 1) + '"><div class="lo-ic">' + itemImg(d) + '</div>' +
+  return '<div class="lo-row r' + (d.rarity || 1) + '"><div class="lo-ic">' + itemImg(d) + gradeBadge(it) + '</div>' +
     '<div class="lo-tx"><span class="lo-slot">' + label + '</span><span class="lo-name">' + nm(d.name) + '</span>' +
     (meta ? '<span class="lo-meta">' + meta + '</span>' : '') + '</div></div>';
 }

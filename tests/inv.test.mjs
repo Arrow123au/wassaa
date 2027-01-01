@@ -8,8 +8,9 @@ import { newProfile, sellPrice } from '../js/game/profile.js';
 import { SETS } from '../js/data/sets.js';
 import { usesOf } from '../js/ui/itemfacts.js';
 import {
-  SORTS, better, bestFind, bulkSale, facets, filterName, findScore, finder, fold, groupKinds, isValuable, isWanted, keepCount, keeps, kindRank, layOut, packAs, perCell, rarOf, search, sortItems, sortKinds,
+  SORTS, better, bestFind, bulkSale, facets, filterName, findScore, finder, fold, groupKinds, isValuable, isWanted, keepCount, keeps, kindRank, layOut, packAs, perCell, rarOf, search, sortItems, sortKinds, strength,
 } from '../js/ui/invlist.js';
+import { gunScore } from '../js/game/gunscore.js';
 import { GridView, oneOf } from '../js/ui/invgrid.js';
 import { reads, unread } from '../js/ui/kana.js';
 
@@ -51,6 +52,23 @@ test('filters: every type and every kind of goods has one, and together they sho
   }
   assert.equal(all.filter(keeps('all')).length, KINDS.length);
   assert.equal(all.filter(keeps('t:nothing of the kind')).length, 0);
+});
+
+test('guns by what they are good at, and 強い順: the strongest gun first, then rounds and plates by what they can do', () => {
+  const all = everything(), f = facets(all), guns = all.filter(keeps('t:weapon')), rows = f.guns();
+  assert.deepEqual(rows.map((r) => r[0]), ['g:strong', 'g:near', 'g:mid', 'g:far', 'g:plate']);
+  for (const [k, name, n] of rows) {
+    const l = all.filter(keeps(k));
+    assert.ok(n === l.length && n > 10 && n < guns.length / 2 && l.every((it) => def(it).type === 'weapon'), name + ': ' + n);
+    assert.equal(filterName(k), name);
+  }
+  assert.ok(all.filter(keeps('g:strong')).every((it) => 'SA'.includes(gunScore(it).g)));
+  assert.equal(all.filter(keeps('g:nothing of the kind')).length, 0);
+  const l = sortItems(all, 'strong'), pick = (t) => l.filter((it) => def(it).type === t), down = (q, v) => q.every((it, i) => !i || v(q[i - 1]) >= v(it) - 1e-6);
+  assert.equal(l[0].id, 'dawn_gun');
+  for (const t of ['weapon', 'ammo', 'armor', 'helmet']) assert.ok(down(pick(t), (it) => strength(it)), t);
+  assert.ok(down(pick('weapon'), (it) => gunScore(it).n) && pick('weapon').length === l.findIndex((it) => def(it).type !== 'weapon'), 'kind by kind');
+  assert.ok(def(pick('ammo')[0]).pen > def(pick('ammo').at(-1)).pen && def(pick('armor')[0]).tier > def(pick('armor').at(-1)).tier);
 });
 
 test('filter 必要な品: what a job, a collection or an upgrade asks for, not what can only be swapped or built with', () => {

@@ -68,7 +68,7 @@ export function initPresent() {
 
   on('shot', (e) => {
     const a = e.a;
-    fx(() => { const m = (e.x !== a.x || e.y !== a.y) && muzzleOf(a) || e; FX.muzzle(m.x, m.y, e.ang, e.wclass, e.sup ? 2 : e.flash ? 1 : 0); FX.casing(a.x, a.y, e.ang, e.wclass); });
+    fx(() => { const m = (e.x !== a.x || e.y !== a.y) && muzzleOf(a) || e; FX.muzzle(m.x, m.y, e.ang, e.wclass, e.sup ? 2 : e.flash ? 1 : 0, e.dawn); FX.casing(a.x, a.y, e.ang, e.wclass); });
     if (isPlayer(a)) {
       fx(() => FX.shake(Math.min(0.3, 0.05 + (e.kick || 0.2) * 0.35), e.ang + Math.PI));
       try { Input.haptic('fire'); } catch (err) { /* ignore */ }

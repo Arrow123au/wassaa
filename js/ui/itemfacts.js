@@ -6,7 +6,7 @@
 //   hands()          the o of the player as he is now, in the raid or in the port
 //   usesOf(p, id)    [{ kind: 'set'|'barter'|'task'|'craft'|'upgrade'|'read', text, id, n }] what somebody wants the item for
 import { CALIBER_NAMES, CAT_NAMES, ITEMS, TYPE_NAMES } from '../data/items.js';
-import { FAMILIES, PART_SLOTS, PART_STATS, WCLASS } from '../data/gunsys.js';
+import { CALIBERS, FAMILIES, PART_SLOTS, PART_STATS, WCLASS } from '../data/gunsys.js';
 import { VAULT_BY_ID } from '../data/vaults.js';
 import { LOCK_BY_ID } from '../data/locks.js';
 import { DESTINATIONS as MAPS } from '../data/maps.js';
@@ -27,6 +27,7 @@ import { MODULES, RECIPES, moduleLevel, levelData, raidPerks } from '../game/hid
 import { FX_NAMES, capped } from '../raid/body.js';
 import { decoyReach } from '../raid/throw.js';
 import { traitOf } from '../data/traits.js';
+import { gunScore, piercing } from '../game/gunscore.js';
 
 const sign = (v) => (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(Math.round(v * 10) / 10);
 const COVER = { belly: '腹', arms: '腕', legs: '脚', neck: '首' };
@@ -47,23 +48,59 @@ const clock = (s) => (s >= 90 ? Math.round(s / 60 * 10) / 10 + '分' : s + '秒'
 /** Where the best and the worst gun stand, so that a bar means the same on every card. */
 let span = null;
 const GUN_BARS = [
-  ['威力', (g, a) => (a ? a.dmg * (a.pellets || 1) : 40) * g.dmgMul], ['精度', (g) => 1 / g.spread], ['反動の軽さ', (g) => 1 / (g.bloom + g.kick * 2)],
-  ['取り回し', (g) => 1 / (g.equip + g.reload * 0.3 + g.moveSpread * 0.1)], ['射程', (g) => g.range], ['静かさ', (g) => 1 / g.noise],
+  ['dmg', '威力', (g) => { const a = def(CALIBERS[g.caliber].fmj); return a.dmg * (a.pellets || 1) * g.dmgMul; }], ['acc', '当てやすさ', (g) => 1 / g.spread], ['kick', '反動の軽さ', (g) => 1 / (g.bloom + g.kick * 2)],
+  ['hand', '扱いやすさ', (g) => 1 / (g.equip + g.reload * 0.3 + g.moveSpread * 0.1)], ['range', '届く距離', (g) => g.range], ['quiet', '静かさ', (g) => 1 / g.noise],
 ];
 function gunSpan() {
   if (!span) {
     const all = Object.values(ITEMS).filter((d) => d.type === 'weapon');
-    span = GUN_BARS.map(([, f]) => { const v = all.map((d) => f(d, null)); return [Math.min(...v), Math.max(...v)]; });
+    span = GUN_BARS.map(([, , f]) => { const v = all.map((d) => f(d)); return [Math.min(...v), Math.max(...v)]; });
   }
   return span;
 }
-/** The bars of a gun as it is (with its parts): [{ k, p (0..1), base (0..1, without parts) }] */
+/** The six finer figures of a gun as it is (with its parts): [{ id, k, p (0..1), base (0..1, without parts) }] */
 export function gunBars(it) {
   const g = gunDef(it), d = def(it);
-  return GUN_BARS.map(([k, f], i) => {
-    const [lo, hi] = gunSpan()[i], at = (x) => Math.max(0.04, Math.min(1, 0.06 + 0.94 * Math.sqrt(Math.max(0, (f(x, null) - lo) / (hi - lo || 1)))));
-    return { k, p: at(g), base: at(d) };
+  return GUN_BARS.map(([id, k, f], i) => {
+    const [lo, hi] = gunSpan()[i], at = (x) => Math.max(0.04, Math.min(1, 0.06 + 0.94 * Math.sqrt(Math.max(0, (f(x) - lo) / (hi - lo || 1)))));
+    return { id, k, p: at(g), base: at(d) };
   });
+}
+
+/** The verdict on a gun as a small badge (HTML) for cells, rows and lists: its letter, with { n: 1 } also its points, with { ammo: id } as it is with that round. '' for anything else. x: instance, definition or id. */
+export function gradeBadge(x, o = {}) {
+  const it = typeof x === 'string' ? { id: x } : x && x.type ? { id: x.id } : x, d = it ? def(it) : null;
+  if (!d || d.type !== 'weapon' || d.missing) return '';
+  const s = gunScore(it, o.ammo);
+  return '<span class="gr gr-' + s.g + '" role="img" aria-label="強さ ' + s.g + '、' + s.n + '点"><b>' + s.g + '</b>' + (o.n ? '<i class="num">' + s.n + '</i>' : '') + '</span>';
+}
+
+/** How often a round goes through plates of a class that still have the share `left` of their points: the rule of Actor.pierce. */
+const through = (pen, tier, left = 1) => Math.max(0.03, Math.min(0.97, 0.5 + (pen - tier * 10) * 0.05 + (1 - left) * 0.25));
+/** The rounds one meets most, the weakest first: the plain and the hard one of the eight calibers that most guns use. */
+let met = null;
+function metRounds() {
+  if (!met) {
+    const guns = {}, all = Object.values(ITEMS);
+    for (const d of all) if (d.type === 'weapon') guns[d.caliber] = (guns[d.caliber] || 0) + 1;
+    met = Object.keys(guns).sort((a, b) => guns[b] - guns[a]).slice(0, 8).flatMap((c) => {
+      const hard = all.filter((d) => d.type === 'ammo' && d.caliber === c && /AP弾|鉄芯弾|鋼芯弾|徹甲弾/.test(d.name)).sort((a, b) => a.rarity - b.rarity || a.pen - b.pen)[0];
+      return [def(CALIBERS[c].fmj), ...(hard ? [hard] : [])];
+    }).sort((a, b) => a.pen - b.pen);
+  }
+  return met;
+}
+/** What a vest or a helmet keeps out as it is now, and what goes through it every other time or oftener: examples a player knows. */
+function stopRows(it, d) {
+  const [now, , max] = wear(it), left = max ? now / max : 1, all = metRounds(), say = (l) => l.map((a) => a.name).join('、');
+  const keeps = all.filter((a) => through(a.pen, d.tier, left) <= 0.3).slice(-2).reverse(), fails = all.filter((a) => through(a.pen, d.tier, left) >= 0.5).slice(0, 2);
+  return [row('止める弾', keeps.length ? say(keeps) + (keeps.length > 1 ? ' など' : '') : 'ほとんどない', { wide: true, list: true, tone: keeps.length ? 'good' : 'bad' }),
+    row('抜かれる弾', fails.length ? say(fails) + (fails.length > 1 ? ' など' : '') : 'ほとんどない', { wide: true, list: true, tone: fails.length ? 'bad' : 'good' })];
+}
+/** 「クラス2まで（クラス3は3割）」: the plates a round goes through at least every other time. */
+function piercesRow(d) {
+  const c = piercing(d), next = c < 6 ? Math.round(through(d.pen, c + 1) * 10) : 0;
+  return row('抜ける防具', (c ? 'クラス' + c + 'まで' : 'なし') + (next ? '（クラス' + (c + 1) + 'は' + next + '割）' : ''), { wide: true, tone: c >= 4 ? 'good' : c ? undefined : 'bad' });
 }
 
 const buffRows = (u) => [...(u.b || []).map((f) => row(FX_NAMES[f.id] || f.id, sign(f.v) + (UNIT[f.id] || '%') + '（' + clock(f.s) + '）', tone(f.v))),
@@ -103,7 +140,7 @@ const ROWS = {
     ];
   },
   ammo: (it, d) => [
-    row('口径', CALIBER_NAMES[d.caliber]), row('威力', d.dmg + (d.pellets > 1 ? ' ×' + d.pellets : '')), row('貫通力', d.pen), row('対装甲', Math.round(d.armorDmg * 100) + '%'),
+    row('口径', CALIBER_NAMES[d.caliber]), row('威力', d.dmg + (d.pellets > 1 ? ' ×' + d.pellets : '')), row('貫通力', d.pen), piercesRow(d), row('防具の傷め方', Math.round(d.armorDmg * 100) + '%'),
     ...(d.acc ? [pctRow('精度', d.acc)] : []), ...(d.rec ? [pctRow('反動', d.rec, -1)] : []), ...(d.noi ? [pctRow('銃声', d.noi, -1)] : []), ...(d.spd ? [pctRow('弾速', d.spd)] : []), ...(d.frag ? [row('出血', '+' + d.frag + '%', { tone: 'good' })] : []),
     ...(d.jam ? [pctRow('弾詰まり', d.jam, -1)] : []), ...(d.lit ? [row('曳光', '当てた敵が3秒光る', { tone: 'good', wide: true })] : []), ...(d.stop ? [row('衝撃', '当てた敵がよろめく', { tone: 'good', wide: true })] : []),
   ],
@@ -114,10 +151,10 @@ const ROWS = {
     ...Object.keys(PART_STATS).filter((k) => d.mod[k]).map((k) => pctRow(PART_STATS[k].name, d.mod[k], PART_STATS[k].good)),
   ],
   armor: (it, d) => [
-    row('防護等級', 'クラス' + d.tier), ...wearRow(it, '耐久'), row('素材', (MAT_CARE[d.mat] || MAT_CARE.aramid).name), row('守る所', ['胸', ...Object.keys(COVER).filter((k) => d.cov?.includes(k)).map((k) => COVER[k])].join('・')), ...wornRows(d), ...speedRow(d),
+    row('防護等級', 'クラス' + d.tier), ...wearRow(it, '耐久'), ...stopRows(it, d), row('素材', (MAT_CARE[d.mat] || MAT_CARE.aramid).name), row('守る所', ['胸', ...Object.keys(COVER).filter((k) => d.cov?.includes(k)).map((k) => COVER[k])].join('・')), ...wornRows(d), ...speedRow(d),
   ],
   helmet: (it, d) => [
-    row('防護等級', 'クラス' + d.tier), ...wearRow(it, '耐久'), row('素材', (MAT_CARE[d.mat] || MAT_CARE.aramid).name), row('守る所', d.face ? '頭・顔' : '頭'), ...lampRow(d), ...senses(d), ...shownRow(d), ...wornRows(d), ...speedRow(d), ...(d.noaux ? [row('補助装備', '付けられない', { tone: 'bad' })] : []),
+    row('防護等級', 'クラス' + d.tier), ...wearRow(it, '耐久'), ...stopRows(it, d), row('素材', (MAT_CARE[d.mat] || MAT_CARE.aramid).name), row('守る所', d.face ? '頭・顔' : '頭'), ...lampRow(d), ...senses(d), ...shownRow(d), ...wornRows(d), ...speedRow(d), ...(d.noaux ? [row('補助装備', '付けられない', { tone: 'bad' })] : []),
   ],
   aux: (it, d) => [...senses(d), ...wornRows(d)],
   rig(it, d) {
@@ -217,7 +254,7 @@ export function factLine(x) {
   if (d.survey) return join(d.radius ? '測量器具' : '地図', d.radius ? '半径 ' + d.radius + ' m' : '近くの鍵付きの箱');
   switch (d.type) {
     case 'weapon': return join(WCLASS[d.wclass].name, CALIBER_NAMES[d.caliber], d.mag + '発', d.tr ? traitOf(d).name : '');
-    case 'ammo': return join(CALIBER_NAMES[d.caliber], '威力 ' + d.dmg + (d.pellets > 1 ? '×' + d.pellets : ''), '貫通 ' + d.pen);
+    case 'ammo': return join(CALIBER_NAMES[d.caliber], '威力 ' + d.dmg + (d.pellets > 1 ? '×' + d.pellets : ''), piercing(d) ? '防具' + piercing(d) + 'まで抜く' : '防具に弱い');
     case 'part': {   // what only this kind of part can do comes before the figures
       const own = [...(d.lamp ? lampRow(d) : nightRow(d)), ...heatRow(d)].map((r) => r.k + ' ' + r.v);
       return join(d.mount ? '取付金具' : PART_SLOTS[d.slot].name, d.mag ? d.mag + '発' : d.zoom ? d.zoom + '倍' : '', ...own, ...Object.keys(PART_STATS).filter((k) => d.mod[k]).slice(0, 2 - own.length).map((k) => PART_STATS[k].name + ' ' + sign(d.mod[k]) + '%'));

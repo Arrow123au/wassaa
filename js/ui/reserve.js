@@ -10,6 +10,8 @@ import { fmt } from '../core/util.js';
 import { nm, ph, tx } from './dialog.js';
 import { def, magOf, newItem } from '../game/itemutil.js';
 import { allItems } from '../game/inventory.js';
+import { piercing } from '../game/gunscore.js';
+import { gradeBadge } from './itemfacts.js';
 import { h, button, setIcon } from './invgrid.js';
 import { App } from '../core/app.js';
 
@@ -113,9 +115,11 @@ export function reservePane(s, gun) {
       const power = a.dmg + (a.pellets > 1 ? '×' + a.pellets : '');
       const name = h('strong', '');
       name.innerHTML = nm(a.name);
+      const fact = h('small', '');
+      fact.innerHTML = '<span class="nb">威力 ' + power + '</span>　<span class="nb">' + (piercing(a) ? '防具' + piercing(a) + 'まで抜く' : '防具に弱い') + '</span>　<span class="nb">この銃で ' + gradeBadge(gun, { n: 1, ammo: id }) + '</span>';
       const held = h('span', '');
       held.innerHTML = ph('手持ち ' + bag + '発' + (field ? '' : '　|倉庫 ' + stock + '発'));
-      info.append(name, h('small', '', '威力 ' + power + '　貫通 ' + a.pen), held);
+      info.append(name, fact, held);
       line.append(icon, info);
       const ops = h('div', 'rs-ops');
       if (field && sel !== id) ops.appendChild(action(id, 'prefer', '優先する', a.name));

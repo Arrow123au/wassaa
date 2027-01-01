@@ -11,7 +11,8 @@ import { autoPlace } from '../game/inventory.js';
 import { hasMarked, isMarked } from '../game/dex.js';
 import { hasIssued, sellPrice } from '../game/profile.js';
 import { FX_STEP } from '../raid/body.js';
-import { factLine, fitsText, gunBars, usesOf } from './itemfacts.js';
+import { gunScore, letter } from '../game/gunscore.js';
+import { factLine, fitsText, usesOf } from './itemfacts.js';
 
 export const rarOf = (d) => Math.max(1, Math.min(RARITY_NAMES.length - 1, (d && d.rarity) | 0 || 1));
 export const cellsOf = (it) => { const d = def(it); return Math.max(1, (d.w || 1) * (d.h || 1)); };
@@ -21,33 +22,41 @@ export const perCell = (it) => itemValue(it) / cellsOf(it);
 export const isValuable = (it) => rarOf(def(it)) >= 3 || perCell(it) >= VALUE_PER_CELL;
 
 // ------------------------------------------------------------------ filters
-// A filter is a string: 'all' | 'want' (marked by the player or needed by a job, collection or upgrade) | 't:<type>' | 'c:<kind of goods>'.
+// A filter is a string: 'all' | 'want' (marked by the player or needed by a job, collection or upgrade) | 't:<type>' | 'c:<kind of goods>' | 'g:<what a gun is good at>'.
 const STRONG = { task: 1, set: 1, upgrade: 1 };
 /** Did the player mark it, or does a job, a collection or the next upgrade of the hideout ask for it? */
 export const isWanted = (p, id) => !!p && (isMarked(p, id) || usesOf(p, id).some((u) => STRONG[u.kind]));
 
+const top = (n) => letter(n) === 'S' || letter(n) === 'A';
+/** What guns can be picked out by (gunscore.js): [name, test]. At a distance: among the best there, S or A. */
+const GOOD_AT = {
+  strong: ['強い銃', (s) => top(s.n)], near: ['近距離に強い', (s) => top(s.dist[0].n)], mid: ['中距離に強い', (s) => top(s.dist[1].n)], far: ['遠距離に強い', (s) => top(s.dist[2].n)],
+  plate: ['防具に強い', (s) => s.armour.id === 'strong'],
+};
 /** Predicate over items. Unknown filters let everything through. */
 export function keeps(filter, p = null) {
   const v = String(filter).slice(2);
   if (filter === 'want') { const known = new Map(); return (it) => { if (!known.has(it.id)) known.set(it.id, isWanted(p, it.id)); return known.get(it.id); }; }
   if (String(filter).startsWith('t:')) return (it) => def(it).type === v;
+  if (String(filter).startsWith('g:')) return (it) => !!GOOD_AT[v] && def(it).type === 'weapon' && GOOD_AT[v][1](gunScore(it));
   if (String(filter).startsWith('c:')) return (it) => goodsOf(def(it)) === v;
   return () => true;
 }
 /** Name of a filter for its button. */
-export const filterName = (f) => (f === 'all' ? 'すべて' : f === 'want' ? '必要な品' : TYPE_NAMES[f.slice(2)] && f[0] === 't' ? TYPE_NAMES[f.slice(2)] : CAT_NAMES[f.slice(2)] || 'すべて');
+export const filterName = (f) => (f === 'all' ? 'すべて' : f === 'want' ? '必要な品' : f[0] === 'g' && GOOD_AT[f.slice(2)] ? GOOD_AT[f.slice(2)][0] : TYPE_NAMES[f.slice(2)] && f[0] === 't' ? TYPE_NAMES[f.slice(2)] : CAT_NAMES[f.slice(2)] || 'すべて');
 
-/** How many of the items every filter would show: { all, want, types: [[filter, name, n]], cats: [[filter, name, n]] } in the order of the catalogue. */
+/** How many of the items every filter would show: { all, want, types: [[filter, name, n]], cats: [[filter, name, n]], guns() (the same, worked out when it is asked for) } in the order of the catalogue. */
 export function facets(items, p = null) {
   const t = {}, c = {}, want = keeps('want', p);
   let w = 0;
   for (const it of items) { const d = def(it); t[d.type] = (t[d.type] || 0) + 1; if (goodsOf(d)) c[d.cat] = (c[d.cat] || 0) + 1; if (p && want(it)) w++; }
   const rows = (names, n, k) => Object.keys(names).map((id) => [k + id, names[id], n[id] || 0]);
-  return { all: items.length, want: w, types: rows(TYPE_NAMES, t, 't:'), cats: rows(CAT_NAMES, c, 'c:') };
+  return { all: items.length, want: w, types: rows(TYPE_NAMES, t, 't:'), cats: rows(CAT_NAMES, c, 'c:'),
+    guns: () => Object.keys(GOOD_AT).map((k) => ['g:' + k, GOOD_AT[k][0], items.filter(keeps('g:' + k)).length]) };
 }
 
 // ------------------------------------------------------------------ order
-export const SORTS = { kind: '種類', value: '価値', rarity: '希少度', cell: '1マスの価値' };
+export const SORTS = { kind: '種類', strong: '強い順', value: '価値', rarity: '希少度', cell: '1マスの価値' };
 const at = (o) => { const m = new Map(Object.keys(o).map((k, i) => [k, i])); return (k) => m.get(k) ?? 99; };
 const TYPE_AT = at(TYPE_NAMES), CLASS_AT = at(WCLASS), SLOT_AT = at(PART_SLOTS), CAL_AT = at(CALIBERS), CAT_AT = at(CAT_NAMES), MAP_AT = at(DESTINATIONS);
 const SUB = {
@@ -61,9 +70,11 @@ export function kindRank(d) {
   if (r === undefined) ranks.set(d.id, r = TYPE_AT(d.type) * 1e6 + (d.missing ? 0 : SUB[d.type] ? SUB[d.type](d) : CAT_AT(d.cat)));
   return r;
 }
+/** How strong a thing is among its own kind: guns by their points, rounds by what they go through and how hard they hit, gear as in better(). */
+export const strength = (it, d = def(it)) => (d.missing ? 0 : d.type === 'ammo' ? (d.pen || 0) + (d.dmg || 0) * (d.pellets || 1) * 0.1 : WORTH[d.type] ? WORTH[d.type](it, d) : 0);
 /** A new array in the order of `mode` (SORTS); equal ones by kind, size, value and name. */
 export function sortItems(items, mode = 'kind') {
-  const key = mode === 'value' ? (it) => -itemValue(it) : mode === 'rarity' ? (it) => -rarOf(def(it)) : mode === 'cell' ? (it) => -perCell(it) : () => 0;
+  const key = mode === 'value' ? (it) => -itemValue(it) : mode === 'rarity' ? (it) => -rarOf(def(it)) : mode === 'cell' ? (it) => -perCell(it) : mode === 'strong' ? (it) => TYPE_AT(def(it).type) * 1e4 - strength(it) : () => 0;
   return items.map((it) => { const d = def(it); return { it, d, k: key(it), r: kindRank(d), s: -d.w * d.h, v: -(d.value || 0), n: -(it.n || 1), c: -(wear(it)[0] || it.q || 0) }; })
     .sort((a, b) => a.k - b.k || a.r - b.r || a.s - b.s || a.v - b.v || (a.d.id < b.d.id ? -1 : a.d.id > b.d.id ? 1 : 0) || a.n - b.n || a.c - b.c).map((e) => e.it);
 }
@@ -232,12 +243,11 @@ export function bestFind(items, p = null) {
   for (const it of items) { const s = findScore(it, p); if (s > top) { top = s; best = it; } }
   return best;
 }
-const mean = (a) => a.reduce((s, x) => s + x, 0) / (a.length || 1);
 const senses = (d) => ['hear', 'sight', 'nv', 'fog', 'flash', 'aim'].reduce((s, k) => s + (d[k] || 0), 0) + (d.heat || 0) * 3;   // heat counts in metres: one is worth about 3 %
 /** What a piece does while it is worn, in steps a player notices. */
 const gain = (d) => Object.entries(d.fx || {}).reduce((s, [k, v]) => s + v / (FX_STEP[k] || 10), 0);
 const WORTH = {
-  weapon: (it) => mean(gunBars(it).map((b) => b.p)) * 20 * (0.6 + 0.4 * share(it)),
+  weapon: (it) => gunScore(it).n,
   armor: (it, d) => (d.tier || 0) * 10 + share(it) * 9 + (d.cov || []).length + gain(d) * 0.6, helmet: (it, d) => d.tier * 10 + share(it) * 9 + (d.face ? 2 : 0) + senses(d) * 0.05 + gain(d) * 0.6,
   aux: (it, d) => senses(d) + gain(d) * 6, backpack: (it, d) => (d.grid ? d.grid[0] * d.grid[1] : 0) + gain(d) * 0.6, rig: (it, d) => (d.grid ? d.grid[0] * d.grid[1] : 0) * 0.6 + (d.tier || 0) * 6 * share(it) + gain(d) * 0.4,
 };
