@@ -127,7 +127,7 @@ export default table('part', `
     mag_dw_mam2 | マンモスの凍土弾帯 | 凍土 | dp_belt.0 #7a5233 #9fb7b2 *mount | 2850 | 2 | 凍った土から掘り出したような頑丈な箱。蓋の金具も凍ったように固い。 | slot=mag fits=mam rel=15 rld=-8 mag=96 2x1 kg=.81
     mag_dw_mam3 | マンモスの象牙弾帯 | 象牙 | dp_belt.3 #dcd6c4 #b8693f *mount | 2800 | 2 | 白い樹脂の送り板で弾の列がまっすぐ入る。大きくて、どこへでも当たる。 | slot=mag fits=mam acc=12 han=-8 mov=-7 mag=113 2x2 kg=1.22
     mag_dw_mam4 | マンモスの子連れ弾帯 | 子連れ | dp_belt.2 #2f4a4c #c7a76a *mount | 3800 | 3 | 小さめの箱を手早く替えて使う。継ぎ目が多く、雪の日は手がかかる。 | slot=mag fits=mam han=17 rld=13 rel=-8 mag=70 1x2 kg=.47
-    mag_dw_mam5 | マンモスの雪原弾帯 | 雪原 | dp_belt.1 #cfd4cf #8b9493 *mount | 6400 | 3 | 布で包んだ長い帯。重い銃の金物の音が消え、調子はゆったりになる。 | slot=mag fits=mam noi=-8 stl=6 rpm=-8 mag=131 2x2 kg=1.14
+    mag_dw_mam_yuki | マンモスの雪原弾帯 | 雪原 | dp_belt.1 #cfd4cf #8b9493 *mount | 6400 | 3 | 布で包んだ長い帯。重い銃の金物の音が消え、調子はゆったりになる。 | slot=mag fits=mam noi=-8 stl=6 rpm=-8 mag=131 2x2 kg=1.14
     mag_dw_mam6 | マンモスの行進弾帯 | 行進 | dp_belt.3 #5b3f2c #5f6868 *mount | 26000 | 4 | 背負い具から弾が来る。百五十発を連れて、足並みを乱さず進む。 | slot=mag fits=mam mov=6 rec=-7 han=-15 mag=157 2x2 kg=2.05
     mag_dw_mam7 | マンモスの地鳴り弾帯 | 地鳴り | dp_belt.0 #4b4f63 #d6a63a *mount | 26000 | 4 | 太い継ぎ目がうなりを上げて走る。重さが銃を地面へ押しつけ、遠くまで響く。 | slot=mag fits=mam rec=-11 stl=11 noi=15 mag=113 2x2 kg=1.02
     // Barrels: 7 for every family that can take one

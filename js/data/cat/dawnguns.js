@@ -173,20 +173,20 @@ export default [
     lmg_dw_shiomichi | シオミチ 晴76 | シオミチ | dg_wal.0 #4b4f63 #8b9493 *crab | 141500 | 5 | 沖へ続く潮の道。一人沈めるたびに水かさが戻り、弾帯の終わりが遠のいていく。 | cls=lmg fam=wal cal=762 mag=120 rpm=760 auto=1 acc=1.2 ctl=1.18 han=.91 rng=1.2 dmg=1.13 rel=1.2 rl=.8 tr=spoil kg=11.2
   `),
   ...table('ammo', `
-    a22_dw_joss | 5.6mm 曳光弾「線香」 | 線香 | dg_wrap.0 #b9a983 #c2543a *moon | 16 | 2 | 赤い点が煙のように細く残る。音も弾足も控えめで、夜の庭で猫をよけて練習した。 | cal=22 dmg=19 pen=4 ad=18 noi=-34 spd=-35 acc=8 lit=1 tr=#ff8a5c kg=.004
+    a22_dw_joss | 5.6mm 曳光弾「線香」 | 線香 | dg_wrap.0 #b9a983 #c2543a *moon | 15 | 2 | 赤い点が煙のように細く残る。音も弾足も控えめで、夜の庭で猫をよけて練習した。 | cal=22 dmg=19 pen=4 ad=18 noi=-34 spd=-35 acc=8 lit=1 tr=#ff8a5c kg=.004
     a22_dw_seed | 5.6mm 割れ弾「朝顔の種」 | 朝顔 | dg_tin.1 #4f6f8f #d9c9a2 *leaf | 25 | 3 | 当たると種のように割れて散る。薄着の相手にだけ咲く花で、板の前では枯れる。 | cal=22 dmg=26 pen=2 ad=10 frag=52 acc=-12 tr=#dcd0ff kg=.005
-    a9_dw_kitchen | 9mm 手詰め弾「台所」 | 台所 | dg_wrap.1 #c7b07f #6b6f70 *star | 15 | 1 | 鍋で鉛を溶かして詰めた安い弾。煤だらけで詰まりやすく、的の真ん中には縁がない。 | cal=9mm dmg=32 pen=9 ad=26 acc=-16 noi=12 jam=170 tr=#ffcf8a kg=.009
+    a9_dw_kitchen | 9mm 手詰め弾「台所」 | 台所 | dg_wrap.1 #c7b07f #6b6f70 *star | 15 | 1 | 鍋で鉛を溶かして詰めた安い弾。煤だらけで詰まりやすく、的の真ん中には縁がない。 | cal=9mm dmg=29 pen=9 ad=26 acc=-16 noi=12 jam=170 tr=#ffcf8a kg=.009
     a9_dw_frost | 9mm 弱装弾「霜柱」 | 霜柱 | dg_case.0 #7d8f96 #c9d6d8 *snow | 32 | 2 | 火薬を減らして冷やしたおとなしい弾。銃口は跳ねず、音も踏んだ霜ほどに縮む。 | cal=9mm dmg=31 pen=10 ad=30 rec=-22 noi=-32 spd=-18 jam=-20 tr=#cfe9ff kg=.008
-    a9_dw_weight | 9mm 重頭弾「分銅」 | 分銅 | dg_tin.1 #8a6b3e #4a4f52 *anchor | 60 | 3 | 秤の分銅を削ったような太い頭。足取りを止めるが、遅くて重くて手首に来る。 | cal=9mm dmg=46 pen=16 ad=42 rec=30 spd=-30 acc=-10 stop=1 tr=#ffd9a0 kg=.014
-    a45_dw_nail | 11.4mm 手詰め弾「古釘」 | 古釘 | dg_wrap.2 #a8946d #7a4a35 *x | 24 | 1 | 古い釘を切って詰めた乱暴な弾。傷は荒れるが、狙いも送りも荒れる。 | cal=45 dmg=41 pen=6 ad=14 frag=34 jam=190 acc=-18 noi=12 tr=#ffb47a kg=.015
+    a9_dw_weight | 9mm 重頭弾「分銅」 | 分銅 | dg_tin.1 #8a6b3e #4a4f52 *anchor | 62 | 3 | 秤の分銅を削ったような太い頭。足取りを止めるが、遅くて重くて手首に来る。 | cal=9mm dmg=46 pen=16 ad=42 rec=30 spd=-30 acc=-10 stop=1 tr=#ffd9a0 kg=.014
+    a45_dw_nail | 11.4mm 手詰め弾「古釘」 | 古釘 | dg_wrap.2 #a8946d #7a4a35 *x | 24 | 1 | 古い釘を切って詰めた乱暴な弾。傷は荒れるが、狙いも送りも荒れる。 | cal=45 dmg=38 pen=6 ad=14 frag=34 jam=190 acc=-18 noi=12 tr=#ffb47a kg=.015
     a45_dw_bell | 11.4mm 強装弾「鐘つき」 | 鐘つき | dg_band.0 #6a4a3c #c9a04a *note | 59 | 3 | 胸当ての上からでも鐘を突いたように響く。撃つ側の耳にも、しばらく残る。 | cal=45 dmg=57 pen=15 ad=70 rec=34 noi=22 spd=12 tr=#ffd98a kg=.016
     a357_dw_horn | 9.1mm 亜音速弾「霧笛」 | 霧笛 | dg_tin.0 #3f5f6d #8f9a9c *wave | 94 | 3 | 低く短い音しか立てない重い弾。遅いので、走る相手の少し先を狙う。 | cal=357 dmg=60 pen=8 ad=32 noi=-54 spd=-46 stop=1 tr=#bcd6dc kg=.015
     a357_dw_runner | 9.1mm 高速弾「朝一番」 | 朝一番 | dg_band.2 #8d6a45 #d8b25a *sun | 80 | 3 | 軽い頭を思いきり押し出す早起きの弾。まっすぐ届くが、音もいちばんに届く。 | cal=357 dmg=43 pen=27 ad=42 spd=46 rec=-10 noi=22 tr=#ffe9a8 kg=.011
-    a57_dw_lint | 5.7mm 手詰め弾「糸くず」 | 糸くず | dg_wrap.0 #c9bfa4 #8c6f5a *hex | 30 | 1 | 拾った薬莢に詰め直した細い弾。箱の底には、縫い物の糸くずも混じっている。 | cal=57 dmg=27 pen=21 ad=32 acc=-20 noi=10 jam=220 tr=#ffd6a0 kg=.006
+    a57_dw_lint | 5.7mm 手詰め弾「糸くず」 | 糸くず | dg_wrap.0 #c9bfa4 #8c6f5a *hex | 30 | 1 | 拾った薬莢に詰め直した細い弾。箱の底には、縫い物の糸くずも混じっている。 | cal=57 dmg=25 pen=21 ad=32 acc=-20 noi=10 jam=220 tr=#ffd6a0 kg=.006
     a57_dw_burr | 5.7mm 割れ弾「ひっつき虫」 | ひっつ | dg_case.1 #5f6f4a #b3a06a *leaf | 110 | 3 | 服に付く草の実のように、刺さってから細かく割れて離れない。 | cal=57 dmg=31 pen=17 ad=22 frag=48 rec=-10 tr=#d6e6a0 kg=.006
     a545_dw_horizon | 5.45mm 高速弾「水平線」 | 水平線 | dg_band.2 #3d5a6b #cdb98a *wave | 146 | 4 | 岬の端から端まで落ちずに届く。軽い弾なので、当たったあとは案外おとなしい。 | cal=545 dmg=41 pen=34 ad=40 acc=18 spd=42 rec=10 noi=12 tr=#ffe6b0 kg=.01
     a545_dw_stake | 5.45mm 重頭弾「杭」 | 杭 | dg_case.1 #7a5f42 #3f4547 *tower | 62 | 2 | 波打ち際に打つ杭のように相手の足を止める。反動も杭打ち並みだ。 | cal=545 dmg=50 pen=19 ad=46 rec=18 spd=-28 stop=1 tr=#ffcf9a kg=.014
-    a556_dw_third | 5.56mm 手詰め弾「三度目」 | 三度目 | dg_wrap.0 #bda67c #6e6a60 *gear | 26 | 1 | 三度目の火薬を詰めた薬莢。安いが送りは気まぐれで、四度目はないと言われる。 | cal=556 dmg=43 pen=23 ad=38 acc=-22 noi=8 jam=240 tr=#ffd08a kg=.012
+    a556_dw_third | 5.56mm 手詰め弾「三度目」 | 三度目 | dg_wrap.0 #bda67c #6e6a60 *gear | 26 | 1 | 三度目の火薬を詰めた薬莢。安いが送りは気まぐれで、四度目はないと言われる。 | cal=556 dmg=40 pen=23 ad=38 acc=-22 noi=8 jam=240 tr=#ffd08a kg=.012
     a556_dw_mist | 5.56mm 静装弾「朝もや」 | 朝もや | dg_tin.2 #8fa3a0 #56676a *ring | 86 | 3 | 煙も音も薄く、銃口も静か。遠くまで追う力は、もやの向こうに置いてきた。 | cal=556 dmg=43 pen=30 ad=40 noi=-36 rec=-20 spd=-22 jam=-40 tr=#d5e6e2 kg=.011
     a762s_dw_icepick | 7.62mm短 砕き弾「氷割り」 | 氷割り | dg_case.2 #5f7f8d #b9c6c9 *snow | 100 | 3 | 防具の板に細かいひびを入れていく。板のない相手には、ただの荒い弾だ。 | cal=762s dmg=49 pen=36 ad=98 acc=-14 rec=12 tr=#cfe6ff kg=.016
     a762s_dw_watch | 7.62mm短 曳光弾「夜番」 | 夜番 | dg_band.0 #2f3d48 #d2a24a *moon | 70 | 2 | 青白い光が低く飛ぶ静かな弾。見張りの交代を知らせるのにも使われた。 | cal=762s dmg=50 pen=23 ad=40 noi=-28 rec=-14 spd=-14 lit=1 tr=#a8d8ff kg=.016
@@ -196,12 +196,12 @@ export default [
     a762_dw_thaw | 7.62mm 弱装弾「雪解け」 | 雪解け | dg_tin.2 #8ea59b #c8b98e *drop | 116 | 3 | 春先の射場でだけ売られた柔らかい弾。大きな銃でも、肩を痛めず長く撃てる。 | cal=762 dmg=53 pen=39 ad=48 rec=-34 acc=14 noi=-12 tr=#d8f0dc kg=.02
     a86_dw_home | 8.6mm 曳光弾「帰り道」 | 帰り道 | dg_band.2 #5b4a6b #e0a84a *arrow | 320 | 3 | 橙の尾が谷を越えて戻る道を示す。軽く速いが、狙いは少し流れる。 | cal=86 dmg=88 pen=41 ad=56 lit=1 rec=-16 spd=32 acc=-10 tr=#ffb454 kg=.04
     a86_dw_cellar | 8.6mm 手詰め弾「蔵出し」 | 蔵出し | dg_wrap.1 #a98f66 #5a4636 *crown | 180 | 1 | 蔵の奥の樽から出てきた太い弾。当たれば重いが、湿気を吸った物が混じる。 | cal=86 dmg=92 pen=38 ad=56 acc=-20 rec=16 jam=190 tr=#ffc27a kg=.046
-    a127_dw_breath | 12.7mm 亜音速弾「深呼吸」 | 深呼吸 | dg_case.1 #38474f #7f8c8e *fish | 1020 | 4 | 海の生き物が潜る前の一息ほどの音。遅く重く落ちるので、距離を読む人の弾だ。 | cal=127 dmg=150 pen=40 ad=74 noi=-50 spd=-50 stop=1 tr=#a9c4cc kg=.13
-    a127_dw_empty | 12.7mm 軽装弾「空荷」 | 空荷 | dg_band.2 #7a7f6a #c9c2a0 *bird | 740 | 3 | 荷を下ろした船のように軽く速い。大きな銃が普段より素直に次の一発へ戻る。 | cal=127 dmg=114 pen=57 ad=64 rec=-40 spd=26 acc=-12 tr=#f2ecc8 kg=.09
-    a12_dw_shelf | 12ga 手詰め散弾「戸棚」 | 戸棚 | dg_wrap.0 #c2a878 #9a5a3a *key | 20 | 1 | 戸棚の奥の粒を何でも詰めた。近くの相手には強いが、紙の筒がよく引っかかる。 | cal=12g dmg=17 n=8 pen=3 ad=20 rec=10 acc=-14 jam=160 tr=#ffc68a kg=.036
-    a12_dw_kindling | 12ga 火の粉弾「焚きつけ」 | 焚付け | dg_band.0 #8a3f2c #d9782f *flame | 78 | 3 | 粒の一つ一つが赤く尾を引き、当たった所で荒く弾ける。隠れて撃つ弾ではない。 | cal=12g dmg=17 n=8 pen=4 ad=22 lit=1 frag=34 noi=10 tr=#ff8a3c kg=.036
+    a127_dw_breath | 12.7mm 亜音速弾「深呼吸」 | 深呼吸 | dg_case.1 #38474f #7f8c8e *fish | 1010 | 4 | 海の生き物が潜る前の一息ほどの音。遅く重く落ちるので、距離を読む人の弾だ。 | cal=127 dmg=150 pen=40 ad=74 noi=-50 spd=-50 stop=1 tr=#a9c4cc kg=.13
+    a127_dw_empty | 12.7mm 軽装弾「空荷」 | 空荷 | dg_band.2 #7a7f6a #c9c2a0 *bird | 750 | 3 | 荷を下ろした船のように軽く速い。大きな銃が普段より素直に次の一発へ戻る。 | cal=127 dmg=114 pen=57 ad=64 rec=-40 spd=26 acc=-12 tr=#f2ecc8 kg=.09
+    a12_dw_shelf | 12ga 手詰め散弾「戸棚」 | 戸棚 | dg_wrap.0 #c2a878 #9a5a3a *key | 20 | 1 | 戸棚の奥の粒を何でも詰めた。近くの相手には強いが、紙の筒がよく引っかかる。 | cal=12g dmg=14 n=8 pen=3 ad=20 rec=10 acc=-14 jam=160 tr=#ffc68a kg=.036
+    a12_dw_kindling | 12ga 火の粉弾「焚きつけ」 | 焚付け | dg_band.0 #8a3f2c #d9782f *flame | 80 | 3 | 粒の一つ一つが赤く尾を引き、当たった所で荒く弾ける。隠れて撃つ弾ではない。 | cal=12g dmg=17 n=8 pen=4 ad=22 lit=1 frag=34 noi=10 tr=#ff8a3c kg=.036
     a12_dw_twins | 12ga 二つ玉「双子」 | 双子 | dg_tin.1 #5f6f7a #b0863f *dot | 76 | 3 | 大きな玉が二つ並んで出ていく。たいてい片方は、狙った人の隣へ行く。 | cal=12g dmg=54 n=2 pen=15 ad=48 acc=8 rec=20 tr=#ffe0a0 kg=.04
-    a20_dw_snowfall | 20ga 静音散弾「綿雪」 | 綿雪 | dg_case.1 #93a3a8 #dfe4e2 *snow | 45 | 2 | 積もる音しかしない柔らかい散弾。手にもやさしいが、遠くへは降らない。 | cal=20g dmg=14 n=7 pen=3 ad=18 noi=-48 spd=-28 rec=-20 tr=#eef6ff kg=.026
+    a20_dw_snowfall | 20ga 静音散弾「綿雪」 | 綿雪 | dg_case.1 #93a3a8 #dfe4e2 *snow | 46 | 2 | 積もる音しかしない柔らかい散弾。手にもやさしいが、遠くへは降らない。 | cal=20g dmg=14 n=7 pen=3 ad=18 noi=-48 spd=-28 rec=-20 tr=#eef6ff kg=.026
     a20_dw_chestnut | 20ga 大粒弾「毬栗」 | 毬栗 | dg_wrap.1 #7a5433 #a9652f *star | 76 | 3 | とげのある五つの大粒。細い筒に似合わない力で、どちらの肩もよろめかせる。 | cal=20g dmg=27 n=5 pen=6 ad=26 rec=30 acc=-6 stop=1 tr=#ffbf80 kg=.032
   `),
 ];
