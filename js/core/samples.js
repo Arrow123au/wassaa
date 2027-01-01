@@ -210,6 +210,7 @@ function slice(name, i) {
 
 /** Variants of a layer of a voice (near, mid, far, sup): far away nobody counts them, and they are the long ones. */
 export const voicedCount = (v, layer) => { const c = cueOf('shot.' + v.a + '.' + layer); return c ? layer === 'far' ? Math.min(2, c.n) : c.n : 0; };
+export const isVoiced = (v, layer, i) => cache.has(v.key + '#' + layer + i);
 /** AudioBuffer of one variant of a gun's voice, at the level it is played with (null while the bank is missing). */
 export function voiced(ctx, v, layer, i) {
   const key = v.key + '#' + layer + i, hit = cache.get(key);

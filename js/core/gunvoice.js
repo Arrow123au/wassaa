@@ -22,7 +22,7 @@ const own = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.c
  */
 export const CAL_VOICE = {
   '22':   { lvl: -19,   low: -16.5, hi: 1, f: 150, tail: 1.14, brass: 1.34, rec: ['smg', 1.2] },
-  '57':   { lvl: -16.4, low: -14.8, hi: 2, f: 128, tail: 1.1,  brass: 1.2,  rec: ['smg', 1.12] },
+  '57':   { lvl: -16.9, low: -15.5, hi: 2, f: 128, tail: 1.1,  brass: 1.2,  rec: ['smg', 1.12] },
   '9mm':  { lvl: -16,   low: -12.8, hi: 0.3, f: 112, tail: 1.06, brass: 1.14, rec: ['smg', 1] },
   '45':   { lvl: -15,   low: -9.9,  hi: -1, f: 84,  tail: 1,    brass: 1.06, rec: ['pistol_heavy', 0.98] },
   '545':  { lvl: -14.4, low: -12.6,   hi: 1, f: 108, tail: 1.05, brass: 1.06, rec: ['rifle_light', 1.05] },
@@ -177,16 +177,16 @@ function make(d, set) {
   let b = has('b', F || H ? K.b : ''), mb = has('mb', K.mb);
   if (F && !H && b !== K.b && u[1] > 0.25) b = K.b;    // a third of a platform leans on the common recording of its class
   if (b === rec[0]) b = K.b !== rec[0] ? K.b : { pistol: 'revolver', smg: 'pistol', shotgun: 'rifle_heavy', rifle: 'dmr', dmr: 'sniper', sniper: 'antimat', lmg: 'rifle_heavy' }[cls];
-  const p = has('p', 1) * (T.p || 1) * (1 - 0.22 * (barrel - 1)) * (1 - 0.07 * (hit - 1)) * (1 + 0.045 * u[0]);
+  const p = has('p', 1) * (T.p || 1) * (1 - 0.22 * (barrel - 1)) * (1 - 0.07 * (hit - 1)) * (1 + 0.055 * u[0]);
   const pa = rec[1] * (H && H.rec ? 1 : rel) * p;
   const quick = d.auto && d.rpm > 650 ? clamp((d.rpm - 650) / 500, 0, 1) : 0;   // fast fire: a harder start and a shorter body, so that the rounds stay apart
   const supr = clamp((0.6 - loud) / 0.3, 0, 1.1);      // how good the silencer is, 0 … 1.1
   const v = {
     key: '', set: set || 'rifle_mid', a: rec[0], pa: r3(pa), b, pb: r3(p * (1 + 0.07 * u[3])), mb: b ? r3(clamp(mb * (1 + 0.5 * u[3]), 0, 0.9)) : 0,
-    f: Math.round(clamp(has('f', 800) * Math.pow(2, 0.42 * u[1]) / Math.sqrt(barrel), 120, 5000)), g: r3(has('g', 0) + (T.g || 0) + (F || H ? 2 * u[2] : 0)),
-    hi: r3(clamp(has('hi', 0) + (T.hi || 0) + (d.flash ? -1 : 0) + (sup ? -2.5 * supr : clamp((loud - 1) * 5, -1, 1.5)) + (F || H ? cal.hi + 1.5 * u[3] : 0), -8, 7)),
+    f: Math.round(clamp(has('f', 800) * Math.pow(2, 0.5 * u[1]) / Math.sqrt(barrel), 120, 5000)), g: r3(clamp(has('g', 0) + (T.g || 0) + (F || H ? 3.2 * u[2] : 0), -1, 8.5)),
+    hi: r3(clamp(has('hi', 0) + (T.hi || 0) + (d.flash ? -1 : 0) + (sup ? -2.5 * supr : clamp((loud - 1) * 5, -1, 1.5)) + (F || H ? cal.hi + 2.2 * u[3] : 0), -8, 7)),
     low: r3(cal.low + K.low + has('low', 0) + (T.low || 0) + clamp((hit - 1) * 3, -0.8, 1.2)),
-    snap: r3(has('snap', 0) + (T.snap || 0) + 1.5 * quick), dry: r3(has('dry', 1) * (1 + 0.22 * u[2]) + 0.9 * quick),
+    snap: r3(has('snap', 0) + (T.snap || 0) + 1.5 * quick), dry: r3(Math.min(3.5, has('dry', 1) * (1 + 0.3 * u[0]) + 0.9 * quick)),
     // a silencer takes 9 to 15 dB, the better the more; otherwise a loud gun of its class is louder
     lvl: r3(cal.lvl + K.lvl + ((H && H.lvl) || 0) + (T.lvl || 0) + (sup ? -9 - 6 * supr : clamp(20 * Math.log10(loud) * 0.35, -1, 0.9)) + clamp((hit - 1) * 1.2, -0.3, 0.5)),
     ring: (H && H.ring) || null, to: (H && H.to) || 1, echo: (H && H.echo) || null, th: cal.f, sup,

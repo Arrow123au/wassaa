@@ -25,7 +25,7 @@ const BOOM = { frag: ['explode', 1], flash: ['flashbang', 1], smoke: ['smoke_pop
 const BED = { fire: 'fire_loop', gas: 'gas_hiss', flare: 'flare' };
 /** keys of the beds that sound at the moment */
 const beds = new Set();
-let deaf = 0, burnT = 0, lock = '';
+let deaf = 0, burnT = 0, lock = '', nextGun = 0, gunT = 0;
 
 export function initSoundscape() {
   on('jam', ({ a }) => { let o; try { o = gunSound(a.weaponDef()); } catch (e) { /* any gun will do */ } hands(a, 'jam', 300, o); });
@@ -73,10 +73,20 @@ function quiet() {
   if (lock) { loop(lock, null); lock = ''; }
 }
 
-export function resetSoundscape() { quiet(); deaf = burnT = 0; }
+export function resetSoundscape() { quiet(); deaf = burnT = nextGun = gunT = 0; }
+
+/** Who is near enough to be heard gets his gun's voice made before he fires: one actor at a time. */
+function expectGuns(raid, dt) {
+  if ((gunT -= dt) > 0) return;
+  gunT = 0.15;
+  const all = raid.actors, a = all && all.length ? all[nextGun++ % all.length] : null, p = raid.player;
+  if (!a || a.dead || !p) return;
+  const d = Math.hypot(a.x - p.x, a.y - p.y);
+  if (d < 1000) { const g = a.weaponDef && a.weaponDef(); if (g && g.wclass) Audio.expect(gunSound(g), isPlayer(a) ? -1 : d); }
+}
 
 /**
- * Per frame: fire, gas and flares burn where they lie.
+ * Per frame: fire, gas and flares burn where they lie, and the guns around are made ready.
  * @returns {number} how dull the world sounds after a bang, 0..0.85
  */
 export function soundscape(raid, dt) {
@@ -85,6 +95,7 @@ export function soundscape(raid, dt) {
     for (const k of beds) if (!cs.some((c) => c.id === k)) { loop(k, null); beds.delete(k); }
     for (const c of cs) if (BED[c.kind]) { beds.add(c.id); loop(c.id, BED[c.kind], c); }
   }
+  try { expectGuns(raid, dt); } catch (e) { /* then the first shot makes it */ }
   if (burnT > 0) burnT -= dt;
   if (deaf > 0) deaf = Math.max(0, deaf - dt);
   return Math.min(0.85, deaf / 2.4);

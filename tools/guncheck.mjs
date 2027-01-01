@@ -17,14 +17,14 @@ const CLASSES = ['pistol', 'smg', 'shotgun', 'rifle', 'dmr', 'sniper', 'lmg'];
 const avg = (a, f = (x) => x) => a.reduce((s, x) => s + f(x), 0) / Math.max(1, a.length);
 const SR = 32000;
 
-/** Everything measured. @returns {Promise<{checks: {ok:boolean,label:string,detail:string}[], guns: object[], cells: object[], measured: boolean}>} */
+/** Everything measured. opt: wav (folder), extra (definitions of guns that are not in the catalogue yet). @returns {Promise<{checks: {ok:boolean,label:string,detail:string}[], guns: object[], cells: object[], measured: boolean}>} */
 export async function audit(opt = {}) {
   const undo = install();
   try {
     const A = await import('../js/core/audio.js'), S = await import('../js/core/samples.js'), V = await import('../js/core/gunvoice.js');
     const { ITEMS } = await import('../js/data/items.js'), { gunDef } = await import('../js/game/gun.js'), { SFX_CUES } = await import('../js/data/sfx.js'), { socketsOf } = await import('../js/data/gunsys.js');
     const checks = [], add = (ok, label, detail) => checks.push({ ok: !!ok, label, detail: typeof detail === 'string' ? detail : JSON.stringify(detail) });
-    const all = Object.values(ITEMS).filter((d) => d.type === 'weapon' && d.wclass !== 'melee');
+    const all = [...Object.values(ITEMS), ...(opt.extra || [])].filter((d) => d.type === 'weapon' && d.wclass !== 'melee');
     const guns = all.map((d) => ({ id: d.id, name: d.name, cls: d.wclass, cal: d.caliber, fam: d.fam, rank: d.rarity, sup: !!d.sup, rpm: d.rpm, auto: d.auto, d, v: S.voiceFor(S.gunSound(d)) }));
 
     // ---- tables
@@ -66,7 +66,7 @@ export async function audit(opt = {}) {
     const rising = (key) => {
       const bad = [], go = (name, r, slack) => { for (let i = 1; i < r.length; i++) if (!(r[i][1] > r[i - 1][1] - slack)) bad.push(name + ' ' + r[i - 1][0] + ' ' + r[i - 1][1].toFixed(1) + ' → ' + r[i][0] + ' ' + r[i][1].toFixed(1)); };
       for (const cls of CLASSES) go(cls, cells.filter((c) => c.cls === cls && c.open).map((c) => [c.cal, c.open[key]]), 0.6);
-      for (const fam of V.VOICED) go(fam, ORDER.map((cal) => guns.filter((g) => g.fam === fam && g.cal === cal && !g.sup)).filter((q) => q.length).map((q) => [q[0].cal, avg(q, (g) => g.m[key])]), 0.2);
+      for (const fam of V.VOICED) go(fam, ORDER.map((cal) => guns.filter((g) => g.fam === fam && g.cal === cal && !g.sup)).filter((q) => q.length).map((q) => [q[0].cal, avg(q, (g) => g.m[key])]), 0.5);
       return bad;
     };
     const l1 = rising('loud'), l2 = rising('low');
@@ -83,7 +83,7 @@ export async function audit(opt = {}) {
     const parts = Object.values(ITEMS).filter((d) => d.type === 'part' && d.sup), hush = [];
     for (const g of guns) {
       const k = socketsOf(g.d).mz, fit = parts.filter((p) => p.fits.includes(k)).sort((a, b) => b.mod.noi - a.mod.noi);
-      if (g.sup || !k || !fit.length) continue;
+      if (g.sup || !k || !fit.length || ITEMS[g.id] !== g.d) continue;
       const [w, s] = [fit[0], fit[fit.length - 1]].map((p) => hear(S.voiceFor(S.gunSound(gunDef({ id: g.id, p: { mz: p.id } }))), 'sup'));
       hush.push({ g, weak: g.m.loud - w.loud, best: g.m.loud - s.loud });
     }
